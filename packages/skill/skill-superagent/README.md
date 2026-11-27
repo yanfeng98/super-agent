@@ -33,7 +33,7 @@ The base bundle inserts this provider, so no configuration is required. It regis
 |---|---|
 | User only | `eng-to-superagent` |
 
-`/eng-to-superagent` loads the body on demand. The body tells the agent to gather the confirmed spec and tickets, restate them without adding or dropping work, assign each ticket a manifest key and worktree name, and write `.scratch/<feature>/superagent.yml` with the fixed YAML fields. It produces the manifest only: it does not implement a ticket, create a worktree, or import the manifest.
+`/eng-to-superagent` loads the body on demand. The body tells the agent to gather the confirmed spec and tickets, restate them without adding or dropping work, assign each ticket a manifest key and worktree name, and write `docs/specs/<feature>/superagent.yml` with the fixed YAML fields, beside the spec it restates. It produces the manifest only: it does not implement a ticket, create a worktree, or import the manifest.
 
 A same-name skill from a nearer layer wins: a project `.dsh/skills`, project `.agents/skills`, configured custom directory, or user skill directory supplies the catalog entry and body instead of this provider. A project copy can therefore replace the handoff instructions without disabling this row; within one layer the bundled rank sorts last.
 
@@ -106,7 +106,7 @@ The skill is user-only, so it adds nothing to the model session catalog or the r
 These limits define what the bundled provider does not do. They are current package constraints, not a task backlog.
 
 - **The skill text only** — this package ships the manifest format and instructions. Reading the manifest and creating Superagent tickets belong to the Superagent import, not to this provider.
-- **One fixed location** — the body writes the manifest to `.scratch/<feature>/superagent.yml`. A project whose specs or tickets live elsewhere still writes the handoff there unless a later change makes the path configurable.
+- **One fixed location** — the body writes the manifest to `docs/specs/<feature>/superagent.yml`, beside the spec, because both are versioned artifacts. A project whose specs or tickets live elsewhere still writes the handoff there unless a later change makes the path configurable.
 - **English only** — the skill text is English and the plugin metadata is localized; a localized skill body needs a local override.
 - **No per-skill configuration** — the provider exposes one asset root and always publishes the packaged skill.
 

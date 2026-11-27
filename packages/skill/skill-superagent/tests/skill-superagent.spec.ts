@@ -56,6 +56,14 @@ describe('bundled Superagent handoff skill', () => {
     expect(await bodyOf(join(assets, names[0], 'SKILL.md'))).toContain('## Manifest format')
   })
 
+  it('writes the handoff beside the spec under docs/specs, not in temporary scratch drafts', async () => {
+    const body = await bodyOf(join(assets, names[0], 'SKILL.md'))
+    expect(body).toContain('`docs/specs/<feature>/superagent.yml`')
+    expect(body).toContain('Do not write the manifest under `.scratch`')
+    expect(body).toMatch(/Write the manifest[^\n]*docs\/specs\/<feature>\/superagent\.yml/u)
+    expect(body).not.toContain('to `.scratch/<feature>/superagent.yml`')
+  })
+
   it('loads the packaged body and removes the candidate on disposal', async () => {
     const ctx = new Context()
     try {

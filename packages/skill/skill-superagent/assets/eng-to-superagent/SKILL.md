@@ -14,14 +14,14 @@ Turn the confirmed engineering spec and its tickets into one handoff manifest fo
 1. Gather the confirmed spec and its tickets. Work from the conversation, or read the spec path, issue URL, or ticket files the user names. If the spec or a ticket is missing, ask for it; do not rebuild the work from memory.
 2. Keep the work as confirmed. Use each ticket's title, acceptance criteria, and blocking edges as written. Do not add, drop, merge, split, or prioritize tickets. A source with no blocking edges gives every ticket an empty `depends_on`.
 3. Give each ticket a `key` and a `worktree_name` under the rules below, then check that both are unique in the manifest.
-4. Write the manifest, blockers first, to `.scratch/<feature>/superagent.yml`, creating the directory when needed. Use the YAML keys below exactly.
+4. Write the manifest, blockers first, to `docs/specs/<feature>/superagent.yml`, creating the directory when needed. Keep it beside the spec: both are versioned artifacts. Use the YAML keys below exactly.
 5. Report the manifest path and its ticket keys. Do not start a ticket, create a worktree, or import the manifest.
 
 ## Manifest format
 
 ```yaml
 feature: checkout-redesign
-spec: .scratch/checkout-redesign/spec.md
+spec: docs/specs/checkout-redesign/spec.md
 tickets:
   - key: schema
     title: Add the checkout schema
@@ -38,7 +38,7 @@ tickets:
       - A client can create and fetch an order.
 ```
 
-- `feature` — the feature's kebab-case slug; it names the `.scratch/<feature>/` directory and keeps one manifest per feature.
+- `feature` — the feature's kebab-case slug; it names the `docs/specs/<feature>/` directory and keeps one manifest per feature.
 - `spec` — the repository-relative path of the confirmed spec, or its URL when the tracker published it.
 - `tickets` — every ticket, blockers first. Each entry has exactly these fields:
   - `key` — lowercase kebab-case identifier, unique within the manifest; `depends_on` refers to it.
@@ -51,4 +51,5 @@ tickets:
 
 - Do not implement, review, or estimate the tickets; this skill produces only the manifest.
 - Do not add priority, assignee, estimate, status, or free-form notes. The handoff carries exactly the fields above.
+- Do not write the manifest under `.scratch`; that directory holds temporary drafts, while the spec and its handoff are versioned artifacts under `docs/specs/`.
 - Do not edit the spec or the tickets to fit the manifest. If they disagree, stop and ask the user which source wins.
