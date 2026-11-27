@@ -334,6 +334,8 @@ Some generic modules still refer directly to Feishu:
 | `src/app/retry-health.ts` | `RetryHealth`: which Sessions wait on a model budget retry, for the `models` health entry |
 | `src/app/role-models.ts` | Resolves the Eval and Executor models, and seeds a new Session with its role's model |
 | `src/app/assessment.ts` | The MasterAssessor, the assessment schema and the window `orchestrator_eval` answers |
+| `src/app/handoff.ts` | The handoff manifest: `parseHandoffManifest` turns `docs/specs/<feature>/superagent.yml` into the feature, spec path and ticket creation plan in manifest order, resolving `depends_on` keys and rejecting malformed YAML, missing, unknown or malformed fields, duplicate keys and worktree names, and unknown, self or cyclic dependencies |
+| `src/app/worktree-name.ts` | The rule for a Ticket's short English worktree name: 1–4 lowercase kebab-case words and at most 32 characters, as the assessment schema, the handoff parser and the executor's launch check share it |
 | `src/app/execution-environment.ts` | The execution environment: its variables, a Ticket's values, the directory root and the lines of the prompt section, which `src/app/prompts.ts` fills into its template |
 | `src/app/source-context.ts` | `sourceContextOf`: each Source kind's `SourceContext` |
 | `src/app/links.ts` | `sourceLink`, the page of a Trigger's message, and `candidateCard` |
@@ -422,6 +424,7 @@ Some generic modules still refer directly to Feishu:
 | `tests/feishu-image-groups.spec.ts` | Which standalone images join one Thread, how a gap or another sender starts a new run, and how a non-image message ends it |
 | `tests/admission-context.spec.ts`, `tests/feishu-image.spec.ts` | The Thread window of assessments, and the Feishu attachment keys a message text names |
 | `tests/assessment.spec.ts` | What the MasterAssessor keeps per Eval, and when it lets go |
+| `tests/handoff.spec.ts` | The handoff manifest: the confirmed checkout sample parsed in manifest order with acceptance passed through, and malformed YAML, missing, unknown or wrong-typed fields, invalid and duplicate keys and worktree names, and unknown, self and cyclic dependencies each rejected with their reasons |
 | `tests/background.spec.ts` | Waiting for a worker's shell jobs and subagents: an end that woke it, and a host that stops |
 | `tests/bundle-patch.spec.ts` | The bundle's patch, read as DeepSeek Harness reads it, and the agent preset of Executor Sessions it defines |
 | `tests/effects.spec.ts` | The effect queue: coalescing, limits, retries with backoff, health and shutdown |

@@ -1,0 +1,16 @@
+feature: checkout-redesign
+spec: docs/specs/checkout-redesign/spec.md
+tickets:
+  - key: schema
+    title: Add the checkout schema
+    worktree_name: checkout-schema
+    depends_on: []
+    acceptance:
+      - The migration applies to an existing database.
+      - Saving and reloading an order preserves every field.
+  - key: api
+    title: Expose checkout through the API
+    worktree_name: checkout-api
+    depends_on: [schema]
+    acceptance:
+      - A client can create and fetch an order.
