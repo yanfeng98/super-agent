@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Superagent handoff skill",
+    "description": "Provide the built-in eng-to-superagent skill: turn a confirmed engineering spec and its tickets into the Superagent handoff manifest."
+  }
+}

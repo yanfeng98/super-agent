@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compétence de remise à Superagent",
+    "description": "Fournit la compétence intégrée eng-to-superagent : transforme une spécification confirmée et ses tickets en manifeste de remise pour Superagent."
+  }
+}

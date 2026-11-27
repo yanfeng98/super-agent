@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/skill/skill-superagent/README.md
+/:
+  en: d3e4c1118ee64bd1
+  zh: 546de186ebc83711
+/deepseek-ai-dsh-skill-superagent:
+  en: fae8c2b4a877bced
+  zh: b04bc94fc3bd6a91
+/deepseek-ai-dsh-skill-superagent/summary:
+  en: 0214034c19b494e4
+  zh: 1e2cf79b8b5d4b31
+/deepseek-ai-dsh-skill-superagent/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 405b30feaf48c087
+/deepseek-ai-dsh-skill-superagent/use-this-package:
+  en: 5d3801d0b5a4bc26
+  zh: cc4afc898541b902
+/deepseek-ai-dsh-skill-superagent/use-this-package/what-the-catalog-contains:
+  en: fea9daefb70a0b5f
+  zh: 31d82838ae8fc29b
+/deepseek-ai-dsh-skill-superagent/use-this-package/configuration:
+  en: 8c05609156a0ef46
+  zh: 37ccdd26c106a1dd
+/deepseek-ai-dsh-skill-superagent/use-this-package/observable-success-and-failures:
+  en: 6c7d77a2249db52e
+  zh: 3db52d8935e36cb6
+/deepseek-ai-dsh-skill-superagent/understand-the-implementation:
+  en: ab564a5771ea96ad
+  zh: 5e2a8a44104c8493
+/deepseek-ai-dsh-skill-superagent/further-exploration:
+  en: 4fa540216153391c
+  zh: 69d204ea3d2fca7c
+/deepseek-ai-dsh-skill-superagent/model-experience:
+  en: 7fc5b6545bf476ac
+  zh: 43e251aa9365f546
+/deepseek-ai-dsh-skill-superagent/model-experience/kv-cache-effect:
+  en: c78dc38702b5614f
+  zh: e66ac62eed5e6a7f
+/deepseek-ai-dsh-skill-superagent/known-limitations-and-deferred-work:
+  en: fd0ae573ab000143
+  zh: bf2414f1c113d117
+/deepseek-ai-dsh-skill-superagent/known-limitations-and-deferred-work/dev-note:
+  en: 2552b4a9e0cd5684
+  zh: c402f29f8d671dee

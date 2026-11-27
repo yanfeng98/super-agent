@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/skills.md
 /skills:
-  en: 662718413d2db43e
-  zh: f0b0628192051750
+  en: e3dcd809fb5852d0
+  zh: 357f666f023dd4b5
 /skills/provider-registry:
   en: 3fe1dff933bdb3f4
   zh: b3f21b85a38bfaef

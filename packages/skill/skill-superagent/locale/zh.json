@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Superagent 交接技能",
+    "description": "提供内置的 eng-to-superagent 技能：把已确认的 spec 与工单整理成 Superagent 交接清单。"
+  }
+}

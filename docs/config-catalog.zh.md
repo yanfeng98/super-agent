@@ -4226,6 +4226,22 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-rust-anything -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-superagent -->
+<a id="deepseek-aidsh-skill-superagent"></a>
+
+## `@deepseek-ai/dsh-skill-superagent`
+
+- `source`: [`packages/skill/skill-superagent/src/index.ts:20`](../packages/skill/skill-superagent/src/index.ts)
+
+```ts config-catalog
+/** Bundled skill asset location. */
+export interface Config {
+  /** Absolute assets directory containing the skill directory; defaults to the packaged assets. */
+  assetRoot?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-superagent -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-spill-local -->
 <a id="deepseek-aidsh-spill-local"></a>
 

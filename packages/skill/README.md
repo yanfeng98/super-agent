@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The skill family lets agents and users discover and load reusable task instructions only when needed. Use `skill/` to combine catalogs and expose one instruction set per name; choose `skill-filesystem` for project, custom, or user directories, `skill-office` for Word, PowerPoint, and Excel workflows. The built-in engineering workflow skills in `skill-engineering` ship with the base bundle; `skill-rust-anything` ships the bundled `dsh-rust-anything` migration skill, and `skill-fast-anything` the `dsh-fast-anything` hot-path porting one. Add `tool-skill` for a sorted, durable session catalog, full loads through the `skill` tool, or direct `/name` invocation. All sources produce the same model-visible format; model access needs at least one.
+The skill family lets agents and users discover and load reusable task instructions only when needed. Use `skill/` to merge provider catalogs under one name; choose `skill-filesystem` for project, custom, or user directories, `skill-office` for Word, PowerPoint, and Excel workflows. The built-in engineering skills in `skill-engineering` and the Superagent handoff skill in `skill-superagent` ship with the base bundle; `skill-rust-anything` and `skill-fast-anything` ship their named porting skills. Add `tool-skill` for a sorted session catalog, full loads through the `skill` tool, or direct `/name` invocation. All sources produce the same model-visible format; model access needs at least one.
 
 ## Table of Contents
 
@@ -27,6 +27,7 @@ The skill family lets agents and users discover and load reusable task instructi
 | [`skill/`](skill/README.md) | Registry that merges skill catalogs from any provider and resolves the winning skill for a name | `ctx.skills` |
 | [`skill-filesystem/`](skill-filesystem/README.md) | Discovers skills from project, custom, and user directories and watches them for changes | registers on `ctx.skills` |
 | [`skill-engineering/`](skill-engineering/README.md) | Ships the built-in engineering workflow skills: grilling, specs, tickets, TDD, code review, and domain modeling | registers on `ctx.skills` |
+| [`skill-superagent/`](skill-superagent/README.md) | Ships the built-in `eng-to-superagent` skill: turns a confirmed spec and its tickets into the Superagent handoff manifest | registers on `ctx.skills` |
 | [`skill-office/`](skill-office/README.md) | Bundles Word, PowerPoint, and Excel workflows with structural file checks | registers on `ctx.skills` |
 | [`skill-rust-anything/`](skill-rust-anything/README.md) | Ships the bundled `dsh-rust-anything` skill: the verified, unit-by-unit migration loop to Rust | registers on `ctx.skills` |
 | [`skill-fast-anything/`](skill-fast-anything/README.md) | Ships the bundled `dsh-fast-anything` skill: the hot-path porting and verification loop to Rust | registers on `ctx.skills` |

@@ -44,6 +44,10 @@ describe('dsh-base bundle', () => {
       name: '@deepseek-ai/dsh-web-search-deepseek', config: { apiKeyEnv: 'DEEPSEEK_API_KEY' },
     })
     expect(rows.find(row => row.id === 'tool-web')?.config).toMatchObject({ fetch: true })
+    expect(rows.find(row => row.id === 'skill-engineering')).toMatchObject({ name: '@deepseek-ai/dsh-skill-engineering' })
+    expect(rows.find(row => row.id === 'skill-superagent')).toMatchObject({ name: '@deepseek-ai/dsh-skill-superagent' })
+    expect(rows.find(row => row.id === 'skill-superagent')?.disabled).toBeUndefined()
+    expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-skill-superagent')
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-codex')
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-claude-code')
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-fetch-http')

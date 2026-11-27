@@ -47,7 +47,7 @@ pnpm dsh web
 打开页面后先在**设置 → 模型**填入 DeepSeek API 密钥（或选择其他提供方、自定义 OpenAI 兼容端点），保存即生效、无需重启；再用**选择工作区**添加启动 `dsh` 的目录并选中，然后新建会话。未选中工作区时输入框不可用。
 
 - **直接描述任务**：Agent 会读取和修改工作区文件、运行命令、委派子智能体并维护计划；按当前权限策略需要审批的操作会先询问。
-- **在输入框输入 `/`** 打开技能菜单：随包技能名都带 `eng-` 前缀（`eng-tdd`、`eng-pr`…），32 个工程工作流技能全部可点名，其中 11 个还能由模型按任务自动加载，另外 21 个不进入会话技能目录、只能由你点名，菜单里标着「仅用户」。用上游原名放一份 `tdd` 到 `.dsh/skills`、[`.agents/skills`](.agents/skills) 或用户技能目录，它会与 `eng-tdd` 并存而不是互相覆盖。
+- **在输入框输入 `/`** 打开技能菜单：随包技能名都带 `eng-` 前缀（`eng-tdd`、`eng-pr`…），32 个工程工作流技能全部可点名，其中 11 个还能由模型按任务自动加载，另外 21 个不进入会话技能目录、只能由你点名，菜单里标着「仅用户」。用上游原名放一份 `tdd` 到 `.dsh/skills`、[`.agents/skills`](.agents/skills) 或用户技能目录，它会与 `eng-tdd` 并存而不是互相覆盖。另有 `/eng-to-superagent`：把已确认的工程 spec 与工单整理成 Superagent 交接清单，同样只进 `/` 菜单、不进入模型技能目录。
 - **技能菜单按来源分组**：标题是「类别 · 来源」，类别按 内置 → 插件 → 项目 → 用户 → 自定义 排列，例如 `内置`（office 4 个）、`内置 · erkamyaman/rust-anything`（rust-anything 技能）、`内置 · EL4CTEO/fast-anything`（fast-anything 技能）、`内置 · storytold/craft-anything`（craft-anything 技能）、`内置 · mattpocock/skills`（工程技能）、`插件 · dsh-superagent`、`项目 · .agents/skills`、`用户 · ~/.agents/skills`、`自定义`；rust-anything、fast-anything、rea、craft-anything 与 office、工程技能一样随 Web bundle 挂载，所有 profile 的 `/` 菜单里都可见（对应工具目录仍只在 `standard` preset）；输入查询后标题收起，改为按名称匹配排序。
 - **空草稿时按 ↑** 召回当前文件夹最近 100 条输入，`↑`、`↓` 前后浏览。
 - **插件**页查看已装与实验性插件、添加社区索引，见下一节。
@@ -59,6 +59,7 @@ pnpm dsh web
 | IM 机器人 | 设置页「IM 机器人」：微信、飞书、钉钉、企业微信、QQ、iMessage 与邮箱，`/goal`、`/plan` 是原生命令；见 [dsh-im NATIVE.md](apps/web/native/dsh-im/NATIVE.md) |
 | Superagent | 侧栏「Superagent」→「执行」→「新建工单」，默认只用本地工单、不需要远端账号、没有 GitHub 集成；见[快速开始](apps/web/native/dsh-superagent/docs/006-deployment.md#quick-start) |
 | 工程工作流技能 | 32 个都在 `/` 菜单里可点名，其中 11 个还能由模型按任务自动加载；见[使用指南](docs/user/guide/engineering-skills.zh.md)与[技能包](packages/skill/skill-engineering/README.zh.md) |
+| 工程流程交接 | `/eng-to-superagent` 把已确认的 spec 与工单整理成 Superagent 交接清单，包含 feature、spec 路径，以及每张工单的 key、标题、worktree_name、依赖与验收标准；只进 `/` 菜单、不进入模型技能目录。 | 新包 [skill-superagent](packages/skill/skill-superagent/README.zh.md)（随 `dsh-base` 挂载） |
 | 启动片头 | 默认播放，点按钮或按 Esc 跳过；设置页可调序列参数、换用自己的片头视频，见[启动片头包](packages/client/ui-boot-animation/README.zh.md) |
 | 逆向分析 | `standard` preset 自带 rea MCP server 与 `dsh-rea` 技能，用于分析已发布的二进制、应用与运行时行为；见[rea 集成报告](rea-integration.zh.md) |
 | 热点提速 | `standard` preset 自带 fast-anything MCP server；`dsh-fast-anything` 技能随 Web bundle 挂载，所有 profile 的 `/` 菜单里都可点名。只把应用最热的纯函数移植到 Rust，并用录制调用验证；见[fast-anything 集成报告](fast-anything-integration.zh.md) |

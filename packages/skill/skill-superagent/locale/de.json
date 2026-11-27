@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Superagent-Übergabe-Skill",
+    "description": "Stelle den integrierten eng-to-superagent-Skill bereit: Wandelt eine bestätigte Spezifikation und ihre Tickets in das Superagent-Übergabemanifest um."
+  }
+}

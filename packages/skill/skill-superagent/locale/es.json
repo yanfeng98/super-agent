@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Habilidad de entrega a Superagent",
+    "description": "Proporciona la habilidad integrada eng-to-superagent: convierte una especificación confirmada y sus tickets en el manifiesto de entrega de Superagent."
+  }
+}

@@ -325,6 +325,11 @@
     - id: skill-engineering
       name: '@deepseek-ai/dsh-skill-engineering'
 
+    # The Superagent handoff skill is user-only: it appears in the `/` menu and
+    # never in a model skill catalog.
+    - id: skill-superagent
+      name: '@deepseek-ai/dsh-skill-superagent'
+
     - id: tool-skill
       name: '@deepseek-ai/dsh-tool-skill'
 

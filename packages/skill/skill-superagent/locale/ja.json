@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Superagent 引き継ぎスキル",
+    "description": "組み込みの eng-to-superagent スキルを提供します。確定した仕様とそのチケットを Superagent 引き継ぎマニフェストに変換します。"
+  }
+}
