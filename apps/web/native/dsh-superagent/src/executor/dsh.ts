@@ -5,7 +5,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { mkdir, readdir, rmdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { key, latestAssignment, latestReport, liveTicket, runningAssignment, threadKey, waitsForPerson } from '../core/index.ts'
-import type { AssessmentOutcome, Assignment, EngineForExecutor, Execution, Executor, Mandate, PolicyEffect, Ticket, TicketInput, Trigger }
+import type { AssessmentOutcome, Assignment, EngineForExecutor, Execution, Executor, Mandate, PolicyEffect, Ticket, TicketHandoff, TicketInput, Trigger }
   from '../core/index.ts'
 import type { Machine } from '../deployment.ts'
 import { runAsWorker, verifyDirectory } from '../infra/environment.ts'
@@ -258,6 +258,16 @@ export class DshExecutor implements Executor {
       ...typeof meta.projectPrepare === 'string' && meta.projectPrepare ? { prepare: meta.projectPrepare } : {} }
     return { ...ticket, execution: ticketExecution(ticket, outcome, this.host.store.settings(), this.host.machine.stateDir, project),
       ...hold ? { hold: { at: now() } } : {} }
+  }
+  /**
+   * Populates an imported Ticket's `execution`: the manifest entry's worktree name with the Ticket's own suffix, the
+   * workspace directory under the configured root, the repository the import named, and the request as its assignment.
+   */
+  prepareHandoff(ticket: Ticket, handoff: TicketHandoff, repository?: string): Ticket {
+    const settings = this.host.store.settings()
+    const name = ticketWorktreeName(handoff.worktreeName, ticket.id)
+    return { ...ticket, execution: { name, directory: join(executionRoot(settings, this.host.machine.stateDir), name),
+      ...repository ? { repository } : {}, assignment: ticket.request?.text ?? '' } }
   }
   /** The prepare command a Ticket's workspace uses: its project's, else the deployment's; empty means the automatic worktree. */
   private prepareCommand(ticket: Ticket): string {

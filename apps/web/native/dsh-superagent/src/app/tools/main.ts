@@ -16,6 +16,7 @@ import type { Store } from '../store.ts'
 import type { MergeStrategy } from '../review.ts'
 import type { MergeQueueView } from '../merge-queue.ts'
 import type { LocalFollowup, LocalFollowupResult, LocalRequest, LocalRequestResult } from '../../sources/local.ts'
+import type { HandoffImportView } from '../handoff-import.ts'
 import { AcknowledgementSchema, readTool, tool, type Tool } from './tool.ts'
 
 const RoutingNoteSchema = z.string().trim()
@@ -32,6 +33,8 @@ export interface MainToolsHost {
   readonly resources: ResourceHost
   /** Records a person's explicit request from the main Session's conversation as a local ticket request. */
   localRequest(input: LocalRequest): Promise<LocalRequestResult>
+  /** Imports a handoff manifest as Tickets on a person's explicit request, in dependency order. */
+  importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView>
   /** Sends a person's answer to a local ticket's Thread, where its worker reads it as an Input. */
   localFollowup(input: LocalFollowup, options?: { mainSession?: boolean }): Promise<LocalFollowupResult>
   /** Hands a ticket back to its worker with text, its unsent review notes, or its failing check, resuming it when ended. */
@@ -340,6 +343,17 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       }).strict(),
       execute: async args => ({ ...await host.localRequest({ title: args.title, text: args.text, ...(args.project ? { project: args.project } : {}),
         ...(args.hold ? { hold: true } : {}) }), status: 'Queued for Eval; its candidate arrives as a message.' }),
+    }),
+    tool({
+      name: 'orchestrator_handoff_import',
+      description: 'Import a confirmed handoff manifest into real Tickets on a person\'s explicit request: one Ticket per entry, in dependency order, title and worktree name from the entry, each blocked from starting and merging until its `depends_on` Tickets merge. The feature/key marker makes a repeated import reuse the same Tickets; a conflicting manifest is refused whole with every offending entry named.',
+      schema: z.object({
+        path: z.string().trim().min(1).max(2_000).optional()
+          .describe('The manifest path, repository-relative such as docs/specs/<feature>/superagent.yml, or absolute. It must sit in the directory its `feature` names.'),
+        manifest: z.string().min(1).max(262_144).optional().describe('The manifest YAML text, when it is not a file in the ticket repository.'),
+      }).strict()
+        .refine(args => (args.path === undefined) !== (args.manifest === undefined), 'Give exactly one of path or manifest'),
+      execute: async args => await host.importHandoff(args),
     }),
     tool({
       name: 'orchestrator_answer',

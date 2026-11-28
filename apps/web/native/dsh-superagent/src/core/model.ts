@@ -111,6 +111,7 @@ interface Received { source?: string; scope?: Record<string, unknown>; row?: str
  *   an accept mode;
  * - `listed`: accepted before Mandates recorded their basis, from a sender who must still be on the list; `authority` is
  *   what an earlier version recorded instead.
+ * - `import`: a person's explicit handoff manifest import, which has no Trigger, Source sender or admission row;
  * `sender` names the allowed sender at acceptance time, and `rules` the rules an assessment matched.
  */
 export type MandateBasis = Received & { sender?: string; rules?: string[] } & (
@@ -118,6 +119,8 @@ export type MandateBasis = Received & { sender?: string; rules?: string[] } & (
   | { via: 'followup'; authority?: string }
   | { via: 'admission'; cell: AdmissionCell; addressed?: 'mention' | 'direct'; observation?: { mode: AcceptMode } }
   | { via: 'listed'; addressed?: 'mention' | 'direct'; observation?: { mode?: AcceptMode }; authority?: string }
+  /** A person's explicit import of a handoff manifest, which authorizes one ticket per entry; it has no Trigger. */
+  | { via: 'import'; authority?: string }
   /** A message of a bot on its Source's bot list: an inferred candidate at most, never an explicit request or a stop. */
   | { via: 'bot'; addressed?: 'mention' | 'direct'; observation: { mode: AcceptMode } }
 )
@@ -277,6 +280,57 @@ export type TicketEndBy = 'executor' | 'human'
 export type TicketOutcome = 'completed' | 'merged' | 'closed' | 'dropped' | 'stopped'
 /** A question for a person; `triggerId` is the human message that raised it, whose conversation it goes back to. */
 export interface Attention { id: string; question: string; triggerId?: string }
+/**
+ * The handoff manifest entry a Ticket was imported from, kept so one feature's manifest maps to its Tickets and a repeated
+ * import can recognize what is already in place without creating a second Ticket.
+ */
+export interface TicketHandoff {
+  /** The manifest's feature slug, which together with `key` identifies the entry. */
+  feature: string
+  /** The entry's key within that manifest. */
+  key: string
+  /** The repository-relative spec path or URL the manifest named. */
+  spec: string
+  /** The manifest file's path, repository-relative when it sits in the ticket repository, else absolute. */
+  path?: string
+  /** The entry's title, as imported. */
+  title: string
+  /** The entry's worktree name, as imported. */
+  worktreeName: string
+  /** The keys of the entries that must finish first. */
+  dependsOn: string[]
+  /** The entry's acceptance criteria, as imported. */
+  acceptance: string[]
+  /** When the manifest was imported for this Ticket. */
+  importedAt: string
+}
+
+/** One entry of a handoff manifest import: the Ticket id it maps to, its dependencies, and the entry for a new Ticket. */
+export interface HandoffTicketInput {
+  /** The Ticket id, already recorded when `handoff` is absent. */
+  id: string
+  /** The manifest entry when this import creates the Ticket; absent when it was imported before. */
+  handoff?: TicketHandoff
+  /** The request text a new Ticket shows and its worker receives. */
+  request: string
+  /** Tickets whose branches must merge before this one merges. */
+  blockedBy: readonly string[]
+  /** Tickets whose branches must merge before this one's first Assignment starts. */
+  startAfter: readonly string[]
+}
+
+/** A person's import of a whole handoff manifest, in dependency order, under one explicit mandate. */
+export interface HandoffImport {
+  /** The person whose explicit request authorizes the import. */
+  actor: ActorRef
+  /** The authorization scope the Tickets record, such as the feature slug. */
+  scope: string
+  /** The git working tree the manifest's specs and Tickets belong to, when configured. */
+  repository?: string
+  /** Every entry, dependencies before dependents. */
+  tickets: readonly HandoffTicketInput[]
+}
+
 /** Ticket aggregate: an authorized work item with its assignments, channels, thread bindings, and inputs. */
 export interface Ticket {
   id: string
@@ -289,9 +343,11 @@ export interface Ticket {
   tags?: string[]
   /**
    * A person's latest replacement of the request text, for the page and search; the originating Trigger keeps what the
-   * Source delivered, and a worker that already read the request does not receive the edit by itself.
+   * Source delivered, and a worker that already read the request does not receive the edit by itself. An imported Ticket
+   * carries its manifest-derived request here because it has no originating Trigger.
    */
   request?: { text: string; at: string }
+  /** The Decision that accepted the Ticket; empty for a Ticket imported from a handoff manifest, which no Eval decided. */
   decisionId: string
   mandate: Mandate
   /** The Channels of the messages it was accepted from, which its replies go to. */
@@ -314,8 +370,13 @@ export interface Ticket {
   answers?: string[]
   createdAt: string
   updatedAt: string
-  /** The Triggers it was accepted from: the one that started it, and the batch its Eval held. */
+  /**
+   * The Triggers it was accepted from: the one that started it, and the batch its Eval held. An imported Ticket has neither:
+   * both ids are empty, because its authority is the person's explicit manifest import.
+   */
   origin: { triggerId: string; triggerIds: string[] }
+  /** The handoff manifest entry the Ticket was imported from, absent on a Ticket an Eval accepted. */
+  handoff?: TicketHandoff
   /** What its Executor chose: its short name, directory and assignment text. */
   execution?: Execution
   /** Git facts captured when the ticket ended, so its page shows what changed without opening the worktree. */

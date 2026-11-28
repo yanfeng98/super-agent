@@ -21,7 +21,7 @@ export function basisFacts(basis: MandateBasis, rule: Snapshot['rule']): { facts
   const facts: BasisFact[] = []
   if (basis.sender) facts.push({ name: 'sender', value: basis.sender })
   if (basis.via === 'bot') facts.push({ name: 'bot' })
-  if (basis.via !== 'followup' && basis.addressed) facts.push({ name: 'addressed', value: basis.addressed })
+  if (basis.via !== 'followup' && basis.via !== 'import' && basis.addressed) facts.push({ name: 'addressed', value: basis.addressed })
   // Imported bases already record their follow-up in `authority`.
   if (basis.via === 'followup' && !basis.authority) facts.push({ name: 'followup' })
   if (basis.via === 'admission') facts.push({ name: 'admission', value: basis.cell })
@@ -143,7 +143,8 @@ export function ticketDetail(host: ViewHost, id: string) {
   history.sort((a, b) => a.at.localeCompare(b.at))
   const origin = store.triggers.get(ticket.origin.triggerId)
   const request = origin ? { text: plain(readable(ticket.request?.text ?? origin.text), true), at: origin.at,
-    ...(ticket.request ? { editedAt: ticket.request.at } : {}) } : undefined
+    ...(ticket.request ? { editedAt: ticket.request.at } : {}) }
+    : ticket.request ? { text: plain(readable(ticket.request.text), true), at: ticket.request.at } : undefined
   // A check from before the current ending belongs to work that was resumed and must not be shown as this ending's.
   const checks = ticket.checks && (!ticket.ended || ticket.checks.at >= ticket.ended.at) ? ticket.checks : undefined
   const local = ticket.channels.find(channel => channel.source === 'local')
@@ -156,6 +157,9 @@ export function ticketDetail(host: ViewHost, id: string) {
       outdated: noteOutdated(note, ticket.review?.head) })),
     ...ticket.autoMerge ? { autoMerge: ticket.autoMerge } : {},
     ...request ? { request } : {},
+    ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key, spec: ticket.handoff.spec,
+      ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, dependsOn: ticket.handoff.dependsOn,
+      importedAt: ticket.handoff.importedAt } } : {},
     related: (ticket.related ?? []).flatMap(id => {
       const other = store.tickets.get(id)
       return other ? [{ id, number: view.number(other.id), title: other.title }] : []

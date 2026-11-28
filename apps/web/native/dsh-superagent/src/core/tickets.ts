@@ -2,7 +2,7 @@
 import { key } from './ids.ts'
 import { UserError } from './errors.ts'
 import { latestAssignment, latestReport, liveTicket, readUntil, runningAssignment, settled, threadKey, waitsForPerson } from './model.ts'
-import type { ActionOrigin, Assignment, ChannelRef, Evaluation, Follow, Mandate, MergeStrategy, PolicyEffect, ThreadRef, Ticket, TicketEndBy, TicketInput,
+import type { ActionOrigin, Assignment, ChannelRef, Evaluation, Follow, HandoffImport, HandoffTicketInput, Mandate, MergeStrategy, PolicyEffect, ThreadRef, Ticket, TicketEndBy, TicketInput,
   TicketOutcome, TicketReviewRound, Trigger, TriggerDisposition } from './model.ts'
 import type { AssessmentOutcome } from './ports.ts'
 import { EnginePart, type EngineOptions } from './part.ts'
@@ -58,6 +58,30 @@ export class Tickets extends EnginePart {
     if (outcome.acknowledgement && primary) this.replies.acknowledgeAccepted(id, primary, outcome.acknowledgement)
     this.options.executor.start(this.require(id), assignment)
     this.emit('ticket.created', { ticketId: id, decisionId, strength: mandate.strength })
+  }
+  /**
+   * Create one Ticket a handoff manifest imported, with the entry's title, worktree name and acceptance, its dependency
+   * Tickets already recorded, and the person's explicit import as its Mandate; no Trigger or Decision started it.
+   * @param item - The manifest entry mapped to this Ticket id, with the dependencies that must land first.
+   * @param input - The import's actor, scope and repository, which the Ticket's Mandate and execution record use.
+   * @returns The stored Ticket with its first Assignment.
+   */
+  createHandoff(item: HandoffTicketInput, input: HandoffImport): Ticket {
+    const handoff = item.handoff
+    if (!handoff) throw new Error(`Ticket ${item.id} has no handoff entry to import`)
+    const at = this.now()
+    const mandate: Mandate = { strength: 'explicit', policyVersion: this.policy().version,
+      basis: { via: 'import', authority: 'handoff manifest' }, actor: input.actor, scope: input.scope }
+    let ticket: Ticket = { id: item.id, title: handoff.title, decisionId: '', mandate, channels: [], assignments: [], inputs: [],
+      undelivered: [], createdAt: at, updatedAt: at, origin: { triggerId: '', triggerIds: [] }, request: { text: item.request, at },
+      handoff: { ...handoff, importedAt: at }, ...item.blockedBy.length ? { blockedBy: [...item.blockedBy] } : {},
+      ...item.startAfter.length ? { startAfter: [...item.startAfter] } : {} }
+    ticket = this.options.prepareHandoffTicket?.(ticket, handoff, input.repository) ?? ticket
+    const assignment = this.newAssignment(ticket)
+    this.repo.tickets.save(ticket)
+    this.options.executor.start(this.require(item.id), assignment)
+    this.emit('ticket.created', { ticketId: item.id, decisionId: '', strength: mandate.strength })
+    return this.require(item.id)
   }
   /**
    * Subscribes an open ticket to `thread` and records it in `ticket.follows` (`own` when opened by the ticket).

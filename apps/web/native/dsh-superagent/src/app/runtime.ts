@@ -12,7 +12,8 @@ import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, threadKey, UserError, type ActionOrigin, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
   type TicketCheck, type TicketCheckRun, type TicketNote, type TicketReview, type Trigger } from '../core/index.ts'
@@ -44,6 +45,8 @@ import { captureReview, discardWorkspace, mergeWorkspace, patchFingerprint, push
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
+import { parseHandoffManifest } from './handoff.ts'
+import { HandoffImportError, handoffRequest, planHandoffImport, type HandoffImportView } from './handoff-import.ts'
 import { archiveNeedsClose, closeArchive, createLocalFollowup, createLocalRequest, OPERATOR, recordApproval, recordCleanup, recordDiscard,
   recordHandback, recordMerge, recordPush, recordRebase, recordRename, recordRequestEdit, recordReview, recordRevert, recordTags, reopenArchive, seedPolicy, ticketArchive, webhookFor,
   type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
@@ -180,7 +183,8 @@ export class Runtime extends Service implements SourceHost {
       const { assessor, executor } = this
       const policy = () => settingsPolicy(store.settings(), sources)
       const engine = this.engine = new Engine({ repo: store, scope: sources, policy, assessor, executor,
-        outbox, prepareTicket: (ticket, outcome) => executor.prepare(ticket, outcome), emit: event => {
+        outbox, prepareTicket: (ticket, outcome) => executor.prepare(ticket, outcome),
+        prepareHandoffTicket: (ticket, handoff, repository) => executor.prepareHandoff(ticket, handoff, repository), emit: event => {
           // Notify the main Session only about domain events it did not initiate itself.
           const notice = this.quiet ? undefined : eventNotice(event, id => store.tickets.get(id))
           if (notice) sessions.notify(...notice)
@@ -277,6 +281,7 @@ export class Runtime extends Service implements SourceHost {
         resolveNotes: (id, resolved) => runtime.resolveAllNotes(id, resolved),
         checkTicket: id => runtime.checkTicket(id),
         blockTicket: (id, reference, blocked, start) => runtime.blockTicket(id, reference, blocked, start),
+        importHandoff: input => runtime.importHandoff(input),
         requestPass: () => { passes.request() }, sendReplies: () => outbox.sent(),
         quietly: run => { this.quiet++; try { return run() } finally { this.quiet-- } } }
       this.ready = this.initialize()
@@ -422,6 +427,60 @@ export class Runtime extends Service implements SourceHost {
       this.ctx.logger.warn('dsh-superagent: recording labels in the archive failed: %s', String(error))
     })
     return ticket
+  }
+  /**
+   * Imports a handoff manifest as real Tickets on a person's explicit request: one Ticket per entry, in dependency order,
+   * with the entry's title and worktree name, every `depends_on` recorded as a merge and start gate, and the feature/key
+   * marker that makes a repeated import reuse the same Tickets instead of creating new ones.
+   * @param input - The manifest file's path, or its YAML text.
+   * @returns The feature, spec and one-to-one entry-to-Ticket mapping with what was created or reused.
+   * @throws HandoffManifestError when the manifest is malformed, HandoffImportError when it conflicts with what is imported
+   * or its spec is missing, and UserError when a relative path has no configured repository or the file cannot be read.
+   */
+  async importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView> {
+    if ((input.path === undefined) === (input.manifest === undefined)) throw new Error('Give exactly one of path or manifest')
+    const settings = this.store.settings()
+    const repository = settings.executor.repository.trim() || this.machine.repository
+    let source: string
+    let path: string | undefined
+    if (input.path !== undefined) {
+      const absolute = isAbsolute(input.path) ? input.path : repository ? join(repository, input.path) : undefined
+      if (!absolute) throw new UserError('handoffPath')
+      source = await readFile(absolute, 'utf8').catch((error: unknown) => {
+        throw new UserError('handoffUnreadable', { path: absolute, error: error instanceof Error ? error.message : String(error) })
+      })
+      const inside = repository ? relative(repository, absolute) : ''
+      path = inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside : absolute
+    } else {
+      source = input.manifest!
+    }
+    const plan = parseHandoffManifest(source)
+    const planned = planHandoffImport(plan, this.store.tickets.list(), { ...path ? { path } : {}, ...repository ? { repository } : {} })
+    if (planned.conflicts.length) throw new HandoffImportError(planned.conflicts)
+    const ids = new Map(planned.order.map(item => [item.entry.key, item.ticketId]))
+    const at = now()
+    const tickets = planned.order.map(item => ({
+      id: item.ticketId,
+      ...item.existing ? {} : { handoff: { feature: plan.feature, key: item.entry.key, spec: plan.spec, ...path ? { path } : {},
+        title: item.entry.title, worktreeName: item.entry.worktreeName, dependsOn: [...item.entry.dependsOn],
+        acceptance: [...item.entry.acceptance], importedAt: at } },
+      request: handoffRequest(plan.feature, plan.spec, item.entry,
+        item.entry.dependsOn.map(dependency => ({ key: dependency, ticketId: ids.get(dependency)! }))),
+      blockedBy: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
+      startAfter: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
+    }))
+    const stored = this.engine.importHandoff({ actor: { source: 'local', id: OPERATOR }, scope: `Handoff feature "${plan.feature}"`,
+      ...repository ? { repository } : {}, tickets })
+    const numbers = this.store.tickets.numbering()
+    this.startWaiting()
+    this.passes.request()
+    return { feature: plan.feature, spec: plan.spec, ...path ? { path } : {},
+      tickets: planned.order.map((item, index) => {
+        const number = numbers.get(stored[index]!.id)
+        return { key: item.entry.key, ticket_id: stored[index]!.id, ...number ? { number } : {}, title: item.entry.title,
+          worktree_name: item.entry.worktreeName, depends_on: [...item.entry.dependsOn], existing: item.existing }
+      }),
+      created: planned.create.length, reused: planned.reuse.length, order_notes: planned.orderNotes }
   }
   /**
    * Creates a local ticket request from the main Session's conversation, seeding the local Source's Policy part first so an
@@ -1926,6 +1985,7 @@ export class Runtime extends Service implements SourceHost {
       cancelAutoMerge: id => runtime.cancelAutoMerge(id),
       linkTicket: (id, reference, linked) => runtime.linkTicket(id, reference, linked),
       blockTicket: (id, reference, blocked, start) => runtime.blockTicket(id, reference, blocked, start),
+      importHandoff: input => runtime.importHandoff(input),
       addNote: (id, input) => runtime.addNote(id, input), removeNote: (id, noteId) => runtime.removeNote(id, noteId),
       resolveNote: (id, noteId, resolved) => runtime.resolveNote(id, noteId, resolved),
       resolveAllNotes: (id, resolved) => runtime.resolveAllNotes(id, resolved),

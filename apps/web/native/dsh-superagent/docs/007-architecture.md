@@ -335,6 +335,7 @@ Some generic modules still refer directly to Feishu:
 | `src/app/role-models.ts` | Resolves the Eval and Executor models, and seeds a new Session with its role's model |
 | `src/app/assessment.ts` | The MasterAssessor, the assessment schema and the window `orchestrator_eval` answers |
 | `src/app/handoff.ts` | The handoff manifest: `parseHandoffManifest` turns `docs/specs/<feature>/superagent.yml` into the feature, spec path and ticket creation plan in manifest order, resolving `depends_on` keys and rejecting malformed YAML, missing, unknown or malformed fields, duplicate keys and worktree names, and unknown, self or cyclic dependencies |
+| `src/app/handoff-import.ts` | The handoff import plan: `planHandoffImport` maps each manifest entry to the Ticket imported before or one to create, in dependency order, and refuses a whole manifest for a changed or dropped entry, a spec that does not exist, a feature that does not match its directory, or an id another request holds; `handoffRequest` restates an entry for its Ticket's request and worker |
 | `src/app/worktree-name.ts` | The rule for a Ticket's short English worktree name: 1–4 lowercase kebab-case words and at most 32 characters, as the assessment schema, the handoff parser and the executor's launch check share it |
 | `src/app/execution-environment.ts` | The execution environment: its variables, a Ticket's values, the directory root and the lines of the prompt section, which `src/app/prompts.ts` fills into its template |
 | `src/app/source-context.ts` | `sourceContextOf`: each Source kind's `SourceContext` |
@@ -425,6 +426,7 @@ Some generic modules still refer directly to Feishu:
 | `tests/admission-context.spec.ts`, `tests/feishu-image.spec.ts` | The Thread window of assessments, and the Feishu attachment keys a message text names |
 | `tests/assessment.spec.ts` | What the MasterAssessor keeps per Eval, and when it lets go |
 | `tests/handoff.spec.ts` | The handoff manifest: the confirmed checkout sample parsed in manifest order with acceptance passed through, and malformed YAML, missing, unknown or wrong-typed fields, invalid and duplicate keys and worktree names, and unknown, self and cyclic dependencies each rejected with their reasons |
+| `tests/handoff-import.spec.ts` | Importing a handoff manifest: the plan's dependency order and correction notes, reuse of an identical earlier import, changed, dropped, empty, feature-mismatched and missing-spec manifests refused whole, the Ticket each entry maps to with its request and gates, blocked work held from starting, the repeated import creating nothing, and the management API answering the same import and its conflicts |
 | `tests/background.spec.ts` | Waiting for a worker's shell jobs and subagents: an end that woke it, and a host that stops |
 | `tests/bundle-patch.spec.ts` | The bundle's patch, read as DeepSeek Harness reads it, and the agent preset of Executor Sessions it defines |
 | `tests/effects.spec.ts` | The effect queue: coalescing, limits, retries with backoff, health and shutdown |
@@ -504,19 +506,21 @@ Nothing deletes old records yet, so these grow without bound: the `trigger`, `di
 
 ### Main Session tools
 
-The main Session has 25 tools: 24 application tools and `orchestrator_read`.
+The main Session has 26 tools: 25 application tools and `orchestrator_read`.
 
 | Purpose | Tools |
 | --- | --- |
 | Read and route | `orchestrator_read`, `orchestrator_route` |
 | Manage Tickets | `orchestrator_ticket_retry`, `orchestrator_ticket_request_status`, `orchestrator_ticket_note`, `orchestrator_ticket_review`, `orchestrator_ticket_abandon`, `orchestrator_ticket_check`, `orchestrator_ticket_finish` |
-| Local Tickets and merge | `orchestrator_request`, `orchestrator_answer`, `orchestrator_ticket_merge`, `orchestrator_merge_queue`, `orchestrator_ticket_revert`, `orchestrator_ticket_automerge`, `orchestrator_ticket_dependency` |
+| Local Tickets and merge | `orchestrator_request`, `orchestrator_answer`, `orchestrator_handoff_import`, `orchestrator_ticket_merge`, `orchestrator_merge_queue`, `orchestrator_ticket_revert`, `orchestrator_ticket_automerge`, `orchestrator_ticket_dependency` |
 | Re-evaluate | `orchestrator_trigger_requeue` |
 | Assess proactive work | `orchestrator_eval`, `orchestrator_eval_read`, `orchestrator_eval_decide` |
 | Communicate and unsubscribe | `orchestrator_reply`, `orchestrator_thread_unsubscribe` |
 | Configure | `orchestrator_settings_save`, `orchestrator_policy_sync`, `orchestrator_prompts_save` |
 
 `orchestrator_route` accepts 1–20 decisions in order. Each accept, attach, stop or ignore runs as a separate Engine command. It also permits ignoring an inferred candidate directly from its card. `orchestrator_ticket_note` sends a fact as context, not authority, or records a review note of up to 2,000 characters anchored to a file and an optional line or range; with `review` or `check` it hands the unsent notes or the failing check to the worker and resumes an ended Ticket. `orchestrator_ticket_review` approves or rejects an ended Ticket's changes, with an optional sentence, or resolves every open note; `orchestrator_ticket_abandon` stops a live Ticket, withdraws its queued or standing merge, and with `discard` removes an ended one's worktree; `orchestrator_ticket_check` reruns the configured check; `orchestrator_ticket_finish` retries a failed push or removes a merged worktree; and `orchestrator_merge_queue` with `paused` holds or releases the queue; each takes an id or a display number such as `T-0007`.
+
+`orchestrator_handoff_import` reads a manifest from its repository-relative path, or takes its YAML text, and creates one Ticket per entry under an explicit import Mandate, in dependency order and with the entry's title and worktree name. Every `depends_on` becomes both a merge gate and a start gate, so an unresolved entry starts nothing and merges nothing. The Ticket records the entry as its `handoff` marker, which makes a later import of the same feature and key reuse the same Ticket; a changed, dropped or otherwise conflicting manifest is refused whole with every offending entry named. The management API's `POST handoff/import` runs the same import.
 
 Settings saves select `policy`, `eval`, `executor`, `pause`, or `source`; the last also names its Source id. A prompt save with `preview: true` composes text without saving.
 

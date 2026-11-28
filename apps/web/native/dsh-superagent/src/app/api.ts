@@ -5,6 +5,7 @@ import type { DiffFile } from './review.ts'
 import type { MergeQueueView } from './merge-queue.ts'
 import type { Notification } from './notifications.ts'
 import type { PromptConfig, Prompts } from './prompts.ts'
+import type { HandoffImportView } from './handoff-import.ts'
 import type { PromptsView, StateView, TicketPageView } from './http.ts'
 import type { HistoryView } from './settings-history.ts'
 import type { OverviewView } from './views/overview.ts'
@@ -82,6 +83,7 @@ export interface Api {
   'POST local/requests': { body: { title: string; text: string; key?: string; project?: string; tags?: string[];
     files?: { name: string; data: string }[]; hold?: boolean };
     response: { request: string; thread: string; trigger: string; file: string } }
+  'POST handoff/import': { body: { path?: string; manifest?: string }; response: HandoffImportView }
   'POST local/followups': { body: { thread: string; text: string }; response: { trigger: string; thread: string } }
   'POST executor/pause': { body: { paused: boolean }; response: { paused: boolean } }
   'PUT settings/:block': { body: { value: unknown; revision: number }; response: { revision: number; restarting: boolean } }

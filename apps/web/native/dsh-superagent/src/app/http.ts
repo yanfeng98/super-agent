@@ -28,6 +28,8 @@ import type { LinkTarget, ViewHost } from './views/records.ts'
 import type { Variable } from './execution-environment.ts'
 import { createLocalFollowup, createLocalRequest, OPERATOR, seedPolicy, type LocalFollowup, type LocalFollowupResult,
   type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
+import { HandoffImportError, type HandoffImportView } from './handoff-import.ts'
+import { HandoffManifestError } from './handoff.ts'
 import { policyHistory } from './settings-history.ts'
 import { overview } from './views/overview.ts'
 import { settingsView } from './views/settings.ts'
@@ -91,6 +93,8 @@ export interface HttpHost {
   /** Records or clears that a ticket waits for another ticket's merge. */
   blockTicket(id: string, reference: string, blocked: boolean, start?: boolean):
     { ticket_id: string; blocked_by: { id: string; number?: number; title: string; merged: boolean; discarded: boolean; start: boolean }[] }
+  /** Imports a handoff manifest as Tickets, mapping each entry to its Ticket and refusing a conflicting manifest whole. */
+  importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView>
   /** Adds a review note anchored to a file and optional line. */
   addNote(id: string, input: { file: string; line?: number; endLine?: number; text: string }): TicketNote[]
   /** Removes a review note. */
@@ -164,6 +168,8 @@ function failure(error: unknown): [number, Record<string, unknown>] {
     return [400, { error: `Invalid settings: ${issues.map(issue => issue.path).join(', ')}`, issues }]
   }
   if (error instanceof SetupError) return [400, { error: error.message, setup: error.problem }]
+  if (error instanceof HandoffManifestError) return [400, { error: error.message, code: 'handoffManifest', problems: error.problems }]
+  if (error instanceof HandoffImportError) return [400, { error: error.message, code: 'handoffImport', conflicts: error.conflicts }]
   if (error instanceof RouteError) return [error.status, { error: error.message }]
   if (error instanceof UserError) return [error.missing ? 404 : 400, { error: error.message, code: error.code, values: error.values }]
   if (error instanceof SettingsConflict || error instanceof PromptConflict) return [409, { error: error.message }]
@@ -248,6 +254,8 @@ const LocalRequestSchema = z.object({ title: z.string().trim().min(1).max(120), 
   hold: z.boolean().optional(),
 }).strict()
 const LocalFollowupSchema = z.object({ thread: z.string().min(1), text: z.string().trim().min(1).max(20_000) }).strict()
+const HandoffImportSchema = z.object({ path: z.string().trim().min(1).max(2_000).optional(), manifest: z.string().min(1).max(LOCAL_BODY_BYTES).optional() })
+  .strict()
 const TicketsQuery = z.object({ state: z.enum(TICKET_FILTERS).catch('open'), offset, limit: limit(20, 1000),
   tag: z.string().trim().max(24).optional() })
 const ThreadsQuery = z.object({ filter: z.enum(THREAD_FILTERS).catch('subscribed'), offset, limit: limit(20, 1000) })
@@ -474,6 +482,11 @@ function routes(runtime: HttpHost): Routes {
       const id = ticket(params.id)
       try { await runtime.cleanupTicket(id); return { cleaned: true as const } }
       catch (error) { throw new RouteError(400, error instanceof Error ? error.message : String(error)) }
+    },
+    'POST handoff/import': async input => {
+      const request = HandoffImportSchema.parse(await input.body(LOCAL_BODY_BYTES))
+      if ((request.path === undefined) === (request.manifest === undefined)) throw new RouteError(400, 'Give exactly one of path or manifest')
+      return runtime.importHandoff(request)
     },
     'POST local/requests': async input => {
       const request = LocalRequestSchema.parse(await input.body(LOCAL_REQUEST_BYTES))

@@ -1,7 +1,7 @@
 /** The domain Engine: the single entry point of the core, and the role interfaces its callers receive. */
 import { UserError } from './errors.ts'
 import { isoTime, liveTicket } from './model.ts'
-import type { ActionOrigin, ChannelRef, Decision, MergeStrategy, PolicyEffect, ThreadRef, Ticket, Trigger } from './model.ts'
+import type { ActionOrigin, ChannelRef, Decision, HandoffImport, MergeStrategy, PolicyEffect, ThreadRef, Ticket, Trigger } from './model.ts'
 import type { Candidate, Repositories } from './ports.ts'
 import type { EngineOptions } from './part.ts'
 import { Assignments, type WorkerReport } from './assignments.ts'
@@ -136,6 +136,29 @@ export class Engine {
 
   // People, through the panel or the main Session
 
+  /**
+   * Import a parsed handoff manifest as Tickets in dependency order under one explicit mandate: entries marked new get a
+   * Ticket and its first Assignment, while an entry imported before keeps its record and has every recorded dependency
+   * restored. One transaction, so a manifest that conflicts anywhere is refused before any Ticket appears.
+   * @param input - The person's mandate, the repository, and every entry with its Ticket id and dependencies.
+   * @returns The stored Tickets in dependency order.
+   */
+  importHandoff(input: HandoffImport): Ticket[] {
+    return this.repo.atomic(() => {
+      for (const item of input.tickets) if (item.handoff) this.tickets.createHandoff(item, input)
+      // A re-import restores a dependency a person removed, without touching the Ticket's other work.
+      for (const item of input.tickets) {
+        if (item.handoff) continue
+        const ticket = this.repo.tickets.get(item.id)
+        if (!ticket) continue
+        for (const dependency of item.blockedBy) {
+          if (ticket.blockedBy?.includes(dependency) && ticket.startAfter?.includes(dependency)) continue
+          this.tickets.block(item.id, dependency, true, true)
+        }
+      }
+      return input.tickets.map(item => this.repo.tickets.get(item.id)!)
+    })
+  }
   /** The assessor delivered an Eval's candidate to its Session: the Eval's deadline counts from now. */
   candidateDelivered(evalId: string): void { this.repo.atomic(() => { this.evals.delivered(evalId, this.options.policy()) }) }
   /**
@@ -387,7 +410,7 @@ export type EngineForSources = Pick<Engine, 'receive' | 'bindThread' | 'threadCl
 export type EngineForMainSession = Pick<Engine, 'candidate' | 'candidateDelivered' | 'decide' | 'attach' | 'reply' | 'requestStatus' | 'note'>
 /** What people ask of the Engine, through the panel or the main Session. */
 export type EngineForPeople = Pick<Engine, 'stopTicket' | 'retryTicket' | 'reopenTicket' | 'renameTicket' | 'setTags' | 'approveTicket'
-  | 'linkTicket' | 'blockTicket' | 'addNote' | 'removeNote' | 'resolveNote' | 'replyToNote' | 'reviewTicket' | 'editRequest' | 'reevaluate'
+  | 'linkTicket' | 'blockTicket' | 'importHandoff' | 'addNote' | 'removeNote' | 'resolveNote' | 'replyToNote' | 'reviewTicket' | 'editRequest' | 'reevaluate'
   | 'unsubscribe' | 'dismiss' | 'autoMerge' | 'cancelAutoMerge' | 'dueAutoMerge' | 'autoMergeBlocked' | 'autoMergeDone'>
 /** What Settings tells the Engine. */
 export type EngineForSettings = Pick<Engine, 'policyChanged'>

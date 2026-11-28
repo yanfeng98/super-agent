@@ -65,9 +65,11 @@ export function ticketDetails(ticket: Ticket, threads: TicketThread[], batch: re
   const checks = ticket.checks && (!ticket.ended || ticket.checks.at >= ticket.ended.at) ? ticket.checks : undefined
   const notes = ticket.notes ?? []
   const shown = notes.slice(-10).reverse()
-  return { ...card, trigger_id: ticket.origin.triggerId, ...batch.length ? { batch: batch.map(batchLine) } : {},
-    ...worker ? {} : { decision_id: ticket.decisionId }, threads, directory: ticket.execution?.directory,
+  return { ...card, ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {}, ...batch.length ? { batch: batch.map(batchLine) } : {},
+    ...worker || !ticket.decisionId ? {} : { decision_id: ticket.decisionId }, threads, directory: ticket.execution?.directory,
     scope: ticket.mandate.scope, requested_by: ticket.mandate.actor.id,
+    ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key, spec: ticket.handoff.spec,
+      ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, depends_on: ticket.handoff.dependsOn } } : {},
     assignments: newestPage(ticket.assignments, 0, ASSIGNMENTS, item => assignmentLine(ticket, item), `ticket/${ticket.id}/assignments`),
     inputs: newestPage(ticket.inputs, 0, INPUTS, input => inputLine(ticket, input, worker), `ticket/${ticket.id}/inputs`),
     ...review ? { review: { ...review.branch ? { branch: review.branch } : {}, ...review.base ? { base: review.base } : {},
