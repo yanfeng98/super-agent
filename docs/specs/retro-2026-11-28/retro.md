@@ -40,4 +40,4 @@ Remediation: a navigation pointer recording the install and build steps before p
 
 The findings become four environment entries in [superagent.yml](superagent.yml): one automated check, one cookbook page and two navigation pointers; the pointer to the recipe depends on the cookbook page it links.
 
-The import creates them as Tickets through the same channel and gates as feature entries; this retrospective changes no workspace itself.
+The import creates them as Tickets through the same manifest and gates as feature entries; this retrospective changes no workspace itself.

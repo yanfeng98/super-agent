@@ -16,7 +16,7 @@ _Avoid_: Superagent Ticket, work item
 
 **Handoff manifest** (交接清单):
 The versioned YAML file that restates a confirmed spec and its issue entries, or one retrospective's confirmed environment conclusions, in fixed fields; one file per feature beside its spec. It is the only artifact the handoff from a design session or a retrospective produces.
-交接清单是与 spec 同目录、每个 feature 一份的版本化 YAML 文件，用固定字段重述已确认的 spec 与 issue 条目，或一次复盘确认的环境结论。设计侧交给执行侧时，它是唯一的交接产物。
+交接清单是与 spec 同目录、每个 feature 一份的版本化 YAML 文件，用固定字段重述已确认的 spec 与 issue 条目，或一次复盘确认的环境结论。设计会话或复盘交给执行侧时，它是唯一的交接产物。
 _Avoid_: handoff file, ticket list, import file
 
 **Environment entry** (环境条目):
@@ -26,7 +26,7 @@ _Avoid_: chore, infrastructure task
 
 **Retrospective handoff** (复盘交接):
 A handoff manifest with `source: retro` whose entries are one retrospective's confirmed environment conclusions. It uses the same manifest, import, dependency gates, dispatch and review gate as a feature handoff, and its Tickets record the source so retrospection counts them apart from feature entries.
-复盘交接是 `source: retro` 的交接清单，条目来自一次复盘确认的环境结论。它走与功能交接相同的通道、导入、依赖门、接单与评审门；Ticket 记录来源，复盘时可与功能条目分开统计。
+复盘交接是 `source: retro` 的交接清单，条目来自一次复盘确认的环境结论。它使用与功能交接相同的清单、导入、依赖门、接单与评审门；Ticket 记录来源，复盘时可与功能条目分开统计。
 _Avoid_: environment bypass, separate retro queue
 
 **Orchestration session** (编排会话):
