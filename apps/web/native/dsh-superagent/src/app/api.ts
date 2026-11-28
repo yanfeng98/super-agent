@@ -6,6 +6,7 @@ import type { MergeQueueView } from './merge-queue.ts'
 import type { Notification } from './notifications.ts'
 import type { PromptConfig, Prompts } from './prompts.ts'
 import type { HandoffImportView } from './handoff-import.ts'
+import type { HandoffDispatchView } from './dispatch.ts'
 import type { PromptsView, StateView, TicketPageView } from './http.ts'
 import type { HistoryView } from './settings-history.ts'
 import type { OverviewView } from './views/overview.ts'
@@ -84,6 +85,8 @@ export interface Api {
     files?: { name: string; data: string }[]; hold?: boolean };
     response: { request: string; thread: string; trigger: string; file: string } }
   'POST handoff/import': { body: { path?: string; manifest?: string }; response: HandoffImportView }
+  'GET handoff/dispatch': { query?: { feature?: string }; response: HandoffDispatchView[] }
+  'POST handoff/dispatch': { body: { feature: string; action: 'revoke' | 'authorize' }; response: HandoffDispatchView }
   'POST local/followups': { body: { thread: string; text: string }; response: { trigger: string; thread: string } }
   'POST executor/pause': { body: { paused: boolean }; response: { paused: boolean } }
   'PUT settings/:block': { body: { value: unknown; revision: number }; response: { revision: number; restarting: boolean } }

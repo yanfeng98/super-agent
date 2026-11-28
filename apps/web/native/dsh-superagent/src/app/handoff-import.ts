@@ -6,6 +6,7 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname, isAbsolute, resolve } from 'node:path'
 import { key, type Ticket, type TicketHandoff } from '../core/index.ts'
+import type { HandoffDispatchView } from './dispatch.ts'
 import type { HandoffPlan, HandoffTicket } from './handoff.ts'
 
 /** Why a handoff manifest cannot be imported; `path` locates the entry or value. */
@@ -89,6 +90,8 @@ export interface HandoffImportView {
   readonly reused: number
   /** Manifest positions that dependency order corrected. */
   readonly order_notes: readonly string[]
+  /** The dispatch authorization this import granted or extended, absent when it created nothing and none covered the feature. */
+  readonly dispatch?: HandoffDispatchView
 }
 
 /** The id a manifest entry maps to, so the same feature and key always name the same Ticket. */

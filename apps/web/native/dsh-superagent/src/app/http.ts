@@ -29,6 +29,7 @@ import type { Variable } from './execution-environment.ts'
 import { createLocalFollowup, createLocalRequest, OPERATOR, seedPolicy, type LocalFollowup, type LocalFollowupResult,
   type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
 import { HandoffImportError, type HandoffImportView } from './handoff-import.ts'
+import type { HandoffDispatchView } from './dispatch.ts'
 import { HandoffManifestError } from './handoff.ts'
 import { policyHistory } from './settings-history.ts'
 import { overview } from './views/overview.ts'
@@ -95,6 +96,12 @@ export interface HttpHost {
     { ticket_id: string; blocked_by: { id: string; number?: number; title: string; merged: boolean; discarded: boolean; start: boolean }[] }
   /** Imports a handoff manifest as Tickets, mapping each entry to its Ticket and refusing a conflicting manifest whole. */
   importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView>
+  /** The handoff dispatch authorizations, or one feature's, with scope, authorizers and stop reason. */
+  handoffDispatches(feature?: string): HandoffDispatchView[]
+  /** Revokes a feature's handoff authorization; running Tickets continue. */
+  revokeHandoffDispatch(feature: string): HandoffDispatchView
+  /** Authorizes a feature's handoff dispatch again on a person's explicit request. */
+  authorizeHandoffDispatch(feature: string): HandoffDispatchView
   /** Adds a review note anchored to a file and optional line. */
   addNote(id: string, input: { file: string; line?: number; endLine?: number; text: string }): TicketNote[]
   /** Removes a review note. */
@@ -487,6 +494,16 @@ function routes(runtime: HttpHost): Routes {
       const request = HandoffImportSchema.parse(await input.body(LOCAL_BODY_BYTES))
       if ((request.path === undefined) === (request.manifest === undefined)) throw new RouteError(400, 'Give exactly one of path or manifest')
       return runtime.importHandoff(request)
+    },
+    'GET handoff/dispatch': ({ query }) => {
+      const feature = z.string().trim().min(1).max(120).optional().parse(query.feature)
+      return runtime.handoffDispatches(feature)
+    },
+    'POST handoff/dispatch': async input => {
+      const request = z.object({ feature: z.string().trim().min(1).max(120),
+        action: z.enum(['revoke', 'authorize']) }).strict().parse(await input.body(LOCAL_BODY_BYTES))
+      return request.action === 'revoke' ? runtime.revokeHandoffDispatch(request.feature)
+        : runtime.authorizeHandoffDispatch(request.feature)
     },
     'POST local/requests': async input => {
       const request = LocalRequestSchema.parse(await input.body(LOCAL_REQUEST_BYTES))

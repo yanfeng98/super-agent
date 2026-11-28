@@ -36,8 +36,10 @@ interface Skill { name: string; description: string; content: string }
 /**
  * Maximum combined character count of system prompt and tool definitions per role (~5% above baseline).
  * Lower this limit when shrinking model-facing text; raise it only intentionally and explain why in the commit message.
+ * The handoff dispatch tool (status, revocation and re-authorization of one authorized feature) raised the
+ * orchestrator's limit from 62,500 to 63,500.
  */
-const BUDGET: Record<Role, number> = { orchestrator: 62_500, worker: 32_000 }
+const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_000 }
 const PROMPTS = 'prompts/, skills/', TOOLS = 'src/app/tools/', SESSIONS = 'src/app/sessions.ts'
 const NOTICES = 'src/app/notices.ts', LINKS = 'src/app/links.ts', ASSESSMENT = 'src/app/assessment.ts'
 const EXECUTOR = 'src/executor/dsh.ts', ERRORS = 'src/core/errors.ts'

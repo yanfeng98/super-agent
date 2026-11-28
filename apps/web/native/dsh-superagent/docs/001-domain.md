@@ -93,6 +93,7 @@ A reference list of the terms this and the later documents use, with their Chine
 | Mandate | 授权 | What an accept grants: strength, scope and the Policy version it relied on |
 | Ticket | 工单 | A unit of authorized work |
 | Assignment | 派工 | The binding of a Ticket to one Executor instance |
+| Handoff dispatch | 交接接单 | A person's authorization to start one handoff feature's Tickets by frontier, one at a time. It stops on a worker's question, the same Ticket failing twice in a row, or a person's revocation, and it never merges |
 | Subscription | 订阅 | The relation between a Ticket and a Thread |
 | Fan-out | 扇出 | Delivering Triggers of a subscribed Thread to a Ticket as context |
 | Executor | 执行器 | The port that runs Assignments: one Executor Session and one directory per Ticket |
@@ -109,4 +110,5 @@ A reference list of the terms this and the later documents use, with their Chine
 | Decision | accept 接单 · stop 停止 · ignore 忽略 · unavailable 未完成 |
 | Strength | explicit 明确 · inferred 推断 |
 | Assignment | pending 待启动 · running 执行中 · ended 已结束 |
+| Handoff dispatch | running 接单中 · stopped 已停止 · revoked 已撤销 · completed 已完成 |
 | Report | progress 进展 · waiting 等待 · ready 就绪 · blocked 受阻 · failed 失败 · dropped 无需处理 |

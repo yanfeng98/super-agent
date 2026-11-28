@@ -80,6 +80,8 @@ export interface ExecutorHost {
   closing(): boolean
   /** Whether processing is paused, which holds launches and input deliveries. */
   paused(): boolean
+  /** Whether an automatic start may begin this Ticket's first Assignment now, such as after a handoff authorization. */
+  startAllowed(ticket: Ticket): boolean
   /** Execution environment variables for `ticket`, passed to its workspace prepare command. */
   environment(ticket: Ticket): Variable[]
   sourceLink(trigger: Trigger, signal?: AbortSignal): Promise<{ source_url?: string; source_url_read?: string }>
@@ -375,6 +377,8 @@ export class DshExecutor implements Executor {
     if (!ticket || !liveTicket(ticket) || assignment?.id !== assignmentId || assignment.state !== 'pending') return
     // The dependency may have been recorded after this launch was queued.
     if (this.startBlocked(ticket)) return
+    // A handoff authorization may have been revoked while this launch waited, which starts no new entry.
+    if (!ticket.assignments.some(item => item.startedAt) && !this.host.startAllowed(ticket)) return
     this.slots.reserve(ticketId, 'launch')
     try { await this.launch(ticket, assignment); this.transient.delete(`launch:${assignmentId}`) }
     catch (error) {

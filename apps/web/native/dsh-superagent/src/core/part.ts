@@ -15,6 +15,11 @@ export interface EngineOptions {
   prepareTicket?: (ticket: Ticket, outcome: Extract<AssessmentOutcome, { kind: 'accept' }>) => Ticket
   /** Prepares an imported Ticket's execution record from its manifest entry, such as its worktree name and directory. */
   prepareHandoffTicket?: (ticket: Ticket, handoff: TicketHandoff, repository?: string) => Ticket
+  /**
+   * Whether an automatic start of this open Ticket's pending Assignment is allowed now; a handoff dispatch holds the
+   * entries it has not selected. Absent allows every start.
+   */
+  startAllowed?: (ticket: Ticket) => boolean
   now?: () => string
   emit?: (event: DomainEvent) => void
 }

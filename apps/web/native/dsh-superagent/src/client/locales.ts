@@ -1017,6 +1017,9 @@ const TEXT = {
   'userError.sourceNotInstalled': ['{source} 来源的插件没有安装。', USER_ERRORS.sourceNotInstalled[1]],
   'userError.noLabels': ['这个来源没有可以刷新的名称。', USER_ERRORS.noLabels[1]],
   'userError.nothingToSync': ['{source} 来源上的策略没有指定从哪里同步，或者这个来源已关闭或在等待部署检查。', USER_ERRORS.nothingToSync[1]],
+  'userError.handoffPath': ['交接清单路径是相对路径，但没有配置仓库：请设置“执行 → 仓库”，或给出绝对路径。', USER_ERRORS.handoffPath[1]],
+  'userError.handoffUnreadable': ['读取交接清单 {path} 失败：{error}', USER_ERRORS.handoffUnreadable[1]],
+  'userError.unknownHandoffDispatch': ['没有覆盖 feature “{feature}” 的交接接单授权。', USER_ERRORS.unknownHandoffDispatch[1]],
   // Setup problems and health codes; English reuses the host's own text read by the log and main Session
   'setup.foreignFile': ['{file} 不是 dsh-superagent 写入的文件；移走它，或换一个状态目录。', SETUP_PROBLEMS.foreignFile[1]],
   'setup.environmentFailed': ['准备智能体的运行环境失败。', SETUP_PROBLEMS.environmentFailed[1]],

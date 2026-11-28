@@ -61,7 +61,8 @@ export class Tickets extends EnginePart {
   }
   /**
    * Create one Ticket a handoff manifest imported, with the entry's title, worktree name and acceptance, its dependency
-   * Tickets already recorded, and the person's explicit import as its Mandate; no Trigger or Decision started it.
+   * Tickets already recorded, and the person's explicit import as its Mandate; no Trigger or Decision started it. Its
+   * first Assignment launches unless the caller holds it (`start: false`), as a handoff dispatch does.
    * @param item - The manifest entry mapped to this Ticket id, with the dependencies that must land first.
    * @param input - The import's actor, scope and repository, which the Ticket's Mandate and execution record use.
    * @returns The stored Ticket with its first Assignment.
@@ -79,7 +80,8 @@ export class Tickets extends EnginePart {
     ticket = this.options.prepareHandoffTicket?.(ticket, handoff, input.repository) ?? ticket
     const assignment = this.newAssignment(ticket)
     this.repo.tickets.save(ticket)
-    this.options.executor.start(this.require(item.id), assignment)
+    // A caller that holds the import's launches, such as a handoff dispatch, starts the selected Ticket itself.
+    if (item.start !== false) this.options.executor.start(this.require(item.id), assignment)
     this.emit('ticket.created', { ticketId: item.id, decisionId: '', strength: mandate.strength })
     return this.require(item.id)
   }
@@ -665,7 +667,9 @@ export class Tickets extends EnginePart {
     if (!liveTicket(ticket) || held) return
     const running = runningAssignment(ticket), latest = latestAssignment(ticket)
     if (running) this.options.executor.deliver(ticket, running)
-    else if (latest?.state === 'pending' && !waitsForPerson(ticket)) this.options.executor.start(ticket, latest)
+    else if (latest?.state === 'pending' && !waitsForPerson(ticket) && this.options.startAllowed?.(ticket) !== false) {
+      this.options.executor.start(ticket, latest)
+    }
   }
   /**
    * Resume an ended ticket under its unchanged Mandate when a person's message on one of its Threads waits for it: no Eval

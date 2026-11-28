@@ -292,6 +292,8 @@ interface Request<K extends keyof Api> { params: RouteParams<K>; query: Partial<
 type Answer<K extends keyof Api> = ApiResponse<K> | Refusal
 type Route<K extends keyof Api> = { query?: readonly Query<K>[]; answer: (request: Request<K>) => Answer<K> | Promise<Answer<K>> }
   & ('body' extends keyof Api[K] ? { body?: true } : { body?: never })
+const dispatchView: ApiResponse<'GET handoff/dispatch'>[number] = { feature: 'checkout-redesign', state: 'running', parallel: 1,
+  authorizations: [], tickets: [], frontier: [], started: [] }
 const page = <T>(items: T[]) => ({ items, total: items.length, next_offset: null })
 const ticketOf = (id: string) =>
   [...server.tickets.open, ...server.person, ...server.tickets.ended].find(ticket => ticket.id === id) ?? server.ticketDetails[id]
@@ -502,6 +504,10 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
     if (!ticketOf(params.id)) return refuse(404, 'Ticket not found')
     return { approved: true }
   } },
+  'POST handoff/import': { body: true, answer: () => ({ feature: 'checkout-redesign', spec: 'docs/specs/checkout-redesign/spec.md',
+    tickets: [], created: 0, reused: 0, order_notes: [] }) },
+  'GET handoff/dispatch': { query: ['feature'], answer: () => [dispatchView] },
+  'POST handoff/dispatch': { body: true, answer: () => dispatchView },
   'POST local/requests': { body: true, answer: ({ body }) => ({ request: 'local-1', thread: 'local:local-1', trigger: 'local:local-1',
     file: `/tmp/${String((body as { title?: string }).title ?? 'new')}.md` }) },
   'POST local/followups': { body: true, answer: () => ({ trigger: 'local:f1', thread: 'local:local-1' }) },

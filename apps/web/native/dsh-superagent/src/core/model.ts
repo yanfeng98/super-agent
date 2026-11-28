@@ -317,6 +317,11 @@ export interface HandoffTicketInput {
   blockedBy: readonly string[]
   /** Tickets whose branches must merge before this one's first Assignment starts. */
   startAfter: readonly string[]
+  /**
+   * Whether this import starts the Ticket's first Assignment; the caller that holds its launches, such as a handoff
+   * dispatch, passes false and starts the Ticket later. Absent starts it as before.
+   */
+  start?: boolean
 }
 
 /** A person's import of a whole handoff manifest, in dependency order, under one explicit mandate. */

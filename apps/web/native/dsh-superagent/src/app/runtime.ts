@@ -47,6 +47,9 @@ import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, re
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { parseHandoffManifest } from './handoff.ts'
 import { HandoffImportError, handoffRequest, planHandoffImport, type HandoffImportView } from './handoff-import.ts'
+import { advanceHandoffDispatch, authorizeHandoffDispatch as authorizeDispatch, dispatchAllowsStart, grantHandoffDispatch,
+  handoffDispatch, handoffDispatches as listHandoffDispatches, handoffDispatchViews, revokeHandoffDispatch as revokeDispatch,
+  stopHandoffDispatchFor, type DispatchStop, type HandoffDispatchView } from './dispatch.ts'
 import { archiveNeedsClose, closeArchive, createLocalFollowup, createLocalRequest, OPERATOR, recordApproval, recordCleanup, recordDiscard,
   recordHandback, recordMerge, recordPush, recordRebase, recordRename, recordRequestEdit, recordReview, recordRevert, recordTags, reopenArchive, seedPolicy, ticketArchive, webhookFor,
   type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
@@ -175,7 +178,7 @@ export class Runtime extends Service implements SourceHost {
         sourceHost: this, setup, requestPass: () => { this.passes.request() } })
       this.executor = new DshExecutor({ context: ctx, get engine() { return runtime.engine }, store, effects, health: board.claim('worker'), machine,
         lifetime: this.lifetime, sessions, closing: () => this.closing(), paused: () => this.paused(), environment, sourceLink: link,
-        repliedTo: trigger => repliedTo({ store, sources }, trigger) })
+        startAllowed: ticket => dispatchAllowsStart(store, ticket), repliedTo: trigger => repliedTo({ store, sources }, trigger) })
       this.assessor = new MasterAssessor({ get engine() { return runtime.engine }, commands, get deployment() { return setup.deployment }, effects,
         settings: () => store.settings(), paused: () => this.paused(), threadContext: trigger => sources.threadContext(trigger),
         deliver: (id, text, display) => sessions.prompt(masterId, id, text, 'steer', undefined, undefined, display), candidateCard: candidate => candidateCard(links, candidate) })
@@ -184,7 +187,9 @@ export class Runtime extends Service implements SourceHost {
       const policy = () => settingsPolicy(store.settings(), sources)
       const engine = this.engine = new Engine({ repo: store, scope: sources, policy, assessor, executor,
         outbox, prepareTicket: (ticket, outcome) => executor.prepare(ticket, outcome),
-        prepareHandoffTicket: (ticket, handoff, repository) => executor.prepareHandoff(ticket, handoff, repository), emit: event => {
+        prepareHandoffTicket: (ticket, handoff, repository) => executor.prepareHandoff(ticket, handoff, repository),
+        // A handoff dispatch holds each entry it did not select; a person's retry or reopen starts its Assignment directly.
+        startAllowed: ticket => dispatchAllowsStart(store, ticket), emit: event => {
           // Notify the main Session only about domain events it did not initiate itself.
           const notice = this.quiet ? undefined : eventNotice(event, id => store.tickets.get(id))
           if (notice) sessions.notify(...notice)
@@ -193,6 +198,15 @@ export class Runtime extends Service implements SourceHost {
           const followed = !this.quiet && (event.type === 'trigger.received' || event.type === 'ticket.resumed' || event.type === 'trigger.followup')
           const followup = followed ? followupNotice(store, sources, event.data.triggerId) : undefined
           if (followup) sessions.relay(followup.id, followup.text, followup.display)
+          // A question on a Ticket a handoff authorization started stops it from taking the next entry, and hands the
+          // feature back to the person who must answer.
+          if (event.type === 'ticket.attention') {
+            const feature = store.tickets.get(event.data.ticketId)?.handoff?.feature
+            if (feature && stopHandoffDispatchFor(store, event.data.ticketId, 'attention', event.data.question)) {
+              const stopped = handoffDispatch(store, feature)
+              if (stopped?.stop) this.announceDispatchStop(feature, stopped.stop)
+            }
+          }
           // Side effects outside the database wait for the transaction to commit, so a rolled-back question or
           // ending sends no webhook and writes no archive section.
           if (event.type === 'ticket.attention' || event.type === 'ticket.ended') {
@@ -256,6 +270,7 @@ export class Runtime extends Service implements SourceHost {
       const passes = this.passes = new Passes({ engine: { receive: trigger => engine.receive(trigger), evaluateDue }, effects,
         health: this.runtimeHealth, lifetime: this.lifetime, configured: () => setup.configured(), closing: () => this.closing(),
         automerge: () => { void this.runAutoMerge() }, mergeQueue: () => { void this.runMergeQueue() },
+        dispatch: () => { this.advanceDispatches() },
         })
       this.sourceDeps = { store, engine, outbox, commands, sources, get ready() { return runtime.ready },
         stopThreadWork: trigger => runtime.stopThreadWork(trigger),
@@ -282,6 +297,9 @@ export class Runtime extends Service implements SourceHost {
         checkTicket: id => runtime.checkTicket(id),
         blockTicket: (id, reference, blocked, start) => runtime.blockTicket(id, reference, blocked, start),
         importHandoff: input => runtime.importHandoff(input),
+        handoffDispatches: feature => runtime.handoffDispatches(feature),
+        revokeHandoffDispatch: feature => runtime.revokeHandoffDispatch(feature),
+        authorizeHandoffDispatch: feature => runtime.authorizeHandoffDispatch(feature),
         requestPass: () => { passes.request() }, sendReplies: () => outbox.sent(),
         quietly: run => { this.quiet++; try { return run() } finally { this.quiet-- } } }
       this.ready = this.initialize()
@@ -469,18 +487,99 @@ export class Runtime extends Service implements SourceHost {
       blockedBy: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
       startAfter: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
     }))
-    const stored = this.engine.importHandoff({ actor: { source: 'local', id: OPERATOR }, scope: `Handoff feature "${plan.feature}"`,
-      ...repository ? { repository } : {}, tickets })
+    const actor = { source: 'local', id: OPERATOR }
+    const stored = this.store.atomic(() => {
+      // The dispatch starts each entry after the frontier allows it, so this import only records the Tickets.
+      const imported = this.engine.importHandoff({ actor, scope: `Handoff feature "${plan.feature}"`,
+        ...repository ? { repository } : {}, tickets: tickets.map(ticket => ({ ...ticket, start: false })) })
+      // An import is the person's authorization for the whole feature; a later import extends its scope.
+      if (planned.create.length) {
+        grantHandoffDispatch(this.store, { feature: plan.feature, tickets: planned.order.map(item => item.ticketId), actor }, 'import')
+      }
+      return imported
+    })
     const numbers = this.store.tickets.numbering()
     this.startWaiting()
+    this.advanceDispatches()
     this.passes.request()
-    return { feature: plan.feature, spec: plan.spec, ...path ? { path } : {},
+    const dispatch = handoffDispatchViews(this.store, plan.feature)[0]
+    return { feature: plan.feature, spec: plan.spec, ...path ? { path } : {}, ...dispatch ? { dispatch } : {},
       tickets: planned.order.map((item, index) => {
         const number = numbers.get(stored[index]!.id)
         return { key: item.entry.key, ticket_id: stored[index]!.id, ...number ? { number } : {}, title: item.entry.title,
           worktree_name: item.entry.worktreeName, depends_on: [...item.entry.dependsOn], existing: item.existing }
       }),
       created: planned.create.length, reused: planned.reuse.length, order_notes: planned.orderNotes }
+  }
+  /** Tells the main Session why a handoff dispatch stopped and what the person must do to continue it. */
+  private announceDispatchStop(feature: string, stop: DispatchStop): void {
+    const named = stop.ticketId ? this.ticketLabel({ id: stop.ticketId }) : 'an entry'
+    const why = stop.reason === 'attention'
+      ? `${named} asked a question; answer it, then authorize the feature again to continue`
+      : stop.reason === 'failed'
+        ? `${named} reported failed twice in a row; fix it, then authorize the feature again to continue`
+        : `a person revoked it; authorize the feature again to continue`
+    this.sessions.notify(...receiptNotice({ handoff_dispatch: { feature, stop } },
+      `Handoff dispatch for "${feature}" stopped: ${why}`))
+  }
+  /**
+   * Starts the next frontier Ticket of every running handoff dispatch: the authorization takes one entry at a time, and a
+   * pass, a merge or an explicit authorization calls this so the next one begins as soon as its dependencies landed.
+   */
+  advanceDispatches(): void {
+    // Pausing processing holds dispatch like every other automatic start; the first pass after it resumes starts the next entry.
+    if (this.paused() || this.closing()) return
+    for (const run of listHandoffDispatches(this.store)) {
+      if (run.state !== 'running') continue
+      // Selecting the entry and queuing its launch commit together, so a restart never leaves a selected entry without a launch.
+      this.store.atomic(() => {
+        const ticket = advanceHandoffDispatch(this.store, run.feature)
+        if (ticket) {
+          const assignment = latestAssignment(ticket)
+          if (assignment?.state === 'pending') this.executor.start(ticket, assignment)
+          return
+        }
+        // A selected entry whose launch was held by a revocation, or lost with a crash, starts once the authorization runs again.
+        const current = handoffDispatch(this.store, run.feature)?.current
+        const selected = current ? this.store.tickets.get(current) : undefined
+        if (!selected || !liveTicket(selected) || selected.assignments.some(item => item.startedAt)) return
+        const assignment = latestAssignment(selected)
+        if (assignment?.state !== 'pending' || assignment.report || this.effects.pending('launch', assignment.id)) return
+        this.executor.start(selected, assignment)
+      })
+      // A stop hands the feature back: tell the main Session which entry stopped it and how to continue.
+      const stopped = handoffDispatch(this.store, run.feature)
+      if (stopped?.state === 'stopped' && stopped.stop) this.announceDispatchStop(run.feature, stopped.stop)
+    }
+  }
+  /**
+   * The handoff dispatch authorizations, or one feature's, with their scope, who authorized them, and why they stopped.
+   * @param feature - One manifest feature slug; every dispatch when omitted.
+   * @returns One view per dispatch, oldest first.
+   */
+  handoffDispatches(feature?: string): HandoffDispatchView[] { return handoffDispatchViews(this.store, feature) }
+  /**
+   * Revokes a feature's handoff authorization on a person's explicit request: Tickets already running are not interrupted,
+   * and the dispatch starts none of the remaining entries.
+   * @param feature - The manifest feature slug.
+   * @returns The dispatch after the revocation.
+   */
+  revokeHandoffDispatch(feature: string): HandoffDispatchView {
+    revokeDispatch(this.store, feature, { source: 'local', id: OPERATOR })
+    return handoffDispatchViews(this.store, feature)[0]!
+  }
+  /**
+   * Authorizes a feature's handoff dispatch again on a person's explicit request, after a stop, a revocation, or a manifest
+   * that grew: the next frontier Ticket starts, while a running Ticket keeps running.
+   * @param feature - The manifest feature slug.
+   * @returns The dispatch after the authorization.
+   */
+  authorizeHandoffDispatch(feature: string): HandoffDispatchView {
+    authorizeDispatch(this.store, feature, { source: 'local', id: OPERATOR })
+    this.startWaiting()
+    this.advanceDispatches()
+    this.passes.request()
+    return handoffDispatchViews(this.store, feature)[0]!
   }
   /**
    * Creates a local ticket request from the main Session's conversation, seeding the local Source's Policy part first so an
@@ -841,8 +940,10 @@ export class Runtime extends Service implements SourceHost {
         }
       }
     }
-    // The merge that lands the last blocker starts the Tickets that were waiting to begin on it.
+    // The merge that lands the last blocker starts the Tickets that were waiting to begin on it, and a handoff
+    // dispatch starts the next entry whose dependencies have now all landed.
     this.startWaiting()
+    this.advanceDispatches()
     let cleaned: true | undefined
     if (options.cleanup) {
       try {
@@ -1417,6 +1518,8 @@ export class Runtime extends Service implements SourceHost {
   private startWaiting(): void {
     for (const ticket of this.store.tickets.open()) {
       if (!ticket.startAfter?.length) continue
+      // A handoff dispatch starts only the entry it selected; the others wait for their frontier.
+      if (!dispatchAllowsStart(this.store, ticket)) continue
       if (ticket.assignments.some(item => item.startedAt)) continue
       if (ticket.startAfter.some(id => !this.store.tickets.get(id)?.merged)) continue
       const assignment = latestAssignment(ticket)
@@ -1986,6 +2089,9 @@ export class Runtime extends Service implements SourceHost {
       linkTicket: (id, reference, linked) => runtime.linkTicket(id, reference, linked),
       blockTicket: (id, reference, blocked, start) => runtime.blockTicket(id, reference, blocked, start),
       importHandoff: input => runtime.importHandoff(input),
+      handoffDispatches: feature => runtime.handoffDispatches(feature),
+      revokeHandoffDispatch: feature => runtime.revokeHandoffDispatch(feature),
+      authorizeHandoffDispatch: feature => runtime.authorizeHandoffDispatch(feature),
       addNote: (id, input) => runtime.addNote(id, input), removeNote: (id, noteId) => runtime.removeNote(id, noteId),
       resolveNote: (id, noteId, resolved) => runtime.resolveNote(id, noteId, resolved),
       resolveAllNotes: (id, resolved) => runtime.resolveAllNotes(id, resolved),

@@ -37,7 +37,8 @@ Shutdown cancels turns, waits for passes, effects and agents, restores the proce
 | Part | Module | Does |
 | --- | --- | --- |
 | Setup | `src/app/setup.ts` | Writes and applies the workers' environment and command shims and keeps the setup problem; the Feishu Source checks its own dsh-im handoff and needs no account CLI here |
-| Passes | `src/app/passes.ts` | One pass at a time, every two seconds and whenever a command asks: the due effects, then `Engine.evaluateDue`, the standing merge request and the merge queue; a Source's Trigger reaches the Engine through it |
+| Passes | `src/app/passes.ts` | One pass at a time, every two seconds and whenever a command asks: the due effects, then `Engine.evaluateDue`, the standing merge request, the merge queue, and each handoff dispatch's next entry; a Source's Trigger reaches the Engine through it |
+| Handoff dispatch | `src/app/dispatch.ts` | One authorization per manifest feature: selects the frontier Ticket, records its starts, stops on a question, two failed reports of the same Ticket, or a revocation, and answers the readable scope and stop reason; `Runtime` starts the selected first Assignment, and its state lives in the store's key-value records |
 | Outbox | `src/app/outbox.ts` | The Engine's `Outbox` port, and the only writer of the receipts: `send` keeps a message's receipt and queues its `reply` effect in one transaction, and the effect's handler sends it through `SourceRegistry.send`; a message waits while its Source is off, and is dropped when the conversation is gone or not listened to |
 | Notices | `src/app/notices.ts` | Converts domain events and worker activity into main-Session messages. `eventNotice` handles domain notices; `reportRelay` forwards questions immediately, keeps ordinary progress on its Ticket, and relays other reports; `followupRelay` names the Tickets that own a human follow-up. Relays arriving during a turn are delivered together at its next step through the DeepSeek Harness inbox |
 
@@ -157,7 +158,7 @@ Its interfaces are grouped by purpose:
 - **Source metadata:** `threads.describe` and `threads.patchMeta` update Source-owned Thread metadata.
 - **Settings:** `settings`, `saveSettings`, `blockRevision` and `settingsHistory`. Settings and prompts use numbered `Versions` (`src/app/versions.ts`).
 - **Outbox receipts:** `replyStatus` and `receipts`, written only by Outbox. Receipt operations are `get`, `waiting`, `behind`, `add`, `settle` and `withdraw`. `behind` checks whether an earlier message for the same Ticket and conversation is waiting with fewer than three failures. A withdrawn message settles with `channelGone` or `channelIgnored`. Read queries expose failed and dropped replies through `failingReplies`, `droppedReplies` and `droppedSince`.
-- **Typed key-value records:** `get`, `set`, `delete` and `keys`, using entries from `KV`.
+- **Typed key-value records:** `get`, `set`, `delete` and `keys`, using entries from `KV`. `KV.runtime` holds the main Session id, the merge queue, and one handoff dispatch per manifest feature.
 
 `afterCommit` runs an action only after the transaction commits, never after rollback. Runtime reads records in their stored shape; a database that records another schema is refused when the Store opens it, so no reader converts records across schema versions.
 
@@ -336,6 +337,7 @@ Some generic modules still refer directly to Feishu:
 | `src/app/assessment.ts` | The MasterAssessor, the assessment schema and the window `orchestrator_eval` answers |
 | `src/app/handoff.ts` | The handoff manifest: `parseHandoffManifest` turns `docs/specs/<feature>/superagent.yml` into the feature, spec path and ticket creation plan in manifest order, resolving `depends_on` keys and rejecting malformed YAML, missing, unknown or malformed fields, duplicate keys and worktree names, and unknown, self or cyclic dependencies |
 | `src/app/handoff-import.ts` | The handoff import plan: `planHandoffImport` maps each manifest entry to the Ticket imported before or one to create, in dependency order, and refuses a whole manifest for a changed or dropped entry, a spec that does not exist, a feature that does not match its directory, or an id another request holds; `handoffRequest` restates an entry for its Ticket's request and worker |
+| `src/app/dispatch.ts` | The handoff dispatch: one person's authorization per manifest feature, the frontier Ticket it may start, the starts it records, the stops on a question or two failed reports, revocation and re-authorization, and the view the tool and management API read |
 | `src/app/worktree-name.ts` | The rule for a Ticket's short English worktree name: 1–4 lowercase kebab-case words and at most 32 characters, as the assessment schema, the handoff parser and the executor's launch check share it |
 | `src/app/execution-environment.ts` | The execution environment: its variables, a Ticket's values, the directory root and the lines of the prompt section, which `src/app/prompts.ts` fills into its template |
 | `src/app/source-context.ts` | `sourceContextOf`: each Source kind's `SourceContext` |
@@ -427,6 +429,7 @@ Some generic modules still refer directly to Feishu:
 | `tests/assessment.spec.ts` | What the MasterAssessor keeps per Eval, and when it lets go |
 | `tests/handoff.spec.ts` | The handoff manifest: the confirmed checkout sample parsed in manifest order with acceptance passed through, and malformed YAML, missing, unknown or wrong-typed fields, invalid and duplicate keys and worktree names, and unknown, self and cyclic dependencies each rejected with their reasons |
 | `tests/handoff-import.spec.ts` | Importing a handoff manifest: the plan's dependency order and correction notes, reuse of an identical earlier import, changed, dropped, empty, feature-mismatched and missing-spec manifests refused whole, the Ticket each entry maps to with its request and gates, blocked work held from starting, the repeated import creating nothing, and the management API answering the same import and its conflicts |
+| `tests/dispatch.spec.ts` | The handoff dispatch: a manifest file under `docs/specs` authorized through the import starts its frontier one entry at a time, a chain advances only as dependencies merge, an independent entry waits for the running one, a structured question and two failed reports of the same Ticket stop it, a revocation leaves the running Ticket and starts nothing, the status names the scope, authorizers and stop reason, and a later authorization continues the feature |
 | `tests/background.spec.ts` | Waiting for a worker's shell jobs and subagents: an end that woke it, and a host that stops |
 | `tests/bundle-patch.spec.ts` | The bundle's patch, read as DeepSeek Harness reads it, and the agent preset of Executor Sessions it defines |
 | `tests/effects.spec.ts` | The effect queue: coalescing, limits, retries with backoff, health and shutdown |

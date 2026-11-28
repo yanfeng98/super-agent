@@ -17,6 +17,7 @@ import type { MergeStrategy } from '../review.ts'
 import type { MergeQueueView } from '../merge-queue.ts'
 import type { LocalFollowup, LocalFollowupResult, LocalRequest, LocalRequestResult } from '../../sources/local.ts'
 import type { HandoffImportView } from '../handoff-import.ts'
+import type { HandoffDispatchView } from '../dispatch.ts'
 import { AcknowledgementSchema, readTool, tool, type Tool } from './tool.ts'
 
 const RoutingNoteSchema = z.string().trim()
@@ -35,6 +36,12 @@ export interface MainToolsHost {
   localRequest(input: LocalRequest): Promise<LocalRequestResult>
   /** Imports a handoff manifest as Tickets on a person's explicit request, in dependency order. */
   importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView>
+  /** The handoff dispatch authorizations, or one feature's, with their scope, authorizations and stop reason. */
+  handoffDispatches(feature?: string): HandoffDispatchView[]
+  /** Revokes a feature's handoff authorization, leaving the Tickets already running alone. */
+  revokeHandoffDispatch(feature: string): HandoffDispatchView
+  /** Authorizes a feature's handoff dispatch again on a person's explicit request. */
+  authorizeHandoffDispatch(feature: string): HandoffDispatchView
   /** Sends a person's answer to a local ticket's Thread, where its worker reads it as an Input. */
   localFollowup(input: LocalFollowup, options?: { mainSession?: boolean }): Promise<LocalFollowupResult>
   /** Hands a ticket back to its worker with text, its unsent review notes, or its failing check, resuming it when ended. */
@@ -354,6 +361,22 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       }).strict()
         .refine(args => (args.path === undefined) !== (args.manifest === undefined), 'Give exactly one of path or manifest'),
       execute: async args => await host.importHandoff(args),
+    }),
+    tool({
+      name: 'orchestrator_handoff_dispatch',
+      description: 'Read, revoke or re-authorize one handoff feature\'s dispatch: one authorized import starts that feature\'s entries by frontier, one at a time, and stops on a question, two failed reports of the same Ticket, or a revocation. Status names the feature, the Tickets it covers, who authorized it, and why it stopped. Revoke and authorize need the person\'s explicit request.',
+      schema: z.object({
+        feature: z.string().trim().min(1).max(120).optional().describe('The manifest feature slug; omit for every dispatch.'),
+        operation: z.enum(['status', 'revoke', 'authorize']).default('status')
+          .describe('status reads it, revoke stops new entries, authorize grants it again on the person\'s explicit request.'),
+      }).strict().refine(args => args.operation === 'status' || !!args.feature, 'feature is required for revoke or authorize'),
+      execute: async args => {
+        if (args.operation === 'status') return { dispatches: host.handoffDispatches(args.feature) }
+        const dispatch = args.operation === 'revoke'
+          ? host.revokeHandoffDispatch(args.feature!) : host.authorizeHandoffDispatch(args.feature!)
+        host.requestPass()
+        return { dispatch }
+      },
     }),
     tool({
       name: 'orchestrator_answer',

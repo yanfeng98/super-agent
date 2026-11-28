@@ -101,6 +101,16 @@ Workers read Feishu context through the Feishu Source's thread reader; dsh-im ow
 
 These wrappers and directories establish defaults, not a security boundary. A worker can still execute a program by absolute path.
 
+### Handoff dispatch
+
+Importing a handoff manifest is one authorization for the feature's whole entry list. The host records it under the manifest's `feature` and starts the frontier: the first unstarted Ticket whose `depends_on` Tickets have all merged. It starts one entry at a time (`parallel` is 1), so an independent entry waits until the selected Ticket ends.
+
+A selected Ticket keeps the one place until it ends. After that, the next entry starts as soon as its own dependencies have merged; a Ticket that still waits on an unmerged dependency stays off the frontier even when the previous one has ended. When a merge lands the last dependency, the dispatch starts the waiting entry. A Ticket that already began keeps working through the normal Assignment rules; a stop or a revocation also holds a first Assignment that has not launched yet.
+
+The dispatch stops taking new Tickets on three facts: a worker's structured question on a Ticket it started, which already reaches the person; the same Ticket reporting `failed` twice in a row; and a person's revocation. A stop does not interrupt a Ticket that already runs. A stopped or revoked dispatch starts nothing until a person authorizes the feature again with `orchestrator_handoff_dispatch`; an import that adds entries extends the scope but does not lift a stop. Processing paused holds the dispatch like every other automatic start.
+
+The authorization never merges: a merge remains the person's explicit request, and the dispatch has no retro channel. The tool's `status` action and `GET handoff/dispatch` read the feature, the Tickets it covers, each authorizing actor and time, the selected and already started Tickets, the frontier, and the stop reason.
+
 ## Merging
 
 Merging is local and always the person's decision: the panel's **Merge**, the main Session's `orchestrator_ticket_merge` on an explicit request, the standing request or the merge queue. The Delivery requirements prompt tells a worker never to merge its own work and to commit on the ticket branch without pushing.
