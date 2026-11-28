@@ -228,6 +228,11 @@ it('merges an ended ticket through the main Session with the panel gates', async
   // The tool records that a person asked from the main Session, which the ticket's record and archive keep.
   expect(merge).toHaveBeenCalledWith(ticket.id, 'squash', {}, 'chat')
   expect(result).toMatchObject({ branch: 'agent/t', target: 'main', ticket: { ticket_id: ticket.id } })
+  // The main Session may name the Ticket by its display number, and the answer still names the Ticket the merge moved.
+  const byNumber = await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge',
+    { ticket_id: 'T-0001' }) as unknown as { ticket: { ticket_id: string } }
+  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', {}, 'chat')
+  expect(byNumber.ticket).toMatchObject({ ticket_id: ticket.id })
   // The schema defaults to a fast-forward, and a gate error reaches the model unchanged.
   await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id })
   expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', {}, 'chat')

@@ -404,9 +404,11 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
         push: z.boolean().optional().describe('Push the merged branch to its upstream, when the person asked.'),
       }).strict(),
       execute: async args => {
-        const result = await host.mergeTicket(args.ticket_id, args.strategy,
+        // Resolve a display number once, so the answer names the same Ticket the merge moved.
+        const id = host.ticketId(args.ticket_id)
+        const result = await host.mergeTicket(id, args.strategy,
           { ...(args.cleanup === undefined ? {} : { cleanup: args.cleanup }), ...(args.push === undefined ? {} : { push: args.push }) })
-        const ticket = host.store.tickets.get(args.ticket_id)
+        const ticket = host.store.tickets.get(id)
         return { ...result, ...(ticket ? { ticket: ticketCard(ticket) } : {}) }
       },
     }),
