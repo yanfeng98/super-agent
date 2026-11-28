@@ -3,7 +3,7 @@
  * manifest, the import with its dependency gates, one authorization dispatching the frontier entry by entry, each Ticket's
  * independent review and merge, and a retrospective's environment entries through the same gates.
  *
- * The rehearsal never touches the shared repository or state: every Ticket works in a linked worktree of a temporary
+ * The rehearsal never touches the shared repository or state: the Tickets it works run in a linked worktree of a temporary
  * repository, and the main Session's own tools stand in for the person's approval and merge calls. The design-session
  * artifacts and each worker's change are scripted stand-ins for the model sessions, so the run needs no API key; the
  * import, dependency gates, dispatch, review and merge are the production code path. Set `DSH_REHEARSAL_OUT` to a
@@ -253,7 +253,7 @@ class RehearsalRecord {
   constructor(readonly repo: string) {
     this.header = ['# Handoff chain end-to-end rehearsal', '', `Run at: ${new Date().toISOString()}`, '',
       `Isolated repository: \`${repo}\``, '',
-      'Every Ticket worked in a linked worktree of that temporary repository. The design-session artifacts, the '
+      'Every Ticket this run worked had its own linked worktree in that temporary repository. The design-session artifacts, the '
       + 'retrospective report and manifest, and each worker\'s change are rehearsal-authored stand-ins for the model '
       + 'sessions, so the run needs no API key; the import, dependency gates, dispatch, review and merge are the production '
       + 'code path. Approving a review and merging are '

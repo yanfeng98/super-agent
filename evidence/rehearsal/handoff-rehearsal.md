@@ -1,10 +1,10 @@
 # Handoff chain end-to-end rehearsal
 
-Run at: 2026-11-28T09:01:40.182Z
+Run at: 2026-11-28T09:17:41.029Z
 
-Isolated repository: `/tmp/handoff-rehearsal-yq9EPl/notes`
+Isolated repository: `/tmp/handoff-rehearsal-SSLOfL/notes`
 
-Every Ticket worked in a linked worktree of that temporary repository. The design-session artifacts, the retrospective report and manifest, and each worker's change are rehearsal-authored stand-ins for the model sessions, so the run needs no API key; the import, dependency gates, dispatch, review and merge are the production code path. Approving a review and merging are 待主会话执行 (for the main Session to carry out) in a real deployment; this rehearsal calls the main Session's own tools as the stand-in, and nothing ran in the shared checkout. The temporary repository is removed when the test ends, so re-run the test to reproduce it.
+Every Ticket this run worked had its own linked worktree in that temporary repository. The design-session artifacts, the retrospective report and manifest, and each worker's change are rehearsal-authored stand-ins for the model sessions, so the run needs no API key; the import, dependency gates, dispatch, review and merge are the production code path. Approving a review and merging are 待主会话执行 (for the main Session to carry out) in a real deployment; this rehearsal calls the main Session's own tools as the stand-in, and nothing ran in the shared checkout. The temporary repository is removed when the test ends, so re-run the test to reproduce it.
 
 ## 1. Design session: spec and handoff manifest
 
@@ -13,7 +13,7 @@ Every Ticket worked in a linked worktree of that temporary repository. The desig
 
 ```text
 $ git log -1 --format='%h %s'
-b88d6f1 design: notes cli spec and handoff manifest
+ba17895 design: notes cli spec and handoff manifest
 
 $ cat docs/specs/notes-cli/spec.md
 # Notes CLI
@@ -122,10 +122,10 @@ frontier: (none while parser runs)
 ## 6. Independent review of each Ticket
 
 - Approving a review and asking for the merge are 待主会话执行 (for the main Session to carry out) in a real deployment; this rehearsal calls that main Session's own tools, in the temporary repository.
-- `parser` ended with a real workspace review: head `7b5159a7`, 1 commit(s), 2 changed file(s).
+- `parser` ended with a real workspace review: head `17777b97`, 1 commit(s), 2 changed file(s).
 
 ```text
-commits: 7b5159a feat(notes): parse key-value note lines
+commits: 17777b9 feat(notes): parse key-value note lines
 files: A src/parse.js, A test/parse.test.js
 ```
 
@@ -135,11 +135,11 @@ files: A src/parse.js, A test/parse.test.js
 The changes have no review yet; review them and approve them before merging
 ```
 
-- `parser` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `7b5159a7`.
-- `formatter` ended with a real workspace review: head `11a9d419`, 1 commit(s), 2 changed file(s).
+- `parser` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `17777b97`.
+- `formatter` ended with a real workspace review: head `99c022bb`, 1 commit(s), 2 changed file(s).
 
 ```text
-commits: 11a9d41 feat(notes): format a note in sorted order
+commits: 99c022b feat(notes): format a note in sorted order
 files: A src/format.js, A test/format.test.js
 ```
 
@@ -155,11 +155,11 @@ The changes have no review yet; review them and approve them before merging
 A review by operator requested changes: "Add a fixture first"; address them and approve the review before merging
 ```
 
-- `formatter` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `11a9d419`.
-- `cli` ended with a real workspace review: head `feac80d8`, 1 commit(s), 2 changed file(s).
+- `formatter` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `99c022bb`.
+- `cli` ended with a real workspace review: head `0bcd36b6`, 1 commit(s), 2 changed file(s).
 
 ```text
-commits: feac80d feat(notes): add the notes command
+commits: 0bcd36b feat(notes): add the notes command
 files: A bin/notes.js, A test/cli.test.js
 ```
 
@@ -169,25 +169,25 @@ files: A bin/notes.js, A test/cli.test.js
 The changes have no review yet; review them and approve them before merging
 ```
 
-- `cli` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `feac80d8`.
+- `cli` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `0bcd36b6`.
 ## 7. Merge after the review; the merge advances the frontier
 
 - Each merge below is the main Session's `orchestrator_ticket_merge`, naming the Ticket by the display number a person reads in the panel.
-- `parser` merged into `main` (named T-0001) at `7b5159a7`: 7b5159a feat(notes): parse key-value note lines.
+- `parser` merged into `main` (named T-0001) at `17777b97`: 17777b9 feat(notes): parse key-value note lines.
 
 ```text
 dispatch: state=running current=formatter frontier=(none) started=parser, formatter
 ```
 
 - The merge started the next frontier entry: `formatter`.
-- `formatter` merged into `main` (named T-0002) at `11a9d419`: 11a9d41 feat(notes): format a note in sorted order.
+- `formatter` merged into `main` (named T-0002) at `99c022bb`: 99c022b feat(notes): format a note in sorted order.
 
 ```text
 dispatch: state=running current=cli frontier=(none) started=parser, formatter, cli
 ```
 
 - The merge started the next frontier entry: `cli`.
-- `cli` merged into `main` (named T-0003) at `feac80d8`: feac80d feat(notes): add the notes command.
+- `cli` merged into `main` (named T-0003) at `0bcd36b6`: 0bcd36b feat(notes): add the notes command.
 
 ```text
 dispatch: state=completed current=(none) frontier=(none) started=parser, formatter, cli
@@ -197,11 +197,11 @@ dispatch: state=completed current=(none) frontier=(none) started=parser, formatt
 
 ```text
 $ git log --oneline
-feac80d feat(notes): add the notes command
-11a9d41 feat(notes): format a note in sorted order
-7b5159a feat(notes): parse key-value note lines
-b88d6f1 design: notes cli spec and handoff manifest
-eb7576a base
+0bcd36b feat(notes): add the notes command
+99c022b feat(notes): format a note in sorted order
+17777b9 feat(notes): parse key-value note lines
+ba17895 design: notes cli spec and handoff manifest
+401bcbf base
 ```
 
 ## 8. Retrospective environment entries
@@ -218,7 +218,7 @@ document-check -> 3c238775fff58d3f83bd350cac28f1a7 (source: retro, depends_on: [
 
 ```text
 $ git log --oneline -1
-e910bec chore(notes): add the check script
+797a3fb chore(notes): add the check script
 ```
 
 ## Findings and fixes
