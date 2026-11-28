@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-28-superagent-handoff-manifest-over-issue-tracker.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-11-28-superagent-handoff-manifest-over-issue-tracker.md
+/agent-note-hand-off-engineering-work-as-a-manifest-not-a-shared-issue-tracker:
+  en: 28ab528ab33a5e2e
+  zh: d932f7ef7bbd905f
+/agent-note-hand-off-engineering-work-as-a-manifest-not-a-shared-issue-tracker/problem:
+  en: f5201864793050df
+  zh: d0693cc74ff0c9da
+/agent-note-hand-off-engineering-work-as-a-manifest-not-a-shared-issue-tracker/decision:
+  en: abadb3156e80c268
+  zh: 0ef38efc0068c535
+/agent-note-hand-off-engineering-work-as-a-manifest-not-a-shared-issue-tracker/alternatives-considered:
+  en: 6c19a50d9b749384
+  zh: ada4c91687317096
+/agent-note-hand-off-engineering-work-as-a-manifest-not-a-shared-issue-tracker/consequences:
+  en: cfbe39061776307d
+  zh: e0a3861f090ecc1c
