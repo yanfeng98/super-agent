@@ -104,7 +104,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    `workspaceRepo`, `mergeWorkspace`, `rebaseWorkspace` and `discardWorkspace` (`src/app/review.ts`), record the
    corresponding Ticket fields (`src/app/runtime.ts`) and append matching archive sections (`src/sources/local.ts`).
    `src/app/check.ts` runs `executor.check` at each ending and `Runtime.mergeTicket` refuses a merge without a passing run
-   dated after that ending (`POST tickets/:id/check`); check runs keep a capped history (`ticket.checkHistory`); a review decision (`Tickets.review`, `POST tickets/:id/review`, `executor.requireReview`) gates a merge and is archived; reviewer notes (`Tickets.addNote`/`removeNote`/`resolveNote`/`replyToNote`,
+   dated after that ending (`POST tickets/:id/check`); check runs keep a capped history (`ticket.checkHistory`); a review decision (`Tickets.review`, `POST tickets/:id/review`) is archived and gates every merge, because an approval of the current review head is required; reviewer notes (`Tickets.addNote`/`removeNote`/`resolveNote`/`replyToNote`,
    `POST tickets/:id/notes`, `/notes/:noteId/remove`, `/notes/:noteId/resolve`, `/notes/:noteId/replies`) can be resolved, reopened, or sent to the
    Executor as one follow-up, and an open note blocks a merge; related Tickets (`Tickets.link`,
    `POST tickets/:id/related`) and the person-action history appear on the page. `review.spec.ts`, `check.spec.ts`,
@@ -149,7 +149,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `POST tickets/:id/blockers` (`src/app/runtime.ts`, `src/app/http.ts`). A worker's `ticket/<id>` read omits the list,
     since it names Tickets that worker cannot read (`src/app/resources.ts`). Separately, an ending anchors the review at
     `merge-base HEAD <target>` when the branch merged or rebased the repository in (`workingBase`, `finishTicket`), a merge
-    captures the review again when the branch moved after it (`recaptured`), and the main Session reads the same committed
+    captures the review again and clears the approval when the branch moved after it, and the main Session reads the same committed
     diff as the panel through `ticket/<id>/diff`. `tests/merge.spec.ts`, `tests/review.spec.ts`, `tests/tools.spec.ts` and
     `tests/http.spec.ts` cover them.
 
@@ -180,7 +180,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     or a dirty or wrong branch; `Ticket.reverted` and the archive's **Reverted** section keep the reverting commit and the
     merge it undoes. `orchestrator_ticket_merge` takes `ticket_ids` for several Tickets, which merge in the order given and
     are each answered on their own, and `orchestrator_ticket_revert` undoes one from the chat; `POST tickets/<id>/revert`
-    does the same from the panel. Panel notifications now cover `merged`, `reverted`, `review` (a deployment that requires an
+    does the same from the panel. Panel notifications now cover `merged`, `reverted`, `review` (a merge that requires an
     approval) and `automerge` (a standing
     merge given up after its attempts), and each also reaches a local Source's webhook. `tests/review.spec.ts`,
     `tests/merge.spec.ts`, `tests/chat-tools.spec.ts`, `tests/runtime.spec.ts` and `tests/panel-execution.spec.tsx` cover
@@ -285,7 +285,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 26. **Stopping, approving and rechecking a Ticket from the chat.** `orchestrator_ticket_abandon` stops a live
     Ticket through `Tickets.stop`, which ends its Assignment and withdraws a standing merge request, removes the Ticket
     from the merge queue, and with `discard` removes the ended Ticket's worktree and branch through `discardWorkspace`. `orchestrator_ticket_review`
-    records an approval through `reviewTicket` with origin `chat`, which is what `executor.requireReview` waits for,
+    records an approval through `reviewTicket` with origin `chat`, which is what the merge gate waits for,
     or resolves every open note through `resolveAllNotes`, which is what an open note blocks the merge on.
     `orchestrator_ticket_check` reruns the configured checks through `checkTicket`, so a flaky failure no longer needs
     a new Assignment or the ticket page. A stopped Ticket cannot be queued or given a standing merge request; an
@@ -310,7 +310,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     the GitHub skill, the GitHub account and repository setup, the pull-request binding and its CI gate, or the GitHub
     prompt text and UI. `stateView.accounts` has only `feishu`; `orchestrator_report` has no `pr_number`; `orchestrator_eval_read`
     reads only Thread context; `orchestrator_read` exposes the Feishu originals item 31 describes and no `github/` resources;
-    and the merge gate is local: review decision, `executor.requireReview`, open notes, configured checks, dependencies, target
+    and the merge gate is local: an approval of the current review head, open notes, configured checks, dependencies, target
     containment, rebase, queue and the post-merge target check. No startup cleanup handles GitHub records:
     a database written by a GitHub-enabled build is not cleaned, so start with a new state directory if its old records
     must not remain. The plugin locale metadata no longer names GitHub. The worker environment still keeps `gh`

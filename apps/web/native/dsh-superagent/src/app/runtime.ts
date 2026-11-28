@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
-import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, threadKey, UserError, type ActionOrigin, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
+import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
   type TicketCheck, type TicketCheckRun, type TicketNote, type TicketReview, type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
@@ -74,6 +74,10 @@ const now = (): string => new Date().toISOString()
 const AUTO_MERGE_ATTEMPTS = 8
 /** How long an automatic attempt trusts a check that already failed for the same ending, instead of running it again. */
 const CHECK_REUSE_MS = 10 * 60_000
+/** Longest reviewer text a merge refusal quotes, so the reason stays one readable line on the page and in the chat. */
+const GATE_TEXT = 160
+/** A quoted reviewer text, shortened to `GATE_TEXT` with an ellipsis when it does not fit. */
+const textPreview = (text: string): string => text.length > GATE_TEXT ? `${text.slice(0, GATE_TEXT - 1)}…` : text
 /** What keeps an ended Ticket from merging, as a standing request and the chat's status report read it. */
 type MergeGate = { code: 'merge' } | { code: 'dependency' | 'review' | 'notes'; message: string; counts: boolean }
 /** The merge or revert a push acted on, so an outcome written after another action cannot land on the wrong record. */
@@ -684,15 +688,15 @@ export class Runtime extends Service implements SourceHost {
    * commit, then records the merge on the ticket and in its local archive. A branch the repository moved past is rebased
    * first, and a configured check that has not passed since the ending runs again, so a person who asked to merge needs no
    * other step. With `cleanup`, the merged worktree and branch are removed afterwards; with `push`, the merged branch goes to
-   * the upstream its repository names. A branch that gained commits after its review was captured is captured again, with the
-   * check run on the new tree, unless approvals are required.
-   * @throws when the ticket is unknown or open, has no workspace, was discarded, a review requested changes, an approval is
-   * required and missing, an open review note remains, the configured check fails, a rebase conflicts and the worker cannot
-   * take it, or git cannot fast-forward. `origin` is the interface that asked, recorded on the merge.
+   * the upstream its repository names. A branch that gained commits after its review was captured is captured again and its
+   * approval cleared, and the merge refuses until a person approves the new changes.
+   * @throws when the ticket is unknown or open, has no workspace, was discarded, has no approved review of its ending's
+   * changes, an open review note remains, the configured check fails, a rebase conflicts and the worker cannot take it, or
+   * git cannot fast-forward. `origin` is the interface that asked, recorded on the merge.
    */
   async mergeTicket(id: string, strategy: MergeStrategy = 'ff', options: { cleanup?: boolean; push?: boolean } = {},
     origin: ActionOrigin = 'panel'):
-    Promise<{ branch: string; target: string; head?: string; rebased?: true; recaptured?: true; cleaned?: true; pushed?: true;
+    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; pushed?: true;
       pushError?: string; targetCheck?: TicketCheck }> {
     // The person and the main Session may name a ticket by its display number, such as T-0001.
     const ticketId = this.ticketReference(id) ?? id
@@ -751,15 +755,15 @@ export class Runtime extends Service implements SourceHost {
   }
   /** Merges with the per-ticket guard already held; `mergeTicket` is the public entry point. */
   private async mergeOnce(id: string, strategy: MergeStrategy, options: { cleanup?: boolean; push?: boolean }, origin: ActionOrigin):
-    Promise<{ branch: string; target: string; head?: string; rebased?: true; recaptured?: true; cleaned?: true; pushed?: true;
+    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; pushed?: true;
       pushError?: string; targetCheck?: TicketCheck }> {
     const ticket = this.store.tickets.get(id)
     if (!ticket) throw new Error('Unknown ticket')
-    if (!ticket.ended) throw new Error('Only an ended ticket can be merged')
+    this.mergeEnding(ticket)
     if (ticket.discarded) throw new Error('The ticket worktree was discarded')
     if (ticket.merged) throw new Error('The ticket branch was already merged')
     // A person's stop withdraws standing and queued merges; only an explicit request merges the work afterwards.
-    if (origin === 'auto' && ticket.ended.by === 'human') {
+    if (origin === 'auto' && ticket.ended?.by === 'human') {
       throw new Error('A person stopped this ticket; merge it explicitly if you still want its work')
     }
     // A ticket that waits on another branch merges only once that branch has landed, so order is a recorded fact rather
@@ -782,39 +786,13 @@ export class Runtime extends Service implements SourceHost {
     // restored for it, such as the branch of a commit made outside one, gets those facts now so it can still be reviewed
     // and merged; an unprepared workspace is left for the merge gates to explain.
     if (!ticket.execution?.base || !ticket.execution?.target || !ticket.review?.head) await this.adoptWorkspace(id)
-    if (ticket.reviewed?.decision === 'changes-requested') {
-      throw new Error('A review requested changes; address them and approve the review before merging')
-    }
-    if (this.store.settings().executor.requireReview && ticket.reviewed?.decision !== 'approved') {
-      throw new Error('Review approval is required before merging')
-    }
-    const open = ticket.notes?.filter(note => !note.resolved).length ?? 0
-    if (open) throw new Error(`${open} review note${open === 1 ? '' : 's'} still open; resolve them before merging`)
-    // The repository may have moved on since the ticket ended; rebasing here keeps a person's "merge it" from needing a
-    // second instruction, and the rebase captures the review again from the rebased commits. It also clears an approval, so
-    // a deployment that requires one rebases from the ticket page instead, where the new review can be approved.
-    let rebased: true | undefined
-    if (await targetContained(this.ctx.subprocess, directory, this.stopped.signal) === false) {
-      if (this.store.settings().executor.requireReview) {
-        throw new Error(`${ticket.execution?.target ?? 'The repository'} has commits the Ticket branch does not; rebase it from the ticket page and approve the review again`)
-      }
-      await this.rebaseTicket(id, origin)
-      rebased = true
-    }
-    const current = this.store.tickets.get(id)
-    if (!current?.ended) throw new Error('Only an ended ticket can be merged')
-    if (current.reviewed?.decision === 'changes-requested') {
-      throw new Error('A review requested changes; address them and approve the review before merging')
-    }
-    // A commit made after the ending leaves the review and check describing an older tree. Capture them again instead of
-    // merging work no recorded review covers; an approval requirement keeps that decision in the panel.
-    let recaptured: true | undefined
+    // A commit made after the ending leaves the review and check describing an older tree. Capture the review again and
+    // clear the approval it no longer covers, so unreviewed commits cannot ride in on an approval of earlier ones.
+    let current = this.store.tickets.get(id) ?? ticket
     const head = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
     if (head && current.review?.head && current.review.head !== head) {
-      if (this.store.settings().executor.requireReview) {
-        throw new Error('The Ticket branch changed after its review; approve the new review from the ticket page before merging')
-      }
-      const endedAt = current.ended.at
+      const endedAt = this.mergeEnding(current)
+      const pending = current.reviewed?.decision === 'changes-requested' ? this.reviewGate(current) : undefined
       const review = await captureReview(this.ctx.subprocess, current, this.stopped.signal)
       const anchors = await this.noteFreshness(current, review)
       const saved = this.store.atomic(() => {
@@ -825,21 +803,49 @@ export class Runtime extends Service implements SourceHost {
           latest.review = review
           this.applyNoteFreshness(latest, review, anchors)
         }
-        // The check ran on the tree the review described, so it waits for a fresh run on this one.
+        // An approval of the old head is gone with it; a request for changes stays the decision a person must address.
+        if (latest.reviewed?.decision === 'approved') delete latest.reviewed
+        // The check ran on the same old tree, so it waits for a fresh run.
         delete latest.checks
         this.store.tickets.save(latest)
         return true
       })
       if (!saved) throw new Error('The ticket changed while its review was captured; merge it again')
-      recaptured = true
+      throw new Error(`The Ticket branch changed after its review (now ${head.slice(0, 8)}). `
+        + (pending ?? 'Review the new changes and approve them before merging'))
     }
+    const reviewProblem = this.reviewGate(current)
+    if (reviewProblem) throw new Error(reviewProblem)
+    const noteProblem = this.openNoteProblem(current)
+    if (noteProblem) throw new Error(noteProblem)
+    // The repository may have moved on since the ticket ended; rebasing here keeps a person's "merge it" from needing a
+    // second instruction. An approval survives when the rebase moves the approved patch unchanged; when it changes, the
+    // approval no longer covers the merged work, so this refuses and asks for a fresh review.
+    let rebased: true | undefined
+    if (await targetContained(this.ctx.subprocess, directory, this.stopped.signal) === false) {
+      const before = this.store.tickets.get(id)
+      const rebase = await this.rebaseTicket(id, origin)
+      rebased = true
+      const after = this.store.tickets.get(id)
+      if (after) {
+        const afterProblem = this.reviewGate(after)
+        if (afterProblem) {
+          throw new Error(before?.reviewed && !after.reviewed
+            ? `Rebasing the Ticket branch onto ${rebase.target} changed the approved changes; `
+              + 'review them and approve again before merging'
+            : afterProblem)
+        }
+        current = after
+      }
+    }
+    const endedAt = this.mergeEnding(current)
     const blocked = mergeBlockedByCheck(parseChecks(this.store.settings().executor.check).map(check => check.command).join(' && '),
-      this.store.tickets.get(id)?.checks, current.ended.at)
+      this.store.tickets.get(id)?.checks, endedAt)
     if (blocked) {
       // An automatic attempt that already saw this ending's check fail waits for the code to change instead of running the
       // same minutes again on every retry; a person asking themselves gets a fresh run.
       const recorded = this.store.tickets.get(id)?.checks
-      const recent = origin === 'auto' && recorded && !recorded.ok && recorded.at >= current.ended.at
+      const recent = origin === 'auto' && recorded && !recorded.ok && recorded.at >= endedAt
         && Date.parse(recorded.at) > Date.now() - CHECK_REUSE_MS
       if (recent) {
         throw new Error(`The configured workspace check failed (exit ${recorded.exitCode ?? 'unknown'}) at ${recorded.at}; `
@@ -955,7 +961,7 @@ export class Runtime extends Service implements SourceHost {
       }
     }
     return { branch: result.branch, target: result.target, ...result.head ? { head: result.head } : {},
-      ...rebased ? { rebased } : {}, ...recaptured ? { recaptured } : {}, ...cleaned ? { cleaned } : {},
+      ...rebased ? { rebased } : {}, ...cleaned ? { cleaned } : {},
       ...pushed ? { pushed } : {}, ...pushError ? { pushError } : {}, ...targetCheck ? { targetCheck } : {} }
   }
   /**
@@ -1270,6 +1276,11 @@ export class Runtime extends Service implements SourceHost {
    * What keeps an ended Ticket from merging, for a standing request that must not use up its attempts on a gate the person
    * or another Ticket opens, and for the status the main Session reports.
    */
+  /** The ending a merge acts on, refusing a Ticket that ended and was resumed before the merge reached it. */
+  private mergeEnding(ticket: Ticket): string {
+    if (!ticket.ended) throw new Error('Only an ended ticket can be merged')
+    return ticket.ended.at
+  }
   private mergeGate(ticket: Ticket): MergeGate {
     const waiting = (ticket.blockedBy ?? []).filter(value => !this.store.tickets.get(value)?.merged)
     if (waiting.length) {
@@ -1282,18 +1293,48 @@ export class Runtime extends Service implements SourceHost {
         ? `Blocked by ${names.join(', ')}; a discarded Ticket never merges, so remove that dependency first`
         : `Blocked by ${names.join(', ')}; merge ${waiting.length === 1 ? 'it' : 'them'} first` }
     }
-    if (ticket.reviewed?.decision === 'changes-requested') {
-      return { code: 'review', counts: false, message: 'A review requested changes; address them and approve the review before merging' }
-    }
-    if (this.store.settings().executor.requireReview && ticket.reviewed?.decision !== 'approved') {
-      return { code: 'review', counts: false, message: 'Review approval is required before merging' }
-    }
-    const open = ticket.notes?.filter(note => !note.resolved).length ?? 0
-    if (open) {
-      return { code: 'notes', counts: false,
-        message: `${open} review note${open === 1 ? '' : 's'} still open; resolve them before merging` }
-    }
+    const reviewProblem = this.reviewGate(ticket)
+    if (reviewProblem) return { code: 'review', counts: false, message: reviewProblem }
+    const noteProblem = this.openNoteProblem(ticket)
+    if (noteProblem) return { code: 'notes', counts: false, message: noteProblem }
     return { code: 'merge' }
+  }
+  /**
+   * Why an ended Ticket's review keeps it from merging, in the words a person reads on the page and in the chat; undefined
+   * only when an approval covers the captured review head. An absent review or approval is never treated as a pass, and a
+   * changes-requested review names the reviewer and what they asked for.
+   */
+  private reviewGate(ticket: Ticket): string | undefined {
+    // One approval rule serves the merge, the queue's retry and the review worklist; the messages below only explain it.
+    if (reviewApproved(ticket)) return undefined
+    const decided = ticket.reviewed
+    // The latest decision is the specific thing a person must resolve, so it names its reviewer before a re-captured review.
+    if (decided?.decision === 'changes-requested') {
+      const by = decided.by ? ` by ${decided.by}` : ''
+      const note = decided.note ? `: "${textPreview(decided.note)}"` : ''
+      return `A review${by} requested changes${note}; address them and approve the review before merging`
+    }
+    const review = ticket.review
+    if (!review?.head) {
+      return 'The changes have no captured review; reopen the Ticket and let it end again before merging'
+    }
+    if (!decided) return 'The changes have no review yet; review them and approve them before merging'
+    return `The approved review covers the earlier commit ${decided.head?.slice(0, 8) ?? '(unknown)'}; review `
+      + `the current changes at ${review.head.slice(0, 8)} and approve them before merging`
+  }
+  /**
+   * Why an ended Ticket's open review notes keep it from merging, naming the first note, where it is, and who raised it.
+   * Undefined when every note is resolved.
+   */
+  private openNoteProblem(ticket: Ticket): string | undefined {
+    const open = (ticket.notes ?? []).filter(note => !note.resolved)
+    const first = open[0]
+    if (!first) return undefined
+    const where = `${first.file}${first.line === undefined ? '' : `:${first.line}${first.endLine ? `-${first.endLine}` : ''}`}`
+    const by = first.by ? ` by ${first.by}` : ''
+    const text = textPreview(first.text)
+    return `${open.length} review note${open.length === 1 ? '' : 's'} still open (${where}${by}: "${text}"); `
+      + `resolve ${open.length === 1 ? 'it' : 'them'} before merging`
   }
   /** The gate a failed merge left closed, so a queued entry can be retried once that gate opens. */
   private mergeFailureCode(ticket: Ticket): MergeFailureCode {
@@ -1376,7 +1417,7 @@ export class Runtime extends Service implements SourceHost {
    * @returns The ticket's notes after the addition.
    */
   addNote(id: string, input: { file: string; line?: number; endLine?: number; text: string }): TicketNote[] {
-    return this.engine.addNote(id, input).notes ?? []
+    return this.engine.addNote(id, { ...input, by: OPERATOR }).notes ?? []
   }
   /**
    * Removes a person's note from a ticket.
@@ -1893,9 +1934,8 @@ export class Runtime extends Service implements SourceHost {
       this.ticketNotice(ended, 'check', `The configured check${failing ? ` ${failing}` : ''} failed at the ending of `
         + `${this.ticketLabel(ended)} (exit ${checks.exitCode ?? 'unknown'}); the merge waits for a passing run`)
     }
-    // A deployment that requires an approval gates the merge on a person, who hears of it without opening the panel.
-    if (ended?.ended?.outcome === 'completed' && this.store.settings().executor.requireReview
-      && ended.reviewed?.decision !== 'approved') {
+    // The review gate needs a person's approval, who hears of it without opening the panel.
+    if (ended?.ended?.outcome === 'completed' && this.reviewGate(ended)) {
       this.ticketNotice(ended, 'review', `${this.ticketLabel(ended)} needs an approval of its changes before it can merge`)
     }
   }

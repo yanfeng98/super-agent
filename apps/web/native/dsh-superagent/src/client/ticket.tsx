@@ -527,6 +527,7 @@ export function TicketPage({ id }: { id: string }) {
           onClick={() => reviewChanges('changes-requested')}>{t('reviewRequestChanges')}</Button>
         {data.reviewed && <Tag tone={data.reviewed.decision === 'approved' ? 'success' : 'warning'}>
           {t(`review.${data.reviewed.decision}`)}</Tag>}
+        {data.reviewed?.by && <span className="dt-hint">{t('reviewedBy', { name: data.reviewed.by })}</span>}
       </div>}
       {data.reviewed?.note && <Hint>{data.reviewed.note}</Hint>}
       <div className="dt-form">
@@ -538,6 +539,7 @@ export function TicketPage({ id }: { id: string }) {
           <div className="dt-row-main">
             <div className="dt-row-meta"><span className="dt-mono">{note.file}{note.line
               ? `:${note.line}${note.endLine ? `-${note.endLine}` : ''}` : ''}</span><When at={note.at} />
+              {note.by && <span className="dt-hint">{t('noteBy', { name: note.by })}</span>}
               {note.outdated && <Tag tone="warning">{t('noteOutdated')}</Tag>}
               {note.sent && <Tag tone="info">{t('noteSent')}</Tag>}
               {note.resolved && <Tag tone="success">{t('noteResolvedTag')}</Tag>}</div>

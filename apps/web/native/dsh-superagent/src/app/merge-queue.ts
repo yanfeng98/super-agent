@@ -1,5 +1,5 @@
 /** The host's merge queue: the Tickets a person asked to merge one after another, in the order they asked. */
-import type { MergeStrategy } from '../core/index.ts'
+import { reviewApproved, type MergeStrategy } from '../core/index.ts'
 import { KV } from '../kv.ts'
 import type { Store } from './store.ts'
 
@@ -65,7 +65,7 @@ export function recoverableMerges(store: Store): string[] {
     const ticket = store.tickets.get(entry.ticketId)
     if (!ticket?.ended || ticket.merged || ticket.discarded || ticket.cleaned) return []
     const open = code === 'dependency' ? (ticket.blockedBy ?? []).every(id => store.tickets.get(id)?.merged)
-      : code === 'review' ? ticket.reviewed?.decision === 'approved'
+      : code === 'review' ? reviewApproved(ticket)
       : !(ticket.notes ?? []).some(note => !note.resolved)
     return open ? [entry.ticketId] : []
   })

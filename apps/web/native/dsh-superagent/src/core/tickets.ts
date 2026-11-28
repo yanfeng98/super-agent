@@ -327,10 +327,12 @@ export class Tickets extends EnginePart {
   }
   /**
    * Adds a person's note on a file and an optional line or range of the ticket's changes.
+   * @param input - The note's file, line or range and text, plus the reviewer who raised it so a merge refusal can name
+   * its author.
    * @returns The ticket with the note.
    * @throws UserError when the ticket is unknown, the file or text is empty, or a range has no start or runs backwards.
    */
-  addNote(ticketId: string, input: { file: string; line?: number; endLine?: number; text: string }): Ticket {
+  addNote(ticketId: string, input: { file: string; line?: number; endLine?: number; text: string; by?: string }): Ticket {
     const ticket = this.require(ticketId)
     const file = input.file.trim()
     const text = input.text.trim()
@@ -338,7 +340,7 @@ export class Tickets extends EnginePart {
     if (input.endLine !== undefined && (input.line === undefined || input.endLine < input.line)) throw new UserError('invalidNoteRange')
     const at = this.now()
     const id = key('note', ticketId, at, String((ticket.notes ?? []).length))
-    const note = { id, file, text, at, ...ticket.review?.head ? { commit: ticket.review.head } : {},
+    const note = { id, file, text, at, ...input.by ? { by: input.by } : {}, ...ticket.review?.head ? { commit: ticket.review.head } : {},
       ...input.line ? { line: input.line } : {}, ...input.endLine ? { endLine: input.endLine } : {} }
     ticket.notes = [...(ticket.notes ?? []), note]
     ticket.updatedAt = at

@@ -292,7 +292,7 @@ it('reports the merge queue and the tickets waiting for a merge or a review', as
     items: [{ ticket_id: queuedTicket.id, position: 1 }] } } })
   expect(reported.status.waiting).toHaveLength(2)
   expect(reported.status.waiting).toEqual(expect.arrayContaining([
-    expect.objectContaining({ ticket_id: 'T-0002', needs: 'merge', outcome: 'completed' }),
+    expect.objectContaining({ ticket_id: 'T-0002', needs: 'review', outcome: 'completed' }),
     expect.objectContaining({ ticket_id: 'T-0003', needs: 'dependency', reason: expect.stringMatching(/Blocked by/) }),
   ]))
   // Cancelling or retrying still needs the Tickets it acts on.
@@ -306,7 +306,7 @@ it('reports the outcome of a stopped ticket in the waiting list', async () => {
   h.runtime.pauseMergeQueue(true)
   const reported = await h.runTool(h.runtime.masterId, 'orchestrator_merge_queue', {}) as unknown as
     { status: { waiting: { ticket_id: string; needs: string; outcome: string }[] } }
-  expect(reported.status.waiting).toContainEqual(expect.objectContaining({ ticket_id: 'T-0001', needs: 'merge', outcome: 'stopped' }))
+  expect(reported.status.waiting).toContainEqual(expect.objectContaining({ ticket_id: 'T-0001', needs: 'review', outcome: 'stopped' }))
   h.runtime.pauseMergeQueue(false)
 })
 

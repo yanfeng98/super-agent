@@ -208,6 +208,19 @@ it('keeps the settings as versions: the current settings are the snapshot of the
   store.close()
 })
 
+it('reads settings an earlier build wrote with the retired review-approval switch', () => {
+  const store = new Store(join(directory, 'orchestrator.sqlite'))
+  const settings = SettingsSchema.parse({})
+  // An earlier build stored `executor.requireReview`; the key is gone from the strict schema, so the snapshot is read by
+  // dropping it rather than failing to open the state directory.
+  const legacy = { ...settings, executor: { ...settings.executor, requireReview: true } }
+  store.set(KV.settings.version(1), { revision: 1, savedAt: '2026-11-19T00:00:00.000Z', source: 'panel', block: 'executor',
+    policyVersion: '', policyChanged: false, notified: [], settings: legacy })
+  store.set(KV.settings.revision, 1)
+  expect(store.settings()).toEqual(settings)
+  store.close()
+})
+
 it('replaces a working-set column an earlier build defined otherwise, and drops one this version no longer has', () => {
   const path = join(directory, 'orchestrator.sqlite')
   const db = new DatabaseSync(path)

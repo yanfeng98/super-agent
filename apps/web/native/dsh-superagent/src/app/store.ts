@@ -23,6 +23,19 @@ export interface SettingsVersion {
   policyVersion: string; policyChanged: boolean; notified: string[]; settings: Settings
 }
 /**
+ * Reads a stored settings snapshot, dropping the retired `executor.requireReview` key before the strict schema validates
+ * the rest.
+ * @param value - A stored settings snapshot, or nothing for a fresh state directory.
+ * @returns The parsed settings.
+ */
+function readableSettings(value: unknown): Settings {
+  if (typeof value !== 'object' || value === null || !('executor' in value)) return SettingsSchema.parse(value ?? {})
+  const { executor } = value
+  if (typeof executor !== 'object' || executor === null) return SettingsSchema.parse(value)
+  const kept = Object.fromEntries(Object.entries(executor).filter(([setting]) => setting !== 'requireReview'))
+  return SettingsSchema.parse({ ...value, executor: kept })
+}
+/**
  * Generated columns and partial indexes defining active working sets so passes scan only active rows.
  * Older databases missing a column get it added on open and populated by SQLite from stored JSON rows.
  */
@@ -177,7 +190,7 @@ export class Store implements Repositories {
   /** Versioned settings snapshots; the current settings are the snapshot of the latest revision. */
   private readonly settingsVersions = new Versions<SettingsVersion>(this, KV.settings.revision, KV.settings.version)
   /** Current validated settings. */
-  settings(): Settings { return SettingsSchema.parse(this.settingsVersions.current()?.settings ?? {}) }
+  settings(): Settings { return readableSettings(this.settingsVersions.current()?.settings) }
   /** Revision of one settings block; each configuration page saves against its own block for optimistic concurrency. */
   blockRevision(block: SettingsSave): number { return this.get(KV.settings.block(block)) ?? 0 }
   /** Saves settings as the next revision (making it current) and increments `record.block`'s revision counter when present. */

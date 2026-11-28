@@ -50,11 +50,13 @@ const failingRuns = (at: string, output = '1 test failed'): ReturnType<typeof pa
 const notices = () => h.agents.get(h.runtime.masterId)!.inject.mock.calls
   .map(([message]) => JSON.parse(message.content.map(block => block.type === 'text' ? block.text : '').join('')) as Record<string, unknown>)
 
-/** Ends the accepted ticket without running a worker, which is the state a merge starts from. */
+/** Ends the accepted ticket without running a worker, with the approved review a merge requires, which is where a merge starts. */
 const ended = (id: string): void => {
   h.runtime.store.atomic(() => {
     const current = h.runtime.store.tickets.get(id)!
     current.ended = { at: '2026-11-19T00:00:00.000Z', by: 'executor', outcome: 'completed' }
+    current.review = { capturedAt: '2026-11-19T00:03:00.000Z', head: 'approved-head', commits: [], files: [], dirty: [] }
+    current.reviewed = { at: '2026-11-19T00:04:00.000Z', decision: 'approved', head: 'approved-head', by: 'operator' }
     h.runtime.store.tickets.save(current)
   })
 }
@@ -100,14 +102,24 @@ it('rebases a branch the repository moved past, runs the configured check, and m
   expect(message).toContain(`Ticket ${h.runtime.store.tickets.number(ticket.id)}`)
 })
 
-it('records the workspace facts and review of an ended ticket that had none, so an adopted branch can merge', async () => {
+it('records the workspace facts and review of an ended ticket that had none, so an adopted branch can be reviewed and merged', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
-  expect(h.runtime.store.tickets.get(ticket.id)!.execution!.base).toBeUndefined()
+  h.runtime.store.atomic(() => {
+    const current = h.runtime.store.tickets.get(ticket.id)!
+    delete current.execution!.base
+    delete current.execution!.target
+    delete current.review
+    delete current.reviewed
+    h.runtime.store.tickets.save(current)
+  })
   vi.mocked(workspaceFacts).mockResolvedValue({ branch: 'feat/rea-builtin', head: 'head', root: '/repo', target: 'main', base: 'fork' })
-  await h.runtime.mergeTicket(ticket.id)
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/have no review yet/)
   expect(h.runtime.store.tickets.get(ticket.id)!.execution).toMatchObject({ base: 'fork', target: 'main' })
   expect(h.runtime.store.tickets.get(ticket.id)!.review).toMatchObject({ head: 'new' })
+  expect(mergeWorkspace).not.toHaveBeenCalled()
+  h.runtime.reviewTicket(ticket.id, 'approved')
+  await h.runtime.mergeTicket(ticket.id)
   expect(mergeWorkspace).toHaveBeenCalled()
 })
 
@@ -161,6 +173,7 @@ it('keeps the plain conflict report while processing is paused, which starts no 
 
 it('keeps the plain conflict report for a stopped ticket, which takes no new work', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
   h.runtime.store.atomic(() => {
     const current = h.runtime.store.tickets.get(ticket.id)!
     current.ended = { at: '2026-11-19T00:00:00.000Z', by: 'human', outcome: 'stopped' }
@@ -201,20 +214,16 @@ it('pushes the merged branch when the person asked for a push, and reports a pus
   expect(h.runtime.store.tickets.get(other.id)?.merged).toBeDefined()
 })
 
-it('refuses to rebase for a merge when the deployment requires an approval', async () => {
+it('clears an approval the merge rebase changed and refuses until the new changes are approved', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
-  h.runtime.store.atomic(() => {
-    const current = h.runtime.store.tickets.get(ticket.id)!
-    current.reviewed = { at: '2026-11-19T00:02:00.000Z', decision: 'approved' }
-    h.runtime.store.tickets.save(current)
-  })
-  const settings = h.runtime.store.settings()
-  h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, requireReview: true } })
   vi.mocked(targetContained).mockResolvedValue(false)
-  const rebase = vi.spyOn(h.runtime, 'rebaseTicket')
-  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/rebase it from the ticket page and approve/)
-  expect(rebase).not.toHaveBeenCalled()
+  vi.mocked(patchFingerprint).mockReset().mockResolvedValueOnce('approved-changes').mockResolvedValueOnce('rebased-changes')
+  await expect(h.runtime.mergeTicket(ticket.id))
+    .rejects.toThrow(/Rebasing the Ticket branch onto main changed the approved changes; review them and approve again before merging/)
+  expect(rebaseWorkspace).toHaveBeenCalled()
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toBeUndefined()
+  expect(mergeWorkspace).not.toHaveBeenCalled()
 })
 
 it('removes the worktree when the merge was asked for with cleanup', async () => {
@@ -235,7 +244,7 @@ it('reports a cleanup failure after the merge already moved the branch', async (
   expect(h.runtime.store.tickets.get(ticket.id)?.merged).toBeDefined()
 })
 
-it('captures the review again when the branch gained commits after its ending, and checks the new tree', async () => {
+it('captures a branch that gained commits after its ending and refuses until the new changes are approved', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   h.runtime.store.atomic(() => {
@@ -245,29 +254,35 @@ it('captures the review again when the branch gained commits after its ending, a
   })
   configureCheck('pnpm test')
   vi.mocked(workspaceHead).mockResolvedValue('new')
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/changed after its review \(now new\)/)
+  expect(captureReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: ticket.id }), expect.anything())
+  expect(h.runtime.store.tickets.get(ticket.id)?.review?.head).toBe('new')
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toBeUndefined()
+  expect(mergeWorkspace).not.toHaveBeenCalled()
+  // The approval of the old tree does not cover the new one, so a person approves again; the check then runs on the new tree.
   const check = vi.spyOn(h.runtime, 'checkTicket').mockResolvedValue(
     { command: 'pnpm test', ok: true, exitCode: 0, at: '2026-11-19T00:04:00.000Z', output: 'passed' })
-  expect(await h.runtime.mergeTicket(ticket.id)).toMatchObject({ branch: 'agent/t', target: 'main', recaptured: true })
-  expect(captureReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: ticket.id }), expect.anything())
-  // The check ran on the tree the old review described, so the merge runs it again.
+  h.runtime.reviewTicket(ticket.id, 'approved')
+  expect(await h.runtime.mergeTicket(ticket.id)).toMatchObject({ branch: 'agent/t', target: 'main' })
   expect(check).toHaveBeenCalledWith(ticket.id)
-  expect(h.runtime.store.tickets.get(ticket.id)?.review?.head).toBe('new')
 })
 
-it('refuses a branch that changed after its review when approvals are required', async () => {
+it('keeps a changes-requested decision and names it when the branch changed after that review', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   h.runtime.store.atomic(() => {
     const current = h.runtime.store.tickets.get(ticket.id)!
     current.review = { capturedAt: '2026-11-19T00:01:00.000Z', head: 'old', commits: [], files: [], dirty: [] }
-    current.reviewed = { at: '2026-11-19T00:02:00.000Z', decision: 'approved' }
+    current.reviewed = { at: '2026-11-19T00:02:00.000Z', decision: 'changes-requested', head: 'old', by: 'operator',
+      note: '把按钮改成可选' }
     h.runtime.store.tickets.save(current)
   })
-  const settings = h.runtime.store.settings()
-  h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, requireReview: true } })
   vi.mocked(workspaceHead).mockResolvedValue('new')
-  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/changed after its review/)
-  expect(captureReview).not.toHaveBeenCalled()
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(
+    /The Ticket branch changed after its review \(now new\)\. A review by operator requested changes: "把按钮改成可选"/)
+  // The request for changes stays the decision a person must address, so the next attempt still names it.
+  expect(h.runtime.store.tickets.get(ticket.id)?.review?.head).toBe('new')
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toMatchObject({ decision: 'changes-requested', head: 'old' })
   expect(mergeWorkspace).not.toHaveBeenCalled()
 })
 

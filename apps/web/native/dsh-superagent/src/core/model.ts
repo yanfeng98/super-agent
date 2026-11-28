@@ -482,6 +482,15 @@ export interface TicketReviewRound {
   by?: string
 }
 /**
+ * Whether a Ticket's review lets it merge: a captured review the approval names, approved, with the approval covering
+ * that same commit. An absent review or approval is never a pass, and an approval of a commit the branch has replaced
+ * does not cover the changes now.
+ * @param ticket - The Ticket's captured review and its latest review decision.
+ * @returns True only when an approval covers the current review head.
+ */
+export const reviewApproved = (ticket: Pick<Ticket, 'review' | 'reviewed'>): boolean =>
+  !!ticket.review?.head && ticket.reviewed?.decision === 'approved' && ticket.reviewed.head === ticket.review.head
+/**
  * A person's standing request to merge a ticket once its gates pass: the strategy and follow-up the merge will use, and how
  * many attempts the host made, why the latest failed, and when the next one is due.
  */
@@ -525,6 +534,8 @@ export interface TicketNote {
   endLine?: number
   text: string
   at: string
+  /** The reviewer who raised the note, so a merge refusal can name who a pending note belongs to. */
+  by?: string
   /** The commit the note's line is anchored to; a later review moves it with the code, and a changed line marks the note stale. */
   commit?: string
   /** When a person handed the note to the worker, so the page can say so and not send it twice. */

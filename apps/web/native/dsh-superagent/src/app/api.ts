@@ -49,7 +49,7 @@ export interface Api {
   'GET tickets/:id/diff': { query?: { since?: string };
     response: { diff: string; truncated: boolean; files: DiffFile[]; base?: string; error?: string } }
   'POST tickets/:id/merge': { query?: { strategy?: 'ff' | 'squash' | 'merge' }; body?: { push?: boolean };
-    response: { merged: true; branch: string; target: string; rebased?: true; recaptured?: true; pushed?: true; pushError?: string } }
+    response: { merged: true; branch: string; target: string; rebased?: true; pushed?: true; pushError?: string } }
   'POST tickets/:id/revert': { body?: { push?: boolean };
     response: { ticket_id: string; branch: string; target: string; commit: string; pushed?: true; pushError?: string } }
   'POST tickets/:id/push': { response: { ticket_id: string; pushed: true } }
@@ -78,7 +78,7 @@ export interface Api {
   'POST tickets/:id/title': { body: { title: string }; response: { title: string } }
   'POST tickets/:id/tags': { body: { tags: string[] }; response: { tags: string[] } }
   'POST tickets/:id/review': { body: { decision: 'approved' | 'changes-requested'; note?: string };
-    response: { reviewed: true; decision: 'approved' | 'changes-requested'; at: string } }
+    response: { reviewed: true; decision: 'approved' | 'changes-requested'; at: string; by?: string; head?: string } }
   'POST tickets/:id/request': { body: { text: string }; response: { request: { text: string; at: string } } }
   'POST tickets/:id/approve': { response: { approved: true } }
   'POST local/requests': { body: { title: string; text: string; key?: string; project?: string; tags?: string[];

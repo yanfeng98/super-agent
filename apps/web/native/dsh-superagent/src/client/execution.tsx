@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { TICKET_FILTERS, type TicketFilter } from '../app/api.ts'
 import { LIMITS } from '../limits.ts'
 import { usePoll, type SettingsView, type SourceView, type StateView } from './api.ts'
-import { Button, DisclosureRow, Icon, InfoTip, Input, Modal, Pill, Switch } from './controls.tsx'
+import { Button, DisclosureRow, Icon, InfoTip, Input, Modal, Pill } from './controls.tsx'
 import { SaveBar } from './draft.tsx'
 import { usePanel } from './provider.tsx'
 import { enableNotifications, notificationsEnabled, notificationsSupported } from './notify.ts'
@@ -298,10 +298,6 @@ export function ExecutionSettings() {
             <textarea className="dt-textarea dt-mono" rows={3} maxLength={LIMITS.prepareCommand} spellCheck={false}
               placeholder={t('checkCommandEmpty')} value={value.check}
               onChange={event => edit({ check: event.target.value })} />
-          </Field>
-          <Field label={t('requireReview')} hint={t('requireReviewHint')}>
-            <Switch checked={value.requireReview} onChange={requireReview => edit({ requireReview })}
-              label={t('requireReview')} />
           </Field>
           <EnvironmentVariables groups={environment.variables} sources={sources} onPick={insert} />
           <Field label={t('blockedCommands')} hint={t('blockedCommandsHint')}>

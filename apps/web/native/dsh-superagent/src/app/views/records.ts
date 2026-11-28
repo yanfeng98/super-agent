@@ -1,6 +1,6 @@
 /** Shared view projections for triggers, tickets, threads, decisions, and channel links. */
 import { z } from 'zod'
-import { canRetry, followupOwners, latestReport, liveTicket, settled, threadKey, ticketStage, type ActorRef, type ChannelRef, type Decision,
+import { canRetry, followupOwners, latestReport, liveTicket, reviewApproved, settled, threadKey, ticketStage, type ActorRef, type ChannelRef, type Decision,
   type DecisionKind, type Thread, type ThreadFacts, type Ticket, type TicketStage, type Trigger } from '../../core/index.ts'
 import { allowedSender, listedBot } from '../../policy.ts'
 import type { ChannelLink, Localized } from '../../sources/kind.ts'
@@ -233,7 +233,7 @@ export function needsReview(ticket: Pick<Ticket, 'ended' | 'merged' | 'reverted'
   | 'reviewed' | 'review'>, mergePending = false): boolean {
   if (liveTicket(ticket) || ticket.merged || ticket.reverted || ticket.discarded || ticket.cleaned
     || (!ticket.autoMerge && !mergePending)) return false
-  if (ticket.ended?.outcome !== 'completed' || ticket.reviewed?.decision === 'approved') return false
+  if (ticket.ended?.outcome !== 'completed' || reviewApproved(ticket)) return false
   const review = ticket.review
   return !!review && (review.commits.length > 0 || review.files.length > 0 || review.dirty.length > 0)
 }

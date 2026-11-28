@@ -1901,6 +1901,8 @@ it('runs the check when it has not passed since the ending, and stops a merge it
   runtime.store.atomic(() => {
     const current = runtime.store.tickets.get(ticket.id)!
     current.ended = { at: endedAt, by: 'executor', outcome: 'completed' }
+    current.review = { capturedAt: endedAt, head: 'head', commits: [], files: [], dirty: [] }
+    current.reviewed = { at: endedAt, decision: 'approved', head: 'head', by: 'operator' }
     current.checks = { command: 'pnpm test', ok: false, exitCode: 1, at: endedAt, output: 'one test failed' }
     runtime.store.tickets.save(current)
   })
@@ -1923,7 +1925,9 @@ it('refuses to merge a ticket while a review note is open', async () => {
   runtime.store.atomic(() => {
     const current = runtime.store.tickets.get(ticket.id)!
     current.ended = { at: '2026-09-10T00:00:00.000Z', by: 'executor', outcome: 'completed' }
-    current.notes = [{ id: 'n1', file: 'src/a.ts', line: 3, text: '改成可选', at: '2026-09-10T00:01:00.000Z' }]
+    current.review = { capturedAt: '2026-09-10T00:00:30.000Z', head: 'head', commits: [], files: [], dirty: [] }
+    current.reviewed = { at: '2026-09-10T00:00:45.000Z', decision: 'approved', head: 'head', by: 'operator' }
+    current.notes = [{ id: 'n1', file: 'src/a.ts', line: 3, text: '改成可选', at: '2026-09-10T00:01:00.000Z', by: 'operator' }]
     runtime.store.tickets.save(current)
   })
   await expect(runtime.mergeTicket(ticket.id)).rejects.toThrow(/1 review note still open/)
@@ -2044,25 +2048,24 @@ it('keeps earlier check runs in the ticket history', async () => {
   expect(runtime.store.tickets.get(ticket.id)!.checkHistory?.map(run => run.at)).toEqual([first.at, second.at])
 })
 
-it('blocks a merge on a changes-requested review and on a missing approval when one is required', async () => {
+it('blocks a merge on a changes-requested review and on a missing review, and names the reviewer', async () => {
   const { ticket } = await acceptedTicket()
   runtime.store.atomic(() => {
     const current = runtime.store.tickets.get(ticket.id)!
     current.ended = { at: '2026-09-10T00:00:00.000Z', by: 'executor', outcome: 'completed' }
+    current.review = { capturedAt: '2026-09-10T00:00:30.000Z', head: 'head', commits: [], files: [], dirty: [] }
     runtime.store.tickets.save(current)
   })
-  runtime.reviewTicket(ticket.id, 'changes-requested')
-  await expect(runtime.mergeTicket(ticket.id)).rejects.toThrow(/requested changes/)
+  runtime.reviewTicket(ticket.id, 'changes-requested', '改成可选再合')
+  await expect(runtime.mergeTicket(ticket.id)).rejects.toThrow(/A review by operator requested changes: "改成可选再合"/)
   runtime.store.atomic(() => {
     const current = runtime.store.tickets.get(ticket.id)!
     delete current.reviewed
     runtime.store.tickets.save(current)
   })
-  const settings = runtime.store.settings()
-  runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, requireReview: true } })
-  await expect(runtime.mergeTicket(ticket.id)).rejects.toThrow(/Review approval is required/)
+  await expect(runtime.mergeTicket(ticket.id)).rejects.toThrow(/The changes have no review yet; review them and approve them before merging/)
   runtime.reviewTicket(ticket.id, 'approved')
-  await expect(runtime.mergeTicket(ticket.id)).rejects.not.toThrow(/Review approval is required/)
+  await expect(runtime.mergeTicket(ticket.id)).rejects.not.toThrow(/have no review yet|requested changes/)
 })
 
 it('records a panel notification when a worker asks a person and when the ticket ends', async () => {
@@ -2102,10 +2105,8 @@ it('posts a worker\'s question where the person wrote, and an attention reply re
   expect(runtime.store.receipts.ofTicket(ticket.id).filter(receipt => receipt.text === 'Which color?')).toHaveLength(1)
 })
 
-it('records a panel notification when an ending needs the review a deployment requires', async () => {
+it('records a panel notification when an ending needs the review a merge requires', async () => {
   const { ticket, sessionId } = await acceptedTicket()
-  const settings = runtime.store.settings()
-  runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, requireReview: true } })
   await runTool(sessionId, 'orchestrator_report', { state: 'ready', summary: 'done' })
   // The ending captures its review before it announces the gate, so the notification follows the report.
   await vi.waitFor(() => expect(runtime.notifications().items)

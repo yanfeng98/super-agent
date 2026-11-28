@@ -223,9 +223,10 @@ export class Engine {
   approveTicket(ticketId: string): Ticket { return this.repo.atomic(() => this.tickets.approve(ticketId)) }
   /**
    * Adds a person's note on a file and an optional line or range of a ticket's changes.
+   * @param input - The note's file, line or range, text, and the reviewer who raised it.
    * @returns The ticket with the note.
    */
-  addNote(ticketId: string, input: { file: string; line?: number; endLine?: number; text: string }): Ticket {
+  addNote(ticketId: string, input: { file: string; line?: number; endLine?: number; text: string; by?: string }): Ticket {
     return this.repo.atomic(() => this.tickets.addNote(ticketId, input))
   }
   /**

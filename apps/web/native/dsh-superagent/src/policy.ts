@@ -90,7 +90,7 @@ const CommandNameSchema = z.string().regex(/^[A-Za-z0-9._-]+$/).refine(name => n
 /**
  * Executor settings: worker model, concurrency, ticket directory root (empty defaults to `<stateDir>/work`), the git
  * working tree Tickets get worktrees of (empty defaults to this installation's), `prepare` and `check` commands, and
- * blocked commands.
+ * blocked commands. A merge always needs a person's approved review, so there is no switch for it.
  */
 export const ExecutorConfigSchema = z.object({
   model: RoleModelSchema.nullable().default(null),
@@ -100,8 +100,6 @@ export const ExecutorConfigSchema = z.object({
     'An absolute path, or empty for the repository this installation runs from').default(''),
   prepare: z.string().max(LIMITS.prepareCommand).default(''),
   check: z.string().max(LIMITS.prepareCommand).default(''),
-  /** Whether a merge needs a person's approved review of the ending's changes. */
-  requireReview: z.boolean().default(false),
   blockedCommands: z.array(CommandNameSchema).default([]),
 }).strict()
 export const SourceInstanceSchema = z.object({ enabled: z.boolean().default(true), config: z.record(z.string(), z.unknown()).default({}) }).strict()

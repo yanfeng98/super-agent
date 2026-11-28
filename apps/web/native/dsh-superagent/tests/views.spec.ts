@@ -462,7 +462,7 @@ it('lists only ended Tickets with changes and a merge request still waiting for 
     store.tickets.save(ticket)
   }
   ended('open-review', () => { /* no approval yet */ })
-  ended('approved', ticket => { ticket.reviewed = { at, decision: 'approved', via: 'panel' } })
+  ended('approved', ticket => { ticket.reviewed = { at, decision: 'approved', head: changes.head, via: 'panel' } })
   ended('merged', ticket => { ticket.merged = { at, branch: 'agent/m', target: 'main', head: 'abc' } })
   ended('reverted', ticket => { ticket.merged = { at, branch: 'agent/m', target: 'main', head: 'abc' }
     ticket.reverted = { at, commit: 'r', target: 'main', merge: 'm' } })

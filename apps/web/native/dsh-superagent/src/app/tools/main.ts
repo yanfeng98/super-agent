@@ -64,7 +64,7 @@ export interface MainToolsHost {
   checkTicket(id: string): Promise<TicketCheck>
   /** Merges an ended Ticket branch into the repository's checked-out branch, with the panel's review, note and check gates. */
   mergeTicket(id: string, strategy?: MergeStrategy, options?: { cleanup?: boolean; push?: boolean }):
-    Promise<{ branch: string; target: string; head?: string; rebased?: true; recaptured?: true; cleaned?: true; pushed?: true;
+    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; pushed?: true;
       pushError?: string; targetCheck?: TicketCheck }>
   /** Queues Tickets to merge one after another, which the host drains. */
   queueMerges(ids: readonly string[], options: { strategy?: MergeStrategy; cleanup?: boolean; push?: boolean }):
@@ -274,7 +274,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     }),
     tool({
       name: 'orchestrator_ticket_review',
-      description: 'Approve or reject an ended ticket\'s changes, or resolve its open review notes; an approval is what Require review approval waits for, and a rejection blocks merging.',
+      description: 'Approve or reject an ended ticket\'s changes, or resolve its open review notes; merging waits for an approval of the ending changes, and a rejection blocks merging.',
       schema: z.object({
         ticket_id: z.string().describe('Ticket id or T-0007.'),
         approve: z.boolean().default(false).describe('Approve the ending changes.'),

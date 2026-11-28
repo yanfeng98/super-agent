@@ -365,7 +365,8 @@ function routes(runtime: HttpHost): Routes {
         note: z.string().trim().max(2000).optional() }).strict().parse(await body())
       try {
         const reviewed = runtime.reviewTicket(id, decision, note).reviewed
-        return { reviewed: true as const, decision, at: reviewed?.at ?? '' }
+        return { reviewed: true as const, decision, at: reviewed?.at ?? '',
+          ...reviewed?.by ? { by: reviewed.by } : {}, ...reviewed?.head ? { head: reviewed.head } : {} }
       } catch (error) { throw new RouteError(400, error instanceof Error ? error.message : String(error)) }
     },
     'POST tickets/:id/request': async ({ params, body }) => {
