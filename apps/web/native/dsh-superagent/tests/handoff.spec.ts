@@ -29,6 +29,7 @@ describe('parseHandoffManifest', () => {
     expect(parseHandoffManifest(await readFile(sample, 'utf8'))).toEqual({
       feature: 'checkout-redesign',
       spec: 'docs/specs/checkout-redesign/spec.md',
+      source: 'spec',
       tickets: [
         {
           key: 'schema',
@@ -46,6 +47,28 @@ describe('parseHandoffManifest', () => {
         },
       ],
     })
+  })
+
+  it('marks a retrospective manifest as retro and parses its entries', () => {
+    const plan = parseHandoffManifest([
+      'feature: retro-2026-11-28', 'spec: docs/specs/retro-2026-11-28/retro.md', 'source: retro', 'tickets:',
+      '  - key: checkbox', '    title: Check the shipped handoff example', '    worktree_name: retro-example-check',
+      '    depends_on: []', '    acceptance: [The example parses.]',
+    ].join('\n'))
+    expect(plan.source).toBe('retro')
+    expect(plan.tickets.map(ticket => ticket.key)).toEqual(['checkbox'])
+  })
+
+  it('rejects a source the contract does not name', () => {
+    expect(problems(withTickets('  - key: one\n    title: One\n    worktree_name: one\n    depends_on: []\n    acceptance: [ok]\n')
+      .replace('feature: sample', 'feature: sample\nsource: incident')))
+      .toContainEqual(expect.objectContaining({ code: 'invalid-source', path: '$.source' }))
+  })
+
+  it('rejects a source that is not a string', () => {
+    expect(problems(withTickets('  - key: one\n    title: One\n    worktree_name: one\n    depends_on: []\n    acceptance: [ok]\n')
+      .replace('feature: sample', 'feature: sample\nsource: true')))
+      .toContainEqual(expect.objectContaining({ code: 'wrong-type', path: '$.source' }))
   })
 
   it('keeps manifest order and resolves dependency keys, not the order the dependencies would suggest', () => {

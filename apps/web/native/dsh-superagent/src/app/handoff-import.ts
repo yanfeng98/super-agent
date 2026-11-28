@@ -5,7 +5,7 @@
  */
 import { existsSync } from 'node:fs'
 import { basename, dirname, isAbsolute, resolve } from 'node:path'
-import { key, type Ticket, type TicketHandoff } from '../core/index.ts'
+import { handoffSourceOf, key, type HandoffSource, type Ticket, type TicketHandoff } from '../core/index.ts'
 import type { HandoffDispatchView } from './dispatch.ts'
 import type { HandoffPlan, HandoffTicket } from './handoff.ts'
 
@@ -24,6 +24,7 @@ export type HandoffImportConflictCode =
   | 'empty-manifest'
   | 'feature-mismatch'
   | 'spec-missing'
+  | 'source-changed'
   | 'entry-changed'
   | 'entry-dropped'
   | 'ticket-id-taken'
@@ -79,6 +80,8 @@ export interface HandoffImportView {
   readonly feature: string
   /** The spec path or URL the imported Tickets cite. */
   readonly spec: string
+  /** What the manifest restates: a feature spec's issue entries, or a retrospective's environment changes. */
+  readonly source: HandoffSource
   /** The manifest file's path, when the import read one. */
   readonly path?: string
   /** Every entry in dependency order, mapped one-to-one to the Ticket that holds it. */
@@ -103,6 +106,9 @@ const sameList = (left: readonly string[], right: readonly string[]): boolean =>
 
 /** Whether `spec` names a remote document rather than a repository path. */
 const remoteSpec = (spec: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(spec)
+
+/** Names a manifest source in a conflict message. */
+const sourceLabel = (source: HandoffSource): string => source === 'retro' ? 'a retrospective' : 'a feature spec'
 
 /** Builds one conflict. */
 const conflict = (code: HandoffImportConflictCode, path: string, message: string): HandoffImportConflict => ({ code, path, message })
@@ -133,7 +139,8 @@ function changedFields(entry: HandoffTicket, imported: TicketHandoff, index: num
 /**
  * Plans how a parsed handoff manifest becomes Tickets in the store.
  * A manifest is all-or-nothing: any conflict or dropped entry refuses the whole import, and the plan names every entry at
- * fault. Entries already imported with identical content are reused, so a repeated import creates nothing. Creation follows
+ * fault. Entries already imported with identical content are reused, so a repeated import creates nothing. A feature keeps
+ * the source and spec it was imported with, so a retro manifest cannot re-mark a feature's entries. Creation follows
  * dependency order (stable by manifest position), which dependency order may correct; each correction is reported.
  * @param plan - The parsed manifest.
  * @param tickets - Every Ticket already recorded.
@@ -177,6 +184,12 @@ export function planHandoffImport(plan: HandoffPlan, tickets: readonly Ticket[],
   if (importedEntries.length && importedEntries.some(ticket => ticket.handoff!.spec !== plan.spec)) {
     conflicts.push(conflict('entry-changed', '$.spec',
       `Feature "${plan.feature}" was imported with spec "${importedEntries[0]!.handoff!.spec}"; this manifest names "${plan.spec}". Keep one spec per feature, or import the changed work under a new feature.`))
+  }
+  // The source is a feature-level marker: re-marking an imported feature would change what its Tickets count as.
+  const importedWrongly = importedEntries.find(entry => handoffSourceOf(entry.handoff!) !== plan.source)
+  if (importedWrongly) {
+    conflicts.push(conflict('source-changed', '$.source',
+      `Feature "${plan.feature}" was imported from ${sourceLabel(handoffSourceOf(importedWrongly.handoff!))}; this manifest marks it as ${sourceLabel(plan.source)}. Keep one source per feature, or import the work under a new feature.`))
   }
   for (const [entryKey, ticket] of imported) {
     if (manifestKeys.has(entryKey)) continue

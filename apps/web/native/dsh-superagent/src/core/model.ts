@@ -280,6 +280,13 @@ export type TicketEndBy = 'executor' | 'human'
 export type TicketOutcome = 'completed' | 'merged' | 'closed' | 'dropped' | 'stopped'
 /** A question for a person; `triggerId` is the human message that raised it, whose conversation it goes back to. */
 export interface Attention { id: string; question: string; triggerId?: string }
+/** The sources a handoff manifest may name, in reporting order; a manifest without one restates a feature spec. */
+export const HANDOFF_SOURCES = ['spec', 'retro'] as const
+/**
+ * Which confirmed source a handoff manifest restates: `spec` is a feature spec's issue entries, and `retro` is a
+ * retrospective's environment changes, kept apart so a person can tell the two kinds of Ticket apart.
+ */
+export type HandoffSource = (typeof HANDOFF_SOURCES)[number]
 /**
  * The handoff manifest entry a Ticket was imported from, kept so one feature's manifest maps to its Tickets and a repeated
  * import can recognize what is already in place without creating a second Ticket.
@@ -289,6 +296,11 @@ export interface TicketHandoff {
   feature: string
   /** The entry's key within that manifest. */
   key: string
+  /**
+   * The manifest's source; a `retro` entry changes the agent environment (AGENTS.md, an automated check, a coding
+   * standard or a navigation pointer). Absent on an entry imported before the marker existed, which is a `spec` entry.
+   */
+  source?: HandoffSource
   /** The repository-relative spec path or URL the manifest named. */
   spec: string
   /** The manifest file's path, repository-relative when it sits in the ticket repository, else absolute. */
@@ -304,6 +316,13 @@ export interface TicketHandoff {
   /** When the manifest was imported for this Ticket. */
   importedAt: string
 }
+
+/**
+ * The source an imported Ticket's handoff entry records.
+ * @param handoff - The entry's recorded handoff fields.
+ * @returns The recorded source, or `spec` for an entry imported before the source marker existed.
+ */
+export const handoffSourceOf = (handoff: Pick<TicketHandoff, 'source'>): HandoffSource => handoff.source ?? 'spec'
 
 /** One entry of a handoff manifest import: the Ticket id it maps to, its dependencies, and the entry for a new Ticket. */
 export interface HandoffTicketInput {

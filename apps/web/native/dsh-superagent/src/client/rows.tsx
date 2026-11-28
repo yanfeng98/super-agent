@@ -30,6 +30,7 @@ export function TicketLine({ ticket, question, onChanged, context, select }: {
         <button type="button" className="dt-open" onClick={() => navigate({ page: 'execution', id: ticket.id })}>{ticket.title}</button></div>
       <div className="dt-row-meta dt-ticket-meta">
         {ticket.tags.map(tag => <Tag key={tag} tone="quiet">{tag}</Tag>)}
+        {ticket.handoffSource === 'retro' && <Tag tone="outline" title={t('ticketSourceRetroHint')}>{t('ticketSourceRetro')}</Tag>}
         {push && <Tag tone={push.tone} title={push.title}>{push.label}</Tag>}
         {ticket.threads.map(thread => <ThreadChip key={thread.key} thread={thread} />)}
         {context && <ContextTag />}

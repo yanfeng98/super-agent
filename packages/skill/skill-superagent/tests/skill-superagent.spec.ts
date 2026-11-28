@@ -56,6 +56,13 @@ describe('bundled Superagent handoff skill', () => {
     expect(await bodyOf(join(assets, names[0], 'SKILL.md'))).toContain('## Manifest format')
   })
 
+  it('carries a retrospective\'s environment entries as source retro', async () => {
+    const body = await bodyOf(join(assets, names[0], 'SKILL.md'))
+    expect(body).toContain('`source: retro`')
+    expect(body).toContain('A retrospective hands off environment work only')
+    expect(body).toContain('Do not file product work from a retrospective')
+  })
+
   it('writes the handoff beside the spec under docs/specs, not in temporary scratch drafts', async () => {
     const body = await bodyOf(join(assets, names[0], 'SKILL.md'))
     expect(body).toContain('`docs/specs/<feature>/superagent.yml`')

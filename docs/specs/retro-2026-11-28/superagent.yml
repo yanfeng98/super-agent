@@ -1,0 +1,31 @@
+feature: retro-2026-11-28
+spec: docs/specs/retro-2026-11-28/retro.md
+source: retro
+tickets:
+  - key: skill-example-check
+    title: Check the shipped handoff example with the manifest parser
+    worktree_name: retro-example-check
+    depends_on: []
+    acceptance:
+      - The parser test parses the YAML example under packages/skill/skill-superagent/assets/eng-to-superagent/SKILL.md with parseHandoffManifest and asserts the resulting plan.
+      - The test fails when the skill's example names a field or value the parser refuses.
+  - key: panel-evidence-cookbook
+    title: Document the panel before/after evidence procedure
+    worktree_name: retro-evidence-guide
+    depends_on: []
+    acceptance:
+      - A cookbook page states the seeded state, the two state directories and ports, the Web token, and the capture viewport and theme.
+      - The page links evidence/seed-review-gate.ts and evidence/capture-review-gate.mjs as the seed and capture scripts.
+  - key: native-evidence-pointer
+    title: Point the Superagent development notes at the panel evidence recipe
+    worktree_name: retro-evidence-pointer
+    depends_on: [panel-evidence-cookbook]
+    acceptance:
+      - apps/web/native/dsh-superagent/NATIVE.md links the cookbook page from panel-evidence-cookbook, and the link resolves.
+  - key: test-build-note
+    title: Record the build step a fresh checkout needs before package tests
+    worktree_name: retro-test-build
+    depends_on: []
+    acceptance:
+      - Contributor documentation states that a fresh checkout runs pnpm install and pnpm run build:artifacts before its first package test.
+      - The documentation names the Failed to resolve entry for package @deepseek-ai/cordis error those steps prevent.

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本提供方随包提供一个技能 `eng-to-superagent`，把已确认的工程 spec 与工单整理成 Superagent 导入后建单所用的交接清单。技能正文固定了清单字段：feature slug、spec 路径，以及每张工单的 key、标题、工作树名、阻塞边与验收标准。base bundle 挂载本提供方，因此四个以 base 为基础的 profile（`web`、`headless`、`acp`、`sdk`）都自带该技能。它仅限用户：只出现在输入框的 `/` 菜单里并带「仅用户」标记，不会进入模型技能目录。
+本提供方随包提供一个技能 `eng-to-superagent`，把已确认的工程 spec 与工单整理成 Superagent 导入后建单所用的交接清单。技能正文固定了清单字段：feature slug、spec 路径、可选来源（功能条目的 `spec`，或复盘环境条目的 `retro`），以及每张工单的 key、标题、工作树名、阻塞边与验收标准。base bundle 挂载本提供方，因此四个以 base 为基础的 profile（`web`、`headless`、`acp`、`sdk`）都自带该技能。它仅限用户：只出现在输入框的 `/` 菜单里并带「仅用户」标记，不会进入模型技能目录。
 
 ## 目录
 

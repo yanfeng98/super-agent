@@ -49,7 +49,7 @@ When the person talks to the main Session directly, it can record their request 
 
 ### Handoff dispatch
 
-A person's import of a handoff manifest with `orchestrator_handoff_import` is one explicit authorization for every entry of that feature. After it, the host starts the entries by frontier: the first unstarted Ticket whose `depends_on` Tickets have all merged, one at a time. The authorization grants starts only; a merge stays the person's explicit request, and no retro channel exists.
+A person's import of a handoff manifest with `orchestrator_handoff_import` is one explicit authorization for every entry of that feature. After it, the host starts the entries by frontier: the first unstarted Ticket whose `depends_on` Tickets have all merged, one at a time. The authorization grants starts only; a merge stays the person's explicit request. A `source: retro` manifest is authorized the same way: its environment entries become Tickets with the same dependency and review gates, and the source marker keeps them countable apart from feature work.
 
 The authorization stops taking new Tickets when a worker asks a structured question (`attention`), when the same Ticket reports `failed` twice in a row, or when a person revokes it with `orchestrator_handoff_dispatch`. A Ticket that already runs is not interrupted. A stopped or revoked authorization starts nothing until a person authorizes the feature again with the same tool; importing a manifest that adds entries extends its scope but does not lift a stop. Its scope, each authorization with its actor and time, and the stop reason are readable from the same tool's status action or `GET handoff/dispatch`.
 

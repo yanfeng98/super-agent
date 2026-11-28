@@ -70,6 +70,17 @@ it('lists Tickets under Execution by who they wait on, with the Executor state a
   expect(server.settings).toMatchObject({ paused: true, executor: { maxWorkers: 4 } })
 })
 
+it('marks a Ticket imported from a retrospective on its row and page', async () => {
+  server.tickets.open = [ticketSummary({ handoffSource: 'retro' })]
+  server.ticketDetails.t1 = { ...server.ticketDetails.t1!, handoffSource: 'retro' }
+  await mount()
+  await click(zh['tab.execution'])
+  expect(text()).toContain(zh.ticketSourceRetro)
+  at({ page: 'execution', id: 't1' })
+  await remount()
+  expect(text()).toContain(zh.ticketSourceRetro)
+})
+
 it('words a refused note range in the interface language by its code', async () => {
   at({ page: 'execution', id: 't1' })
   server.ticketDetails.t1 = { ...server.ticketDetails.t1!,

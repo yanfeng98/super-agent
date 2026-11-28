@@ -109,7 +109,7 @@ A selected Ticket keeps the one place until it ends. After that, the next entry 
 
 The dispatch stops taking new Tickets on three facts: a worker's structured question on a Ticket it started, which already reaches the person; the same Ticket reporting `failed` twice in a row; and a person's revocation. A stop does not interrupt a Ticket that already runs. A stopped or revoked dispatch starts nothing until a person authorizes the feature again with `orchestrator_handoff_dispatch`; an import that adds entries extends the scope but does not lift a stop. Processing paused holds the dispatch like every other automatic start.
 
-The authorization never merges: a merge remains the person's explicit request, and the dispatch has no retro channel. The tool's `status` action and `GET handoff/dispatch` read the feature, the Tickets it covers, each authorizing actor and time, the selected and already started Tickets, the frontier, and the stop reason.
+The authorization never merges: a merge remains the person's explicit request. A `source: retro` manifest is dispatched identically; its entries change the agent environment, and each Ticket records the source so retro work stays countable apart from feature work. The tool's `status` action and `GET handoff/dispatch` read the feature, the Tickets it covers, each authorizing actor and time, the selected and already started Tickets, the frontier, and the stop reason.
 
 ## Merging
 

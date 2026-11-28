@@ -16,7 +16,7 @@ import { KV } from '../kv.ts'
 import { policyVersion } from '../policy.ts'
 import { SettingsConflict, type Settings } from './settings.ts'
 import { SetupError, type SetupProblem } from '../setup.ts'
-import { UserError, type ActionOrigin, type EngineForPeople, type Ticket, type TicketCheck, type TicketNote } from '../core/index.ts'
+import { HANDOFF_SOURCES, UserError, type ActionOrigin, type EngineForPeople, type Ticket, type TicketCheck, type TicketNote } from '../core/index.ts'
 import type { Deployment, Machine } from '../deployment.ts'
 import type { DshExecutor } from '../executor/dsh.ts'
 import type { Health } from '../sources/host.ts'
@@ -264,7 +264,7 @@ const LocalFollowupSchema = z.object({ thread: z.string().min(1), text: z.string
 const HandoffImportSchema = z.object({ path: z.string().trim().min(1).max(2_000).optional(), manifest: z.string().min(1).max(LOCAL_BODY_BYTES).optional() })
   .strict()
 const TicketsQuery = z.object({ state: z.enum(TICKET_FILTERS).catch('open'), offset, limit: limit(20, 1000),
-  tag: z.string().trim().max(24).optional() })
+  tag: z.string().trim().max(24).optional(), source: z.enum(HANDOFF_SOURCES).optional() })
 const ThreadsQuery = z.object({ filter: z.enum(THREAD_FILTERS).catch('subscribed'), offset, limit: limit(20, 1000) })
 const ThreadQuery = z.object({ limit: limit(50, 100), before: z.string().optional(), around: z.string().optional() })
 const DecisionsQuery = z.object({ kind: z.string().default(''), window: z.literal('24h').optional().catch(undefined), offset,
@@ -333,8 +333,8 @@ function routes(runtime: HttpHost): Routes {
     },
     'POST decisions/:id/dismiss': ({ params }) => { runtime.engine.dismiss(params.id); return { dismissed: true } },
     'GET tickets': ({ query }) => {
-      const { state, offset, limit, tag } = TicketsQuery.parse(query)
-      return ticketList(views(runtime), state, offset, limit, tag)
+      const { state, offset, limit, tag, source } = TicketsQuery.parse(query)
+      return ticketList(views(runtime), state, offset, limit, tag, source)
     },
     'GET tags': () => ({ tags: ticketTags(store) }),
     'GET tickets/:id': ({ params }) => ticketPage(runtime, params.id),

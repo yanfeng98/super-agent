@@ -483,9 +483,9 @@ export class Runtime extends Service implements SourceHost {
     const at = now()
     const tickets = planned.order.map(item => ({
       id: item.ticketId,
-      ...item.existing ? {} : { handoff: { feature: plan.feature, key: item.entry.key, spec: plan.spec, ...path ? { path } : {},
-        title: item.entry.title, worktreeName: item.entry.worktreeName, dependsOn: [...item.entry.dependsOn],
-        acceptance: [...item.entry.acceptance], importedAt: at } },
+      ...item.existing ? {} : { handoff: { feature: plan.feature, key: item.entry.key, source: plan.source, spec: plan.spec,
+        ...path ? { path } : {}, title: item.entry.title, worktreeName: item.entry.worktreeName,
+        dependsOn: [...item.entry.dependsOn], acceptance: [...item.entry.acceptance], importedAt: at } },
       request: handoffRequest(plan.feature, plan.spec, item.entry,
         item.entry.dependsOn.map(dependency => ({ key: dependency, ticketId: ids.get(dependency)! }))),
       blockedBy: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
@@ -507,7 +507,7 @@ export class Runtime extends Service implements SourceHost {
     this.advanceDispatches()
     this.passes.request()
     const dispatch = handoffDispatchViews(this.store, plan.feature)[0]
-    return { feature: plan.feature, spec: plan.spec, ...path ? { path } : {}, ...dispatch ? { dispatch } : {},
+    return { feature: plan.feature, spec: plan.spec, source: plan.source, ...path ? { path } : {}, ...dispatch ? { dispatch } : {},
       tickets: planned.order.map((item, index) => {
         const number = numbers.get(stored[index]!.id)
         return { key: item.entry.key, ticket_id: stored[index]!.id, ...number ? { number } : {}, title: item.entry.title,

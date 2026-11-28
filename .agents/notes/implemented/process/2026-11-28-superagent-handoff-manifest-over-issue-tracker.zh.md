@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决策
 
-设计会话把交接清单写到 spec 旁边，路径为 `docs/specs/<feature>/superagent.yml`，并与 spec 在同一次变更中提交。清单用固定字段重述已确认的 spec 与 issue 条目：feature、spec 路径或 URL，以及每个条目的 key、title、worktree name、`depends_on` 和验收标准。[eng-to-superagent 技能](../../../../packages/skill/skill-superagent/assets/eng-to-superagent/SKILL.md) 负责写出清单；[GLOSSARY.md](../../../../GLOSSARY.md) 界定跨系统使用的术语。
+设计会话把交接清单写到 spec 旁边，路径为 `docs/specs/<feature>/superagent.yml`，并与 spec 在同一次变更中提交。清单用固定字段重述已确认的 spec 与 issue 条目：feature、来源（功能 spec，或复盘的环境条目）、spec 路径或 URL，以及每个条目的 key、title、worktree name、`depends_on` 和验收标准。[eng-to-superagent 技能](../../../../packages/skill/skill-superagent/assets/eng-to-superagent/SKILL.md) 负责写出清单；[GLOSSARY.md](../../../../GLOSSARY.md) 界定跨系统使用的术语。
 
 随后由一个人把清单导入 Superagent。每个条目变成一张 Ticket，沿用条目的标题与 worktree 名称。每个 `depends_on` 在 Ticket 上记录为两种关系：启动门，在阻塞项合并前按住首次 Assignment；合并门，在阻塞项合并前阻止本 Ticket 合并。导入要么整体成功要么整体拒绝，并且幂等：feature 与 key 标识一张 Ticket，内容相同的条目直接复用，条目被改动或删除时整份清单被拒绝，并指出每个有问题的条目。导入的授权来自这个人的明确请求，而不是 Eval 决定，也不是 issue 作者的身份；生成的 Ticket 携带 import Mandate。
 

@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for retro.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/retro-2026-11-28/retro.md
+/retrospective-the-superagent-handoff-slices:
+  en: 7ee166c58d3d0dba
+  zh: c2459c02b74517b9
+/retrospective-the-superagent-handoff-slices/scope-and-evidence:
+  en: 26fd3ece28008e46
+  zh: 0d555814903ebc30
+/retrospective-the-superagent-handoff-slices/findings:
+  en: 1824c2f9e430a89c
+  zh: 191f859c550988b6
+/retrospective-the-superagent-handoff-slices/findings/1-the-shipped-handoff-example-is-not-parsed-by-a-check:
+  en: fc22cfa2dc5b41cd
+  zh: b97b1fd6ba22fbfc
+/retrospective-the-superagent-handoff-slices/findings/2-panel-evidence-capture-is-rediscovered-each-change:
+  en: c6ed9a1d35594a68
+  zh: 996f10ec0d7c3ca7
+/retrospective-the-superagent-handoff-slices/findings/3-a-fresh-checkout-needs-artifacts-before-package-tests:
+  en: 4760c9578c038056
+  zh: 7e76a035fb832aaa
+/retrospective-the-superagent-handoff-slices/handoff:
+  en: 87fae2706436c8fe
+  zh: 740b8392264530f0

@@ -614,6 +614,8 @@ const TEXT = {
   executionStatusIntro: ['执行器的状态，以及按在等谁分组的工单。', 'The Executor\'s state, and the Tickets grouped by who they wait on.'],
   ticketUndeliveredLabel: ['未送达', 'Undelivered'],
   ticketMandateLabel: ['授权', 'Mandate'],
+  ticketSourceRetro: ['复盘', 'Retro'],
+  ticketSourceRetroHint: ['来自复盘的环境改动条目：修改 AGENTS.md、自动检查、编码标准或导航指针，而不是产品行为。', 'An environment entry from a retrospective: it changes AGENTS.md, an automated check, a coding standard or a navigation pointer, not product behavior.'],
   ticketActorLabel: ['发起', 'From'],
   ticketUpdatedLabel: ['更新', 'Updated'],
   executionDirectory: ['执行目录的根目录', 'Ticket directory root'],

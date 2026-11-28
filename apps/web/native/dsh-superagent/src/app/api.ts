@@ -1,6 +1,6 @@
 /** Type-only management API contract between the web panel and host routes, imported by the panel without bundling host code. */
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
-import type { TicketCheck, TicketNote } from '../core/index.ts'
+import type { HandoffSource, TicketCheck, TicketNote } from '../core/index.ts'
 import type { DiffFile } from './review.ts'
 import type { MergeQueueView } from './merge-queue.ts'
 import type { Notification } from './notifications.ts'
@@ -40,7 +40,7 @@ export interface Api {
   'POST triggers/:id/requeue': { response: { queued: boolean } }
   'GET decisions': { query?: Paged & { kind?: string; window?: '24h' }; response: DecisionListView }
   'POST decisions/:id/dismiss': { response: { dismissed: true } }
-  'GET tickets': { query?: Paged & { state?: TicketFilter; tag?: string }; response: TicketListView }
+  'GET tickets': { query?: Paged & { state?: TicketFilter; tag?: string; source?: HandoffSource }; response: TicketListView }
   'GET tags': { response: { tags: string[] } }
   'GET tickets/:id': { response: TicketPageView }
   'POST tickets/:id/retry': { response: { retried: true } }

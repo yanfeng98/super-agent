@@ -505,7 +505,7 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
     return { approved: true }
   } },
   'POST handoff/import': { body: true, answer: () => ({ feature: 'checkout-redesign', spec: 'docs/specs/checkout-redesign/spec.md',
-    tickets: [], created: 0, reused: 0, order_notes: [] }) },
+    source: 'spec', tickets: [], created: 0, reused: 0, order_notes: [] }) },
   'GET handoff/dispatch': { query: ['feature'], answer: () => [dispatchView] },
   'POST handoff/dispatch': { body: true, answer: () => dispatchView },
   'POST local/requests': { body: true, answer: ({ body }) => ({ request: 'local-1', thread: 'local:local-1', trigger: 'local:local-1',

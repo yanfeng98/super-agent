@@ -1,6 +1,6 @@
 /** Ticket list, ticket detail, mandate basis formatting, and executor load views. */
-import { liveTicket, noteOutdated, threadKey, ticketStage, type AcceptMode, type ActionOrigin, type AdmissionCell, type MandateBasis,
-  type Ticket, type TicketStage } from '../../core/index.ts'
+import { handoffSourceOf, liveTicket, noteOutdated, threadKey, ticketStage, type AcceptMode, type ActionOrigin, type AdmissionCell,
+  type HandoffSource, type MandateBasis, type Ticket, type TicketStage } from '../../core/index.ts'
 import { workerSessionId } from '../../executor/dsh.ts'
 import type { Store } from '../store.ts'
 import { channelLink, decisionView, needsReview, newestFirst, page, snapshot, threadSummary, ticketLine, ticketSettlement,
@@ -46,7 +46,8 @@ export function ticketTags(store: Pick<Store, 'tickets' | 'triggers'>): string[]
   return [...all].sort((a, b) => a.localeCompare(b))
 }
 export type TicketListStage = 'open' | TicketStage['stage'] | 'review' | 'settled'
-export function ticketList(host: ViewHost, stage: TicketListStage, offset: number, limit: number, tag?: string) {
+export function ticketList(host: ViewHost, stage: TicketListStage, offset: number, limit: number, tag?: string,
+  source?: HandoffSource) {
   const view = snapshot(host)
   const { store } = view
   const pending = (id: string) => mergePosition(store, id) !== undefined
@@ -59,6 +60,8 @@ export function ticketList(host: ViewHost, stage: TicketListStage, offset: numbe
           : ticketStage(ticket).stage === stage
   const endedList = stage === 'ended' || stage === 'settled' || stage === 'review'
   const tickets = (endedList ? store.tickets.list() : store.tickets.open()).filter(shown)
+    // A source filter selects handoff entries only, so Eval-accepted Tickets are in neither source's count.
+    .filter(ticket => !source || ticket.handoff !== undefined && handoffSourceOf(ticket.handoff) === source)
     .filter(ticket => !tag || tagsOf(store, ticket).includes(tag)).sort(newestFirst)
   const result = page(tickets, offset, limit)
   return { ...result, items: result.items.map(ticket => ticketRow(view, ticket)) }
@@ -158,6 +161,7 @@ export function ticketDetail(host: ViewHost, id: string) {
     ...ticket.autoMerge ? { autoMerge: ticket.autoMerge } : {},
     ...request ? { request } : {},
     ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key, spec: ticket.handoff.spec,
+      source: handoffSourceOf(ticket.handoff),
       ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, dependsOn: ticket.handoff.dependsOn,
       importedAt: ticket.handoff.importedAt } } : {},
     related: (ticket.related ?? []).flatMap(id => {

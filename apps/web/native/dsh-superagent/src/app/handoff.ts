@@ -3,14 +3,15 @@
  * The parse is pure: it reads the YAML text it is given and never creates a Ticket, touches git or writes a worktree.
  */
 import { parse as parseYaml } from 'yaml'
+import { HANDOFF_SOURCES, type HandoffSource } from '../core/model.ts'
 import { WorktreeNameSchema } from './worktree-name.ts'
 
 /** The fields every ticket entry carries, and no others. */
 const TICKET_FIELDS = ['key', 'title', 'worktree_name', 'depends_on', 'acceptance'] as const
 type TicketField = (typeof TICKET_FIELDS)[number]
 
-/** Root fields: the feature slug and the spec path beside the manifest, then the ticket entries. */
-const ROOT_FIELDS = ['feature', 'spec', 'tickets'] as const
+/** Root fields: the feature slug, the spec path beside the manifest, the source, then the ticket entries. */
+const ROOT_FIELDS = ['feature', 'spec', 'source', 'tickets'] as const
 
 /** A lowercase kebab-case identifier, the manifest's form for the feature slug and a ticket key. */
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
@@ -34,6 +35,7 @@ export type HandoffProblemCode =
   | 'wrong-type'
   | 'empty-field'
   | 'invalid-feature'
+  | 'invalid-source'
   | 'invalid-key'
   | 'duplicate-key'
   | 'invalid-worktree-name'
@@ -73,6 +75,8 @@ export interface HandoffPlan {
   readonly feature: string
   /** The repository-relative path of the confirmed spec, or its URL, kept as written; the import resolves it. */
   readonly spec: string
+  /** What the manifest restates: a feature spec's issue entries, or a retrospective's environment changes. */
+  readonly source: HandoffSource
   /** Every ticket, in manifest order. */
   readonly tickets: readonly HandoffTicket[]
 }
@@ -121,6 +125,26 @@ function requiredString(record: Record<string, unknown>, field: string, path: st
     return value
   }
   return undefined
+}
+
+/**
+ * Reads the optional `source`; a manifest that names none restates a feature spec.
+ * @param record - The manifest mapping.
+ * @param path - The manifest path for the problem report, `$`.
+ * @param problems - Collects an invalid value.
+ * @returns The source, or undefined when an invalid value was reported.
+ */
+function readSource(record: Record<string, unknown>, path: string, problems: HandoffProblem[]): HandoffSource | undefined {
+  const value = record.source
+  const at = `${path}.source`
+  if (value === undefined) return 'spec'
+  if (typeof value !== 'string') {
+    problems.push(problem('wrong-type', at, `${at} must be "spec" or "retro"`))
+    return undefined
+  }
+  const source = HANDOFF_SOURCES.find(item => item === value)
+  if (!source) problems.push(problem('invalid-source', at, `${at} "${value}" must be "spec" or "retro"`))
+  return source
 }
 
 /** Reads a list of non-empty strings, such as `depends_on` or `acceptance`. */
@@ -254,14 +278,15 @@ function reportCycles(tickets: readonly HandoffTicket[], keys: ReadonlySet<strin
 /**
  * Parses a handoff manifest into the ticket creation plan its owner hands to Superagent.
  * Manifest order is preserved, `depends_on` keys are resolved against the manifest's tickets, and acceptance criteria
- * pass through unchanged. Unknown or missing fields, malformed values, duplicate keys or worktree names, unknown or
- * self dependencies and dependency cycles are rejected together through {@link HandoffManifestError}.
- * @param source - the YAML text of `docs/specs/<feature>/superagent.yml`.
- * @returns the feature, spec path and tickets in manifest order, with resolved dependency keys.
+ * pass through unchanged. The optional `source` defaults to `spec`; `retro` marks a retrospective's environment entries.
+ * Unknown or missing fields, malformed values, duplicate keys or worktree names, unknown or self dependencies and
+ * dependency cycles are rejected together through {@link HandoffManifestError}.
+ * @param manifest - the YAML text of `docs/specs/<feature>/superagent.yml`.
+ * @returns the feature, spec path, source and tickets in manifest order, with resolved dependency keys.
  * @throws HandoffManifestError when the manifest does not follow the handoff contract.
  */
-export function parseHandoffManifest(source: string): HandoffPlan {
-  const document = readYaml(source)
+export function parseHandoffManifest(manifest: string): HandoffPlan {
+  const document = readYaml(manifest)
   if (!isMapping(document)) {
     throw new HandoffManifestError([problem('not-mapping', '$', 'The handoff manifest must be a YAML mapping')])
   }
@@ -273,6 +298,7 @@ export function parseHandoffManifest(source: string): HandoffPlan {
     problems.push(problem('invalid-feature', '$.feature', `$.feature "${feature}" must be a lowercase kebab-case slug`))
   }
   const spec = requiredString(document, 'spec', '$', problems)
+  const source = readSource(document, '$', problems)
 
   const entries = document.tickets
   const tickets: HandoffTicket[] = []
@@ -296,5 +322,5 @@ export function parseHandoffManifest(source: string): HandoffPlan {
   if (!relations.some(item => item.code === 'duplicate-key')) reportCycles(tickets, keys, relations)
   if (relations.length > 0) throw new HandoffManifestError(relations)
 
-  return { feature: feature!, spec: spec!, tickets }
+  return { feature: feature!, spec: spec!, source: source!, tickets }
 }

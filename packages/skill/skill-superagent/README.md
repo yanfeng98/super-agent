@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This provider ships one bundled skill, `eng-to-superagent`, which turns a confirmed engineering spec and its tickets into the handoff manifest Superagent imports as tickets. The body fixes the manifest fields: feature slug, spec path, and one entry per ticket with a key, title, worktree name, blocking edges and acceptance criteria. The base bundle mounts the provider, so every base-backed profile (`web`, `headless`, `acp`, `sdk`) ships it. It is user-only, appearing in the composer's `/` menu marked user-only and never in a model skill catalog.
+This provider ships one bundled skill, `eng-to-superagent`, which turns a confirmed engineering spec and its tickets into the handoff manifest Superagent imports as tickets. The body fixes the manifest fields: feature slug, spec path, an optional source (`spec` for a feature, `retro` for a retrospective's environment entries), and one entry per ticket with a key, title, worktree name, blocking edges and acceptance criteria. The base bundle mounts the provider, so every base-backed profile (`web`, `headless`, `acp`, `sdk`) ships it. It is user-only, appearing in the composer's `/` menu marked user-only and never in a model skill catalog.
 
 ## Table of Contents
 

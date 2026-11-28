@@ -1,7 +1,7 @@
 /** Shared view projections for triggers, tickets, threads, decisions, and channel links. */
 import { z } from 'zod'
-import { canRetry, followupOwners, latestReport, liveTicket, reviewApproved, settled, threadKey, ticketStage, type ActorRef, type ChannelRef, type Decision,
-  type DecisionKind, type Thread, type ThreadFacts, type Ticket, type TicketStage, type Trigger } from '../../core/index.ts'
+import { canRetry, followupOwners, handoffSourceOf, latestReport, liveTicket, reviewApproved, settled, threadKey, ticketStage, type ActorRef,
+  type ChannelRef, type Decision, type DecisionKind, type Thread, type ThreadFacts, type Ticket, type TicketStage, type Trigger } from '../../core/index.ts'
 import { allowedSender, listedBot } from '../../policy.ts'
 import type { ChannelLink, Localized } from '../../sources/kind.ts'
 import type { SourceRegistry } from '../../sources/registry.ts'
@@ -135,6 +135,8 @@ export function ticketSummary(ticket: Ticket, number?: number, queued: (ticketId
   const merged = ticket.merged && !(ticket.reverted && ticket.reverted.at > ticket.merged.at) ? ticket.merged : undefined
   const asked = mergeRequested(ticket, queued)
   return { id: ticket.id, title: ticket.title, ...number ? { number } : {}, tags: [] as string[], state, ...stage, ...note ? { note } : {},
+    // Which confirmed source imported the Ticket, for the rows that mark a retrospective's environment entries.
+    ...ticket.handoff ? { handoffSource: handoffSourceOf(ticket.handoff) } : {},
     mergeRequested: asked, settlement: ticketSettlement(ticket, asked),
     // Where a merge landed belongs on the row and its hover detail, not only on the Ticket page. Records from older
     // deployments may lack a target or branch, so the row states only the merge facts it has.

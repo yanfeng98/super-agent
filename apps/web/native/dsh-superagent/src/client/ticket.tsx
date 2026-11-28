@@ -418,6 +418,7 @@ export function TicketPage({ id }: { id: string }) {
     <div className="dt-row-meta dt-status-line">
       <StageMark state={status.dot} icon={status.icon} label={status.label} title={status.title} />
       {data.number ? <LabelValue label={t('ticketNumberLabel')} value={ticketRef(data.number)} /> : null}
+      {data.handoffSource === 'retro' && <Tag tone="outline" title={t('ticketSourceRetroHint')}>{t('ticketSourceRetro')}</Tag>}
       {data.tags.map(tag => <Tag key={tag} tone="quiet">{tag}</Tag>)}
       <Button variant="ghost" size="sm" onClick={() => { setTagsDraft(data.tags.join(', ')); setEditingTags(true) }}>{t('tagsEdit')}</Button>
       <LabelValue label={t('ticketMandateLabel')} value={valueLabel(t, 'strength', data.mandate.strength)} />

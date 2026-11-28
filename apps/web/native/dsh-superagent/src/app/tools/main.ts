@@ -353,7 +353,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     }),
     tool({
       name: 'orchestrator_handoff_import',
-      description: 'Import a confirmed handoff manifest into real Tickets on a person\'s explicit request: one Ticket per entry, in dependency order, title and worktree name from the entry, each blocked from starting and merging until its `depends_on` Tickets merge. The feature/key marker makes a repeated import reuse the same Tickets; a conflicting manifest is refused whole with every offending entry named.',
+      description: 'Import a confirmed handoff manifest into real Tickets on a person\'s explicit request: one Ticket per entry, in dependency order, title and worktree name from the entry, each blocked from starting and merging until its `depends_on` Tickets merge. The feature/key marker makes a repeated import reuse the same Tickets; a conflicting manifest is refused whole with every offending entry named. A `source: retro` manifest restates a retrospective\'s environment changes and is imported the same way.',
       schema: z.object({
         path: z.string().trim().min(1).max(2_000).optional()
           .describe('The manifest path, repository-relative such as docs/specs/<feature>/superagent.yml, or absolute. It must sit in the directory its `feature` names.'),

@@ -74,6 +74,15 @@ describe('planHandoffImport', () => {
       path: '$.tickets[0].title', message: expect.stringContaining('"schema" was imported as "Old schema title"') })]))
   })
 
+  it('refuses re-marking a feature already imported from a spec as a retrospective', () => {
+    const plan = parseHandoffManifest(sampleText().replace('spec: docs/specs/checkout-redesign/spec.md',
+      'spec: docs/specs/checkout-redesign/spec.md\nsource: retro'))
+    const tickets = [imported(handoffTicketId('checkout-redesign', 'schema'), marker())]
+    const planned = planHandoffImport(plan, tickets)
+    expect(planned.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'source-changed',
+      path: '$.source', message: expect.stringContaining('imported from a feature spec') })]))
+  })
+
   it('refuses a manifest that drops an entry already imported', () => {
     const plan = parseHandoffManifest([
       'feature: checkout-redesign', 'spec: docs/specs/checkout-redesign/spec.md', 'tickets:',

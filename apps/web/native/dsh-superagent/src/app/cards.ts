@@ -1,6 +1,6 @@
 /** Compact, bounded model-facing projections of triggers, tickets, threads, and decisions; full texts stay behind readable resources. */
-import { latestReport, noteOutdated, reasonText, threadKey, ticketStage, type Decision, type Mandate, type Thread, type Ticket, type TicketInput,
-  type Trigger, type TriggerDisposition } from '../core/index.ts'
+import { handoffSourceOf, latestReport, noteOutdated, reasonText, threadKey, ticketStage, type Decision, type Mandate, type Thread, type Ticket,
+  type TicketInput, type Trigger, type TriggerDisposition } from '../core/index.ts'
 import { batchLine, inputResource } from '../executor/dsh.ts'
 
 /** Collapses whitespace and truncates text for display previews while keeping code, angle brackets, and links intact for model readers. */
@@ -68,7 +68,8 @@ export function ticketDetails(ticket: Ticket, threads: TicketThread[], batch: re
   return { ...card, ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {}, ...batch.length ? { batch: batch.map(batchLine) } : {},
     ...worker || !ticket.decisionId ? {} : { decision_id: ticket.decisionId }, threads, directory: ticket.execution?.directory,
     scope: ticket.mandate.scope, requested_by: ticket.mandate.actor.id,
-    ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key, spec: ticket.handoff.spec,
+    ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key,
+      source: handoffSourceOf(ticket.handoff), spec: ticket.handoff.spec,
       ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, depends_on: ticket.handoff.dependsOn } } : {},
     assignments: newestPage(ticket.assignments, 0, ASSIGNMENTS, item => assignmentLine(ticket, item), `ticket/${ticket.id}/assignments`),
     inputs: newestPage(ticket.inputs, 0, INPUTS, input => inputLine(ticket, input, worker), `ticket/${ticket.id}/inputs`),
