@@ -571,6 +571,58 @@ it('clears an approval when the branch gained commits before a standalone rebase
   expect(mergeWorkspace).not.toHaveBeenCalled()
 })
 
+it('merges the reviewed commit when the branch head moves after the late re-read', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  // The gate reads the reviewed head twice; by the time git merges, the branch ref names another commit.
+  vi.mocked(workspaceHead)
+    .mockResolvedValueOnce('approved-head')
+    .mockResolvedValueOnce('approved-head')
+    .mockResolvedValue('moved-head')
+  let headWhenMerged: string | undefined
+  vi.mocked(mergeWorkspace).mockImplementation(async () => {
+    headWhenMerged = await workspaceHead({} as never, '/ticket', new AbortController().signal)
+    return { branch: 'agent/t', target: 'main', root: '/repo' }
+  })
+  await h.runtime.mergeTicket(ticket.id)
+  // The merge is pinned to the commit the gates approved; the moving branch ref is not followed.
+  expect(headWhenMerged).toBe('moved-head')
+  expect(vi.mocked(mergeWorkspace).mock.calls.at(-1)?.[6]).toBe('approved-head')
+  expect(h.runtime.store.tickets.get(ticket.id)?.merged).toBeDefined()
+})
+
+it('refuses to merge when the branch head cannot be read after the check', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  vi.mocked(workspaceHead).mockResolvedValueOnce('approved-head').mockResolvedValueOnce(undefined)
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/cannot be read/)
+  expect(mergeWorkspace).not.toHaveBeenCalled()
+})
+
+it('fingerprints the reviewed head, not whatever HEAD is when the rebase starts', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  h.runtime.store.atomic(() => {
+    const current = h.runtime.store.tickets.get(ticket.id)!
+    current.execution = { ...current.execution!, base: 'base' }
+    h.runtime.store.tickets.save(current)
+  })
+  vi.mocked(workspaceHead).mockResolvedValue('approved-head')
+  vi.mocked(captureReview).mockResolvedValue(
+    { capturedAt: '2026-11-19T00:06:00.000Z', head: 'rebased-head', commits: [], files: [], dirty: [] })
+  let call = 0
+  vi.mocked(patchFingerprint).mockImplementation(async (...args: unknown[]) => {
+    call += 1
+    // Before the rebase the caller must name the reviewed head; after it, the rebased head is HEAD.
+    if (call === 1) return args[4] === 'approved-head' ? 'reviewed-patch' : 'moved-patch'
+    return 'reviewed-patch'
+  })
+  await h.runtime.rebaseTicket(ticket.id)
+  // The approval survives only because the before fingerprint was bound to the reviewed head.
+  expect(vi.mocked(patchFingerprint).mock.calls[0]?.[4]).toBe('approved-head')
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toMatchObject({ decision: 'approved', head: 'rebased-head' })
+})
+
 it('refuses a commit that landed while the configured check ran, on the earlier approval', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)

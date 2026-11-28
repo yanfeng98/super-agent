@@ -134,6 +134,42 @@ describe('merge and discard', () => {
     writeFileSync(join(repo, 'a.txt'), 'dirty\n')
     await expect(mergeWorkspace(subprocess(), worktree, signal)).rejects.toThrow(/uncommitted/)
   })
+  it('merges the reviewed commit, not a branch that moved after the gate read', async () => {
+    base()
+    const worktree = join(dir, 'worktree-pinned')
+    git('worktree', 'add', '-q', '-b', 'agent/pin', worktree)
+    writeFileSync(join(worktree, 'reviewed.txt'), 'reviewed\n')
+    gitAt(worktree, 'add', 'reviewed.txt'); gitAt(worktree, 'commit', '-q', '-m', 'reviewed')
+    const reviewed = gitAt(worktree, 'rev-parse', 'HEAD')
+    // A commit lands after the merge gate read the reviewed head; the branch ref now names it.
+    writeFileSync(join(worktree, 'later.txt'), 'later\n')
+    gitAt(worktree, 'add', 'later.txt'); gitAt(worktree, 'commit', '-q', '-m', 'later')
+    await mergeWorkspace(subprocess(), worktree, signal, 'ff', undefined, undefined, reviewed)
+    // Only the commit the review covered landed; the later commit stays on the branch.
+    expect(git('rev-parse', 'HEAD')).toBe(reviewed)
+    expect(existsSync(join(repo, 'reviewed.txt'))).toBe(true)
+    expect(existsSync(join(repo, 'later.txt'))).toBe(false)
+    expect(gitAt(worktree, 'rev-parse', 'HEAD')).not.toBe(reviewed)
+    // An unreadable reviewed commit refuses rather than falling back to the branch.
+    await expect(mergeWorkspace(subprocess(), worktree, signal, 'ff', undefined, undefined, 'f'.repeat(40)))
+      .rejects.toThrow(/cannot be read/)
+  })
+
+  it('fingerprints the named reviewed head after the branch has moved on', async () => {
+    const baseCommit = base()
+    const worktree = join(dir, 'worktree-pinned-fingerprint')
+    git('worktree', 'add', '-q', '-b', 'agent/pinfp', worktree)
+    writeFileSync(join(worktree, 'reviewed.txt'), 'reviewed\n')
+    gitAt(worktree, 'add', 'reviewed.txt'); gitAt(worktree, 'commit', '-q', '-m', 'reviewed')
+    const reviewed = gitAt(worktree, 'rev-parse', 'HEAD')
+    const atReviewed = await patchFingerprint(subprocess(), worktree, baseCommit, signal, reviewed)
+    writeFileSync(join(worktree, 'later.txt'), 'later\n')
+    gitAt(worktree, 'add', 'later.txt'); gitAt(worktree, 'commit', '-q', '-m', 'later')
+    // Naming the reviewed head keeps the approved patch; the default HEAD would fingerprint the later commit.
+    expect(await patchFingerprint(subprocess(), worktree, baseCommit, signal, reviewed)).toBe(atReviewed)
+    expect(await patchFingerprint(subprocess(), worktree, baseCommit, signal)).not.toBe(atReviewed)
+  })
+
   it('names an unprepared workspace instead of a bare git refusal when a merge is asked for', async () => {
     base()
     const empty = join(dir, 'empty-worktree')

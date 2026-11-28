@@ -843,7 +843,11 @@ export class Runtime extends Service implements SourceHost {
     if (!latest) throw new Error('Unknown ticket')
     if (this.mergeEnding(latest) !== endedAt) throw new Error('The Ticket ended again while the merge gates ran; merge it again')
     const lateHead = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
-    if (lateHead && latest.review?.head && lateHead !== latest.review.head) throw await this.refuseChangedBranch(id, lateHead)
+    // The commit gate checked and the merge lands must be the same one: a ref that moves again cannot be followed, and an
+    // unreadable head cannot prove which commit was reviewed.
+    if (!lateHead) throw new Error('The Ticket branch head cannot be read, so the merge cannot verify the reviewed commit; '
+      + 'review the ticket branch and merge again')
+    if (latest.review?.head && lateHead !== latest.review.head) throw await this.refuseChangedBranch(id, lateHead)
     const lateGate = this.mergeGate(latest)
     if (lateGate.code !== 'merge') throw new Error(lateGate.message)
     current = latest
@@ -851,7 +855,7 @@ export class Runtime extends Service implements SourceHost {
     const number = this.store.tickets.number(current.id)
     const message = [current.title, latestReport(current)?.summary.trim(),
       `${number ? `Ticket ${number}` : `Ticket ${current.id}`}`].filter(Boolean).join('\n\n').slice(0, 4_000)
-    const result = await mergeWorkspace(this.ctx.subprocess, directory, this.stopped.signal, strategy, current.execution?.target, message)
+    const result = await mergeWorkspace(this.ctx.subprocess, directory, this.stopped.signal, strategy, current.execution?.target, message, lateHead)
     const at = now()
     this.store.atomic(() => {
       const latest = this.store.tickets.get(id)
@@ -1715,8 +1719,9 @@ export class Runtime extends Service implements SourceHost {
     // added after the approval is part of the before-patch, and the fingerprint alone would carry the old approval onto it.
     const headBefore = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
     const reviewedHead = ticket.review?.head
-    const changesBefore = ticket.execution?.base
-      ? await patchFingerprint(this.ctx.subprocess, directory, ticket.execution.base, this.stopped.signal) : undefined
+    const changesBefore = headBefore && ticket.execution?.base
+      ? await patchFingerprint(this.ctx.subprocess, directory, ticket.execution.base, this.stopped.signal, headBefore)
+      : undefined
     const result = await rebaseWorkspace(this.ctx.subprocess, directory, this.stopped.signal, ticket.execution?.target)
       .catch((error: unknown) => {
         if (error instanceof RebaseConflictError) throw this.handBackConflict(error, ticket)

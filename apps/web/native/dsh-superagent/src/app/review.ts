@@ -22,11 +22,15 @@ export interface DiffFile {
 /**
  * A stable name for the changes a Ticket adds on top of `base`, which a rebase leaves alone when it only moves them onto a
  * newer commit: the same changes keep the same fingerprint, so an approval of them still holds.
+ * @param head - The commit the changes are read at; `HEAD` when omitted, and an explicit reviewed head when another
+ *   commit may land on the branch before git runs.
  * @returns The fingerprint, or undefined when git cannot read the diff.
  */
 export async function patchFingerprint(subprocess: SubprocessRuntime, directory: string, base: string,
-  signal: AbortSignal): Promise<string | undefined> {
-  const diff = await run(subprocess, directory, ['diff', '--no-color', `${base}..HEAD`], signal)
+  signal: AbortSignal, head = 'HEAD'): Promise<string | undefined> {
+  // The head is named explicitly so a caller can fingerprint the commit it is about, not whatever the branch holds when
+  // git happens to run; the default serves the review diff, which always reads the checked-out head.
+  const diff = await run(subprocess, directory, ['diff', '--no-color', `${base}..${head}`], signal)
   return diff === undefined ? undefined : createHash('sha256').update(diff).digest('hex')
 }
 /** Longest diff the panel receives; a larger change set is truncated with a marker. */
@@ -367,8 +371,9 @@ export async function workspaceFacts(subprocess: SubprocessRuntime, directory: s
  * Whether the repository's checked-out commit is already in the ticket branch, which is what lets a fast-forward, a squash
  * or a merge commit finish without a conflict.
  */
-const contains = (subprocess: SubprocessRuntime, repo: WorkspaceRepo, signal: AbortSignal): Promise<boolean> =>
-  runAsWorker(subprocess, ['git', 'merge-base', '--is-ancestor', repo.target, repo.branch], repo.root,
+const contains = (subprocess: SubprocessRuntime, repo: WorkspaceRepo, signal: AbortSignal,
+  ref: string = repo.branch): Promise<boolean> =>
+  runAsWorker(subprocess, ['git', 'merge-base', '--is-ancestor', repo.target, ref], repo.root,
     AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]))
     .then(() => true).catch((error: unknown) => {
       // Exit code 1 answers that the commit is not an ancestor; any other failure is a broken repository, not an answer.
@@ -431,14 +436,16 @@ export async function pushLanded(subprocess: SubprocessRuntime, directory: strin
  * @param strategy - The merge form to use; `ff` refuses when the repository moved.
  * @param expectedTarget - The branch recorded when the Ticket started; the merge refuses when the repository is on another.
  * @param message - The commit message for a squash or merge commit; omitted, the default is used.
+ * @param expectedHead - The full commit the review approved; the merge lands that commit, so a branch ref that moves after
+ *   the gate read cannot change what merges. Unreadable, it refuses rather than falling back to the branch.
  * @throws when the workspace is not a linked worktree, the repository is dirty, on another branch than `expectedTarget`,
- * the ticket branch is checked out there, the ticket branch does not contain the repository's commit, or git cannot complete
- * the merge.
+ * the ticket branch is checked out there, the ticket branch does not contain the repository's commit, the expected commit
+ * cannot be read, or git cannot complete the merge.
  * @returns The branch merged, the branch it moved, the commit that branch holds after the merge, the commit it moved from,
  * and the repository root.
  */
 export async function mergeWorkspace(subprocess: SubprocessRuntime, directory: string, signal: AbortSignal,
-  strategy: MergeStrategy = 'ff', expectedTarget?: string, message?: string):
+  strategy: MergeStrategy = 'ff', expectedTarget?: string, message?: string, expectedHead?: string):
   Promise<{ branch: string; target: string; head?: string; base?: string; root: string }> {
   const repo = await workspaceRepo(subprocess, directory, signal)
   if (!repo) throw new Error(await workspaceProblem(subprocess, directory, signal))
@@ -449,17 +456,24 @@ export async function mergeWorkspace(subprocess: SubprocessRuntime, directory: s
   if (repo.dirty) throw new Error('The repository has uncommitted changes; commit or stash them before merging')
   if (repo.target === repo.branch) throw new Error('The repository already has the ticket branch checked out')
   // A branch that lacks the repository's newer commits cannot fast-forward; name the fix instead of git's bare refusal.
-  if (!await contains(subprocess, repo, signal)) {
-    throw new Error(`${repo.target} has commits that ${repo.branch} does not; rebase the ticket branch onto ${repo.target} and merge again`)
-  }
   const run = (args: string[]) => runAsWorker(subprocess, ['git', ...args], repo.root,
     AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]))
-  // The target's own commit, read before the merge moves it, so a fast-forward merge can be undone commit by commit.
+  // The reviewed commit is resolved to a full SHA and merged by that name. Reading the branch ref at merge time would let a
+  // commit that landed after the gate read ride into the target under an approval of an earlier commit.
+  const reviewed = expectedHead === undefined ? undefined
+    : await run(['rev-parse', '--verify', `${expectedHead}^{commit}`]).then(output => output.trim()).catch(() => undefined)
+  if (expectedHead !== undefined && !reviewed) {
+    throw new Error(`The reviewed commit ${expectedHead} cannot be read in ${repo.root}; review the ticket branch and merge again`)
+  }
+  const mergeRef = reviewed ?? repo.branch
+  if (!await contains(subprocess, repo, signal, mergeRef)) {
+    throw new Error(`${repo.target} has commits that ${repo.branch} does not; rebase the ticket branch onto ${repo.target} and merge again`)
+  }
   const base = await run(['rev-parse', 'HEAD']).then(output => output.trim()).catch(() => undefined)
   if (strategy === 'ff') {
-    await run(['merge', '--ff-only', repo.branch])
+    await run(['merge', '--ff-only', mergeRef])
   } else if (strategy === 'merge') {
-    try { await run(['merge', '--no-ff', ...message ? ['-m', message] : ['--no-edit'], repo.branch]) }
+    try { await run(['merge', '--no-ff', ...message ? ['-m', message] : ['--no-edit'], mergeRef]) }
     catch (error) {
       // A merge commit that cannot be made (such as a missing identity) must not leave the repository mid-merge.
       await run(['merge', '--abort']).catch(() => undefined)
@@ -467,7 +481,7 @@ export async function mergeWorkspace(subprocess: SubprocessRuntime, directory: s
     }
   } else {
     try {
-      await run(['merge', '--squash', repo.branch])
+      await run(['merge', '--squash', mergeRef])
       await run(['commit', '-m', message ?? `Squash merge ${repo.branch}`])
     } catch (error) {
       // Leave no staged squash or conflict state behind when the squash cannot be completed.
