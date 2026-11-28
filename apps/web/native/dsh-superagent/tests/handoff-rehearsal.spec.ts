@@ -522,16 +522,14 @@ describe.skipIf(process.platform === 'win32')('handoff chain rehearsal', () => {
       + 'record. The merge tool resolved the number for the merge but looked the Ticket up by the raw argument; it now '
       + 'resolves the reference once, and `tests/chat-tools.spec.ts` covers the display-number merge.')
     record.step('Pre-existing failure found by running the package test suite, not by the rehearsal: '
-      + '`tests/cards.spec.ts` was already red on `main` at the branch point `7ca148bb8d`, where `masterPrompt` was '
+      + '`tests/cards.spec.ts` was already red on `main` at the branch point, where `masterPrompt` was '
       + '1,566 characters against its 1,400 limit because a redundant merge rule had been added. The duplicate sentence '
       + 'is gone and the size test guards it; the rehearsal neither introduced nor exposed this failure.')
-    record.step('Recorded, not fixed: `planHandoffImport` runs its spec-existence check only when the import read a '
-      + 'manifest file (`location.path !== undefined`), so a manifest given as text skips it even though '
-      + '`Runtime.importHandoff` still passes the configured repository. The gate is `location.path`, not a missing '
-      + 'repository; `tests/retro.spec.ts` relies on it by importing `tests/fixtures/handoff/checkout.yml` as text with '
-      + 'a spec path that does not exist. Owner: the `planHandoffImport` change in `src/app/handoff-import.ts`, reported '
-      + 'in review ticket 51c6bd44c3157e8f0e3af436076a1dda. Deciding whether a text manifest must name an existing '
-      + 'repository-relative spec changes the import contract, so this branch leaves it unchanged.')
+    record.step('Import locations are versioned: a manifest read from a file must be '
+      + '`docs/specs/<feature>/superagent.yml` in the ticket repository, and a spec named by any manifest (including one '
+      + 'given as text) must be a repository-relative file under the feature\'s `docs/specs` directory or a URL. '
+      + '`tests/handoff-import.spec.ts` covers a draft directory, a wrong file name, a manifest outside the repository '
+      + 'and a spec that escapes the feature directory; the rehearsal above imports both committed manifests by path.')
     record.step('The chain\'s own gates are green after the two fixes.')
     record.step('Reproduce with `pnpm exec vitest run tests/handoff-rehearsal.spec.ts` from '
       + '`apps/web/native/dsh-superagent`; set `DSH_REHEARSAL_OUT` to write this record again.')

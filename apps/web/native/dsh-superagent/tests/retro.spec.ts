@@ -16,7 +16,6 @@ const HEAD = 'a'.repeat(40)
 /** The ticket repository root, where the committed retrospective manifest and its report sit. */
 const root = fileURLToPath(new URL('../../../../..', import.meta.url))
 const manifest = join(root, 'docs', 'specs', 'retro-2026-11-28', 'superagent.yml')
-const checkout = fileURLToPath(new URL('./fixtures/handoff/checkout.yml', import.meta.url))
 /** The committed retrospective this test imports, read as its owner wrote it. */
 const retroPlan = parseHandoffManifest(readFileSync(manifest, 'utf8'))
 let h: Host
@@ -65,8 +64,14 @@ it('reads the retro marker from the Ticket list filter, the Ticket page and the 
   const retroRows = (await h.api('GET', 'tickets?state=open&source=retro')).body as { items: { handoffSource?: string }[] }
   expect(retroRows.items).toHaveLength(retroPlan.tickets.length)
   expect(retroRows.items.every(row => row.handoffSource === 'retro')).toBe(true)
-  // A feature handoff imported beside it is counted under its own source.
-  await h.api('POST', 'handoff/import', { manifest: readFileSync(checkout, 'utf8') })
+  // A feature handoff imported beside it is counted under its own source. Its spec is a URL, so a text manifest needs
+  // no file on disk while the repository path still gets the same location checks.
+  const feature = ['feature: checkout-redesign', 'spec: https://tracker.example/checkout', 'tickets:',
+    '  - key: schema', '    title: Add the checkout schema', '    worktree_name: checkout-schema',
+    '    depends_on: []', '    acceptance: [The migration applies.]',
+    '  - key: api', '    title: Expose checkout through the API', '    worktree_name: checkout-api',
+    '    depends_on: [schema]', '    acceptance: [A client can create an order.]'].join('\n')
+  await h.api('POST', 'handoff/import', { manifest: feature })
   const spec = (await h.api('GET', 'tickets?state=open&source=spec')).body as { items: { handoffSource?: string }[] }
   expect(spec.items).toHaveLength(2)
   expect(spec.items.every(row => row.handoffSource === 'spec')).toBe(true)

@@ -790,30 +790,7 @@ export class Runtime extends Service implements SourceHost {
     // clear the approval it no longer covers, so unreviewed commits cannot ride in on an approval of earlier ones.
     let current = this.store.tickets.get(id) ?? ticket
     const head = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
-    if (head && current.review?.head && current.review.head !== head) {
-      const endedAt = this.mergeEnding(current)
-      const pending = current.reviewed?.decision === 'changes-requested' ? this.reviewGate(current) : undefined
-      const review = await captureReview(this.ctx.subprocess, current, this.stopped.signal)
-      const anchors = await this.noteFreshness(current, review)
-      const saved = this.store.atomic(() => {
-        const latest = this.store.tickets.get(id)
-        // A Ticket that ended again meanwhile owns a newer review, which this capture must not overwrite.
-        if (!latest?.ended || latest.merged || latest.ended.at !== endedAt) return false
-        if (review) {
-          latest.review = review
-          this.applyNoteFreshness(latest, review, anchors)
-        }
-        // An approval of the old head is gone with it; a request for changes stays the decision a person must address.
-        if (latest.reviewed?.decision === 'approved') delete latest.reviewed
-        // The check ran on the same old tree, so it waits for a fresh run.
-        delete latest.checks
-        this.store.tickets.save(latest)
-        return true
-      })
-      if (!saved) throw new Error('The ticket changed while its review was captured; merge it again')
-      throw new Error(`The Ticket branch changed after its review (now ${head.slice(0, 8)}). `
-        + (pending ?? 'Review the new changes and approve them before merging'))
-    }
+    if (head && current.review?.head && current.review.head !== head) throw await this.refuseChangedBranch(id, head)
     const reviewProblem = this.reviewGate(current)
     if (reviewProblem) throw new Error(reviewProblem)
     const noteProblem = this.openNoteProblem(current)
@@ -859,6 +836,17 @@ export class Runtime extends Service implements SourceHost {
         throw new Error(`The configured workspace check failed (exit ${check.exitCode ?? 'unknown'}); fix it before merging.${output ? `\n${output}` : ''}`)
       }
     }
+    // The configured check can run for minutes, and a person or the worker Session may change the branch meanwhile. Re-read
+    // the ending, the branch head and every gate immediately before merging, so a commit that landed during the check
+    // cannot ride on the approval of the earlier head.
+    const latest = this.store.tickets.get(id)
+    if (!latest) throw new Error('Unknown ticket')
+    if (this.mergeEnding(latest) !== endedAt) throw new Error('The Ticket ended again while the merge gates ran; merge it again')
+    const lateHead = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
+    if (lateHead && latest.review?.head && lateHead !== latest.review.head) throw await this.refuseChangedBranch(id, lateHead)
+    const lateGate = this.mergeGate(latest)
+    if (lateGate.code !== 'merge') throw new Error(lateGate.message)
+    current = latest
     // A squash or merge commit carries what the Ticket says it did, as a commit message would.
     const number = this.store.tickets.number(current.id)
     const message = [current.title, latestReport(current)?.summary.trim(),
@@ -1300,6 +1288,39 @@ export class Runtime extends Service implements SourceHost {
     return { code: 'merge' }
   }
   /**
+   * Captures the review at a branch head that changed after the reviewed one and clears the approval that no longer covers
+   * it, so the merge refuses with the reason a person can act on. The returned error is the refusal to throw.
+   * @param id - The Ticket whose branch moved.
+   * @param head - The branch head the review must now cover.
+   * @returns The error naming the new head and, when one stands, the changes request a person must still address.
+   */
+  private async refuseChangedBranch(id: string, head: string): Promise<Error> {
+    const current = this.store.tickets.get(id)
+    if (!current) throw new Error('Unknown ticket')
+    const endedAt = this.mergeEnding(current)
+    const pending = current.reviewed?.decision === 'changes-requested' ? this.reviewGate(current) : undefined
+    const review = await captureReview(this.ctx.subprocess, current, this.stopped.signal)
+    const anchors = await this.noteFreshness(current, review)
+    const saved = this.store.atomic(() => {
+      const latest = this.store.tickets.get(id)
+      // A Ticket that ended again meanwhile owns a newer review, which this capture must not overwrite.
+      if (!latest?.ended || latest.merged || latest.ended.at !== endedAt) return false
+      if (review) {
+        latest.review = review
+        this.applyNoteFreshness(latest, review, anchors)
+      }
+      // An approval of the old head is gone with it; a request for changes stays the decision a person must address.
+      if (latest.reviewed?.decision === 'approved') delete latest.reviewed
+      // The check ran on the same old tree, so it waits for a fresh run.
+      delete latest.checks
+      this.store.tickets.save(latest)
+      return true
+    })
+    if (!saved) throw new Error('The ticket changed while its review was captured; merge it again')
+    return new Error(`The Ticket branch changed after its review (now ${head.slice(0, 8)}). `
+      + (pending ?? 'Review the new changes and approve them before merging'))
+  }
+  /**
    * Why an ended Ticket's review keeps it from merging, in the words a person reads on the page and in the chat; undefined
    * only when an approval covers the captured review head. An absent review or approval is never treated as a pass, and a
    * changes-requested review names the reviewer and what they asked for.
@@ -1690,7 +1711,10 @@ export class Runtime extends Service implements SourceHost {
     const directory = ticket.execution?.directory
     if (!directory) throw new Error('This ticket has no workspace')
     // A rebase moves the Ticket's changes onto a newer commit without changing them; the fingerprint proves whether that
-    // is what happened, so an approval of them can survive it.
+    // is what happened, so an approval of them can survive it. The branch head must still be the reviewed one: a commit
+    // added after the approval is part of the before-patch, and the fingerprint alone would carry the old approval onto it.
+    const headBefore = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
+    const reviewedHead = ticket.review?.head
     const changesBefore = ticket.execution?.base
       ? await patchFingerprint(this.ctx.subprocess, directory, ticket.execution.base, this.stopped.signal) : undefined
     const result = await rebaseWorkspace(this.ctx.subprocess, directory, this.stopped.signal, ticket.execution?.target)
@@ -1714,8 +1738,11 @@ export class Runtime extends Service implements SourceHost {
       current.rebased = { at, ...result, via: origin }
       // Upstream commits changed the tree the check ran on, so it waits for a fresh pass.
       delete current.checks
-      // The approval covers the changes, not the commit they sat on: keep it when the rebase moved them unchanged.
-      if (changesBefore && changesBefore === changesAfter && review && current.reviewed) {
+      // The approval covers the changes, not the commit they sat on: keep it when the rebase moved the reviewed changes
+      // unchanged. An approval of an earlier head, or of a branch that gained commits after the review, does not cover
+      // what the rebase captured, so it is cleared instead of being moved onto that work.
+      const coveredBefore = !!reviewedHead && headBefore === reviewedHead && current.reviewed?.head === reviewedHead
+      if (changesBefore && changesBefore === changesAfter && review && current.reviewed && coveredBefore) {
         current.reviewed = { ...current.reviewed, ...review.head ? { head: review.head } : {} }
       } else delete current.reviewed
       this.store.tickets.save(current)

@@ -356,8 +356,8 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       description: 'Import a confirmed handoff manifest into real Tickets on a person\'s explicit request: one Ticket per entry, in dependency order, title and worktree name from the entry, each blocked from starting and merging until its `depends_on` Tickets merge. The feature/key marker makes a repeated import reuse the same Tickets; a conflicting manifest is refused whole with every offending entry named. A `source: retro` manifest restates a retrospective\'s environment changes and is imported the same way.',
       schema: z.object({
         path: z.string().trim().min(1).max(2_000).optional()
-          .describe('The manifest path, repository-relative such as docs/specs/<feature>/superagent.yml, or absolute. It must sit in the directory its `feature` names.'),
-        manifest: z.string().min(1).max(262_144).optional().describe('The manifest YAML text, when it is not a file in the ticket repository.'),
+          .describe('The versioned manifest at docs/specs/<feature>/superagent.yml in the ticket repository, relative or absolute; a manifest elsewhere is refused.'),
+        manifest: z.string().min(1).max(262_144).optional().describe('The manifest YAML text, when the committed file was read elsewhere; its spec must still be under docs/specs/<feature>/ or a URL.'),
       }).strict()
         .refine(args => (args.path === undefined) !== (args.manifest === undefined), 'Give exactly one of path or manifest'),
       execute: async args => await host.importHandoff(args),

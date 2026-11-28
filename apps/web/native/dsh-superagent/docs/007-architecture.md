@@ -512,13 +512,13 @@ Nothing deletes old records yet, so these grow without bound: the `trigger`, `di
 
 ### Main Session tools
 
-The main Session has 26 tools: 25 application tools and `orchestrator_read`.
+The main Session has 27 tools: 26 application tools and `orchestrator_read`.
 
 | Purpose | Tools |
 | --- | --- |
 | Read and route | `orchestrator_read`, `orchestrator_route` |
 | Manage Tickets | `orchestrator_ticket_retry`, `orchestrator_ticket_request_status`, `orchestrator_ticket_note`, `orchestrator_ticket_review`, `orchestrator_ticket_abandon`, `orchestrator_ticket_check`, `orchestrator_ticket_finish` |
-| Local Tickets and merge | `orchestrator_request`, `orchestrator_answer`, `orchestrator_handoff_import`, `orchestrator_ticket_merge`, `orchestrator_merge_queue`, `orchestrator_ticket_revert`, `orchestrator_ticket_automerge`, `orchestrator_ticket_dependency` |
+| Local Tickets and merge | `orchestrator_request`, `orchestrator_answer`, `orchestrator_handoff_import`, `orchestrator_handoff_dispatch`, `orchestrator_ticket_merge`, `orchestrator_merge_queue`, `orchestrator_ticket_revert`, `orchestrator_ticket_automerge`, `orchestrator_ticket_dependency` |
 | Re-evaluate | `orchestrator_trigger_requeue` |
 | Assess proactive work | `orchestrator_eval`, `orchestrator_eval_read`, `orchestrator_eval_decide` |
 | Communicate and unsubscribe | `orchestrator_reply`, `orchestrator_thread_unsubscribe` |
@@ -526,7 +526,7 @@ The main Session has 26 tools: 25 application tools and `orchestrator_read`.
 
 `orchestrator_route` accepts 1–20 decisions in order. Each accept, attach, stop or ignore runs as a separate Engine command. It also permits ignoring an inferred candidate directly from its card. `orchestrator_ticket_note` sends a fact as context, not authority, or records a review note of up to 2,000 characters anchored to a file and an optional line or range; with `review` or `check` it hands the unsent notes or the failing check to the worker and resumes an ended Ticket. `orchestrator_ticket_review` approves or rejects an ended Ticket's changes, with an optional sentence, or resolves every open note; `orchestrator_ticket_abandon` stops a live Ticket, withdraws its queued or standing merge, and with `discard` removes an ended one's worktree; `orchestrator_ticket_check` reruns the configured check; `orchestrator_ticket_finish` retries a failed push or removes a merged worktree; and `orchestrator_merge_queue` with `paused` holds or releases the queue; each takes an id or a display number such as `T-0007`.
 
-`orchestrator_handoff_import` reads a manifest from its repository-relative path, or takes its YAML text, and creates one Ticket per entry under an explicit import Mandate, in dependency order and with the entry's title and worktree name. Every `depends_on` becomes both a merge gate and a start gate, so an unresolved entry starts nothing and merges nothing. The Ticket records the entry as its `handoff` marker, which makes a later import of the same feature and key reuse the same Ticket; a changed, dropped or otherwise conflicting manifest is refused whole with every offending entry named. The management API's `POST handoff/import` runs the same import.
+`orchestrator_handoff_import` reads the versioned manifest at `docs/specs/<feature>/superagent.yml` in the ticket repository, or takes YAML text read elsewhere (its spec must still be under the feature's `docs/specs` directory or a URL), and creates one Ticket per entry under an explicit import Mandate, in dependency order and with the entry's title and worktree name. A manifest or spec outside that versioned location is refused with a conflict, as is a missing spec. `orchestrator_handoff_dispatch` reads, revokes or re-authorizes the one dispatch that import grants for the feature: it starts the frontier one entry at a time and stops on a worker's question, two failed reports of the same Ticket, or a person's revocation. Every `depends_on` becomes both a merge gate and a start gate, so an unresolved entry starts nothing and merges nothing. The Ticket records the entry as its `handoff` marker, which makes a later import of the same feature and key reuse the same Ticket; a changed, dropped or otherwise conflicting manifest is refused whole with every offending entry named. The management API's `POST handoff/import` runs the same import.
 
 Settings saves select `policy`, `eval`, `executor`, `pause`, or `source`; the last also names its Source id. A prompt save with `preview: true` composes text without saving.
 

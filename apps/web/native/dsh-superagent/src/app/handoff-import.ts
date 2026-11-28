@@ -4,7 +4,7 @@
  * The plan is pure except for the optional file check the caller supplies; no import happens here.
  */
 import { existsSync } from 'node:fs'
-import { basename, dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { handoffSourceOf, key, type HandoffSource, type Ticket, type TicketHandoff } from '../core/index.ts'
 import type { HandoffDispatchView } from './dispatch.ts'
 import type { HandoffPlan, HandoffTicket } from './handoff.ts'
@@ -22,7 +22,9 @@ export interface HandoffImportConflict {
 /** The kinds of conflict that refuse a handoff manifest import. */
 export type HandoffImportConflictCode =
   | 'empty-manifest'
+  | 'manifest-location'
   | 'feature-mismatch'
+  | 'spec-location'
   | 'spec-missing'
   | 'source-changed'
   | 'entry-changed'
@@ -153,17 +155,43 @@ export function planHandoffImport(plan: HandoffPlan, tickets: readonly Ticket[],
     conflicts.push(conflict('empty-manifest', '$.tickets', 'The handoff manifest lists no tickets, so there is nothing to import.'))
   }
   if (location.path !== undefined) {
-    const directory = basename(dirname(location.path))
-    if (directory !== plan.feature) {
+    // The manifest is the versioned handoff artifact Q13 requires beside its spec, so a file import must name that file
+    // inside the ticket repository. Accepting a draft directory or a file outside it would create Tickets from a plan
+    // nothing versioned or reviewed.
+    const repository = location.repository
+    const absolute = repository === undefined ? undefined : resolve(repository, location.path)
+    const inside = repository === undefined || absolute === undefined ? undefined
+      : relative(repository, absolute).split(sep).join('/')
+    const versioned = inside !== undefined && inside !== '' && !inside.startsWith('..') && !isAbsolute(inside)
+    const directory = versioned ? basename(dirname(inside)) : undefined
+    if (!versioned) {
+      conflicts.push(conflict('manifest-location', '$.feature', repository === undefined
+        ? 'A manifest read from a file must sit in the ticket repository at docs/specs/<feature>/superagent.yml; configure Execution → Repository first.'
+        : `The manifest "${location.path}" is not inside the ticket repository ${repository}; keep it at docs/specs/<feature>/superagent.yml.`))
+    } else if (directory !== plan.feature) {
       conflicts.push(conflict('feature-mismatch', '$.feature',
         `$.feature is "${plan.feature}", but the manifest sits in "${directory}/"; keep the manifest at docs/specs/<feature>/superagent.yml.`))
+    } else if (inside !== `docs/specs/${plan.feature}/superagent.yml`) {
+      conflicts.push(conflict('manifest-location', '$.feature',
+        `The manifest sits at "${inside}"; keep the versioned handoff at docs/specs/${plan.feature}/superagent.yml.`))
     }
-    if (location.repository !== undefined && !remoteSpec(plan.spec)) {
-      const spec = isAbsolute(plan.spec) ? plan.spec : resolve(location.repository, plan.spec)
+  }
+  // The spec is the versioned artifact the manifest restates. A manifest given as text has no location of its own, but
+  // its spec must still be a file under the feature's docs/specs directory (or a URL); the repository is otherwise known.
+  if (location.repository !== undefined && !remoteSpec(plan.spec)) {
+    const repository = location.repository
+    const spec = isAbsolute(plan.spec) ? plan.spec : resolve(repository, plan.spec)
+    const specInside = relative(repository, spec).split(sep).join('/')
+    const inFeature = specInside !== '' && !specInside.startsWith('..') && !isAbsolute(specInside)
+      && specInside.startsWith(`docs/specs/${plan.feature}/`)
+    if (isAbsolute(plan.spec) || !inFeature) {
+      conflicts.push(conflict('spec-location', '$.spec',
+        `$.spec "${plan.spec}" must be the repository-relative path of a file under docs/specs/${plan.feature}/, or a URL.`))
+    } else {
       const exists = location.exists ?? existsSync
       if (!exists(spec)) {
         conflicts.push(conflict('spec-missing', '$.spec',
-          `$.spec "${plan.spec}" does not exist in the ticket repository ${location.repository}. Fix the path or import a manifest whose spec exists.`))
+          `$.spec "${plan.spec}" does not exist in the ticket repository ${repository}. Fix the path or import a manifest whose spec exists.`))
       }
     }
   }

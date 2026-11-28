@@ -117,6 +117,39 @@ describe('planHandoffImport', () => {
       .toEqual([])
   })
 
+  it('requires the versioned manifest at docs/specs/<feature>/superagent.yml inside the ticket repository', () => {
+    const plan = parseHandoffManifest(sampleText())
+    const scratch = planHandoffImport(plan, [], { path: '.scratch/checkout-redesign/superagent.yml', repository: '/repo' })
+    expect(scratch.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'manifest-location',
+      path: '$.feature', message: expect.stringContaining('.scratch/checkout-redesign/superagent.yml') })]))
+    const notes = planHandoffImport(plan, [], { path: 'docs/specs/checkout-redesign/notes.yml', repository: '/repo' })
+    expect(notes.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'manifest-location',
+      message: expect.stringContaining('docs/specs/checkout-redesign/superagent.yml') })]))
+    const outside = planHandoffImport(plan, [], { path: '/tmp/elsewhere/checkout-redesign/superagent.yml', repository: '/repo' })
+    expect(outside.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'manifest-location',
+      message: expect.stringContaining('is not inside the ticket repository') })]))
+    const noRepository = planHandoffImport(plan, [], { path: 'docs/specs/checkout-redesign/superagent.yml' })
+    expect(noRepository.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'manifest-location',
+      message: expect.stringContaining('configure Execution') })]))
+  })
+
+  it('requires the spec under the feature directory in the repository, or a URL', () => {
+    const escape = parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', '../outside.md'))
+    expect(planHandoffImport(escape, [], { path: 'docs/specs/checkout-redesign/superagent.yml', repository: '/repo',
+      exists: () => true }).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'spec-location',
+      path: '$.spec' })]))
+    const absolute = parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', '/repo/docs/specs/checkout-redesign/spec.md'))
+    expect(planHandoffImport(absolute, [], { path: 'docs/specs/checkout-redesign/superagent.yml', repository: '/repo',
+      exists: () => true }).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'spec-location' })]))
+    const otherFeature = parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', 'docs/specs/other/spec.md'))
+    expect(planHandoffImport(otherFeature, [], { path: 'docs/specs/checkout-redesign/superagent.yml', repository: '/repo',
+      exists: () => true }).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'spec-location' })]))
+    // A text manifest still checks its spec against the known repository.
+    const text = planHandoffImport(parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', 'docs/specs/checkout-redesign/missing.md')),
+      [], { repository: '/repo', exists: () => false })
+    expect(text.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'spec-missing' })]))
+  })
+
   it('refuses a Ticket id another request already holds', () => {
     const plan = parseHandoffManifest(sampleText())
     const taken = imported(handoffTicketId('checkout-redesign', 'schema'), marker({ feature: 'other-feature' }))
@@ -143,6 +176,11 @@ describe('handoff import in the runtime', () => {
   beforeEach(async () => {
     h = await startRuntime()
     root = mkdtempSync(join(tmpdir(), 'handoff-import-'))
+    mkdirSync(join(root, 'docs', 'specs', 'checkout-redesign'), { recursive: true })
+    writeFileSync(join(root, 'docs', 'specs', 'checkout-redesign', 'spec.md'), '# Spec\n')
+    const settings = h.runtime.store.settings()
+    h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: root,
+      prepare: 'git init "$DSH_SUPERAGENT_DIR"' } })
   })
   afterEach(async () => {
     await h.stop()
@@ -172,7 +210,7 @@ describe('handoff import in the runtime', () => {
     const schema = h.runtime.store.tickets.get(result.tickets[0]!.ticket_id)!
     const api = h.runtime.store.tickets.get(result.tickets[1]!.ticket_id)!
     expect(schema).toMatchObject({ title: 'Add the checkout schema', handoff: { feature: 'checkout-redesign', key: 'schema',
-      spec: 'docs/specs/checkout-redesign/spec.md', path } })
+      spec: 'docs/specs/checkout-redesign/spec.md', path: 'docs/specs/checkout-redesign/superagent.yml' } })
     expect(schema.execution?.name).toMatch(/^checkout-schema-[0-9a-f]{12}$/u)
     expect(api.request?.text).toContain('Spec: docs/specs/checkout-redesign/spec.md')
     expect(api.request?.text).toContain('- A client can create and fetch an order.')
@@ -234,11 +272,20 @@ describe('handoff import in the runtime', () => {
 
   it('refuses a missing spec and a manifest whose directory does not name its feature', async () => {
     const settings = h.runtime.store.settings()
-    h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: root } })
+    h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: root,
+      prepare: 'git init "$DSH_SUPERAGENT_DIR"' } })
     const path = writeManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', 'docs/specs/checkout-redesign/missing.md'))
     await expect(importManifest(path)).rejects.toThrow(/does not exist in the ticket repository/u)
     const wrong = writeManifest(sampleText(), 'another-feature')
     await expect(importManifest(wrong)).rejects.toThrow(/"checkout-redesign", but the manifest sits in "another-feature\/"/u)
+  })
+
+  it('refuses a manifest outside the versioned docs/specs location', async () => {
+    mkdirSync(join(root, '.scratch', 'checkout-redesign'), { recursive: true })
+    const path = join(root, '.scratch', 'checkout-redesign', 'superagent.yml')
+    writeFileSync(path, sampleText())
+    await expect(h.runtime.importHandoff({ path })).rejects.toThrow(/\.scratch\/checkout-redesign\/superagent\.yml/)
+    expect(h.runtime.store.tickets.list()).toHaveLength(0)
   })
 
   it('imports equivalent manifest content through the management API and reports a conflict with 400', async () => {

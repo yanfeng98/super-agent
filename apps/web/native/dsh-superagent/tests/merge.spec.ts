@@ -21,7 +21,7 @@ beforeEach(async () => {
   h = await startRuntime()
   vi.mocked(targetContained).mockReset().mockResolvedValue(true)
   vi.mocked(mergeWorkspace).mockReset().mockResolvedValue({ branch: 'agent/t', target: 'main', root: '/repo' })
-  vi.mocked(workspaceHead).mockReset().mockResolvedValue(undefined)
+  vi.mocked(workspaceHead).mockReset().mockResolvedValue('approved-head')
   vi.mocked(captureReview).mockReset().mockResolvedValue(
     { capturedAt: '2026-11-19T00:03:00.000Z', head: 'new', commits: [], files: [], dirty: [] })
   vi.mocked(rebaseWorkspace).mockReset().mockResolvedValue({ branch: 'agent/t', target: 'main', base: 'base' })
@@ -114,6 +114,8 @@ it('records the workspace facts and review of an ended ticket that had none, so 
     h.runtime.store.tickets.save(current)
   })
   vi.mocked(workspaceFacts).mockResolvedValue({ branch: 'feat/rea-builtin', head: 'head', root: '/repo', target: 'main', base: 'fork' })
+  // The adopted review names the branch head, which the merge re-reads before its gates.
+  vi.mocked(workspaceHead).mockResolvedValue('new')
   await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/have no review yet/)
   expect(h.runtime.store.tickets.get(ticket.id)!.execution).toMatchObject({ base: 'fork', target: 'main' })
   expect(h.runtime.store.tickets.get(ticket.id)!.review).toMatchObject({ head: 'new' })
@@ -537,6 +539,8 @@ it('keeps an approval when a rebase moves the same changes onto a newer commit, 
       h.runtime.store.tickets.save(current)
     })
     h.runtime.reviewTicket(ticket.id, 'approved')
+    // The branch is still at the approved head when the rebase starts.
+    vi.mocked(workspaceHead).mockResolvedValue('old-head')
   }
   approve()
   await h.runtime.rebaseTicket(ticket.id)
@@ -548,6 +552,39 @@ it('keeps an approval when a rebase moves the same changes onto a newer commit, 
   vi.mocked(patchFingerprint).mockResolvedValueOnce('before').mockResolvedValueOnce('after')
   await h.runtime.rebaseTicket(ticket.id)
   expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toBeUndefined()
+})
+
+it('clears an approval when the branch gained commits before a standalone rebase', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  // The approval covers `approved-head`; a commit nobody reviewed landed after it.
+  vi.mocked(workspaceHead).mockResolvedValue('unreviewed-head')
+  vi.mocked(captureReview).mockResolvedValue(
+    { capturedAt: '2026-11-19T00:06:00.000Z', head: 'rebased-head', commits: [], files: [], dirty: [] })
+  vi.mocked(patchFingerprint).mockResolvedValue('same-net-patch')
+  await h.runtime.rebaseTicket(ticket.id)
+  // The rebase captures the new head but must not move the old approval onto the unreviewed commit.
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toBeUndefined()
+  expect(h.runtime.store.tickets.get(ticket.id)?.review?.head).toBe('rebased-head')
+  vi.mocked(workspaceHead).mockResolvedValue('rebased-head')
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/have no review yet/)
+  expect(mergeWorkspace).not.toHaveBeenCalled()
+})
+
+it('refuses a commit that landed while the configured check ran, on the earlier approval', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  configureCheck('pnpm test')
+  // The gate has no passing run for this ending, so mergeOnce runs the check; the branch moves while it runs.
+  const check = vi.spyOn(h.runtime, 'checkTicket').mockImplementation(async () => {
+    vi.mocked(workspaceHead).mockResolvedValue('unreviewed-head')
+    return { command: 'pnpm test', ok: true, exitCode: 0, at: '2026-11-19T00:05:00.000Z', output: 'passed' }
+  })
+  await expect(h.runtime.mergeTicket(ticket.id)).rejects.toThrow(/changed after its review \(now unreview\)/)
+  expect(check).toHaveBeenCalledTimes(1)
+  // The re-capture clears the approval that no longer covers the branch, so the merge waits for a fresh review.
+  expect(h.runtime.store.tickets.get(ticket.id)?.reviewed).toBeUndefined()
+  expect(mergeWorkspace).not.toHaveBeenCalled()
 })
 
 it('does not re-run a check that already failed for the same ending on an automatic attempt', async () => {
