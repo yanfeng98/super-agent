@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import type { Nodes } from 'mdast'
 import { parseMarkdown, visitMarkdown } from './markdown.ts'
-import { isArchivedAgentNotePath, uniqueRepoFiles } from './repo-files.ts'
+import { isArchivedAgentNotePath, isPrBodyPath, uniqueRepoFiles } from './repo-files.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -72,6 +72,7 @@ function findViolations(absPath: string): Violation[] {
 }
 
 const files = uniqueRepoFiles(root, PATTERNS, isArchivedAgentNotePath)
+  .filter(file => !isPrBodyPath(relative(root, file.abs)))
 const all = files.flatMap(file => findViolations(file.abs))
 const checked = files.length
 

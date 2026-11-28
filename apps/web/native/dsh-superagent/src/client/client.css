@@ -140,6 +140,7 @@ div.dt-preview-head { color: var(--dsw-alias-label-secondary); }
 .dt-md p, .dt-md ul, .dt-md ol { margin: 0; }
 .dt-md ul, .dt-md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
 .dt-md-heading { font-weight: 500; }
+.dt-md-code { margin: 0; padding: 10px 12px; max-height: 320px; overflow: auto; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-l2); font: 12px/18px var(--dsw-alias-font-mono); white-space: pre; }
 .dt-code { font-family: var(--ds-font-family-code, Menlo, monospace); font-size: 12px; padding: 0 4px; border-radius: 4px; background: var(--dsw-alias-bg-module-platform); }
 .dt-dot-wrap { display: inline-flex; flex: none; }
 .dt-search-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

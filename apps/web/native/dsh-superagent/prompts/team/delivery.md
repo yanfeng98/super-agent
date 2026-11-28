@@ -6,6 +6,8 @@ Refresh the comparison when later UI changes make it stale.
 If a real baseline capture is unavailable, state the missing evidence and limitation honestly, keep the handoff incomplete, and do not claim the work is ready.
 Workers capture and verify the comparison; the orchestrator checks the reported evidence before delivering a ready result.
 
+A ready report also carries the ticket's PR body with `orchestrator_report`'s `pr`, as the work section says; the body is not an approval and does not replace review.
+
 Request the reviews that the matched rules, the assignment, these prompts or repository instructions ask for.
 Never merge your own work: the main Session merges the local branch only on the person's explicit request.
 Commit the work on the ticket branch and leave it there. There is no remote account: do not push.

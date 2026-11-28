@@ -706,3 +706,15 @@ it('separates ended Tickets that still need a merge from settled ones with no me
   expect(text()).toContain(zh.settledFilterHint)
   expect(text()).not.toContain(zh['outcome.completedUnmerged'])
 })
+
+it('shows the PR body with its file, commit and fenced view on the Ticket page', async () => {
+  at({ page: 'execution', id: 't1' })
+  server.ticketDetails.t1 = { ...server.ticketDetails.t1!, pr: { at: '2026-11-18T00:00:00Z', ui: false,
+    path: '.dsh-superagent/pr/t1.md', commit: 'c'.repeat(40),
+    body: '## Summary\n\nThe helper has one owner.\n\n### Smallest view\n\n```diff\n- old\n+ new\n```\n\n## Evidence\n\n- **Not applicable:** this Ticket changed no UI.' } }
+  await mount()
+  expect(text()).toContain(zh.prTitle)
+  expect(text()).toContain('.dsh-superagent/pr/t1.md')
+  expect(text()).toContain('cccccccc')
+  expect(all('.dt-md-code')[0]?.textContent).toContain('+ new')
+})

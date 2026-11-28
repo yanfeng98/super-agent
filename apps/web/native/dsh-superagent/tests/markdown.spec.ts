@@ -7,6 +7,12 @@ it('reads headings, paragraphs and lists, a list ending at a blank line or at an
       items: ['c'] }, { kind: 'list', ordered: true, items: ['d'] }])
 })
 
+it('keeps fenced code blocks verbatim, including an unclosed one', () => {
+  expect(markdownBlocks('## Summary\n\n```diff\n- old\n+ new\n```\n\nAfter')).toEqual([{ kind: 'heading', text: 'Summary' },
+    { kind: 'code', text: '- old\n+ new' }, { kind: 'paragraph', text: 'After' }])
+  expect(markdownBlocks('```\n+ a\n+ b')).toEqual([{ kind: 'code', text: '+ a\n+ b' }])
+})
+
 it('reads bold, inline code and links, and shows a bare address by its host and a short path', () => {
   const log = 'https://ci.example.com/runs/123456789012345678901234/log'
   expect(inlines(`**Done**: \`npm test\` in [the PR](https://example.com/acme/widgets/pull/42), log at ${log}`))

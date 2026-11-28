@@ -554,7 +554,7 @@ export class Tickets extends EnginePart {
     if (!this.policy().revalidate(ticket.mandate)) throw new UserError('mandateRevoked')
     const at = this.now()
     delete ticket.ended; delete ticket.attention; delete ticket.delivery; delete ticket.review; delete ticket.checks
-    delete ticket.reviewed
+    delete ticket.reviewed; delete ticket.pr
     const assignment = this.newAssignment(ticket)
     const note: TicketInput = { id: key('input', ticket.id, 'reopened', at), kind: 'text', at,
       text: 'The operator reopened this ended ticket under its original mandate. Continue the assignment from the current '
@@ -580,7 +580,7 @@ export class Tickets extends EnginePart {
     if (policy.paused || !policy.revalidate(ticket.mandate)) return false
     const at = this.now()
     delete ticket.ended; delete ticket.attention; delete ticket.delivery; delete ticket.review; delete ticket.checks
-    delete ticket.reviewed
+    delete ticket.reviewed; delete ticket.pr
     const assignment = this.newAssignment(ticket)
     const input: TicketInput = { id: key('input', ticket.id, 'resume', at), kind: 'text', text: note, at }
     // The note says why the worker is running again, so it is delivered ahead of what waited for the ticket.
@@ -693,7 +693,7 @@ export class Tickets extends EnginePart {
     const first = ticket.undelivered.map(id => ticket.inputs.find(input => input.id === id)).find(input => input?.kind === 'trigger' && input.human)
     if (first?.kind !== 'trigger') return
     const at = this.now()
-    delete ticket.ended; delete ticket.review; delete ticket.checks; delete ticket.reviewed
+    delete ticket.ended; delete ticket.review; delete ticket.checks; delete ticket.reviewed; delete ticket.pr
     ticket.updatedAt = at
     const assignment = this.newAssignment(ticket)
     // Prepend the resumed marker so it is delivered ahead of the waiting messages.

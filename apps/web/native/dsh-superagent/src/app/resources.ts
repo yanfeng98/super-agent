@@ -33,7 +33,8 @@ export const RESOURCES: readonly { name: string; holds: string; executor?: true 
   { name: 'ticket/<id>/assignment', holds: 'its assignment text', executor: true },
   { name: 'ticket/<id>/assignments', holds: 'its assignments, newest first, with the start of each report', executor: true },
   { name: 'ticket/<id>/inputs', holds: 'its inputs, newest first', executor: true },
-  { name: 'ticket/<id>/result', holds: 'its latest report', executor: true },
+  { name: 'ticket/<id>/result', holds: 'its latest report and PR body', executor: true },
+  { name: 'ticket/<id>/pr', holds: 'its PR body, the same text committed on its branch', executor: true },
   { name: 'ticket/<id>/notes', holds: 'its review notes with replies and state' },
   { name: 'ticket/<id>/diff', holds: 'its committed diff since its base, with a per-file summary' },
   { name: 'ticket/<id>/report/<id>', holds: 'the report of one of its assignments', executor: true },
@@ -309,7 +310,12 @@ const ROUTES: readonly Route[] = [
       body = report.summary
     } else if (part !== undefined) throw new Error('Unknown context resource')
     else if (section === 'assignment') body = ticket.execution?.assignment ?? ''
-    else if (section === 'result') body = latestReport(ticket)?.summary ?? ''
+    else if (section === 'pr') body = ticket.pr?.body ?? 'This Ticket has no PR body'
+    else if (section === 'result') {
+      // The report and the PR body are one record; the body appears here even when it is longer than the relay's preview.
+      const summary = latestReport(ticket)?.summary ?? ''
+      body = ticket.pr?.body && ticket.pr.body !== summary ? [summary, ticket.pr.body].filter(Boolean).join('\n\n') : summary
+    }
     else if (section === 'notes') {
       main(read)
       body = (ticket.notes ?? []).slice().reverse().map(note => {

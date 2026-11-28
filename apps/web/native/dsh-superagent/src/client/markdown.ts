@@ -2,6 +2,7 @@
 
 export type Inline = { kind: 'text' | 'bold' | 'code'; text: string } | { kind: 'link'; text: string; url: string }
 export type Block = { kind: 'heading' | 'paragraph'; text: string } | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'code'; text: string }
 
 function shortUrl(url: string): string {
   try {
@@ -26,7 +27,15 @@ export function inlines(text: string): Inline[] {
 export function markdownBlocks(text: string): Block[] {
   const blocks: Block[] = []
   let list: Extract<Block, { kind: 'list' }> | undefined
+  let fence: string[] | undefined
   for (const line of text.split('\n')) {
+    // A fence keeps its body verbatim: a diff sketch or pseudocode is not prose to parse.
+    if (fence) {
+      if (/^\s*```\s*$/.test(line)) { blocks.push({ kind: 'code', text: fence.join('\n') }); fence = undefined }
+      else fence.push(line)
+      continue
+    }
+    if (/^\s*```/.test(line)) { list = undefined; fence = []; continue }
     const item = /^\s*[-*]\s+(.*)$/.exec(line) ?? /^\s*\d+[.)]\s+(.*)$/.exec(line)
     if (item) {
       const ordered = !/^\s*[-*]/.test(line)
@@ -38,5 +47,7 @@ export function markdownBlocks(text: string): Block[] {
     const heading = /^#{1,6}\s+(.*)$/.exec(line)
     if (line.trim()) blocks.push(heading ? { kind: 'heading', text: heading[1]! } : { kind: 'paragraph', text: line })
   }
+  // An unclosed fence still shows its lines rather than dropping them.
+  if (fence?.length) blocks.push({ kind: 'code', text: fence.join('\n') })
   return blocks
 }

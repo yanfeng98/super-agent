@@ -5,6 +5,7 @@ import { IM_WORDS } from '../../infra/text.ts'
 import { readResource, type ResourceHost } from '../resources.ts'
 import type { Store } from '../store.ts'
 import { reportRelay, threadFollowedNotice } from '../notices.ts'
+import { checkPrBody, derivedPrBody, PR_BODY_LIMIT } from '../pr.ts'
 import type { Sessions } from '../sessions.ts'
 import { AcknowledgementSchema, readTool, tool, type Tool } from './tool.ts'
 
@@ -69,10 +70,15 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
     }),
     tool({
       name: 'orchestrator_report',
-      description: 'Report progress, ready, blocked, failed or dropped, as the work and handoff sections say.',
+      description: 'Report progress, ready, blocked, failed or dropped, as the work and handoff sections say. A ready report also carries the PR body, which the host commits on the Ticket branch and keeps in the Ticket report.',
       schema: z.object({
         state: z.enum(['progress', 'ready', 'blocked', 'failed', 'dropped']),
         summary: z.string().min(1),
+        pr: z.object({
+          body: z.string().trim().min(1).max(PR_BODY_LIMIT)
+            .describe('The complete eng-pr Markdown body: Summary with a Smallest view, Evidence, and Merge Danger with Door and Blast Radius.'),
+          ui: z.boolean().describe('Whether the Ticket changed UI; false requires evidence that the comparison does not apply.'),
+        }).strict().optional().describe('A ready report\'s PR body; omitted, the host derives one that names what is missing.'),
         human_action: z.string().trim().min(1).max(1000).nullish().describe('One concrete question for a person, also with state=progress; omit to keep the pending one, null to clear it.'),
         question_for_trigger_id: z.string().optional().describe('With human_action: the human message that raised the question, which is asked where that person wrote.'),
         reply_to_trigger_id: z.string().optional().describe('The explicit human question this report answers; never for ordinary progress.'),
@@ -80,9 +86,16 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
       execute: async args => {
         const current = host.store.tickets.get(ticketId)
         if (!current || !liveTicket(current)) throw new Error('Ticket ended; do not resume it')
+        if (args.pr && args.state !== 'ready') {
+          throw new Error('A PR body belongs to a ready report, not to progress, blocked, failed or dropped')
+        }
+        if (args.pr) checkPrBody(args.pr.body, args.pr.ui)
+        const pr = args.pr ? { body: args.pr.body, ui: args.pr.ui }
+          : args.state === 'ready' ? { ...derivedPrBody(args.summary), derived: true as const } : undefined
         // Record the report and queue the relay atomically, so an invalid report leaves no partial state and a recorded report always reaches the main Session.
         return host.store.atomic(() => {
-          const report = { state: args.state, summary: args.summary, ...(args.human_action !== undefined ? { question: args.human_action } : {}),
+          const report = { state: args.state, summary: args.summary, ...pr ? { pr } : {},
+            ...(args.human_action !== undefined ? { question: args.human_action } : {}),
             ...(args.question_for_trigger_id ? { askedBy: args.question_for_trigger_id } : {}),
             ...(args.reply_to_trigger_id ? { answers: args.reply_to_trigger_id } : {}) }
           const updated = host.engine.report(ticketId, report)

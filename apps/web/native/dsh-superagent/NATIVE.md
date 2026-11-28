@@ -109,6 +109,12 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    Executor as one follow-up, and an open note blocks a merge; related Tickets (`Tickets.link`,
    `POST tickets/:id/related`) and the person-action history appear on the page. `review.spec.ts`, `check.spec.ts`,
    `local.spec.ts`, `views.spec.ts`, `http.spec.ts` and `panel-execution.spec.tsx` cover it.
+   A ready report's eng-pr PR body is checked (`src/app/pr.ts`), committed as `.dsh-superagent/pr/<ticket-id>.md` on the Ticket branch
+   before the ending's review is captured, and kept as the same text in `ticket/<id>/pr`, `ticket/<id>/result`, the Ticket
+   page and the archive; a report without one gets a body that names its missing sections. The file merges with the branch by
+   design, so the documentation gates explicitly skip `.dsh-superagent/pr/` (pairing, budgets, links, wrap, repository
+   references and concrete terms), and `scripts/pr-body-document-gates.spec.ts` proves a merged body still passes them.
+   `pr-body.spec.ts` covers it.
 10. **Ticket numbers and command-line intake.** Every Ticket gets a stable `T-000N` number from its creation order
    (`src/app/store.ts`, shown by `src/app/views/records.ts`, `src/client/rows.tsx` and `src/client/ticket.tsx`, and written
    into the archive's close by `src/sources/local.ts`). A request may also carry a `project` label, which is archived and
@@ -466,7 +472,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,376 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,474 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

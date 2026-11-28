@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import type { Nodes } from 'mdast'
 import { markdownHeadingLines, parseMarkdown, visitMarkdown } from './markdown.ts'
-import { isArchivedAgentNotePath, uniqueRepoFiles } from './repo-files.ts'
+import { isArchivedAgentNotePath, isPrBodyPath, uniqueRepoFiles } from './repo-files.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -39,6 +39,7 @@ const PATTERNS = [
 export function markdownLinkSourcePaths(scanRoot: string = root): string[] {
   return uniqueRepoFiles(scanRoot, PATTERNS, isArchivedAgentNotePath)
     .map(file => relative(scanRoot, file.abs).replaceAll('\\', '/'))
+    .filter(file => !isPrBodyPath(file))
 }
 
 /** A broken relative link: a missing target path or a missing anchor on it. */

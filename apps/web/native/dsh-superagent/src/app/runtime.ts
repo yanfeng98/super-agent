@@ -46,6 +46,7 @@ import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { parseHandoffManifest } from './handoff.ts'
+import { commitPrBody, derivedPrBody, prBodyCommit, prBodyPath, removePrBody } from './pr.ts'
 import { HandoffImportError, handoffRequest, planHandoffImport, type HandoffImportView } from './handoff-import.ts'
 import { advanceHandoffDispatch, authorizeHandoffDispatch as authorizeDispatch, dispatchAllowsStart, grantHandoffDispatch,
   handoffDispatch, handoffDispatches as listHandoffDispatches, handoffDispatchViews, revokeHandoffDispatch as revokeDispatch,
@@ -124,6 +125,8 @@ export class Runtime extends Service implements SourceHost {
   private readonly reverting = new Set<string>()
   /** Durable sidebar-group writes still running, which {@link idle} waits for. */
   private readonly groupWrites = new Set<Promise<unknown>>()
+  /** PR body cleanups still running, so two Assignment starts do not race on one branch. */
+  private readonly clearing = new Map<string, Promise<void>>()
   /** Ending captures still running, so a discard does not remove the worktree a capture reads. */
   private readonly finishing = new Map<string, Promise<void>>()
   /** Operations that move a repository run one at a time, so two merges never share the git index of one checkout. */
@@ -246,6 +249,18 @@ export class Runtime extends Service implements SourceHost {
               ctx.logger.warn('dsh-superagent: finishing ticket %s\'s worktree entry failed: %s', ended.id, String(error))
             })
           })
+          // A new Assignment starts after a reopen, a resume, a retry or an ordinary input. No body belongs to it yet, so
+          // a file left by an earlier ending is stale; a Ticket that still holds a ready body keeps it.
+          if (event.type === 'assignment.started') {
+            const started = store.tickets.get(event.data.ticketId)
+            if (started && liveTicket(started) && !started.pr) {
+              this.store.afterCommit(() => {
+                void this.clearPrBody(started).catch((error: unknown) => {
+                  ctx.logger.warn('dsh-superagent: clearing ticket %s\'s PR body failed: %s', started.id, String(error))
+                })
+              })
+            }
+          }
           if (event.type === 'ticket.reopened') {
             const reopened = store.tickets.get(event.data.ticketId)
             if (reopened) this.store.afterCommit(() => {
@@ -657,6 +672,8 @@ export class Runtime extends Service implements SourceHost {
         if (ticket.reviewed) await recordReview(ticket, ticket.reviewed)
         if (ticket.request) await recordRequestEdit(ticket, ticket.request)
         if (!ticket.ended) continue
+        // A crash between a ready report and its body commit leaves the body in the report only; finish that step first.
+        if (ticket.pr && !ticket.pr.commit && !ticket.pr.error) await this.recordPrBody(ticket, this.ctx)
         if (await archiveNeedsClose(ticket)) {
           let review = ticket.review
           if (!review) {
@@ -672,7 +689,7 @@ export class Runtime extends Service implements SourceHost {
           const current = this.store.tickets.get(ticket.id)
           if (!current?.ended || current.ended.at !== ticket.ended?.at) continue
           const checks = current.checks && (!current.ended || current.checks.at >= current.ended.at) ? current.checks : undefined
-          await closeArchive(ticket, review, this.store.tickets.number(ticket.id), checks)
+          await closeArchive(current, review, this.store.tickets.number(ticket.id), checks)
           repaired++
         }
         if (ticket.rebased) await recordRebase(ticket, ticket.rebased)
@@ -1730,6 +1747,7 @@ export class Runtime extends Service implements SourceHost {
     const rebased = { ...ticket, execution: ticket.execution ? { ...ticket.execution, base: result.base } : undefined }
     const review = await captureReview(this.ctx.subprocess, rebased, this.stopped.signal)
     const anchors = await this.noteFreshness(rebased, review)
+    const prCommit = ticket.pr?.path ? await prBodyCommit(this.ctx.subprocess, directory, ticket.pr.path, this.stopped.signal) : undefined
     const changesAfter = await patchFingerprint(this.ctx.subprocess, directory, result.base, this.stopped.signal)
     const at = now()
     this.store.atomic(() => {
@@ -1741,6 +1759,7 @@ export class Runtime extends Service implements SourceHost {
         this.applyNoteFreshness(current, review, anchors)
       }
       current.rebased = { at, ...result, via: origin }
+      if (current.pr && prCommit) current.pr = { ...current.pr, commit: prCommit }
       // Upstream commits changed the tree the check ran on, so it waits for a fresh pass.
       delete current.checks
       // The approval covers the changes, not the commit they sat on: keep it when the rebase moved the reviewed changes
@@ -1895,6 +1914,63 @@ export class Runtime extends Service implements SourceHost {
     catch (error) { this.ctx.logger.warn('dsh-superagent: recording a discard in the archive failed: %s', String(error)) }
   }
   /**
+   * Records the Ticket's PR body on its branch before the ending's review is captured, so the review and every merge gate
+   * cover the body file. The body is the eng-pr text its ready report carried; a report that carried none gets one derived
+   * from its summary that names every missing section instead of inventing it. A workspace that cannot hold a commit keeps
+   * the body in the Ticket report and records why the branch does not have it.
+   */
+  private async recordPrBody(ticket: Ticket, ctx: Context): Promise<void> {
+    // A person's stop, a merged branch and a removed worktree end the Ticket without delivering work to a branch.
+    if (ticket.ended?.by === 'human' || ticket.merged || ticket.discarded || ticket.cleaned) return
+    const report = latestReport(ticket)
+    if (!ticket.pr && report?.state === 'ready') {
+      const derived = { at: now(), ...derivedPrBody(report.summary), derived: true as const }
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticket.id)
+        if (!current?.ended || current.ended.at !== ticket.ended?.at || current.pr) return
+        current.pr = derived
+        this.store.tickets.save(current)
+      })
+    }
+    const pr = this.store.tickets.get(ticket.id)?.pr
+    if (!pr || pr.commit || pr.error) return
+    const directory = ticket.execution?.directory
+    if (!directory) {
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticket.id)
+        if (!current?.pr || current.pr.at !== pr.at || current.pr.commit) return
+        current.pr = { ...current.pr, error: 'The Ticket has no workspace, so its branch cannot hold the PR body' }
+        this.store.tickets.save(current)
+      })
+      return
+    }
+    const landed = await commitPrBody(ctx.subprocess, directory, prBodyPath(ticket.id), pr.body,
+      `docs(superagent): record the PR body for ${ticket.title}`, this.stopped.signal)
+    this.store.atomic(() => {
+      const current = this.store.tickets.get(ticket.id)
+      if (!current?.pr || current.pr.at !== pr.at) return
+      current.pr = { ...current.pr, ...landed }
+      this.store.tickets.save(current)
+    })
+  }
+  /** Removes a stale body file from a branch whose Ticket started new work, once per Ticket at a time. */
+  private clearPrBody(ticket: Ticket): Promise<void> {
+    const running = this.clearing.get(ticket.id)
+    if (running) return running
+    const task = this.clearPrBodyOnce(ticket).finally(() => {
+      if (this.clearing.get(ticket.id) === task) this.clearing.delete(ticket.id)
+    })
+    this.clearing.set(ticket.id, task)
+    return task
+  }
+  private async clearPrBodyOnce(ticket: Ticket): Promise<void> {
+    const directory = ticket.execution?.directory
+    if (!directory) return
+    const result = await removePrBody(this.ctx.subprocess, directory, prBodyPath(ticket.id),
+      `docs(superagent): clear the PR body for ${ticket.title}`, this.stopped.signal)
+    if (result.error) this.ctx.logger.warn('dsh-superagent: clearing ticket %s\'s PR body failed: %s', ticket.id, result.error)
+  }
+  /**
    * Captures an ended ticket's workspace facts into `ticket.review` for the panel, and appends the ending, summary, and
    * review to its local archive. Runs after the ending transaction, so a capture failure leaves the ending intact.
    */
@@ -1920,6 +1996,8 @@ export class Runtime extends Service implements SourceHost {
       return !!current?.ended && current.ended.at === ticket.ended?.at
         && current.execution?.base === ticket.execution?.base
     }
+    if (!stillEnded()) return
+    await this.recordPrBody(ticket, ctx)
     if (!stillEnded()) return
     let review: TicketReview | undefined
     try { review = await captureReview(ctx.subprocess, ticket, this.stopped.signal) }
@@ -1957,7 +2035,10 @@ export class Runtime extends Service implements SourceHost {
       }
     }
     if (!stillEnded()) return
-    try { await closeArchive(ticket, review, this.store.tickets.number(ticket.id), checks) }
+    // The body commit updated the Ticket after the ending event captured it; the archive writes that post-commit record.
+    const archived = this.store.tickets.get(ticket.id)
+    if (!archived) return
+    try { await closeArchive(archived, review, this.store.tickets.number(ticket.id), checks) }
     catch (error) { ctx.logger.warn('dsh-superagent: recording the ending in the archive failed: %s', String(error)) }
     // A check that failed at the ending is the person's to see too, since it keeps the merge from passing.
     const ended = this.store.tickets.get(ticket.id)

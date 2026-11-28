@@ -175,6 +175,7 @@ export function ticketDetail(host: ViewHost, id: string) {
         discarded: !!other.discarded, start: waitingToStart && (ticket.startAfter ?? []).includes(id) }] : []
     }),
     ...checks ? { checks } : {},
+    ...ticket.pr ? { pr: ticket.pr } : {},
     ...ticket.reviewed ? { reviewed: ticket.reviewed } : {},
     ...ticket.checkHistory?.length ? { checkHistory: ticket.checkHistory } : {},
     ...ticket.checkRuns?.length ? { checkRuns: ticket.checkRuns } : {},

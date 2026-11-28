@@ -35,6 +35,16 @@ export function isArchivedAgentNotePath(path: string): boolean {
 }
 
 /**
+ * The per-Ticket PR bodies Superagent commits as `.dsh-superagent/pr/<ticket-id>.md`.
+ * They travel into the target branch by design, but they are agent-authored records rather than maintained repository
+ * documentation: documentation gates skip them so a worker's body cannot fail a merge by naming a commit, a broken link, or
+ * a term the prose standard forbids.
+ */
+export const PR_BODY_PREFIX = '.dsh-superagent/pr/'
+/** Whether a repository path is one of those PR body records. */
+export const isPrBodyPath = (path: string): boolean => path.replaceAll('\\', '/').startsWith(PR_BODY_PREFIX)
+
+/**
  * Whether a pattern segment matches a directory or file name. Supports `*` and
  * `?` inside a segment and mirrors node's glob `dot: false`: a segment whose
  * first character is a wildcard does not match dot names. `**` is handled as a

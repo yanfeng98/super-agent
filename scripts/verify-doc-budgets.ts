@@ -8,6 +8,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { isPrBodyPath } from './repo-files.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -25,6 +26,8 @@ const failures: string[] = []
 const rows: string[] = []
 
 for (const [path, ceiling] of Object.entries(manifest)) {
+  // PR bodies are agent-authored records; they are never budgeted standing documentation.
+  if (isPrBodyPath(path)) continue
   if (!Number.isInteger(ceiling) || ceiling <= 0) {
     rows.push(`BAD   ${'—'.padStart(6)} / ${String(ceiling).padEnd(6)} ${path}`)
     failures.push(`${path}: ceiling must be a positive integer, got ${ceiling}`)

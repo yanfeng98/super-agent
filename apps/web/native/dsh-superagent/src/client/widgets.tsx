@@ -52,6 +52,7 @@ function Inlines({ parts }: { parts: Inline[] }) {
 export function MarkdownLite({ text }: { text: string }) {
   const { t } = usePanel()
   return <div className="dt-md">{markdownBlocks(readableMarkers(t, text)).map((block, index) => {
+    if (block.kind === 'code') return <pre key={index} className="dt-md-code">{block.text}</pre>
     if (block.kind !== 'list') return <p key={index} className={block.kind === 'heading' ? 'dt-md-heading' : undefined}><Inlines
       parts={inlines(block.text)} /></p>
     const items = block.items.map((item, at) => <li key={at}><Inlines parts={inlines(item)} /></li>)

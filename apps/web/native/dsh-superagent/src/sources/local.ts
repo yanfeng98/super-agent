@@ -173,9 +173,14 @@ export async function closeArchive(ticket: Ticket, review?: TicketReview, number
     await appendFile(file, ['', `## ${ended.at} · 关闭 / Closed`, '', marker, '- status: closed', `- outcome: ${ended.outcome}`,
       `- by: ${ended.by}`, ...(displayNumber(number) ? [`- ticket: ${displayNumber(number)}`] : []),
       ...(ended.reason ? [`- reason: ${oneLine(ended.reason)}`] : []),
-      ...(summary ? [`- summary: ${oneLine(summary)}`] : []), ...(review ? reviewLines(review) : []),
+      ...(summary ? [`- summary: ${oneLine(summary)}`] : []),
+      ...(ticket.pr ? [`- pr_body: ${ticket.pr.path ?? 'not on the branch'}${ticket.pr.commit ? ` @ ${ticket.pr.commit}` : ''}`,
+        ...(ticket.pr.derived ? ['- pr_body_derived: true'] : []),
+        ...(ticket.pr.error ? [`- pr_body_error: ${oneLine(ticket.pr.error)}`] : [])] : []),
+      ...(review ? reviewLines(review) : []),
       ...(check ? [`- check: ${check.ok ? 'passed' : 'failed'}${check.exitCode === null ? '' : ` (exit ${check.exitCode})`}`,
-        `- check_command: ${oneLine(check.command, 500)}`] : []), ''].join('\n'))
+        `- check_command: ${oneLine(check.command, 500)}`] : []),
+      ...(ticket.pr ? ['', '### PR 正文 / PR body', '', ticket.pr.body] : []), ''].join('\n'))
   })
 }
 /**

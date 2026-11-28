@@ -10,7 +10,7 @@ A team can edit three team sections, add skills, and override every built-in sys
 | --- | --- |
 | Communication | When to message people, how messages read, how to answer a review note, how an incomplete draft is handed off, and examples of format |
 | Ticket scope | When a Ticket goes on and when it stops with a draft |
-| Delivery requirements | The before-and-after evidence a UI change needs, the reviews to request, the commit author, and that a worker commits on the ticket branch, does not push, and reports ready without waiting for a merge |
+| Delivery requirements | The before-and-after evidence a UI change needs, the PR body a ready report carries, the reviews to request, the commit author, and that a worker commits on the ticket branch, does not push, and reports ready without waiting for a merge |
 | Team skills | Knowledge the agents load when they need it, such as an `identities` skill that says which Feishu user is which teammate |
 
 The built-in text covers the roles, tool usage, host mechanics, authorization rules, and the Feishu skill. It refers to the team sections by their headings instead of repeating them.

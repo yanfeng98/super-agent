@@ -482,6 +482,15 @@ export function TicketPage({ id }: { id: string }) {
     {localThread && <Section title={t('localReplyTitle')} hint={t('localReplyHint')}>
       <LocalReply thread={localThread.key} onDone={reload} />
     </Section>}
+    {data.pr && <Section title={t('prTitle')} hint={t('prHint')}>
+      <KeyValues rows={[
+        ...data.pr.path ? [[t('prPath'), <span className="dt-mono">{data.pr.path}</span>] as [string, ReactNode]] : [],
+        ...data.pr.commit ? [[t('prCommit'), <span className="dt-mono">{data.pr.commit.slice(0, 12)}</span>] as [string, ReactNode]] : [],
+      ]} />
+      {data.pr.error && <Hint>{t('prNotOnBranch', { error: data.pr.error })}</Hint>}
+      {data.pr.derived && <Hint>{t('prDerived')}</Hint>}
+      <div className="dt-row-quote"><MarkdownLite text={data.pr.body} /></div>
+    </Section>}
     {review && <Section title={t('reviewTitle')} hint={t('reviewHint')}>
       {review.error
         ? <Hint>{workspaceNote}</Hint>

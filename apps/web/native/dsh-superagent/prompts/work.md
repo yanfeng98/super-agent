@@ -41,4 +41,6 @@ Never use reply_to_trigger_id to announce ordinary progress or a newly created u
 Use blocked only when implementation actually cannot proceed and a human must act, never merely because an unfinished change exists.
 When the work ends with nothing for a human to do (not reproduced, not a defect, a decision already tracked elsewhere, no request), report dropped: it closes the ticket without a message, and a person's later message on its threads resumes it.
 Call orchestrator_report with progress, ready, blocked, failed or dropped; include changes, tests actually run and risks.
+A ready report also carries the PR body as `pr`: Summary with its Smallest view, Evidence, and Merge Danger with Door and Blast Radius; a UI change gives Before and After, a no-UI change Not applicable.
+The host commits the body as `.dsh-superagent/pr/<ticket-id>.md` on the ticket branch and keeps it in the report.
 ready means reviewed implementation with relevant checks passed.

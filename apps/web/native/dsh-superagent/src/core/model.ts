@@ -229,7 +229,8 @@ export interface Assignment {
   startedAt?: string
   endedAt?: string
   endedReason?: string
-  report?: { state: ReportState; summary: string; at: string }
+  report?: { state: ReportState; summary: string; at: string; pr?: TicketPrBody }
+
   /** When Inputs last reached the worker; one at or after `report.at` means the worker has been busy with Inputs since that report. */
   deliveredAt?: string
   /**
@@ -405,6 +406,8 @@ export interface Ticket {
   execution?: Execution
   /** Git facts captured when the ticket ended, so its page shows what changed without opening the worktree. */
   review?: TicketReview
+  /** The PR body committed on the ticket branch and kept in the report, recorded at the ending. */
+  pr?: TicketPr
   /** Outcome of the configured workspace check, run in the worktree when the ticket ended. */
   checks?: TicketCheck
   /** Outcome of the configured check run on the target branch after the ticket's merge landed. */
@@ -600,6 +603,29 @@ export interface TicketReview {
   dirty: ReviewFile[]
   /** `git diff --shortstat` of the commits since `base`. */
   stat?: string
+  error?: string
+}
+/**
+ * The eng-pr body a `ready` Report carries: one Markdown document that describes the change, its smallest view, its
+ * before/after evidence, and whether merging it is a one-way or a two-way door. The same text is committed on the Ticket
+ * branch and kept in the Ticket report, so a reviewer reads it in either place.
+ */
+export interface TicketPrBody {
+  /** The complete Markdown body, without a trailing newline. */
+  body: string
+  /** Whether the Ticket changed UI; false requires the body to say the before/after comparison does not apply. */
+  ui?: boolean
+  /** Set when the worker supplied no body and this one names its missing sections instead. */
+  derived?: true
+}
+/** Where an ended Ticket's PR body landed: the branch file and commit, or why neither holds it. */
+export interface TicketPr extends TicketPrBody {
+  at: string
+  /** The file within the Ticket workspace, when the branch holds the body. */
+  path?: string
+  /** The commit that holds the file, when the branch holds it. */
+  commit?: string
+  /** Why the body is not on the branch, when it is not; the Ticket report keeps the text either way. */
   error?: string
 }
 /**

@@ -73,6 +73,11 @@ export function ticketDetails(ticket: Ticket, threads: TicketThread[], batch: re
       ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, depends_on: ticket.handoff.dependsOn } } : {},
     assignments: newestPage(ticket.assignments, 0, ASSIGNMENTS, item => assignmentLine(ticket, item), `ticket/${ticket.id}/assignments`),
     inputs: newestPage(ticket.inputs, 0, INPUTS, input => inputLine(ticket, input, worker), `ticket/${ticket.id}/inputs`),
+    // The body itself stays behind `ticket/<id>/pr`; a card carries where it sits and how long it is.
+    ...ticket.pr ? { pr: { at: ticket.pr.at, chars: ticket.pr.body.length, ...ticket.pr.path ? { path: ticket.pr.path } : {},
+      ...ticket.pr.commit ? { commit: ticket.pr.commit } : {}, ...ticket.pr.ui === undefined ? {} : { ui: ticket.pr.ui },
+      ...ticket.pr.derived ? { derived: true } : {}, ...ticket.pr.error ? { error: ticket.pr.error } : {},
+      read: `ticket/${ticket.id}/pr` } } : {},
     ...review ? { review: { ...review.branch ? { branch: review.branch } : {}, ...review.base ? { base: review.base } : {},
       ...review.head ? { head: review.head } : {}, commits: review.commits.length, files: review.files.length,
       dirty: review.dirty.length, ...review.stat ? { stat: review.stat } : {}, ...review.error ? { error: review.error } : {} } } : {},

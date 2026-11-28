@@ -39,7 +39,8 @@ interface Skill { name: string; description: string; content: string }
  * The handoff dispatch tool (status, revocation and re-authorization of one authorized feature) raised the
  * orchestrator's limit from 62,500 to 63,500.
  */
-const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_000 }
+// The worker budget includes the PR body contract: the report field and the report instructions it adds.
+const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_200 }
 const PROMPTS = 'prompts/, skills/', TOOLS = 'src/app/tools/', SESSIONS = 'src/app/sessions.ts'
 const NOTICES = 'src/app/notices.ts', LINKS = 'src/app/links.ts', ASSESSMENT = 'src/app/assessment.ts'
 const EXECUTOR = 'src/executor/dsh.ts', ERRORS = 'src/core/errors.ts'
