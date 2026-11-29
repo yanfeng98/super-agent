@@ -43,10 +43,21 @@ export const subscriptionNotice = (thread: string, at?: string): Notice => [`sub
 
 /**
  * Converts an unsolicited domain event into a main-Session notice (`ticket.ended`, `trigger.requeued`, or
- * `thread.unsubscribed` by a person or executor); returns `undefined` for events that require no notice.
+ * `thread.unsubscribed` by a person or executor), and tells the main Session when the host opened a design Ticket from a
+ * `设计：` request; returns `undefined` for events that require no notice.
  */
 export function eventNotice(event: DomainEvent, ticket: (id: string) => Ticket | undefined = () => undefined): Notice | undefined {
   const { at } = event
+  if (event.type === 'ticket.created') {
+    const created = ticket(event.data.ticketId)
+    if (!created?.design) return undefined
+    return receiptNotice({ design_ticket: brief(created), read: `ticket/${created.id}`,
+      note: 'The host opened this design Ticket from the person\'s 设计： request: it produces design documents only and '
+        + 'implements no product code. Its questions reach you as worker_attention; send a local Ticket\'s answer with '
+        + 'orchestrator_answer, while a Feishu Ticket\'s answer goes in its own conversation. Do not record the request '
+        + 'again or open an implementation Ticket for it.' },
+      `Design Ticket ${created.id} opened`)
+  }
   if (event.type === 'ticket.ended') {
     const { ticketId, by, outcome, reason = outcome } = event.data
     const ended = ticket(ticketId)

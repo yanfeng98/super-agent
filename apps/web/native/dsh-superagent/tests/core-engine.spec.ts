@@ -1784,3 +1784,81 @@ describe('request edits', () => {
     expect(() => h.engine.editRequest(ticketId, '   ')).toThrow(UserError)
   })
 })
+
+describe('design requests', () => {
+  it('opens a design Ticket for an explicit 设计： request without asking the assessor', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '设计：把搜索做成离线可用' }))
+    h.pump()
+    // The design request is decided by its prefix, not by an assessment, and it produces no candidate card.
+    expect(h.requests).toHaveLength(0)
+    const ticket = h.repo.tickets.list()[0]!
+    expect(ticket.design).toEqual({ question: '把搜索做成离线可用', at: expect.any(String) })
+    expect(ticket.title).toBe('把搜索做成离线可用')
+    expect(ticket.request?.text).toBe('把搜索做成离线可用')
+    expect(ticket.mandate).toMatchObject({ strength: 'explicit', basis: { via: 'design' } })
+    // Its Decision still records why, and the person hears that the design Ticket opened.
+    expect(h.repo.decisions.byThread('chat:t1')[0]).toMatchObject({ kind: 'accept', reason: [{ code: 'designRequest' }] })
+    expect(h.outbox.filter(message => message.kind === 'acknowledgement')).toHaveLength(1)
+    expect(h.executor.start).toHaveBeenCalledTimes(1)
+  })
+  it('leaves ordinary messages and reports alone, wherever the prefix appears apart from the start', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '这个按钮点不动，修一下' }))
+    h.pump()
+    expect(h.repo.tickets.list()).toHaveLength(0)
+    expect(h.requests).toHaveLength(1)
+    const h2 = harness()
+    h2.engine.receive(trigger('2', { text: '修完以后请设计：一个离线模式' }))
+    h2.pump()
+    expect(h2.repo.tickets.list()).toHaveLength(0)
+    expect(h2.requests).toHaveLength(1)
+  })
+  it('recognizes the prefix after Feishu mentions, which a group message carries before the words', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '@_user_1 设计：把搜索做成离线可用' }))
+    h.pump()
+    expect(h.repo.tickets.list()[0]?.design?.question).toBe('把搜索做成离线可用')
+    expect(h.requests).toHaveLength(0)
+  })
+  it('requires a question after the prefix', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '设计：   ' }))
+    h.pump()
+    expect(h.repo.tickets.list()).toHaveLength(0)
+    expect(h.requests).toHaveLength(1)
+  })
+  it('abandons a design Ticket by a person stop, records why, keeps its documents, and never reopens it', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '设计：把搜索做成离线可用' }))
+    h.pump()
+    const ticketId = h.repo.tickets.list()[0]!.id
+    const stopped = h.engine.stopTicket(ticketId, '算了，方向不对')
+    expect(stopped.ended).toMatchObject({ by: 'human', outcome: 'stopped', reason: '算了，方向不对' })
+    // Abandoning is a stop: the branch and worktree stay, and the abandonment is part of the design record.
+    expect(stopped.discarded).toBeUndefined()
+    expect(stopped.design?.abandoned).toMatchObject({ reason: '算了，方向不对' })
+    expect(() => h.engine.reopenTicket(ticketId)).toThrow(new UserError('designReopened'))
+  })
+  it('opens a new design Ticket for a later 设计： request instead of reusing the abandoned one', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '设计：第一个方向' }))
+    h.pump()
+    const first = h.repo.tickets.list()[0]!
+    h.engine.stopTicket(first.id, '算了')
+    h.engine.receive(trigger('2', { text: '设计：第二个方向', threads: [{ source: 'chat', id: 't2' }] }))
+    h.pump()
+    const tickets = h.repo.tickets.list()
+    expect(tickets).toHaveLength(2)
+    const second = tickets.find(ticket => ticket.design?.question === '第二个方向')!
+    expect(second.id).not.toBe(first.id)
+    expect(second.design?.abandoned).toBeUndefined()
+  })
+  it('accepts a host-recorded design request whose trigger text has no prefix', () => {
+    const h = harness()
+    h.engine.receive(trigger('1', { text: '把搜索做成离线可用', meta: { design: true, designQuestion: '把搜索做成离线可用' } }))
+    h.pump()
+    expect(h.repo.tickets.list()[0]?.design?.question).toBe('把搜索做成离线可用')
+    expect(h.requests).toHaveLength(0)
+  })
+})

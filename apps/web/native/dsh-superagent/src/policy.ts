@@ -224,8 +224,8 @@ export function settingsPolicy(settings: Settings, sources: SourceScope): Policy
       const current = source && basis.scope ? listened(sources, source, basis.scope) : undefined
       if (current && !current.listened) return false
       const rulesOn = (rules: string[] | undefined) => (rules ?? []).every(id => settings.policy.rules.some(rule => rule.enabled && rule.id === id))
-      // A person's explicit manifest import has no Trigger, allowed list or rules to re-check.
-      if (basis.via === 'import') return mandate.strength === 'explicit'
+      // A person's explicit manifest import or design request has no Trigger, allowed list or rules to re-check.
+      if (basis.via === 'import' || basis.via === 'design') return mandate.strength === 'explicit'
       // Explicit follow-ups remain valid; inferred follow-ups require auto mode and enabled matched rules.
       if (basis.via === 'followup') return mandate.strength === 'explicit' || (mode === 'auto' && rulesOn(basis.rules))
       // A bot's candidate holds only while the bot remains on its Source's bot list and passes the observation checks below.

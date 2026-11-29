@@ -113,6 +113,8 @@ interface Received { source?: string; scope?: Record<string, unknown>; row?: str
  *   what an earlier version recorded instead.
  * - `import`: a person's explicit handoff manifest import, which has no Trigger, Source sender or admission row;
  * `sender` names the allowed sender at acceptance time, and `rules` the rules an assessment matched.
+ * - `design`: a person's explicit `设计：` request in the orchestration session, which opens a design Ticket rather than
+ * an implementation one.
  */
 export type MandateBasis = Received & { sender?: string; rules?: string[] } & (
   | { via: 'addressed'; addressed: 'mention' | 'direct' }
@@ -121,6 +123,8 @@ export type MandateBasis = Received & { sender?: string; rules?: string[] } & (
   | { via: 'listed'; addressed?: 'mention' | 'direct'; observation?: { mode?: AcceptMode }; authority?: string }
   /** A person's explicit import of a handoff manifest, which authorizes one ticket per entry; it has no Trigger. */
   | { via: 'import'; authority?: string }
+  /** A person's explicit design request in the orchestration session, opened by the `设计：` prefix; it has no Source row. */
+  | { via: 'design' }
   /** A message of a bot on its Source's bot list: an inferred candidate at most, never an explicit request or a stop. */
   | { via: 'bot'; addressed?: 'mention' | 'direct'; observation: { mode: AcceptMode } }
 )
@@ -356,6 +360,23 @@ export interface HandoffImport {
   tickets: readonly HandoffTicketInput[]
 }
 
+/**
+ * The design request a Ticket was opened from: a person's `设计：` message in the orchestration session. The Ticket runs a
+ * design session that produces design documents in its worktree and branch; it implements no product code and expects no
+ * merge, and a person may abandon it, which keeps whatever it produced.
+ */
+export interface TicketDesign {
+  /** The question after the `设计：` prefix, as the person wrote it. */
+  question: string
+  /** When the design Ticket was opened. */
+  at: string
+  /**
+   * When a person abandoned the design work, with the reason they gave. Abandoning ends the Ticket as a person's stop and
+   * leaves its worktree and branch, so the documents produced so far stay; a later `设计：` request opens a new Ticket.
+   */
+  abandoned?: { at: string; reason?: string }
+}
+
 /** Ticket aggregate: an authorized work item with its assignments, channels, thread bindings, and inputs. */
 export interface Ticket {
   id: string
@@ -402,6 +423,8 @@ export interface Ticket {
   origin: { triggerId: string; triggerIds: string[] }
   /** The handoff manifest entry the Ticket was imported from, absent on a Ticket an Eval accepted. */
   handoff?: TicketHandoff
+  /** The design request the Ticket was opened from, absent on every Ticket that is not a design one. */
+  design?: TicketDesign
   /** What its Executor chose: its short name, directory and assignment text. */
   execution?: Execution
   /** Git facts captured when the ticket ended, so its page shows what changed without opening the worktree. */

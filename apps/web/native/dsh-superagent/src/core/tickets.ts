@@ -46,7 +46,10 @@ export class Tickets extends EnginePart {
     const primary = this.repo.triggers.get(evaluation.primary ?? triggerIds.at(-1)!)
     const origin = { triggerId: primary?.id ?? triggerIds[0]!, triggerIds }
     let ticket: Ticket = { id, title: outcome.title, decisionId, mandate, channels: [], assignments: [], inputs: [], undelivered: [],
-      createdAt: at, updatedAt: at, origin }
+      createdAt: at, updatedAt: at, origin,
+      // A design request records its question as the Ticket's request, so the page shows it without the prefix and the
+      // worker reads it even when the originating message carried more than the question.
+      ...outcome.design ? { design: { question: outcome.design.question, at }, request: { text: outcome.design.question, at } } : {} }
     for (const triggerId of triggerIds) {
       const channel = this.repo.triggers.get(triggerId)?.channel
       if (channel && !ticket.channels.some(item => sameChannel(item, channel))) ticket.channels.push(channel)
@@ -191,6 +194,12 @@ export class Tickets extends EnginePart {
   stop(ticketId: string, reason?: string): Ticket {
     this.end(ticketId, 'human', 'stopped', this.now(), reason)
     const ticket = this.require(ticketId)
+    // A design Ticket a person stops is abandoned: its produced documents stay in the worktree and branch, and no manifest
+    // is generated. The mark keeps that distinct from ending a design Ticket for another reason.
+    if (ticket.design) {
+      ticket.design = { ...ticket.design, abandoned: { at: this.now(), ...(reason ? { reason } : {}) } }
+      this.repo.tickets.save(ticket)
+    }
     // A person's stop withdraws their standing merge request along with the ticket's mandate.
     if (ticket.autoMerge) {
       delete ticket.autoMerge
@@ -548,6 +557,7 @@ export class Tickets extends EnginePart {
   reopen(ticketId: string): Ticket {
     const ticket = this.require(ticketId)
     if (liveTicket(ticket)) throw new UserError('ticketOpen')
+    if (ticket.design) throw new UserError('designReopened')
     if (ticket.discarded) throw new UserError('ticketDiscarded')
     if (ticket.cleaned) throw new UserError('ticketCleaned')
     if (ticket.merged) throw new UserError('ticketMerged')

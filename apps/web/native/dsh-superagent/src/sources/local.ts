@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { key, latestReport, type ActionOrigin, type OutboundMessage, type Ticket, type TicketCheck, type TicketReview, type Trigger }
+import { designTitle, key, latestReport, type ActionOrigin, type OutboundMessage, type Ticket, type TicketCheck, type TicketReview, type Trigger }
   from '../core/index.ts'
 import { family } from '../kv.ts'
 import type { Settings, SettingsOrigin } from '../policy.ts'
@@ -39,6 +39,8 @@ export interface LocalRequestResult { request: string; thread: string; trigger: 
 const REQUEST_RESULTS = family<LocalRequestResult, [key: string]>('local-request:')
 /** In-flight creations by idempotency key, so two simultaneous submissions make one archive file and one Trigger. */
 const pendingRequests = new Map<string, Promise<LocalRequestResult>>()
+/** A design request the host recognized from the orchestration session, recorded as a local request that asks for design. */
+export interface LocalDesignRequest { question: string }
 export type LocalFollowup = { thread: string; text: string }
 export interface LocalFollowupResult { trigger: string; thread: string }
 
@@ -65,14 +67,15 @@ const REQUEST_LABELS: Record<string, Localized> = {
  * @param file - Absolute path of the ticket's archive file.
  */
 export async function writeRequest(file: string, request: { id: string; title: string; text: string; at: string; project?: string;
-  tags?: string[]; hold?: boolean }): Promise<void> {
+  tags?: string[]; hold?: boolean; design?: boolean }): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
   // Front matter is one line per field, and the title also becomes the heading, so a pasted line break becomes a space.
   const title = request.title.replace(/\s+/g, ' ').trim()
   const project = request.project?.trim() ? `project: ${JSON.stringify(request.project.trim())}\n` : ''
   const tags = request.tags?.length ? `tags: ${JSON.stringify(request.tags)}\n` : ''
   const hold = request.hold ? 'hold: true\n' : ''
-  await writeFile(file, `---\nid: ${request.id}\ntitle: ${JSON.stringify(title)}\nsource: ${SOURCE}\n${project}${tags}${hold}created: ${request.at}\n---\n\n# ${title}\n\n${request.text.trim()}\n`, { flag: 'wx' })
+  const design = request.design ? 'design: true\n' : ''
+  await writeFile(file, `---\nid: ${request.id}\ntitle: ${JSON.stringify(title)}\nsource: ${SOURCE}\n${project}${tags}${hold}${design}created: ${request.at}\n---\n\n# ${title}\n\n${request.text.trim()}\n`, { flag: 'wx' })
 }
 /** One writer at a time per archive file, so a read-check-append pair cannot interleave with another write to it. */
 const archiveTails = new Map<string, Promise<unknown>>()
@@ -274,18 +277,21 @@ export async function seedPolicy(host: { store: { settings(): Settings; blockRev
 /**
  * Writes a panel request to its archive file and ingests the Trigger that starts its Ticket. A request with an idempotency
  * key returns the result an earlier one stored, so a retry after a lost response does not create a second ticket.
+ * @param options.design - A design request the host recognized in the orchestration session: its question becomes the
+ * request, the archive records it as a design request, and the Trigger carries the question for the design Ticket.
  * @throws when the Source is off, the archive cannot be written, or the Source's scope filters the Trigger.
  */
-export async function createLocalRequest(host: SourceHost, input: LocalRequest): Promise<LocalRequestResult> {
+export async function createLocalRequest(host: SourceHost, input: LocalRequest, options: { design?: LocalDesignRequest } = {}): Promise<LocalRequestResult> {
   const idempotency = input.key
-  if (!idempotency) return createLocalRequestOnce(host, input)
+  if (!idempotency) return createLocalRequestOnce(host, input, undefined, options)
   const running = pendingRequests.get(idempotency)
   if (running) return running
-  const started = createLocalRequestOnce(host, input, idempotency).finally(() => pendingRequests.delete(idempotency))
+  const started = createLocalRequestOnce(host, input, idempotency, options).finally(() => pendingRequests.delete(idempotency))
   pendingRequests.set(idempotency, started)
   return started
 }
-async function createLocalRequestOnce(host: SourceHost, input: LocalRequest, idempotency?: string): Promise<LocalRequestResult> {
+async function createLocalRequestOnce(host: SourceHost, input: LocalRequest, idempotency?: string,
+  options: { design?: LocalDesignRequest } = {}): Promise<LocalRequestResult> {
   const ctx = sourceContext(host, localKind)
   const config = ctx.config<LocalConfig>(SOURCE)
   if (!config) throw new Error('The local Source is off; turn it on in Settings → Sources')
@@ -297,15 +303,18 @@ async function createLocalRequestOnce(host: SourceHost, input: LocalRequest, ide
   const id = requestId(at)
   const thread = `${SOURCE}:${id}`
   // A title is one line in the front matter, the heading and the Thread label.
-  const title = input.title.replace(/\s+/g, ' ').trim()
+  const title = (options.design ? designTitle(options.design.question) : input.title).replace(/\s+/g, ' ').trim()
+  // A design request's text is its question, so the request the worker reads has no prefix and no duplicate title.
+  const text = options.design ? options.design.question : input.text
   // A project label may carry its own root, repository and prepare command; a label without a row keeps the global settings.
   const project = input.project ? config.projects.find(item => item.name === input.project) : undefined
   const projectMeta = project ? { ...project.root ? { projectRoot: project.root } : {},
     ...project.repository ? { projectRepository: project.repository } : {},
     ...project.prepare ? { projectPrepare: project.prepare } : {} } : {}
   const file = archiveFile(archiveDir(ctx.deployment, config), id)
-  await writeRequest(file, { id, title, text: input.text, at, ...input.project ? { project: input.project } : {},
-    ...input.tags?.length ? { tags: input.tags } : {}, ...input.hold ? { hold: true } : {} })
+  await writeRequest(file, { id, title, text, at, ...input.project ? { project: input.project } : {},
+    ...input.tags?.length ? { tags: input.tags } : {}, ...input.hold ? { hold: true } : {},
+    ...options.design ? { design: true } : {} })
   let attachments: string[] = []
   try { attachments = await writeAttachments(dirname(file), id, input.files ?? []) }
   catch (error) { await rm(file, { force: true }); throw error }
@@ -315,10 +324,11 @@ async function createLocalRequestOnce(host: SourceHost, input: LocalRequest, ide
     id: key(SOURCE, id), source: SOURCE, threads: [{ source: SOURCE, id }],
     actor: { source: SOURCE, id: OPERATOR }, human: true, addressed: 'direct', at,
     // The person's title leads the request text, so the Session that accepts it can keep that wording.
-    text: `${title}\n\n${input.text}${attachmentList}`,
+    text: `${title}\n\n${text}${attachmentList}`,
     channel: { source: SOURCE, thread, address: { request: id, file } },
     meta: { requestId: id, messageId: id, title, ...input.project ? { project: input.project } : {},
       ...projectMeta, ...input.tags?.length ? { tags: input.tags } : {}, ...input.hold ? { hold: true } : {},
+      ...options.design ? { design: true, designQuestion: options.design.question } : {},
       ...idempotency ? { idempotency } : {} },
   }
   let received: Awaited<ReturnType<typeof ctx.receive>>

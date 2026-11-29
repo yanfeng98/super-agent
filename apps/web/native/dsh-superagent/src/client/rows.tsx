@@ -31,6 +31,7 @@ export function TicketLine({ ticket, question, onChanged, context, select }: {
       <div className="dt-row-meta dt-ticket-meta">
         {ticket.tags.map(tag => <Tag key={tag} tone="quiet">{tag}</Tag>)}
         {ticket.handoffSource === 'retro' && <Tag tone="outline" title={t('ticketSourceRetroHint')}>{t('ticketSourceRetro')}</Tag>}
+        {ticket.design && <Tag tone="outline" title={t('ticketDesignHint')}>{t('ticketDesign')}</Tag>}
         {push && <Tag tone={push.tone} title={push.title}>{push.label}</Tag>}
         {ticket.threads.map(thread => <ThreadChip key={thread.key} thread={thread} />)}
         {context && <ContextTag />}
@@ -46,8 +47,9 @@ export function TicketLine({ ticket, question, onChanged, context, select }: {
           message={t('retryConfirm', { title: ticket.title })}
           onConfirm={() => after(call('POST tickets/:id/retry', { id: ticket.id }))} />}
         {ticket.actions.retry && ticket.sessionId && <SessionButton variant="outline" sessionId={ticket.sessionId} />}
-        {ticket.actions.stop && <ConfirmButton variant="outline" icon="stop" label={t('stop')} title={t('stopConfirmTitle')}
-          message={t('stopConfirm', { title: ticket.title })}
+        {ticket.actions.stop && <ConfirmButton variant="outline" icon="stop" label={ticket.design ? t('designAbandon') : t('stop')}
+          title={ticket.design ? t('designAbandonTitle') : t('stopConfirmTitle')}
+          message={ticket.design ? t('designAbandonConfirm', { title: ticket.title }) : t('stopConfirm', { title: ticket.title })}
           onConfirm={() => after(call('POST tickets/:id/stop', { id: ticket.id }))} />}
       </>}</div>
     </div>

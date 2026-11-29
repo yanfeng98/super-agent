@@ -45,6 +45,7 @@ import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, patchFing
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
+import { DesignIntake } from './design.ts'
 import { parseHandoffManifest } from './handoff.ts'
 import { commitPrBody, derivedPrBody, prBodyCommit, prBodyPath, removePrBody } from './pr.ts'
 import { HandoffImportError, handoffRequest, planHandoffImport, type HandoffImportView } from './handoff-import.ts'
@@ -53,7 +54,7 @@ import { advanceHandoffDispatch, authorizeHandoffDispatch as authorizeDispatch, 
   stopHandoffDispatchFor, type DispatchStop, type HandoffDispatchView } from './dispatch.ts'
 import { archiveNeedsClose, closeArchive, createLocalFollowup, createLocalRequest, OPERATOR, recordApproval, recordCleanup, recordDiscard,
   recordHandback, recordMerge, recordPush, recordRebase, recordRename, recordRequestEdit, recordReview, recordRevert, recordTags, reopenArchive, seedPolicy, ticketArchive, webhookFor,
-  type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
+  type LocalDesignRequest, type LocalRequest, type LocalRequestResult } from '../sources/local.ts'
 import { HealthBoard } from '../infra/health.ts'
 import { Outbox } from './outbox.ts'
 import { Passes } from './passes.ts'
@@ -103,6 +104,7 @@ export class Runtime extends Service implements SourceHost {
   readonly outbox: Outbox
   readonly engine: Engine
   readonly passes: Passes
+  readonly design: DesignIntake
   readonly ready: Promise<void>
   private readonly board = new HealthBoard()
   private readonly runtimeHealth = this.board.claim('runtime', { state: 'starting', detail: '' })
@@ -295,6 +297,9 @@ export class Runtime extends Service implements SourceHost {
         stopThreadWork: trigger => runtime.stopThreadWork(trigger),
         get deployment() { return setup.deployment }, configured: () => setup.configured(),
         receive: trigger => passes.receive(trigger) }
+      this.design = new DesignIntake({ context: ctx, masterId, closing: () => this.closing(), configured: () => setup.configured(),
+        localRequest: (input, options) => this.localRequest(input, options), requestPass: () => { this.passes.request() },
+        notify: (name, value, summary) => this.sessions.notify(name, value, summary) })
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources,
         localRequest: input => this.localRequest(input),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
@@ -612,7 +617,7 @@ export class Runtime extends Service implements SourceHost {
    * @returns The request, Thread, Trigger and archive file the local Source recorded.
    * @throws when setup is pending, the local Source is off, or its Policy allows nobody.
    */
-  private async localRequest(input: LocalRequest): Promise<LocalRequestResult> {
+  private async localRequest(input: LocalRequest, options: { design?: LocalDesignRequest } = {}): Promise<LocalRequestResult> {
     if (!this.configured()) throw new Error('dsh-superagent is waiting for the setup check')
     if (!this.sources.instance('local')?.enabled) throw new Error('The local Source is off; turn it on in Settings → Sources')
     // The tool is the caller, so its Policy seed must not notify the main Session of its own change.
@@ -620,7 +625,7 @@ export class Runtime extends Service implements SourceHost {
     if (!this.store.settings().policy.sources.local?.allowed.some(entry => entry.id === OPERATOR)) {
       throw new Error('The local Source allows nobody; add the operator under Policy → On each Source')
     }
-    return createLocalRequest(this, input)
+    return createLocalRequest(this, input, options)
   }
   /** Links the checkouts of Tickets recorded before their sidebar presentation existed. */
   async adoptWorktrees(): Promise<number> {
@@ -1230,7 +1235,8 @@ export class Runtime extends Service implements SourceHost {
     blocked_by?: string[] }[] } {
     const queued = new Set(queuedMerges(this.store).map(entry => entry.ticketId))
     const waiting = this.store.tickets.list()
-      .filter(ticket => ticket.ended && !ticket.merged && !ticket.discarded && !ticket.cleaned && !queued.has(ticket.id))
+      // A design Ticket expects no merge: it ends as design work, and its documents land only on an explicit request.
+      .filter(ticket => ticket.ended && !ticket.design && !ticket.merged && !ticket.discarded && !ticket.cleaned && !queued.has(ticket.id))
       .sort(newestFirst)
       .slice(0, 20)
       .map(ticket => {
@@ -2230,6 +2236,7 @@ export class Runtime extends Service implements SourceHost {
     }
     this.sessions.install()
     this.executor.install()
+    this.design.install()
     await this.sessions.ensure(this.masterId, this.master.cwd, this.master.title, 'orchestrator')
     // Backfill an existing orchestrator Session's durable sidebar group.
     this.queueOrchestratorGroup()
@@ -2309,6 +2316,7 @@ export class Runtime extends Service implements SourceHost {
       // The workers' jobs and subagents stop too: their ends would start worker turns without the tool limits released below.
       await this.executor.shutdown()
       this.executor.dispose()
+      this.design.dispose()
       this.sessions.dispose()
       for (const dispose of this.disposers.reverse()) dispose()
       await this.ctx.sessionPersistence.flush()

@@ -419,6 +419,7 @@ export function TicketPage({ id }: { id: string }) {
       <StageMark state={status.dot} icon={status.icon} label={status.label} title={status.title} />
       {data.number ? <LabelValue label={t('ticketNumberLabel')} value={ticketRef(data.number)} /> : null}
       {data.handoffSource === 'retro' && <Tag tone="outline" title={t('ticketSourceRetroHint')}>{t('ticketSourceRetro')}</Tag>}
+      {data.design && <Tag tone="outline" title={t('ticketDesignHint')}>{t('ticketDesign')}</Tag>}
       {data.tags.map(tag => <Tag key={tag} tone="quiet">{tag}</Tag>)}
       <Button variant="ghost" size="sm" onClick={() => { setTagsDraft(data.tags.join(', ')); setEditingTags(true) }}>{t('tagsEdit')}</Button>
       <LabelValue label={t('ticketMandateLabel')} value={valueLabel(t, 'strength', data.mandate.strength)} />
@@ -434,6 +435,7 @@ export function TicketPage({ id }: { id: string }) {
       </div>
     </form>}
     {ended && <Hint>{ended}</Hint>}
+    {data.design?.abandoned && <Hint>{t('ticketDesignAbandonedHint', { at: when(data.design.abandoned.at, t('lang')) })}</Hint>}
     {data.attention && <div className="dt-banner"><span className="dt-banner-label">{t('attentionPrefix')}</span><MarkdownLite
       text={data.attention.question} />
       {channel && <div className="dt-banner-actions">
@@ -792,8 +794,10 @@ export function TicketPage({ id }: { id: string }) {
       </form>
     </Modal>}
     {data.actions.stop && <div className="dt-danger-zone">
-      <span className="dt-hint">{t('stopHint')}</span>
-      <ConfirmButton variant="outline" label={t('stop')} title={t('stopConfirmTitle')} message={t('stopConfirm', { title: data.title })}
+      <span className="dt-hint">{data.design ? t('designAbandonHint') : t('stopHint')}</span>
+      <ConfirmButton variant="outline" label={data.design ? t('designAbandon') : t('stop')}
+        title={data.design ? t('designAbandonTitle') : t('stopConfirmTitle')}
+        message={data.design ? t('designAbandonConfirm', { title: data.title }) : t('stopConfirm', { title: data.title })}
         onConfirm={() => after(call('POST tickets/:id/stop', { id }))} />
     </div>}
   </>

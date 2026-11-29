@@ -12,16 +12,17 @@ import { markdown, plain, preview, readable } from './text.ts'
 export type BasisFact =
   | { name: 'addressed'; value: 'mention' | 'direct' } | { name: 'followup' } | { name: 'admission'; value: AdmissionCell } | { name: 'observation' }
   | { name: 'mode'; value: AcceptMode } | { name: 'rules'; value: { id: string; name: string }[] } | { name: 'sender'; value: string }
-  | { name: 'legacyAuthority'; value: string } | { name: 'bot' }
+  | { name: 'legacyAuthority'; value: string } | { name: 'bot' } | { name: 'design' }
 /**
  * Extracts displayable mandate admission facts in reading order (omitting the receiving scope, which is stored
  * only for re-validation), marking pre-scope records that only have `authority` as `legacy`.
  */
 export function basisFacts(basis: MandateBasis, rule: Snapshot['rule']): { facts: BasisFact[]; legacy: boolean } {
   const facts: BasisFact[] = []
+  if (basis.via === 'design') facts.push({ name: 'design' })
   if (basis.sender) facts.push({ name: 'sender', value: basis.sender })
   if (basis.via === 'bot') facts.push({ name: 'bot' })
-  if (basis.via !== 'followup' && basis.via !== 'import' && basis.addressed) facts.push({ name: 'addressed', value: basis.addressed })
+  if (basis.via !== 'followup' && basis.via !== 'import' && basis.via !== 'design' && basis.addressed) facts.push({ name: 'addressed', value: basis.addressed })
   // Imported bases already record their follow-up in `authority`.
   if (basis.via === 'followup' && !basis.authority) facts.push({ name: 'followup' })
   if (basis.via === 'admission') facts.push({ name: 'admission', value: basis.cell })
@@ -99,7 +100,8 @@ export function ticketDetail(host: ViewHost, id: string) {
   const human = ticket.mandate.basis.via !== 'bot'
   const line = ticketLine(view, ticket)
   // Reopening needs the current Policy to still hold the ticket's Mandate, as the reopen command itself checks.
-  const reopen = !liveTicket(ticket) && !ticket.discarded && !ticket.cleaned && !ticket.merged
+  // A design Ticket is never reopened: a later 设计： request opens a new one.
+  const reopen = !ticket.design && !liveTicket(ticket) && !ticket.discarded && !ticket.cleaned && !ticket.merged
     && settingsPolicy(store.settings(), host.sources).revalidate(ticket.mandate)
   // Ending a ticket's workspace state is offered once it ended, has a review, and was neither merged nor discarded.
   const finish = !liveTicket(ticket) && !!ticket.review?.branch && !ticket.merged && !ticket.discarded
@@ -164,6 +166,7 @@ export function ticketDetail(host: ViewHost, id: string) {
       source: handoffSourceOf(ticket.handoff),
       ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, dependsOn: ticket.handoff.dependsOn,
       importedAt: ticket.handoff.importedAt } } : {},
+    ...ticket.design ? { design: ticket.design } : {},
     related: (ticket.related ?? []).flatMap(id => {
       const other = store.tickets.get(id)
       return other ? [{ id, number: view.number(other.id), title: other.title }] : []

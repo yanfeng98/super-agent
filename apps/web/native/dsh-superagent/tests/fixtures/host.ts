@@ -405,11 +405,18 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
     return { status, body: JSON.parse(text) as Record<string, unknown> }
   }
   async function stop() { await runtime.stop(); setDshIm(undefined); vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }) }
+  /** A message a person typed into a Session's chat, as DSH appends it: `source.kind` is `user`, not a relay or a notice. */
+  let userMessages = 0
+  const userMessage = (text: string, sessionId = runtime.masterId, id = `um_${++userMessages}`) => {
+    ctx.emit('session/event', { id: sessionId } as never, { type: 'user/message',
+      data: { id, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user', rpcId: id } } } as never)
+    return id
+  }
   /** The Session's model takes its next step, which takes the messages steered in since its last. */
   const step = (sessionId: string) => { steps.get(sessionId)!() }
   /** A step of the worker claims what waits for it, and is cut off before the Session took it. */
   const claim = (sessionId: string) => { claims.get(sessionId)!() }
   return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, persistence, subprocess, hooks, resolveDefault, stop,
-    jobs, subagents, step, claim, replies, bindings, suppressions, workspaces: ctx.get('workspaceRegistry')! }
+    jobs, subagents, userMessage, step, claim, replies, bindings, suppressions, workspaces: ctx.get('workspaceRegistry')! }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>

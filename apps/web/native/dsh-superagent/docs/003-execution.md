@@ -109,7 +109,13 @@ A selected Ticket keeps the one place until it ends. After that, the next entry 
 
 The dispatch stops taking new Tickets on three facts: a worker's structured question on a Ticket it started, which already reaches the person; the same Ticket reporting `failed` twice in a row; and a person's revocation. A stop does not interrupt a Ticket that already runs. A stopped or revoked dispatch starts nothing until a person authorizes the feature again with `orchestrator_handoff_dispatch`; an import that adds entries extends the scope but does not lift a stop. Processing paused holds the dispatch like every other automatic start.
 
-The authorization never merges: a merge remains the person's explicit request. A `source: retro` manifest is dispatched identically; its entries change the agent environment, and each Ticket records the source so retro work stays countable apart from feature work. The tool's `status` action and `GET handoff/dispatch` read the feature, the Tickets it covers, each authorizing actor and time, the selected and already started Tickets, the frontier, and the stop reason.
+The authorization never merges: a merge remains the person's explicit request. A `source: retro` manifest is dispatched identically; its entries change the agent environment, and each Ticket records the source so retro work stays countable apart from feature work.
+
+### Design Tickets
+
+A design Ticket is opened by a person's explicit `设计：` request in the orchestration session (a Feishu group message may carry its mentions before the prefix), not by a handoff manifest, and it is marked `Design` in the panel, on its page and in the Ticket cards the agents read. Its first Assignment carries a design-session brief: its worker interviews the person, records the confirmed decisions and produces design documents in the Ticket's worktree and branch. It does not implement product code, and the brief says so; the Ticket holds the same worktree, branch, report and retry facts as any other Ticket.
+
+The worker's questions reach the person through the ordinary Attention path, and the person's answers arrive as follow-ups on the Ticket's Thread. A design Ticket ends like any other Ticket, and an ending with `completed` or `dropped` is done without a merge: the host neither lists a design Ticket among ended Tickets waiting for a merge nor counts it as a blocker. A person's stop abandons it: the Ticket ends `stopped`, its `design.abandoned` records when and why, its worktree and branch stay so the documents produced so far survive, and no handoff manifest is generated. A design Ticket is not reopened; a later `设计：` request opens a new design Ticket instead of reusing the abandoned one. The tool's `status` action and `GET handoff/dispatch` read the feature, the Tickets it covers, each authorizing actor and time, the selected and already started Tickets, the frontier, and the stop reason.
 
 ## Merging
 

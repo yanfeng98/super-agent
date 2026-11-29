@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Ticket } from '../src/core/index.ts'
+import { ticketDetail } from '../src/app/views/tickets.ts'
+import { feishu, startRuntime, type Host } from './fixtures/host.ts'
+
+let host: Host | undefined
+afterEach(async () => { await host?.stop(); host = undefined })
+
+/** Waits for a value a background listener records, then returns it. */
+async function waitFor<T>(read: () => T | undefined, timeoutMs = 5000): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const value = read()
+    if (value !== undefined) return value
+    if (Date.now() > deadline) throw new Error('timed out waiting for design intake')
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+}
+
+const designTickets = (h: Host): Ticket[] => h.runtime.store.tickets.list().filter(ticket => ticket.design !== undefined)
+
+describe('design intake from the orchestration session', () => {
+  it('opens a design Ticket for a typed 设计： message, without a candidate or an implementation Ticket', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('设计：把搜索做成离线可用')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    expect(ticket.title).toBe('把搜索做成离线可用')
+    expect(ticket.request?.text).toBe('把搜索做成离线可用')
+    expect(ticket.mandate).toMatchObject({ strength: 'explicit', basis: { via: 'design' } })
+    expect(ticket.design).toEqual({ question: '把搜索做成离线可用', at: expect.any(String) })
+    // The design Ticket has the ordinary worktree/assignment machinery, with a brief that forbids implementation.
+    expect(ticket.execution?.name).toMatch(/^design-/)
+    expect(ticket.execution?.assignment).toContain('design Ticket')
+    expect(ticket.execution?.assignment).toContain('do not implement product code')
+    // The host decided it from the prefix: no candidate card was sent for the orchestrator to assess.
+    expect(host.candidates()).toHaveLength(0)
+    // The main Session was told what the host opened, so it neither records the request again nor implements it.
+    const notice = await waitFor(() => {
+      const calls = (host!.agents.get(host!.runtime.masterId)!.inject as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      return calls.at(-1)
+    }, 3000)
+    expect(JSON.stringify(notice)).toContain('design_ticket')
+  }, 20_000)
+
+  it('leaves ordinary messages and bug reports alone', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('这个按钮点不动，修一下')
+    host.userMessage('修完以后请设计：一个离线模式')
+    // Give any listener a turn to act before asserting that nothing happened.
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(host.runtime.store.tickets.list()).toHaveLength(0)
+    expect(host.runtime.store.threads.active()).toHaveLength(0)
+  })
+
+  it('ignores the prefix in a message no person typed, such as a relay or a notice', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.ctx.emit('session/event', { id: host.runtime.masterId } as never, { type: 'user/message',
+      data: { id: 'relay-1', role: 'user', content: [{ type: 'text', text: '设计：来自转发的消息' }],
+        source: { kind: 'dsh-superagent', form: 'relay' } } } as never)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(designTickets(host)).toHaveLength(0)
+  })
+
+  it('abandons a design Ticket by a person stop, keeps its work, and leaves it out of merge expectations', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('设计：把搜索做成离线可用')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    await host.runTool(host.runtime.masterId, 'orchestrator_ticket_abandon', { ticket_id: ticket.id, reason: '算了，方向不对' })
+    const stopped = host.runtime.store.tickets.get(ticket.id)!
+    expect(stopped.ended).toMatchObject({ by: 'human', outcome: 'stopped', reason: '算了，方向不对' })
+    expect(stopped.discarded).toBeUndefined()
+    expect(stopped.design?.abandoned).toMatchObject({ reason: '算了，方向不对' })
+    // A design Ticket expects no merge, so the merge tool's waiting list does not include it.
+    expect(host.runtime.pendingMerges().waiting.map(item => item.title)).not.toContain(ticket.title)
+    // The panel marks it, says a person abandoned the design, and offers no reopen that would reuse half-finished work.
+    const detail = ticketDetail({ store: host.runtime.store, sources: host.runtime.sources, links: host.runtime.links() }, ticket.id)!
+    expect(detail.design?.abandoned).toMatchObject({ reason: '算了，方向不对' })
+    expect(detail.actions.reopen).toBe(false)
+  })
+
+  it('recognizes the prefix in a Feishu message and keeps the other messages on the normal path', async () => {
+    host = await startRuntime()
+    host.runtime.receive(feishu('700', '@_user_1 设计：把导出做成离线可用'))
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    expect(ticket.design?.question).toBe('把导出做成离线可用')
+    expect(ticket.channels[0]?.source).toBe('feishu')
+    // No candidate reached the orchestrator for the design message.
+    expect(host.candidates()).toHaveLength(0)
+    // A bug report stays an ordinary assessed message and opens no design Ticket.
+    host.runtime.receive(feishu('701', '这个按钮点不动'))
+    await host.runtime.idle()
+    expect(host.candidates()).toHaveLength(1)
+    expect(designTickets(host)).toHaveLength(1)
+  })
+
+  it('opens a new design Ticket for a later 设计： request instead of reusing an abandoned one', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('设计：第一个方向')
+    const first = await waitFor(() => designTickets(host!).at(0))
+    await host.runTool(host.runtime.masterId, 'orchestrator_ticket_abandon', { ticket_id: first.id, reason: '算了' })
+    host.userMessage('设计：第二个方向')
+    const second = await waitFor(() => designTickets(host!).find(ticket => ticket.id !== first.id))
+    expect(second.id).not.toBe(first.id)
+    expect(second.design?.question).toBe('第二个方向')
+    expect(second.design?.abandoned).toBeUndefined()
+  })
+})

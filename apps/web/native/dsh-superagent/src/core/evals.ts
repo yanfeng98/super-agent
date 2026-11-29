@@ -1,6 +1,7 @@
 /** Evals: the Thread-level assessments of queued Triggers, and the Decisions they end with. */
 import { key } from './ids.ts'
 import { UserError } from './errors.ts'
+import { designQuestionOf, designTitle, isDesignRequest } from './design.ts'
 import { liveTicket, threadKey } from './model.ts'
 import type { Decision, DecisionKind, Evaluation, Mandate, MandateBasis, Strength, Thread, Trigger } from './model.ts'
 import type { AssessmentOutcome, Candidate, Policy } from './ports.ts'
@@ -17,6 +18,8 @@ const reasonOf = (reason: string | Reason): Reason[] => [typeof reason === 'stri
 const stronger = (a: Strength, b: Strength): Strength => a === 'explicit' || b === 'explicit' ? 'explicit' : 'inferred'
 /** How many times in a row an expired Eval queues its Triggers again before it is recorded unavailable. */
 const REQUEUES = 2
+/** The acknowledgement a design request's accept carries: the design Ticket asks its questions in the same conversation. */
+const DESIGN_ACKNOWLEDGEMENT = '已开一个设计 Ticket：设计会话会在这里向你提问；它只产出设计文档，不实现代码。'
 
 /**
  * Evals runs the Evals of Threads: it batches a Thread's queued Triggers into one Eval, takes its strength, actor, and basis
@@ -92,13 +95,18 @@ export class Evals extends EnginePart {
     const tickets = this.ticketsOnThread(thread)
     const reasons: Reason[] = []
     let strongest: { trigger: Trigger; strength: Strength; basis: MandateBasis } | undefined
+    const designs: Trigger[] = []
     for (const trigger of triggers) {
       const gate = policy.gate(trigger, thread, tickets)
       if (!gate.admissible) { reasons.push({ code: gate.reason, triggerId: trigger.id }); continue }
+      // A person's explicit `设计：` request opens a design Ticket by itself: no assessor judges it, and it never becomes an
+      // implementation Ticket. A design request the gate admitted only as an inferred follow-up still goes to the assessor.
+      if (gate.strength === 'explicit' && isDesignRequest(trigger)) { designs.push(trigger); continue }
       const later = gate.strength === strongest?.strength && trigger.at >= strongest.trigger.at
       const weaker = !strongest || stronger(strongest.strength, gate.strength) !== strongest.strength
       if (weaker || later) strongest = { trigger, strength: gate.strength, basis: gate.basis }
     }
+    for (const trigger of designs) this.design(trigger)
     if (!strongest) {
       if (thread.pending.length) this.ignore(thread, [...thread.pending], reasons.length ? reasons : [{ code: 'noAdmissible' }], policy, at)
       this.repo.threads.save(thread)
@@ -302,6 +310,19 @@ export class Evals extends EnginePart {
       return decision
     }
     return this.accept(thread, evaluation, outcome)
+  }
+  /**
+   * Decide a person's explicit `设计：` request as a design Ticket: a gate-only accept whose Ticket carries the question
+   * and runs a design session. It records the same Decision and Mandate an assessed accept would, without a candidate.
+   * @param trigger - The admitted design request.
+   */
+  private design(trigger: Trigger): void {
+    const thread = this.thread(trigger.threads[0]!)
+    const question = designQuestionOf(trigger)
+    // The gate admitted the person; the Mandate records the design request itself, which revalidation holds while explicit.
+    const evaluation: Evaluation = { ...this.directEval(thread, trigger, 'accept'), basis: { via: 'design' } }
+    this.decideEval(thread, evaluation, { kind: 'accept', title: designTitle(question), scope: 'design',
+      reason: { code: 'designRequest' }, name: 'design', design: { question }, acknowledgement: DESIGN_ACKNOWLEDGEMENT })
   }
   /** Record an accept with the Mandate the Eval gives, and have Tickets create its ticket. */
   private accept(thread: Thread, evaluation: Evaluation, outcome: Extract<AssessmentOutcome, { kind: 'accept' }>): Decision {

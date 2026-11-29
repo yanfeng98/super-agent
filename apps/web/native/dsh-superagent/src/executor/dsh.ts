@@ -29,6 +29,15 @@ export const workerSessionId = (ticketId: string): string => `worker-${ticketId}
 export const ticketOfSession = (sessionId: string): string | undefined => sessionId.startsWith('worker-') ? sessionId.slice('worker-'.length) : undefined
 /** Maximum runtime for a workspace prepare command. */
 const PREPARE_TIMEOUT_MS = 10 * 60_000
+/**
+ * The assignment text a design Ticket's worker receives first. It runs the design session, so it interviews the person and
+ * writes design documents; implementation is not its work.
+ */
+const DESIGN_ASSIGNMENT = 'This is a design Ticket, opened from the person\'s 设计： request. It produces design documents only: '
+  + 'do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview in '
+  + 'this Ticket\'s worktree: ask the person the questions you need with orchestrator_report and its human_action, one focused '
+  + 'question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. Keep the confirmed '
+  + 'decisions and the documents they produce in the worktree and branch.'
 /** True when `directory` is a directory with no entries; false when it is absent or holds any. */
 const emptyDirectory = (directory: string): Promise<boolean> =>
   readdir(directory).then(entries => entries.length === 0, () => false)
@@ -111,10 +120,12 @@ export function ticketExecution(ticket: Ticket, outcome: Extract<AssessmentOutco
   const rules = settings.policy.rules.filter(rule => ruleIds?.includes(rule.id))
     .map(rule => `\n- ${rule.name} (${rule.id}): ${rule.instruction}`).join('')
   const precedence = rules ? `\nMatched rules; their procedure and communication instructions take precedence over the default acknowledgement and messaging policy for this ticket:${rules}` : ''
-  // The origin trigger is delivered alongside the assignment, so `assignment` omits the trigger text.
-  const assignment = ticket.mandate.strength === 'inferred' && ruleIds
-    ? `Proactively accepted under ${ruleIds.join(', ')}. Scope: ${outcome.scope}.${precedence}${note}`
-    : note.trim()
+  // The origin trigger is delivered alongside the assignment, so `assignment` omits the trigger text. A design Ticket's
+  // worker gets the design-session brief instead, since implementation is not its work.
+  const assignment = outcome.design ? DESIGN_ASSIGNMENT
+    : ticket.mandate.strength === 'inferred' && ruleIds
+      ? `Proactively accepted under ${ruleIds.join(', ')}. Scope: ${outcome.scope}.${precedence}${note}`
+      : note.trim()
   // A project row's repository decides where its worktrees come from; the Execution setting is the default, and empty keeps
   // this installation's repository.
   const repository = (project?.repository?.trim() || settings.executor.repository.trim()) || undefined

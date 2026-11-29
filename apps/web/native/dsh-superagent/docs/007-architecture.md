@@ -302,6 +302,7 @@ Some generic modules still refer directly to Feishu:
 | `src/core/ports.ts` | The ports: `Repositories`, `Policy`, `SourceScope`, `Assessor`, `Executor`, `Outbox`, and the domain events |
 | `src/core/engine.ts` | The Engine, the core's entry point, and the role interfaces `EngineForSources`, `EngineForMainSession`, `EngineForPeople`, `EngineForSettings` and `EngineForExecutor` |
 | `src/core/part.ts` | `EnginePart`, the base of the Engine's parts, and `EngineOptions` |
+| `src/core/design.ts` | `designQuestion`, `designQuestionOf`, `designTitle` and `isDesignRequest`: recognition of the `设计：` prefix and the question it carries |
 | `src/core/intake.ts` | `Intake`: Triggers from Sources, to their Tickets and, unless a person's message reached one, to Eval |
 | `src/core/evals.ts` | `Evals`: the Evals of Threads and their Decisions |
 | `src/core/tickets.ts` | `Tickets`: the Ticket lifecycle, the Threads a Ticket follows, Subscriptions and Inputs |
@@ -317,6 +318,7 @@ Some generic modules still refer directly to Feishu:
 | `src/app/setup.ts` | Setup: the worker environment and command shims it writes, and the readiness they gate |
 | `src/app/passes.ts` | Passes, the pass scheduler |
 | `src/app/outbox.ts` | The Outbox: the Engine's `Outbox` port, the receipts and the `reply` effects that send them |
+| `src/app/design.ts` | `DesignIntake`: the main Session's typed messages into design requests when they open with `设计：`, recorded once through the local Source |
 | `src/app/notices.ts` | The main Session's notices and relays: `eventNotice`, `reportRelay`, `resultRelay` and `followupRelay` |
 | `src/app/notifications.ts` | Panel notifications recorded from Ticket attention and ending events, and from merges, reverts, required reviews, failing checks and pushes, newest first, with read and read-all |
 | `src/app/merge-queue.ts` | The merge queue a person asks for: the Tickets waiting for their turn in order, enqueuing, cancelling, retrying a failed entry, the gate a failure names so one whose dependency merged or review was approved is retried by the host, taking the next one that has not failed, and a Ticket's place |
@@ -411,7 +413,8 @@ Some generic modules still refer directly to Feishu:
 
 | Test | Covers |
 | --- | --- |
-| `tests/core-engine.spec.ts` | Domain rules on in-memory repositories: receiving, Eval, fan-out, resume and stop, interrupted Assignments, the pause, Policy changes, reports and outcomes, attaching, replies, failed deliveries and dismissed problems, and dependencies that optionally hold the first Assignment |
+| `tests/core-engine.spec.ts` | Domain rules on in-memory repositories: receiving, Eval, fan-out, resume and stop, interrupted Assignments, the pause, Policy changes, reports and outcomes, attaching, replies, failed deliveries and dismissed problems, dependencies that optionally hold the first Assignment, and design requests that open design Tickets without an assessor |
+| `tests/design-intake.spec.ts` | The orchestration session's design intake: a typed `设计：` message opens a marked design Ticket without a candidate, ordinary messages and relays open none, a person's stop abandons it and keeps its work, and a later request opens a new design Ticket |
 | `tests/stage.spec.ts` | The Ticket stages, row by row |
 | `tests/policy.spec.ts` | Source scope, the gate, the admission table, Mandate revalidation, the Policy version and assessment outcomes |
 | `tests/registry.spec.ts` | `SourceRegistry`: instances, validation, Policy parts, Channels and Thread context |

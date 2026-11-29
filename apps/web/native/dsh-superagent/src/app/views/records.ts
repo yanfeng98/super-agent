@@ -137,6 +137,8 @@ export function ticketSummary(ticket: Ticket, number?: number, queued: (ticketId
   return { id: ticket.id, title: ticket.title, ...number ? { number } : {}, tags: [] as string[], state, ...stage, ...note ? { note } : {},
     // Which confirmed source imported the Ticket, for the rows that mark a retrospective's environment entries.
     ...ticket.handoff ? { handoffSource: handoffSourceOf(ticket.handoff) } : {},
+    // A design Ticket is marked apart from implementation work, and shows that a person abandoned it.
+    ...ticket.design ? { design: { at: ticket.design.at, ...ticket.design.abandoned ? { abandoned: ticket.design.abandoned } : {} } } : {},
     mergeRequested: asked, settlement: ticketSettlement(ticket, asked),
     // Where a merge landed belongs on the row and its hover detail, not only on the Ticket page. Records from older
     // deployments may lack a target or branch, so the row states only the merge facts it has.
@@ -168,6 +170,7 @@ export function ticketFacts(view: Pick<Snapshot, 'number' | 'store'>, ticket: Ti
   const merged = ticket.merged && !(ticket.reverted && ticket.reverted.at > ticket.merged.at) ? ticket.merged : undefined
   const asked = mergeRequested(ticket, id => mergePosition(view.store, id) !== undefined)
   return { id: ticket.id, number: view.number(ticket.id), title: ticket.title,
+    ...ticket.design ? { design: true as const } : {},
     state: liveTicket(ticket) ? 'open' as const : 'ended' as const, ...stage, ended: ticket.ended,
     mergeRequested: asked, settlement: ticketSettlement(ticket, asked),
     ...merged ? { merged: { at: merged.at, ...merged.target ? { target: merged.target } : {},
