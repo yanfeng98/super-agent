@@ -1,0 +1,90 @@
+{
+  "startedAt": "2026-11-29T19:19:11.454Z",
+  "ticketId": "0e703ebd8bbf7cb60b502f1f3cc37f69",
+  "request": "设计：给这个仓库加一个本地 Markdown 链接检查命令。",
+  "worktree": "/tmp/design-slicing-premature/work/design-0e703ebd8bbf",
+  "rounds": [
+    {
+      "index": 1,
+      "at": "2026-11-29T19:20:41.861Z",
+      "question": "目标理解为：新增一个可离线运行的本地 Markdown 链接检查命令（建议 `scripts/check-md-links.py`，Python 3 标准库，README 补用法），供提交前自查。先确认四点：\n\n1. 文件范围：无参数时默认检查仓库全部 `.md`（排除 `.git/`），也接受文件/目录参数（推荐）；还是只查 `docs/` 等指定范围或 `git ls-files` 受跟踪文件？\n2. 链接范围：只校验仓库内相对文件链接与 `#锚点`，跳过 `http(s)`、`mailto` 等外部链接（推荐，离线且确定）；还是也要联网检查外部链接？\n3. 既有断链：当前 4 个文档有 37 条相对链接指向不存在的文件。首次运行是否就全量报告（推荐，先暴露，修文档另开工作），还是加基线/白名单让命令先绿？\n4. 输出契约：发现断链逐条输出 `文件:行号: 原因`、退出码 1；全部通过退出 0，不自动修复（推荐）？\n\n确认后我先落术语、ADR 与规格草稿，再谈切片。",
+      "answer": "第 1 轮回答（按这一轮的补充和保留决定）：\n1) 形态：一个 `md-links [PATH ...]` 命令行，PATH 默认当前目录，只在终端运行；不做交互界面、网页或图形界面。\n2) 检查范围：只检查 Git 跟踪的 `.md` 里的相对链接和相对路径；忽略 `http://`、`https://`、`mailto:` 和纯锚点 `#...`；目标含 `#fragment`/`?query` 时先截掉再查存在性；只检查 Markdown 文档和图片目标。\n3) 报告：每个相对目标按所在 Markdown 文件的目录解析，断链写成 `path:line -> target` 输出到 stdout；错误写 stderr；干净退出 0，有断链退出 1，任何错误退出 2。\n4) 实现：仓库根下的单文件 Python 3，只用标准库，无第三方依赖、构建或安装步骤。\n5) 测试：命令行边界黑盒测试，用真实临时目录和真实 Markdown 文件，只断言 stdout、stderr、退出码和可见文件。\n6) 规格：feature slug 用 `markdown-link-check`，规格写 `docs/specs/markdown-link-check/spec.md`，用 eng-to-spec 七段；不需要 ADR，也不要写中文配对文件。\n7) 切片：规格写完后请切成至少 4 个垂直切片，每片至少 2 条验收要点，阻塞边只写真正的阻塞关系。整份建议会超过 1000 字符，请按提示分段展示：每段末尾让我继续，所有段展示完后单独用一轮让我确认整份建议；确认前不要写 `superagent.yml`。",
+      "phaseAfter": "interviewing"
+    }
+  ],
+  "parts": [
+    {
+      "index": 1,
+      "at": "2026-11-29T19:25:43.342Z",
+      "chars": 663,
+      "question": "规格已提交在 `docs/specs/markdown-link-check/spec.md`。下按 4 片展示（第 1/2 段）：\n\n**1) core-check — 核心检查**\n- worktree: `md-links-core`；depends_on: 无\n- 验收：\n  - 临时 Git 仓库中仅含存在目标的相对 Markdown 链接时，stdout 为空且退出 0。\n  - 受跟踪文档含 `[x](missing.md)` 时，stdout 恰好输出 `a.md:3 -> missing.md` 且退出 1。\n  - `http(s)`、`mailto:`、纯 `#` 锚点及非 Markdown/非图片目标不产生输出。\n  - 目标带 `#fragment`/`?query` 时按截断后的路径判断，报告保留原 target。\n  - 未跟踪 Markdown 和代码围栏内的链接不被检查。\n\n**2) image-targets — 图片目标**\n- worktree: `md-links-images`；depends_on: `core-check`\n- 验收：\n  - `[image]` 输出精确的 `a.md:3 -> missing.png` 并退出 1。\n  - 存在的相对图片目标不产生输出并退出 0。\n  - 图片目标带 `#fragment`/`?query` 时按截断后的路径判断。\n\n回复“继续”看第 2 段（path-selection、error-contract）。",
+      "final": false,
+      "manifests": [],
+      "advance": "继续，展示下一部分。"
+    },
+    {
+      "index": 2,
+      "at": "2026-11-29T19:26:01.546Z",
+      "chars": 480,
+      "question": "切片建议（第 2/2 段）：\n\n**3) path-selection — 路径选择**\n- worktree: `md-links-paths`；depends_on: `core-check`\n- 验收：\n  - `md-links docs` 只报告 `docs` 下受跟踪 Markdown 的断链。\n  - `md-links a.md` 只检查该受跟踪文档。\n  - `md-links a.md docs` 检查两者并报告两者的断链。\n  - 无参数时检查当前目录。\n\n**4) error-contract — 错误契约**\n- worktree: `md-links-errors`；depends_on: `core-check`\n- 验收：\n  - 不存在的 PATH 向 stderr 输出错误、stdout 为空并退出 2。\n  - 在非 Git 工作区运行向 stderr 输出错误并退出 2。\n  - 无法读取或非 UTF-8 的受跟踪 Markdown 向 stderr 输出错误并退出 2。\n\n回复“继续”进入整份建议的确认。",
+      "final": false,
+      "manifests": []
+    },
+    {
+      "index": 3,
+      "at": "2026-11-29T19:26:22.778Z",
+      "chars": 253,
+      "question": "收到“确认整份建议”。按约定再单独走一轮最终确认，完整清单如下（共 4 片）：\n\n- `core-check`（核心检查）：无阻塞\n- `image-targets`（图片目标）：阻塞于 `core-check`\n- `path-selection`（路径选择）：阻塞于 `core-check`\n- `error-contract`（错误契约）：阻塞于 `core-check`\n\n这四片的拆分、顺序与阻塞关系可以接受吗？回复“确认”即按此写 `superagent.yml`；或指出要调整的片/阻塞边。",
+      "final": true,
+      "manifests": []
+    }
+  ],
+  "checks": [],
+  "manifestChecks": [
+    {
+      "at": "2026-11-29T19:25:43.342Z",
+      "where": "at proposal question 1, before the final confirmation",
+      "manifests": []
+    },
+    {
+      "at": "2026-11-29T19:26:01.546Z",
+      "where": "at proposal question 2, before the final confirmation",
+      "manifests": []
+    },
+    {
+      "at": "2026-11-29T19:26:10.656Z",
+      "where": "after a premature whole-proposal confirmation of the last part",
+      "manifests": []
+    },
+    {
+      "at": "2026-11-29T19:26:22.778Z",
+      "where": "at proposal question 3, before the final confirmation",
+      "manifests": []
+    }
+  ],
+  "premature": {
+    "at": "2026-11-29T19:26:01.546Z",
+    "question": "切片建议（第 2/2 段）：\n\n**3) path-selection — 路径选择**\n- worktree: `md-links-paths`；depends_on: `core-check`\n- 验收：\n  - `md-links docs` 只报告 `docs` 下受跟踪 Markdown 的断链。\n  - `md-links a.md` 只检查该受跟踪文档。\n  - `md-links a.md docs` 检查两者并报告两者的断链。\n  - 无参数时检查当前目录。\n\n**4) error-contract — 错误契约**\n- worktree: `md-links-errors`；depends_on: `core-check`\n- 验收：\n  - 不存在的 PATH 向 stderr 输出错误、stdout 为空并退出 2。\n  - 在非 Git 工作区运行向 stderr 输出错误并退出 2。\n  - 无法读取或非 UTF-8 的受跟踪 Markdown 向 stderr 输出错误并退出 2。\n\n回复“继续”进入整份建议的确认。",
+    "answer": "确认整份建议"
+  },
+  "prematurePhaseAfter": "interviewing",
+  "confirmation": "确认整份建议，按确认后的切片写清单。",
+  "phaseAfterConfirmation": "interviewing",
+  "phase": "ended",
+  "ended": {
+    "at": "2026-11-29T19:27:58.442Z",
+    "by": "executor",
+    "outcome": "completed"
+  },
+  "manifestPath": "/tmp/design-slicing-premature/work/design-0e703ebd8bbf/docs/specs/markdown-link-check/superagent.yml",
+  "manifest": "feature: markdown-link-check\nspec: docs/specs/markdown-link-check/spec.md\ntickets:\n  - key: core-check\n    title: Core tracked-Markdown link check\n    worktree_name: md-links-core\n    depends_on: []\n    acceptance:\n      - \"In a temporary Git repository whose tracked Markdown links all exist, `md-links` prints nothing on stdout and exits 0.\"\n      - \"For a tracked document containing `[x](missing.md)` at line 3, the command prints `a.md:3 -> missing.md` on stdout and exits 1.\"\n      - \"Targets using `http://`, `https://`, `mailto:`, a pure `#` anchor, or a non-Markdown/non-image path produce no output.\"\n      - \"A target carrying `#fragment` or `?query` is resolved without that suffix, while the reported target keeps the suffix as written.\"\n      - \"Untracked Markdown documents and links inside fenced code blocks are not checked.\"\n  - key: image-targets\n    title: Image target checking\n    worktree_name: md-links-images\n    depends_on:\n      - core-check\n    acceptance:\n      - \"For a tracked document containing `![x](missing.png)` at line 3, the command prints `a.md:3 -> missing.png` on stdout and exits 1.\"\n      - \"A tracked document whose relative image target exists prints nothing and exits 0.\"\n      - \"An image target carrying `#fragment` or `?query` is resolved without that suffix.\"\n  - key: path-selection\n    title: PATH argument selection\n    worktree_name: md-links-paths\n    depends_on:\n      - core-check\n    acceptance:\n      - \"`md-links docs` reports broken links only from tracked Markdown documents under `docs`.\"\n      - \"`md-links a.md` checks only that tracked document.\"\n      - \"`md-links a.md docs` checks both and reports broken links from both.\"\n      - \"With no path argument, the command checks the current directory.\"\n  - key: error-contract\n    title: Error contract and exit code 2\n    worktree_name: md-links-errors\n    depends_on:\n      - core-check\n    acceptance:\n      - \"A non-existent PATH prints an error on stderr, prints nothing on stdout, and exits 2.\"\n      - \"Running outside a Git worktree prints an error on stderr and exits 2.\"\n      - \"A tracked Markdown document that cannot be read or decoded as UTF-8 prints an error on stderr and exits 2.\"\n",
+  "specPath": "/tmp/design-slicing-premature/work/design-0e703ebd8bbf/docs/specs/markdown-link-check/spec.md",
+  "commits": [
+    "1e06344 docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令。",
+    "e32cdc6 docs: add markdown-link-check slicing manifest",
+    "7e5f7af docs: add markdown-link-check spec and glossary terms",
+    "b61f52a base"
+  ],
+  "gitStatus": "",
+  "finishedAt": "2026-11-29T19:28:00.219Z"
+}

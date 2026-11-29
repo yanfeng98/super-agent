@@ -492,8 +492,9 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     independently verifiable and carrying its blocking edge and acceptance points, gives the whole proposal to the person
     through the ordinary Attention path, and writes `docs/specs/<feature>/superagent.yml` only after the person confirms
     the granularity. A proposal longer than the 1,000-character `human_action` question is presented in labeled parts,
-    every acceptance point shown, and a final question then confirms the whole proposal; a part or a partial answer is not
-    the final confirmation, and nothing is truncated to fit. A request to change the granularity revises the proposal
+    every acceptance point shown, and a separate final question then confirms the whole proposal; an answer to any part
+    is never the whole confirmation, even when it says confirm, and that round accepts only confirmation or adjustment;
+    nothing is truncated to fit. A request to change the granularity revises the proposal
     first, so the manifest follows the confirmed proposal; before that confirmation no manifest exists, and an abandoned
     design keeps the proposal it already gave. `prompts/design-work.md` carries the contract: the proposal before the
     confirmation, the segmented fallback and final confirmation, the new stop point, the manifest path, exactly `feature`,
@@ -515,7 +516,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,474 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,506 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

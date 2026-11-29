@@ -1,0 +1,41 @@
+feature: markdown-link-check
+spec: docs/specs/markdown-link-check/spec.md
+tickets:
+  - key: core-check
+    title: Core tracked-Markdown link check
+    worktree_name: md-links-core
+    depends_on: []
+    acceptance:
+      - "In a temporary Git repository whose tracked Markdown links all exist, `md-links` prints nothing on stdout and exits 0."
+      - "For a tracked document containing `[x](missing.md)` at line 3, the command prints `a.md:3 -> missing.md` on stdout and exits 1."
+      - "Targets using `http://`, `https://`, `mailto:`, a pure `#` anchor, or a non-Markdown/non-image path produce no output."
+      - "A target carrying `#fragment` or `?query` is resolved without that suffix, while the reported target keeps the suffix as written."
+      - "Untracked Markdown documents and links inside fenced code blocks are not checked."
+  - key: image-targets
+    title: Image target checking
+    worktree_name: md-links-images
+    depends_on:
+      - core-check
+    acceptance:
+      - "For a tracked document containing `![x](missing.png)` at line 3, the command prints `a.md:3 -> missing.png` on stdout and exits 1."
+      - "A tracked document whose relative image target exists prints nothing and exits 0."
+      - "An image target carrying `#fragment` or `?query` is resolved without that suffix."
+  - key: path-selection
+    title: PATH argument selection
+    worktree_name: md-links-paths
+    depends_on:
+      - core-check
+    acceptance:
+      - "`md-links docs` reports broken links only from tracked Markdown documents under `docs`."
+      - "`md-links a.md` checks only that tracked document."
+      - "`md-links a.md docs` checks both and reports broken links from both."
+      - "With no path argument, the command checks the current directory."
+  - key: error-contract
+    title: Error contract and exit code 2
+    worktree_name: md-links-errors
+    depends_on:
+      - core-check
+    acceptance:
+      - "A non-existent PATH prints an error on stderr, prints nothing on stdout, and exits 2."
+      - "Running outside a Git worktree prints an error on stderr and exits 2."
+      - "A tracked Markdown document that cannot be read or decoded as UTF-8 prints an error on stderr and exits 2."

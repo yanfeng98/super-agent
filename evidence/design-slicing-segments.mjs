@@ -7,6 +7,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 const { chromium } = playwright
 const [url, out, stateFile, workRoot] = process.argv.slice(2)
 if (!url || !out || !stateFile || !workRoot) throw new Error('usage: node evidence/design-slicing-segments.mjs <url> <outDir> <stateFile> <workRoot>')
+/** With PREMATURE=1 the person answers the last part with "confirm the whole proposal", which must not skip the final round. */
+const premature = process.env.PREMATURE === '1'
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 const log = (...args) => console.log(new Date().toISOString(), ...args)
@@ -146,6 +148,16 @@ try {
       state.parts.push(entry)
       log(`proposal ${entry.index}${entry.final ? ' (final)' : ''} (${entry.chars} chars):`, question.replace(/\s+/g, ' ').slice(0, 220))
       if (entry.chars > 1000) throw new Error(`a proposal question had ${entry.chars} characters`)
+      // On the last part, answer as if confirming the whole proposal; the new rule must still ask the separate final round.
+      if (premature && !entry.final && /2\/2|全部|以上是全部|是否继续进入整份建议/.test(question)) {
+        state.premature = { at: entry.at, question, answer: '确认整份建议' }
+        await send('确认整份建议')
+        const after = await waitAnswered(ticket.id, question)
+        state.prematurePhaseAfter = after.design?.phase
+        checkNoManifest('after a premature whole-proposal confirmation of the last part')
+        await page.screenshot({ path: `${out}/after-design-slicing-premature.png` })
+        continue
+      }
       if (entry.final) {
         confirmed = true
         await send('确认整份建议，按确认后的切片写清单。')

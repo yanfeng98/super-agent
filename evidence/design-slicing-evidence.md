@@ -15,7 +15,7 @@ and scroll position at the `Design session work` section.
 | Revision | Capture |
 | --- | --- |
 | Ticket base (`main` after slice 3, rebuilt in a detached worktree) | `evidence/before-design-slicing-design-work.png` — the old design work text stops at the confirmed spec and says slicing "is not this Ticket's work" |
-| Ticket branch head carrying this change | `evidence/after-design-slicing-design-work.png` — the design work text says the slices are proposed to the person, a proposal too long for one question is shown in labeled parts, the granularity is confirmed, and only then is `superagent.yml` written |
+| Ticket branch head carrying this change | `evidence/after-design-slicing-design-work.png` — the design work text says the slices are proposed to the person, a proposal too long for one question is shown in labeled parts, no part's answer is the whole confirmation, a separate final round confirms the proposal, and only then is `superagent.yml` written |
 
 ## A real flow: proposal, adjustment, manifest
 
@@ -105,6 +105,26 @@ whole proposal, and only that answer authorizes the manifest. Nothing is truncat
 - `after-design-slicing-part1.png`, `after-design-slicing-part2.png` and `after-design-slicing-segments-completed.png`
   show the two parts and the completed Ticket.
 
+## Review fixes (round 2)
+
+A second review ran a seven-slice proposal. The parts were not truncated, but the design session treated the person's
+"确认整份建议" answer to the last part as the whole confirmation and skipped the separate final round. The prompt now makes
+it a hard rule: an answer to any part never confirms the whole proposal, even when it says confirm; after the last part the
+design session asks a separate final question, and that round accepts only a confirmation or an adjustment. The summary
+line again says what the design session understood and what it still needs. `NATIVE.md`'s suite count is corrected to
+1,506, and `prompts/design-work.md` is 4,409 bytes, below the 4,500-byte budget.
+
+`evidence/design-slicing-premature/` validates the rule:
+
+- The proposal arrived in two parts of 663 and 480 characters, then the person answered the last part with
+  "确认整份建议" instead of continuing.
+- No manifest existed at that point (`manifestChecks` records the empty checkpoint), and the design session still asked a
+  separate final question (253 characters) over the whole four-slice proposal.
+- Only after the final confirmation did it commit the manifest (`e32cdc6`); the four slices are `core-check`,
+  `image-targets`, `path-selection` and `error-contract`, with the same blocking edges.
+- `after-design-slicing-premature.png` shows the premature answer and the separate final question;
+  `after-design-slicing-segments-completed.png` shows the completed Ticket.
+
 ## Reproduce
 
 1. Build the package: `pnpm --filter dsh-superagent run build` (and `pnpm run build:artifacts` from a fresh worktree).
@@ -125,6 +145,9 @@ whole proposal, and only that answer authorizes the manifest. Nothing is truncat
 7. Run `node evidence/design-slicing-segments.mjs "<url>" evidence/design-slicing-segments
    evidence/design-slicing-segments/state.json <workRoot>` for the four-slice fallback; it continues through the labeled
    parts, confirms the whole proposal, and checks every question's length and the missing manifest at each checkpoint.
+8. Run `PREMATURE=1 node evidence/design-slicing-segments.mjs "<url>" evidence/design-slicing-premature
+   evidence/design-slicing-premature/state.json <workRoot>` to answer the last part with a premature whole-proposal
+   confirmation; it asserts the separate final round and the missing manifest before that round.
 
 The committed image names are exactly the names the scripts write. The temporary home, repository, worktrees and session
 logs were removed after the captures above.
