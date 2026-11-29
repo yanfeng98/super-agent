@@ -301,13 +301,15 @@ describe('handoff import in the runtime', () => {
     writeManifest(sampleText())
     const settings = h.runtime.store.settings()
     h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: join(root, 'packages', 'pkg') } })
-    // Resolve the working-tree root the way real git does, while the fixture keeps answering the other subprocesses.
+    // Run this one git command for real, so the test proves the working-tree root rather than restating it; the fixture
+    // keeps answering the other subprocesses.
     const original = h.subprocess.spawn
     const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) })
     h.subprocess.spawn = vi.fn((spec: { argv: readonly string[]; cwd: string }) => {
       if (spec.argv[0] === 'git' && spec.argv.includes('rev-parse') && spec.argv.includes('--show-toplevel')) {
+        const output = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: spec.cwd, env: gitEnv(), encoding: 'utf8' })
         return { done: Promise.resolve({ exitCode: 0, signal: null }),
-          collected: { stdout: reader(`${root}\n`), stderr: reader('') } }
+          collected: { stdout: reader(output), stderr: reader('') } }
       }
       return original(spec as never)
     }) as never

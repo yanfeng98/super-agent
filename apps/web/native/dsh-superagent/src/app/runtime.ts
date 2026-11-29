@@ -664,7 +664,9 @@ export class Runtime extends Service implements SourceHost {
   }
   /**
    * Completes archive records a crash may have left half-written: the close section of ended local tickets, and the merge or
-   * discard section of tickets that already recorded one. Runs once after startup; each write is idempotent.
+   * discard section of tickets that already recorded one. It also finishes a PR body that a ready Report never committed and
+   * recaptures the review when that commit moved the branch after a review an interrupted merge or adoption had captured,
+   * dropping the approval the earlier head no longer covers. Runs once after startup; each write is idempotent.
    * @returns The number of close sections added.
    */
   async reconcileArchives(): Promise<number> {
@@ -688,9 +690,9 @@ export class Runtime extends Service implements SourceHost {
         const bodyDirectory = bodyTicket?.execution?.directory
         if (bodyDirectory && bodyTicket?.review?.head && bodyHead && bodyTicket.review.head !== bodyHead) {
           const head = await workspaceHead(this.ctx.subprocess, bodyDirectory, this.stopped.signal)
-          if (head && head !== bodyTicket.review.head) await this.refuseChangedBranch(ticket.id, head).catch(() => {
-            // A Ticket that changed again while this capture ran owns a newer review; the next merge reads that one.
-          })
+          // A false answer means the Ticket changed again while the review was captured; its next ending owns the newer
+          // review. A real capture or store failure is not concurrent repair state and reaches the caller's log.
+          if (head && head !== bodyTicket.review.head) await this.recaptureReview(ticket.id, head)
         }
         if (await archiveNeedsClose(ticket)) {
           // Read the review the repair above may have recaptured, not the snapshot taken before it ran.
@@ -1337,11 +1339,28 @@ export class Runtime extends Service implements SourceHost {
   private async refuseChangedBranch(id: string, head: string): Promise<Error> {
     const current = this.store.tickets.get(id)
     if (!current) throw new Error('Unknown ticket')
-    const endedAt = this.mergeEnding(current)
     const pending = current.reviewed?.decision === 'changes-requested' ? this.reviewGate(current) : undefined
+    if (!await this.recaptureReview(id, head)) {
+      throw new Error('The ticket changed while its review was captured; merge it again')
+    }
+    return new Error(`The Ticket branch changed after its review (now ${head.slice(0, 8)}). `
+      + (pending ?? 'Review the new changes and approve them before merging'))
+  }
+  /**
+   * Captures the review at `head` and clears the approval and check that no longer cover it, unless the Ticket ended again
+   * or merged meanwhile and therefore owns a newer state.
+   * @param id - The Ticket whose branch moved.
+   * @param head - The branch head the review must now cover.
+   * @returns Whether this capture was saved; `false` is the expected concurrent-change outcome, while a capture or store
+   *   failure throws.
+   */
+  private async recaptureReview(id: string, head: string): Promise<boolean> {
+    const current = this.store.tickets.get(id)
+    if (!current) throw new Error('Unknown ticket')
+    const endedAt = this.mergeEnding(current)
     const review = await captureReview(this.ctx.subprocess, current, this.stopped.signal)
     const anchors = await this.noteFreshness(current, review)
-    const saved = this.store.atomic(() => {
+    return this.store.atomic(() => {
       const latest = this.store.tickets.get(id)
       // A Ticket that ended again meanwhile owns a newer review, which this capture must not overwrite.
       if (!latest?.ended || latest.merged || latest.ended.at !== endedAt) return false
@@ -1356,9 +1375,6 @@ export class Runtime extends Service implements SourceHost {
       this.store.tickets.save(latest)
       return true
     })
-    if (!saved) throw new Error('The ticket changed while its review was captured; merge it again')
-    return new Error(`The Ticket branch changed after its review (now ${head.slice(0, 8)}). `
-      + (pending ?? 'Review the new changes and approve them before merging'))
   }
   /**
    * Why an ended Ticket's review keeps it from merging, in the words a person reads on the page and in the chat; undefined
