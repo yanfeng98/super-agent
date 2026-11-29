@@ -475,6 +475,17 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    `tests/fixtures/panel-server.ts`; `docs/001`, `docs/003`, `docs/004`, `docs/005`, `docs/006`, `docs/007` and
    `GLOSSARY.md` describe it.
 
+38. **Design interview artifacts.** A design session's work ends at the confirmed spec, and the interview's results land
+    in the repository rather than only in its transcript: a first-seen domain term goes into `GLOSSARY.md` with a
+    definition and no implementation detail, a decision that is hard to reverse and came with a real trade-off becomes
+    an ADR under `.agents/notes/implemented/process/` following `.agents/notes/README.md` (`docs/adr/` stays retired),
+    and the confirmed spec goes to `docs/specs/<feature>/spec.md` with the eng-to-spec sections (Problem Statement,
+    Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes). Each artifact is
+    written when it settles, so an abandoned interview keeps what it produced, and the spec adds nothing the interview
+    did not establish; the design session then reports ready and starts no slicing. `prompts/design-work.md` carries the
+    contract; `tests/cards.spec.ts` checks its terms and `tests/design-intake.spec.ts` checks the composed design prompt.
+    `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006`, `docs/007` and `GLOSSARY.md` describe it.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.

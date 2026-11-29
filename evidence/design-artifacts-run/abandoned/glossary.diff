@@ -1,0 +1,13 @@
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index df7b04d..53e0ace 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -13,3 +13,8 @@ _Avoid_: repo, checkout
+ One file whose content is Markdown text and whose name ends in `.md`.
+ 文件内容是 Markdown 文本、扩展名为 `.md` 的单个文件。
+ _Avoid_: doc, page
++
++**Export scope** (导出范围):
++The set of files one export includes; an export includes only Markdown documents.
++一次导出包含的文件集合；导出只包含 Markdown 文档。
++_Avoid_: export range, export filter
