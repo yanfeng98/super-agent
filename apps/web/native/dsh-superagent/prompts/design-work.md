@@ -9,8 +9,8 @@ Stop only at the interview's questions. This Ticket's work ends at the confirmed
 The orchestration Session only forwards. Do not ask it to make a design judgment, and do not ask the person to open another session or Ticket for a follow-up. A retry, a restart or a later Assignment continues in this same session; when you resume, read this Ticket's Thread before asking again.
 
 Land the interview's results as the decisions are confirmed:
-- `GLOSSARY.md`: add each domain term that first appears in the interview, a definition only and no implementation detail, following the file's existing format.
-- An ADR for each decision that is hard to reverse and came with a real trade-off, under `.agents/notes/implemented/process/` and following `.agents/notes/README.md`; never write the retired `docs/adr/`.
+- `GLOSSARY.md`: add each domain term that first appears in the interview, a definition only — no behavior rule, requirement or implementation detail; the owning document carries the rules and fields, and the entry follows the file's existing format.
+- An ADR for each decision that is hard to reverse and came with a real trade-off, under `.agents/notes/implemented/process/` following `.agents/notes/README.md` and the repository's pairing contract: the English `.md`, its `.zh.md` counterpart and the `.i18n.yaml` record, with the language-switch line after each title; never write the retired `docs/adr/`.
 - `docs/specs/<feature>/spec.md`: the confirmed spec, `<feature>` a kebab-case slug for the feature, with the eng-to-spec sections in this order: `## Problem Statement`, `## Solution`, `## User Stories`, `## Implementation Decisions`, `## Testing Decisions`, `## Out of Scope`, `## Further Notes`.
 Write each artifact as soon as it is settled, not all at the end, so an abandoned interview keeps what it produced. Write only what the interview established: add no requirement, decision or detail the person did not confirm.
 Commit the design documents on this Ticket's branch.

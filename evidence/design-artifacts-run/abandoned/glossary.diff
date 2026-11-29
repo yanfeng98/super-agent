@@ -1,5 +1,5 @@
 diff --git a/GLOSSARY.md b/GLOSSARY.md
-index df7b04d..53e0ace 100644
+index 5c648ae..71c2f24 100644
 --- a/GLOSSARY.md
 +++ b/GLOSSARY.md
 @@ -13,3 +13,8 @@ _Avoid_: repo, checkout
@@ -8,6 +8,6 @@ index df7b04d..53e0ace 100644
  _Avoid_: doc, page
 +
 +**Export scope** (导出范围):
-+The set of files one export includes; an export includes only Markdown documents.
-+一次导出包含的文件集合；导出只包含 Markdown 文档。
-+_Avoid_: export range, export filter
++The Markdown documents that one export includes.
++一次导出所包含的 Markdown 文档集合。
++_Avoid_: range, filter

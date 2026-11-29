@@ -1,4 +1,3 @@
-ce3a5d1 (HEAD -> agent/design-0c49263cd793) docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。
-2be8cb2 docs: confirm offline Markdown search spec
-d6ccf75 docs: record offline search terms and index storage decision
-dd3a07f (main, agent/design-1026f785795b) seed the design exercise repository
+2bc8e68 (HEAD -> agent/design-b7edb94030b4) docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。
+8863d1b docs: specify offline Markdown search
+3efb9c1 (main) seed the design exercise repository

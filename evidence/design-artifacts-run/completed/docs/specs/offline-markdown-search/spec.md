@@ -1,147 +1,124 @@
-# Offline Markdown Search
+# Offline Markdown search
 
 ## Problem Statement
 
-The repository keeps its documentation in Markdown: `README.md`, `AGENTS.md`, `GLOSSARY.md`, specifications under
-`docs/specs/`, and Agent Notes under `.agents/notes/`. As that set grows, a person who remembers a phrase but not the
-file must open documents one by one, and a general-purpose search returns non-Markdown files, ignored build output, and
-files outside the set I meant to search. There is no local way to search only the repository's Markdown documents,
-and the search must work offline, without a network service and without sending document text off the machine.
+This repository keeps its knowledge in Markdown documents: the README, the GLOSSARY, the notes under
+`.agents/notes/`, and the specifications under `docs/specs/`. As the corpus grows, finding every place a word or a
+sentence appears means opening documents one by one, and using an online search service is not always possible or
+acceptable.
+
+The request is an offline search that covers this repository's Markdown documents only. It has to run on the local
+machine with no network access, no external service, and no interactive or graphical interface. Content that is not a
+Markdown document is outside the search scope.
 
 ## Solution
 
-Add a single command-line search that runs inside the repository work tree and takes one or more keywords. The command
-maintains an offline index of the repository's searchable Markdown documents in one SQLite database in a cache
-directory outside the repository. Before every search it refreshes the index incrementally from file modification time
-and size, creating the index when it is missing.
+`md-search` is a terminal command that runs inside a Git worktree. Its usage is `md-search KEYWORD [KEYWORD ...]`, and
+it prints one line per hit as `path:line:content`. A line is a hit only when it contains every keyword, matched as a
+case-insensitive literal string.
 
-The searchable set is every Git-tracked `.md` file plus every untracked `.md` file that `.gitignore` does not exclude;
-untracked ignored files and directories are skipped. A line matches only when it contains every keyword as a literal,
-case-insensitive substring; there is no regular-expression support. Each matching line is printed once as
-`path:line:content`, with the path relative to the repository root and results ordered by path and then line number.
-
-The command exits 0 when it prints at least one match, 1 when it prints none, and 2 on error. It runs on Python 3 with
-only the standard library, makes no network calls, starts no resident service, and has no graphical or interactive
-interface.
+The command keeps a derived SQLite search index in an operating-system cache directory outside the worktree. Before
+each search it reconciles the index with the worktree, then answers the query from the index. The index is disposable
+and rebuilds from the documents on the next search. Search output, ordering, the stdout/stderr split and exit codes
+form a fixed contract, so the command can be called from scripts.
 
 ## User Stories
 
-1. As a repository author, I want to search every Markdown document in the repository for a keyword, so that I can find
-   where a topic is discussed without opening files one by one.
-2. As a repository author, I want to search for several keywords at once and see only lines that contain all of them, so
-   that a query narrows results instead of widening them.
-3. As a repository author, I want matching to ignore letter case, so that I do not have to remember how a phrase was
-   capitalized.
-4. As a repository author, I want keywords treated as literal text, so that punctuation and regex metacharacters in a
-   phrase are searched as written.
-5. As a repository author, I want each result printed as `path:line:content`, so that I can open the exact place a match
-   occurs.
-6. As a repository author, I want paths printed relative to the repository root, so that results stay readable and stable
-   across checkouts.
-7. As a repository author, I want results ordered by path and line number, so that repeated searches are predictable and
-   easy to scan.
-8. As a person writing a script, I want a match to exit 0, no match to exit 1, and an error to exit 2, so that my script
-   can branch without parsing output.
-9. As a person writing a script, I want results on standard output and errors on standard error, so that I can pipe
-   matches while still surfacing failures.
-10. As a repository author, I want new Markdown files that are not yet committed to be searched, so that drafts are
-    findable before they become part of the repository.
-11. As a repository author, I want files and directories excluded by `.gitignore` to be skipped, so that generated output
-    and temporary files do not pollute results.
-12. As a repository author, I want non-Markdown files excluded, so that the search stays limited to the repository's
-    documents.
-13. As someone opening a fresh checkout, I want the index created automatically on the first search, so that there is no
-    setup step before I can search.
-14. As a repository author, I want edits to Markdown files reflected on the next search without a manual rebuild, so that
-    results match the working tree.
-15. As a repository author, I want deleted or renamed Markdown files to disappear from results, so that output never
-    points at stale paths.
-16. As a repository author, I want the index stored outside the repository, so that it is neither committed nor mixed
-    with the documents.
-17. As a repository author, I want deleting the index cache to be safe, so that I can reclaim space or recover from a
-    stale cache without losing documents.
-18. As someone working offline, I want the search to run without a network connection or external service, so that it
-    works in restricted or disconnected environments.
-19. As someone on a fresh machine, I want the tool to run on a stock Python 3 installation with only the standard
-    library, so that there is no package installation step.
-20. As a maintainer, I want no resident service or background daemon, so that a search starts from a cold checkout and
-    leaves nothing running.
-21. As a maintainer, I want the searchable set defined by Git's tracked files plus untracked non-ignored files, so that
-    "searchable" matches what the repository considers current.
-22. As a repository author, I want the command to work from inside a checkout of the repository, so that I can search in
-    the context where I am already working.
-23. As a repository author, I want Chinese and English document text to be searchable under the same literal rules, so
-    that the repository's bilingual documents are covered by one command.
-24. As a maintainer, I want failures reported on standard error with exit code 2, so that an error is distinguishable
-    from a successful search that found no matches.
-25. As a repository author, I want the index to answer repeated searches instead of rescanning every document, so that
-    search stays cheap as the document set grows.
+- As a repository maintainer, I want to find every Markdown line that contains all my keywords, so that I can locate a
+  topic without reading documents one by one.
+- As a contributor working offline, I want the search to run without network access or an external service.
+- As a user, I want hits as `path:line:content` with repository-relative paths, so that I can jump to the exact place.
+- As a user, I want to run the command while inside a Git worktree, so that it fits the shell I am already using.
+- As a user, I want new, changed and deleted Markdown documents to be reflected on the next search without a manual
+  rebuild step.
+- As a user, I want untracked Markdown documents that are not ignored to be searchable, and ignored or non-Markdown
+  files to stay out of the hits.
+- As a user, I want predictable ordering and exit codes, so that I can script the command.
+- As a user, I want to delete the index at any time and still get correct hits afterwards.
+- As a reader of both Chinese and English documents, I want the same matching rules for both.
 
 ## Implementation Decisions
 
-- **Interface**: one command, `md-search KEYWORD [KEYWORD ...]`. At least one keyword is required. The command runs
-  inside a Git work tree and prints paths relative to that work-tree root.
-- **Runtime**: one Python 3 program using only the standard library. No third-party dependencies, no build step, and no
-  installation beyond a Python 3 interpreter.
-- **Query**: keywords are separated by whitespace. A line matches only when every keyword occurs in that line, and the
-  comparison is case-insensitive. Each keyword is matched as a literal substring; regular expressions and other query
-  syntax are not supported.
-- **Searchable set**: `.md` files that Git tracks, plus `.md` files that are untracked but not excluded by `.gitignore`.
-  Untracked ignored files and directories are skipped, and files whose names do not end in `.md` are excluded. Git is
-  the source of truth for both membership and ignore rules.
-- **Index storage**: one SQLite database in a cache directory outside the repository. The index is derived data, is
-  never committed, and must remain safe to delete.
-- **Index refresh**: before every search, compare each searchable file's modification time and size with the index.
-  New or changed files are parsed and replaced, files that left the searchable set are dropped, and the cache directory
-  and database are created when missing.
-- **Index content**: for each searchable Markdown document, the index records its repository-relative path, modification
-  time, size, and its lines with line numbers, so line-level matches can be produced without rereading unchanged
-  documents.
-- **Output**: one line per matching line, in the form `path:line:content`. The path is relative to the repository root,
-  the line number is the 1-based position in the document, and the content is the source line without its trailing
-  newline. Results are ordered by path and then by line number. Matches go to standard output; errors go to standard
-  error.
-- **Exit codes**: 0 when at least one match is printed, 1 when no match is printed, and 2 on any error, such as running
-  outside a Git work tree or a failed Git call.
-- **Offline and local**: the command makes no network requests, uses no external service, and starts no resident
-  process. The index and the document text it contains stay on the machine.
-- **No repository-side index**: no index file is written into the work tree or committed. The repository's Markdown
-  documents remain the source of truth.
-- **No interface beyond the terminal**: the command has no interactive, graphical, or browser surface.
+### Command shape
+
+- `md-search` is a single executable Python 3 file at the repository root, run directly (for example
+  `./md-search KEYWORD`). It requires Python 3 and `git`; there is no build step, no installation step, and no
+  third-party dependency.
+- Usage is `md-search KEYWORD [KEYWORD ...]`. At least one keyword is required; an invocation without one is an error
+  (exit 2) reported on stderr.
+- The command locates the Git worktree root from the current directory and searches that whole worktree. It refuses to
+  run outside a Git worktree (exit 2).
+
+### Document scope
+
+- In scope: every `.md` file that Git tracks, plus every `.md` file that is untracked and not excluded by
+  `.gitignore`.
+- Out of scope: files Git ignores and files whose name does not end in `.md`.
+- Discovery is relative to the worktree root. Tracked documents come from `git ls-files`; untracked documents come
+  from `git ls-files --others --exclude-standard`. A tracked document stays in scope even if a `.gitignore` pattern
+  would match it.
+- A name ends in `.md` when the suffix is exactly `.md`; `.MD` and other extensions are not in scope.
+
+### Query matching
+
+- Keywords are separated by whitespace, and at least one keyword is required.
+- A line is a hit only when it contains every keyword.
+- Matching is literal and case-insensitive: a keyword matches when it occurs as a substring of the line, compared
+  under Unicode case folding.
+- Query syntax is limited to the keyword list: regular expressions and other query syntax are not supported.
+- There is no tokenization, stemming, fuzzy matching, word-boundary matching, or relevance scoring.
+
+### Search index
+
+- The index is one SQLite file under an operating-system cache directory outside the worktree — by default
+  `$XDG_CACHE_HOME/md-search/` or, when `XDG_CACHE_HOME` is unset, `~/.cache/md-search/`. The file is per worktree,
+  named from a hash of the worktree's absolute path, and the directory and file are created on demand.
+- The index is derived data: it is never committed, never written into the worktree, and safe to delete. The next
+  search rebuilds whatever is missing.
+- No background process or service maintains the index; the command refreshes it at the start of each search.
+- For each in-scope document the index stores the repository-relative path, modification time, size, and the
+  document's text lines with their 1-based line numbers.
+- Refresh compares modification time and size with the stored values. Unchanged documents keep their indexed lines;
+  new or changed documents are read again and replace their previous entry; documents no longer in scope, including
+  deleted and renamed documents, are removed.
+
+### Output contract
+
+- Each hit is one line: `path:line:content`. `path` is relative to the worktree root, `line` is the 1-based line
+  number, and `content` is the line text with its line ending removed and other characters preserved.
+- Hits are ordered by path and then by line number.
+- Hits go to stdout. Errors and usage messages go to stderr. Nothing else is written to stdout.
+- Exit status is 0 when there is at least one hit, 1 when there are no hits, and 2 on any error, such as running
+  outside a Git worktree, a failed Git invocation, an unreadable document, or an index read/write failure.
 
 ## Testing Decisions
 
-- **Seam**: tests drive the command-line boundary. They run the command as a black box and assert what a user observes:
-  standard output, standard error, exit codes, and files visible in the work tree. They do not import or call
-  implementation functions, inspect the SQLite schema, or assert on internal data structures.
-- **Real documents**: the fixture is a real temporary Git work tree populated with real Markdown documents. It includes
-  tracked and untracked-but-not-ignored documents, an ignored directory, a non-Markdown file, and documents that change
-  between invocations.
-- **Behavior covered**: single-keyword and multi-keyword line-level AND (keywords on different lines do not match),
-  case-insensitive matching, literal matching of regex metacharacters, relative paths and ordering, exit codes 0, 1, and
-  2, index creation on first use, incremental refresh after adding, editing, and deleting documents, and the absence of
-  an index file inside the work tree.
-- **Index through behavior**: index and query behavior is verified through search results, never by reading the index
-  directly. Deleting the index between runs is a supported test setup, and the next search must still return correct
-  results.
-- **Prior art**: none in this repository; this feature introduces the first command-level test harness.
+- Tests are black box at the command-line boundary. They invoke the command in a real temporary Git worktree with real
+  Markdown documents and assert only on stdout, stderr, exit status, and files visible in the worktree.
+- Tests do not import or call the command's internal functions and do not inspect the SQLite schema.
+- The suite covers tracked documents, untracked documents that are not ignored, ignored documents and directories,
+  non-Markdown files, and additions, modifications and deletions between searches. It also covers the output order
+  and the three exit statuses.
+- Deleting the index and searching again must produce the same hits, proving the index is disposable and rebuilt.
+- Tests point the cache directory at a temporary location through `XDG_CACHE_HOME` so they never touch the user's real
+  cache. The suite uses Python 3's standard-library test runner; the repository has no earlier test suite to extend.
 
 ## Out of Scope
 
-- Searching PDFs, HTML, web pages, source code, or any file that is not a Markdown document.
-- Regular-expression, pattern-based, fuzzy, or relevance-ranked matching.
-- A graphical, browser, or interactive user interface.
-- A resident indexing service, daemon, or background file watcher.
-- Network access, remote indexes, or external search services.
-- Committing the index, or storing it anywhere inside the repository work tree.
-- Sharing one index across different repositories or machines.
+- Interactive, terminal-UI, web or graphical interfaces.
+- Searching PDFs, web pages, source code, or any file that is not a Markdown document.
+- Network access, external search services, and shared or committed indexes.
+- A background daemon or service that keeps the index warm.
+- Regular expressions, other query syntax, tokenization, stemming, fuzzy matching, word-boundary matching, and
+  relevance ranking.
+- Searching outside the current Git worktree or across multiple repositories.
 
 ## Further Notes
 
-- The index storage decision and its trade-offs are recorded in
-  [the SQLite index Agent Note](../../../.agents/notes/implemented/process/2026-11-29-offline-markdown-search-sqlite-index.md).
-- The implementation file's name and location, the exact cache directory path, and the internal index schema are
-  implementation details, provided they satisfy the interface, storage, and refresh decisions above.
-- The current corpus is the repository's existing Markdown documents; no allowlist or curation of searchable documents
-  is required.
-- The index is derived data: deleting it is always safe, and the next search rebuilds it from the Markdown documents.
+- The modification-time and size check is the whole freshness rule. A content change that preserves both values is
+  not picked up until the index is deleted and rebuilt; content hashing is deliberately not part of the refresh.
+- Because every text line is indexed, headings, prose, lists and fenced code blocks are all searchable.
+- The search reads only Markdown documents, so the command itself and the repository's other files never appear in
+  hits.
+- Chinese text has no case and no word boundaries; literal substring matching treats it the same as English text.
+- The index lives on the machine that runs the command. Another worktree builds its own index.

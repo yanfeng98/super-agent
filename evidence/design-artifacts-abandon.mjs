@@ -96,7 +96,7 @@ try {
   if (!asked.attention?.question) throw new Error('the design session ended before asking')
   state.firstQuestion = asked.attention.question
   log('Q1:', asked.attention.question.replace(/\s+/g, ' ').slice(0, 240))
-  const answer = '范围只按 Markdown 文件导出；术语叫“导出范围”，先写进 GLOSSARY.md；规格可以后面再写。'
+  const answer = '按 A：在这里新设计一个导出功能；范围只按 Markdown 文件；术语叫“导出范围”，只写定义，不写行为规则或实现细节，先写进 GLOSSARY.md；规格可以后面再写。'
   await send(answer)
   state.answer = answer
   const afterAnswer = await waitAnswered(ticket.id, asked.attention.question)

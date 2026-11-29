@@ -477,8 +477,9 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 
 38. **Design interview artifacts.** A design session's work ends at the confirmed spec, and the interview's results land
     in the repository rather than only in its transcript: a first-seen domain term goes into `GLOSSARY.md` with a
-    definition and no implementation detail, a decision that is hard to reverse and came with a real trade-off becomes
-    an ADR under `.agents/notes/implemented/process/` following `.agents/notes/README.md` (`docs/adr/` stays retired),
+    definition only, no behavior rule, requirement or implementation detail, a decision that is hard to reverse and
+    came with a real trade-off becomes an ADR triplet under `.agents/notes/implemented/process/` following
+    `.agents/notes/README.md` and the pairing contract (`docs/adr/` stays retired),
     and the confirmed spec goes to `docs/specs/<feature>/spec.md` with the eng-to-spec sections (Problem Statement,
     Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes). Each artifact is
     written when it settles, so an abandoned interview keeps what it produced, and the spec adds nothing the interview

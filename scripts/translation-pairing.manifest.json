@@ -15,6 +15,7 @@
     "native/fast-anything/",
     "native/rea/",
     "native/rust-anything/",
-    ".dsh-superagent/pr/"
+    ".dsh-superagent/pr/",
+    "evidence/"
   ]
 }

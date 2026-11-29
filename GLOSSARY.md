@@ -5,8 +5,8 @@ The shared vocabulary of the engineering workflow that designs work and the Supe
 ## Terms
 
 **Design session** (设计会话):
-The engineering session that produces a confirmed spec and its issue entries. It decides what the work is and which entries block which; it does not execute the work or create Superagent Tickets. A Superagent design Ticket hosts it in one persistent Executor Session, where its questions and the person's answers cross the orchestration session. The interview's results land in the repository: first-seen terms in `GLOSSARY.md`, a hard-to-reverse decision as an ADR, and the confirmed spec at `docs/specs/<feature>/spec.md`; it stops there, before slicing.
-设计会话产出已确认的 spec 与 issue 条目，决定工作内容以及条目之间的阻塞关系；它不执行工作，也不创建 Superagent Ticket。Superagent 的设计工单把它承载在一个持续的执行器 Session 里，提问与回答经编排会话往返。访谈结果落进仓库：首次出现的术语进 `GLOSSARY.md`，难以回退的决定记一条 ADR，已确认的 spec 落在 `docs/specs/<feature>/spec.md`；它停在这里，不进入切片。
+The engineering session that produces a confirmed spec and its issue entries. It decides what the work is and which entries block which; it does not execute the work or create Superagent Tickets. A Superagent design Ticket hosts it in one persistent Executor Session, where its questions and the person's answers cross the orchestration session. The interview's results land in the repository: definition-only first-seen terms in `GLOSSARY.md`, a hard-to-reverse decision as an ADR triplet, and the confirmed spec at `docs/specs/<feature>/spec.md`; it stops there, before slicing.
+设计会话产出已确认的 spec 与 issue 条目，决定工作内容以及条目之间的阻塞关系；它不执行工作，也不创建 Superagent Ticket。Superagent 的设计工单把它承载在一个持续的执行器 Session 里，提问与回答经编排会话往返。访谈结果落进仓库：首次出现的定义性术语进 `GLOSSARY.md`，难以回退的决定记一套 ADR 三件套，已确认的 spec 落在 `docs/specs/<feature>/spec.md`；它停在这里，不进入切片。
 _Avoid_: planning session, spec session
 
 **Design Ticket** (设计工单):

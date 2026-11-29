@@ -1,6 +1,6 @@
 # Glossary
 
-The shared vocabulary of this repository. Each entry gives one canonical English term, its Chinese name, and a definition; the owning document carries the rules and fields.
+The shared vocabulary of this repository. Each entry gives one canonical English term, its Chinese name, and a definition only; the owning document carries the rules and fields.
 
 ## Terms
 
@@ -15,6 +15,6 @@ One file whose content is Markdown text and whose name ends in `.md`.
 _Avoid_: doc, page
 
 **Export scope** (导出范围):
-The set of files one export includes; an export includes only Markdown documents.
-一次导出包含的文件集合；导出只包含 Markdown 文档。
-_Avoid_: export range, export filter
+The Markdown documents that one export includes.
+一次导出所包含的 Markdown 文档集合。
+_Avoid_: range, filter

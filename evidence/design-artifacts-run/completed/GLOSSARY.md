@@ -1,6 +1,6 @@
 # Glossary
 
-The shared vocabulary of this repository. Each entry gives one canonical English term, its Chinese name, and a definition; the owning document carries the rules and fields.
+The shared vocabulary of this repository. Each entry gives one canonical English term, its Chinese name, and a definition only; the owning document carries the rules and fields.
 
 ## Terms
 
@@ -14,22 +14,27 @@ One file whose content is Markdown text and whose name ends in `.md`.
 文件内容是 Markdown 文本、扩展名为 `.md` 的单个文件。
 _Avoid_: doc, page
 
-**Offline index** (离线索引):
-A locally built, persisted record of the repository's searchable Markdown documents that search reads instead of scanning the working tree for every query.
-本地构建并持久化的记录，覆盖仓库中可搜索的 Markdown 文档；搜索读取它，而不是每次查询都扫描工作区。
-_Avoid_: search cache, database
+**Offline search** (离线搜索):
+A search that runs entirely on the local machine without network access or an external service.
+完全在本机运行、不访问网络、不依赖外部服务的搜索。
+_Avoid_: online search, remote search
 
-**Search query** (搜索查询):
-One or more keywords combined with AND.
-一个或多个以 AND 组合的关键词。
+**Search index** (搜索索引):
+Derived local data that makes document lines searchable.
+使文档行可被检索的本地派生数据。
+_Avoid_: database, cache
+
+**Query** (查询):
+One search request, made of one or more keywords.
+一次搜索请求，由一个或多个关键词组成。
 _Avoid_: search string, pattern
 
 **Keyword** (关键词):
-One literal text term in a search query; matching ignores case and treats it as plain text rather than a pattern.
-搜索查询中的一个字面文本词；匹配忽略大小写，按纯文本而非模式处理。
-_Avoid_: token, search term
+A literal string that a query is made of.
+构成查询的字面字符串。
+_Avoid_: search word, token
 
-**Match** (命中):
-A line that contains every keyword in the search query.
-包含搜索查询中每个关键词的一行。
-_Avoid_: hit, result
+**Hit** (命中):
+A document line that a search reports, identified by its document path and line number.
+搜索报告的一行文档内容，由文档路径和行号标识。
+_Avoid_: match, result

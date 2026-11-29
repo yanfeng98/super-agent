@@ -1,13 +1,13 @@
-// Drive a real design interview over the Superagent panel so its artifacts land in the design Ticket's worktree: one
-// completed interview (GLOSSARY.md, an ADR and docs/specs/<feature>/spec.md), then one abandoned after the first round to
-// show the partial work surviving. The instance, model key and state directory are supplied from outside; no credential
-// is read or written here.
-// Usage: node evidence/design-artifacts-qa.mjs <web-url?token=...> <outDir> <stateFile>
+// Drive the completed side of the design-artifact evidence over the Superagent panel: one design interview whose person
+// restates the complete confirmed decision set in every answer, so the recorded questions and answers account for the
+// spec's clauses. The state file keeps every question and answer; the run ends at the confirmed spec with no slicing.
+// Usage: node evidence/design-artifacts-qa.mjs <web-url?token=...> <outDir> <stateFile> <workRoot>
 import playwright from '../node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.js'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 const { chromium } = playwright
-const [url, out, stateFile] = process.argv.slice(2)
-if (!url || !out || !stateFile) throw new Error('usage: node evidence/design-artifacts-qa.mjs <url> <outDir> <stateFile>')
+const [url, out, stateFile, workRoot] = process.argv.slice(2)
+if (!url || !out || !stateFile || !workRoot) throw new Error('usage: node evidence/design-artifacts-qa.mjs <url> <outDir> <stateFile> <workRoot>')
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 const log = (...args) => console.log(new Date().toISOString(), ...args)
@@ -22,15 +22,9 @@ async function dismiss() {
   const later = page.getByRole('button', { name: /Configure later|稍后配置/ })
   if (await later.count()) { await later.click(); await wait(1200) }
   for (let i = 0; i < 8; i += 1) { if (!(await page.locator('body').innerText()).includes('Skip ▸')) break; await page.keyboard.press('Space'); await wait(800) }
-  for (let i = 0; i < 8; i += 1) {
-    const cont = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
-    if (!await cont.count() || !await cont.isEnabled().catch(() => false)) break
-    await cont.click(); await wait(500)
-  }
+  for (let i = 0; i < 8; i += 1) { const cont = page.getByRole('button', { name: /^(Continue|继续)$/ }).first(); if (!await cont.count() || !await cont.isEnabled().catch(() => false)) break; await cont.click(); await wait(500) }
   for (let i = 0; i < 3; i += 1) { await page.keyboard.press('Escape'); await wait(400) }
-  const close = page.locator('[role="dialog"] button[aria-label="Close"], [role="dialog"] button[aria-label="关闭"]')
-  if (await close.count()) await close.first().click()
-  await wait(1500)
+  await wait(1000)
 }
 async function openMain() {
   await dismiss()
@@ -56,17 +50,17 @@ async function designTickets() {
   const { body } = await api('tickets?state=open&limit=50')
   return (body.items ?? []).filter(t => t.design)
 }
-async function waitDesignTicket(previous = [], timeoutMs = 180_000) {
+async function waitDesignTicket(timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
-    const item = (await designTickets()).find(t => !previous.includes(t.id))
+    const item = (await designTickets()).at(0)
     if (item) return item
     if (Date.now() > deadline) throw new Error('timed out waiting for a design Ticket')
     await wait(2000)
   }
 }
 async function detail(id) { const { body } = await api(`tickets/${id}`); return body }
-async function waitOpenQuestion(id, timeoutMs = 360_000) {
+async function waitOpenQuestion(id, timeoutMs = 1_200_000) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const d = await detail(id)
@@ -80,19 +74,17 @@ async function waitOpenQuestion(id, timeoutMs = 360_000) {
     await wait(3000)
   }
 }
-async function waitAnswered(id, previous, timeoutMs = 360_000) {
+async function waitAnswered(id, previous, timeoutMs = 600_000) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const d = await detail(id)
     if (d.attention?.question !== previous) return d
-    if (['failed', 'blocked', 'ended', 'abandoned'].includes(d.design?.phase)) {
-      throw new Error(`design session ${d.design.phase} after an answer: ${JSON.stringify(d.attention)}`)
-    }
+    if (['failed', 'blocked', 'ended', 'abandoned'].includes(d.design?.phase)) return d
     if (Date.now() > deadline) throw new Error('timed out waiting for the answer to be taken up')
     await wait(3000)
   }
 }
-async function waitReview(id, timeoutMs = 600_000) {
+async function waitReview(id, timeoutMs = 1_800_000) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const d = await detail(id)
@@ -108,83 +100,66 @@ try {
   log('opening', url.replace(/token=.*/, 'token=<redacted>'))
   await page.goto(url, { waitUntil: 'domcontentloaded' }); await wait(4000)
   await openMain()
-  const state = { startedAt: new Date().toISOString(), completed: {}, abandoned: {} }
-
-  // 1. A completed interview: scope, storage decision (the ADR candidate), interface, testing, naming and spec path.
   const request = '设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。'
   await send(request)
   log('design request sent:', request)
   const ticket = await waitDesignTicket()
-  state.completed.ticketId = ticket.id
-  state.completed.title = ticket.title
   log('completed design Ticket', ticket.id, ticket.title)
-  // The person restates every confirmed decision in each answer, so a batch question loses no item and a follow-up
-  // finds the decision already on record.
+  const worktree = `${workRoot}/design-${ticket.id.slice(0, 12)}`
+  // The person's complete decision set. Every answer below is the same message, so the recorded questions and the
+  // answers account for each spec decision; the design session is free to ask about any of them.
   const ANSWER = [
-    '1) 形态选 CLI：一条命令加关键词，输出「文件:行号:内容」，可管道可脚本化，不做界面。',
-    '2) 查询按推荐：一个或多个关键词 AND、忽略大小写、字面匹配，不做正则。',
-    '3) 范围只搜 Git 跟踪的 .md，加上工作区新增但未被 .gitignore 忽略的 .md，被忽略目录不搜；不做 PDF、网页和外部服务。',
-    '4) 索引用仓库外缓存目录里的单个 SQLite 文件，不做常驻服务；这个存储选择以后很难换，取舍写进 ADR。',
-    '5) 测试用真实 Markdown 文件集验证索引和查询，只测外部行为，不测内部实现。',
-    '6) 术语叫“离线索引”；feature slug 用 offline-markdown-search；规格写在 docs/specs/offline-markdown-search/spec.md，写完规格就停，不要切片。',
-    '7) AND 粒度选行级：一行包含全部关键词才命中。',
-    '8) 索引更新选每次搜索前按 mtime/大小增量刷新，缺失时自动建库。',
-    '9) 运行时用单文件 Python 3，仅标准库。',
-    '10) 输出契约：路径相对仓库根目录，按路径和行号排序；有命中退出 0、无命中 1、出错 2。',
+    '1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。',
+    '2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。',
+    '3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。',
+    '4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。',
+    '5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。',
+    '6) 索引内容：每条可搜索文档记录仓库相对路径、mtime、大小，以及带行号的文本行，保证按行输出且不必重读未变文档。',
+    '7) 输出契约：每条命中输出 `path:line:content`；路径相对仓库根目录；行号是 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2（例如不在 Git 工作区内或 Git 调用失败）。',
+    '8) 运行时：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。',
+    '9) 测试：在命令行边界做黑盒测试，只断言 stdout、stderr、退出码和工作树中可见的文件；不导入或调用内部函数、不检查 SQLite 表结构；用真实临时 Git 工作树和真实 Markdown 文档，覆盖 tracked、untracked 未忽略、忽略目录、非 Markdown 文件、增加/修改/删除文档；删除索引后再搜索仍正确；本仓库没有既有测试先例。',
+    '10) 文档与语言：中文和英文文档用同一套字面匹配规则；术语首次出现时只写定义，不写行为规则、要求或实现细节，规则留在 spec；ADR 用英文 `.md`、中文 `.zh.md` 和 `.i18n.yaml` 三件套，两侧标题后加语言切换行，遵循 `.agents/notes/README.md` 和配对契约；不要写已废弃的 `docs/adr/`。',
+    '11) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`；用 eng-to-spec 七段；写完规格就停下来等评审，不要切片成实现条目。',
   ].join('\n')
-  state.completed.rounds = []
+  const state = { startedAt: new Date().toISOString(), ticketId: ticket.id, title: ticket.title, request, answer: ANSWER,
+    worktree, rounds: [], supplementary: [] }
   for (let round = 0; round < 8; round += 1) {
     const asked = await waitOpenQuestion(ticket.id)
     if (!asked.attention?.question) break
-    const answer = ANSWER
-    log(`Q${round + 1}:`, asked.attention.question.replace(/\s+/g, ' ').slice(0, 240))
-    log(`A${round + 1}:`, answer)
-    await send(answer)
-    const after = await waitAnswered(ticket.id, asked.attention.question)
-    state.completed.rounds.push({ question: asked.attention.question, answer, phaseAfter: after.design?.phase })
+    const question = asked.attention.question
+    const askedAt = asked.attention.asked_at ?? new Date().toISOString()
+    log(`Q${round + 1}:`, question.replace(/\s+/g, ' ').slice(0, 240))
+    await send(ANSWER)
+    const after = await waitAnswered(ticket.id, question)
+    state.rounds.push({ index: round + 1, at: askedAt, question, answer: ANSWER, phaseAfter: after.design?.phase })
+    writeFileSync(stateFile, JSON.stringify(state, null, 2))
     await page.screenshot({ path: `${out}/after-design-artifacts-round${round + 1}.png` })
     if (after.design?.phase === 'review' || after.design?.phase === 'ended') break
   }
   const ready = await waitReview(ticket.id)
-  state.completed.phase = ready.design?.phase
-  state.completed.ended = ready.ended ?? null
-  log('completed design Ticket phase:', ready.design?.phase, JSON.stringify(ready.ended ?? null))
-  await page.screenshot({ path: `${out}/after-design-artifacts-completed.png`, fullPage: true })
-
-  // 2. An abandoned interview: one confirmed term and a decision, then the person stops it; the worktree keeps them.
-  const secondRequest = '设计：给这个仓库的导出功能加一个范围设置。'
-  await send(secondRequest)
-  log('second design request sent:', secondRequest)
-  const abandoned = await waitDesignTicket([ticket.id])
-  state.abandoned.ticketId = abandoned.id
-  state.abandoned.title = abandoned.title
-  log('abandoned design Ticket', abandoned.id, abandoned.title)
-  const first = await waitOpenQuestion(abandoned.id)
-  log('Q1:', first.attention.question.replace(/\s+/g, ' ').slice(0, 240))
-  await send('范围只按 Markdown 文件导出；术语叫“导出范围”，先写进 GLOSSARY.md，规格可以后面再写。')
-  const afterFirst = await waitAnswered(abandoned.id, first.attention.question)
-  state.abandoned.firstQuestion = first.attention.question
-  state.abandoned.phaseAfterFirstAnswer = afterFirst.design?.phase
-  // Let the design session act on the confirmed term before the stop.
-  await wait(20_000)
-  const stopped = await page.evaluate(async id => {
-    const response = await fetch(`/orchestrator/api/tickets/${id}/stop`, { method: 'POST',
-      headers: { 'x-orchestrator-request': '1', 'content-type': 'application/json' }, body: JSON.stringify({ reason: '先停在这里，保留已产出' }) })
-    return response.json()
-  }, abandoned.id)
-  state.abandoned.stop = stopped
-  await wait(12_000)
-  const afterStop = await detail(abandoned.id)
-  state.abandoned.phase = afterStop.design?.phase
-  state.abandoned.attention = afterStop.attention ?? null
-  state.abandoned.ended = afterStop.ended ?? null
-  state.abandoned.abandoned = afterStop.design?.abandoned ?? null
-  log('abandoned phase:', JSON.stringify({ phase: state.abandoned.phase, attention: state.abandoned.attention, ended: state.abandoned.ended }))
-  await page.screenshot({ path: `${out}/after-design-artifacts-abandoned.png`, fullPage: true })
-
+  state.phase = ready.design?.phase
+  state.ended = ready.ended ?? null
+  state.review = ready.review ? { branch: ready.review.branch, head: ready.review.head } : null
+  state.assignments = ready.assignments?.map(({ state: assignmentState, report }) => ({ state: assignmentState, report: report?.state, summary: report?.summary })) ?? []
+  try {
+    state.commits = execFileSync('git', ['-C', worktree, 'log', '--oneline', '-5'], { encoding: 'utf8' }).trim().split('\n').map(line => line.trim())
+    state.gitStatus = execFileSync('git', ['-C', worktree, 'status', '--porcelain'], { encoding: 'utf8' }).trim()
+  } catch (error) {
+    state.gitError = String(error)
+  }
   state.finishedAt = new Date().toISOString()
   writeFileSync(stateFile, JSON.stringify(state, null, 2))
-  log('done', stateFile)
+  await page.screenshot({ path: `${out}/after-design-artifacts-completed.png`, fullPage: true })
+  log('done', stateFile, JSON.stringify({ phase: state.phase, rounds: state.rounds.length, commits: state.commits }))
+} catch (error) {
+  try {
+    if (typeof state !== 'undefined' && state.ticketId) {
+      state.error = error instanceof Error ? error.message : String(error)
+      state.finishedAt = new Date().toISOString()
+      writeFileSync(stateFile, JSON.stringify(state, null, 2))
+    }
+  } finally { /* the original failure is rethrown below */ }
+  throw error
 } finally {
   await browser.close()
 }

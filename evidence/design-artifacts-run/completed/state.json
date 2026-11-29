@@ -1,0 +1,42 @@
+{
+  "startedAt": "2026-11-29T15:29:47.554Z",
+  "ticketId": "b7edb94030b4c9415a624376f2ffdaba",
+  "title": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+  "request": "设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+  "answer": "1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。\n2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。\n3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。\n4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。\n5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。\n6) 索引内容：每条可搜索文档记录仓库相对路径、mtime、大小，以及带行号的文本行，保证按行输出且不必重读未变文档。\n7) 输出契约：每条命中输出 `path:line:content`；路径相对仓库根目录；行号是 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2（例如不在 Git 工作区内或 Git 调用失败）。\n8) 运行时：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。\n9) 测试：在命令行边界做黑盒测试，只断言 stdout、stderr、退出码和工作树中可见的文件；不导入或调用内部函数、不检查 SQLite 表结构；用真实临时 Git 工作树和真实 Markdown 文档，覆盖 tracked、untracked 未忽略、忽略目录、非 Markdown 文件、增加/修改/删除文档；删除索引后再搜索仍正确；本仓库没有既有测试先例。\n10) 文档与语言：中文和英文文档用同一套字面匹配规则；术语首次出现时只写定义，不写行为规则、要求或实现细节，规则留在 spec；ADR 用英文 `.md`、中文 `.zh.md` 和 `.i18n.yaml` 三件套，两侧标题后加语言切换行，遵循 `.agents/notes/README.md` 和配对契约；不要写已废弃的 `docs/adr/`。\n11) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`；用 eng-to-spec 七段；写完规格就停下来等评审，不要切片成实现条目。",
+  "worktree": "/tmp/ds3-run/work/design-b7edb94030b4",
+  "rounds": [
+    {
+      "index": 1,
+      "at": "2026-11-29T15:31:38.949Z",
+      "question": "为了把「离线搜索」落成可实施的 spec，先确认 3 个决定形态的问题（其余细节在你选完后再追问）：\n\n1) 入口形态：A. 命令行（推荐）——在仓库里运行 `pnpm search \"关键词\"`，输出 `路径:行号` 和命中片段，实现最轻、可脚本化；B. 本地网页——静态页面加搜索框，点结果打开文档，更直观但需额外生成页面与索引；C. 终端 TUI；D. A+B 都要。\n2) 检索范围：A. 所有 git 跟踪的 `.md`（推荐，含 `.agents/notes/**`、`docs/**`、`.zh.md` 中文对照），`git ls-files` 天然排除 `.git` 与构建产物；B. 只搜面向读者的文档（README、GLOSSARY、docs/specs 等）。\n3) 匹配方式：A. 大小写不敏感的字面子串、逐行命中并给出片段（推荐；中文无需分词，结果可预期）；B. 分词或相关度排序（需词典/索引，中文成本高）。\n\n选哪项直接回复字母即可，有别的偏好也可以直说。",
+      "answer": "1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。\n2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。\n3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。\n4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。\n5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。\n6) 索引内容：每条可搜索文档记录仓库相对路径、mtime、大小，以及带行号的文本行，保证按行输出且不必重读未变文档。\n7) 输出契约：每条命中输出 `path:line:content`；路径相对仓库根目录；行号是 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2（例如不在 Git 工作区内或 Git 调用失败）。\n8) 运行时：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。\n9) 测试：在命令行边界做黑盒测试，只断言 stdout、stderr、退出码和工作树中可见的文件；不导入或调用内部函数、不检查 SQLite 表结构；用真实临时 Git 工作树和真实 Markdown 文档，覆盖 tracked、untracked 未忽略、忽略目录、非 Markdown 文件、增加/修改/删除文档；删除索引后再搜索仍正确；本仓库没有既有测试先例。\n10) 文档与语言：中文和英文文档用同一套字面匹配规则；术语首次出现时只写定义，不写行为规则、要求或实现细节，规则留在 spec；ADR 用英文 `.md`、中文 `.zh.md` 和 `.i18n.yaml` 三件套，两侧标题后加语言切换行，遵循 `.agents/notes/README.md` 和配对契约；不要写已废弃的 `docs/adr/`。\n11) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`；用 eng-to-spec 七段；写完规格就停下来等评审，不要切片成实现条目。",
+      "phaseAfter": "interviewing"
+    }
+  ],
+  "supplementary": [],
+  "phase": "ended",
+  "ended": {
+    "at": "2026-11-29T15:46:34.036Z",
+    "by": "executor",
+    "outcome": "completed"
+  },
+  "review": {
+    "branch": "agent/design-b7edb94030b4",
+    "head": "2bc8e6803a86179c4635d1879706aca507a330ee"
+  },
+  "assignments": [
+    {
+      "state": "ended",
+      "report": "ready",
+      "summary": "The interview is settled and the design docs are committed on branch agent/design-b7edb94030b4 (8863d1b, 8 files, 388 insertions). The confirmed decisions: a terminal `md-search KEYWORD ...` command; line-level AND of case-insensitive literal keywords; tracked plus untracked-unignored `.md` files only; a derived SQLite index in an out-of-worktree cache refreshed by mtime and size; `path:line:content` output ordered by path then line with exit codes 0/1/2; single-file Python 3 stdlib; black-box CLI tests. Artifacts: docs/specs/offline-markdown-search/spec.md with the seven sections in order; two bilingual ADR triplets under .agents/notes/implemented/process/ (derived SQLite cache, literal line-level matching); five definition-only GLOSSARY terms. Verified: spec section order, switchers and relative links resolve, .i18n.yaml records are canonical, and both EN/ZH pairs pass the DSH pairing checks for record hashes, link locales and structural signatures. No product code changed; no implementation tickets sliced."
+    }
+  ],
+  "commits": [
+    "2bc8e68 docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+    "8863d1b docs: specify offline Markdown search",
+    "3efb9c1 seed the design exercise repository"
+  ],
+  "gitStatus": "",
+  "finishedAt": "2026-11-29T15:46:36.386Z"
+}

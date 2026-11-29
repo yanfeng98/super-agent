@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-29-offline-markdown-search-derived-sqlite-index.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-11-29-offline-markdown-search-derived-sqlite-index.md
+/agent-note-index-offline-markdown-search-in-a-derived-sqlite-cache:
+  en: 0e46d93140b5256a
+  zh: 0139763a0df5c13b
+/agent-note-index-offline-markdown-search-in-a-derived-sqlite-cache/problem:
+  en: 8fad42496e24b7e5
+  zh: 31d1f9490216368f
+/agent-note-index-offline-markdown-search-in-a-derived-sqlite-cache/decision:
+  en: 5aafc3c264545970
+  zh: fb05a6704c06d406
+/agent-note-index-offline-markdown-search-in-a-derived-sqlite-cache/alternatives-considered:
+  en: d64298dc98fae94b
+  zh: 1b60c814231e1be4
+/agent-note-index-offline-markdown-search-in-a-derived-sqlite-cache/consequences:
+  en: 82812000055e1b35
+  zh: 3d3d92cda3ba6762

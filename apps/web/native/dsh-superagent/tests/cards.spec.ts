@@ -19,6 +19,8 @@ const RULES: [rule: string, file: string, says: string[], gone?: string[]][] = [
     ['Locating a visual element or changing few CSS lines proves neither settled design direction nor small visual impact']],
   ['A design interview lands its terms, decisions and spec, then stops before slicing', 'design-work',
     ['`GLOSSARY.md`', '`.agents/notes/implemented/process/`', 'never write the retired `docs/adr/`',
+      'no behavior rule, requirement or implementation detail', 'the owning document carries the rules and fields',
+      "the repository's pairing contract", 'the English `.md`, its `.zh.md` counterpart and the `.i18n.yaml` record',
       '`docs/specs/<feature>/spec.md`', '`## Problem Statement`', '`## Solution`', '`## User Stories`',
       '`## Implementation Decisions`', '`## Testing Decisions`', '`## Out of Scope`', '`## Further Notes`',
       'Write only what the interview established', 'Write each artifact as soon as it is settled',

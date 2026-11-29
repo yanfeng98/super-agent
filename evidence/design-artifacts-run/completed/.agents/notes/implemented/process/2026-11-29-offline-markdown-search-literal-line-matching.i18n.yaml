@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-29-offline-markdown-search-literal-line-matching.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-11-29-offline-markdown-search-literal-line-matching.md
+/agent-note-match-search-keywords-literally-at-line-level:
+  en: a6b1a942e77c2eee
+  zh: da88747204a8745c
+/agent-note-match-search-keywords-literally-at-line-level/problem:
+  en: 75203e63a75fa29e
+  zh: a96ac1c063212e6a
+/agent-note-match-search-keywords-literally-at-line-level/decision:
+  en: 572c36bb4f176424
+  zh: 54e789a65e0363d0
+/agent-note-match-search-keywords-literally-at-line-level/alternatives-considered:
+  en: 12181f1659777490
+  zh: 68fd1ccd7bbbe381
+/agent-note-match-search-keywords-literally-at-line-level/consequences:
+  en: 9453fc0be34ad75f
+  zh: b2e965224b79e989
