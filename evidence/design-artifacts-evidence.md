@@ -16,8 +16,8 @@ the after instance had run the evidence design Tickets), so the comparison is th
 
 | Revision | Capture |
 | --- | --- |
-| Ticket base (`main` after slice 2), detached worktree | `evidence/before-design-artifacts-work.png` — the old design work text stops at the two design stop points and records decisions without naming an artifact |
-| Ticket branch `agent/design-artifacts-032ed4ffccf7` | `evidence/after-design-artifacts-work.png` — the design work text lands definition-only terms, the ADR triplet and `docs/specs/<feature>/spec.md`, writes each as it settles, and stops before slicing |
+| Ticket base (`main` after slice 2), detached worktree | `evidence/before-design-artifacts-design-work.png` — the old design work text stops at the two design stop points and records decisions without naming an artifact |
+| Ticket branch `agent/design-artifacts-032ed4ffccf7` | `evidence/after-design-artifacts-design-work.png` — the design work text lands definition-only terms, the ADR triplet and `docs/specs/<feature>/spec.md`, writes each as it settles, and stops before slicing |
 
 ## A real interview: terms, ADRs and spec
 
@@ -25,7 +25,8 @@ Design Ticket `b7edb94030b4c9415a624376f2ffdaba`, title `给这个仓库做一�
 typing `设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。` in the orchestration Session. The design session
 asked one batch question at 15:31:38 UTC (entry form, search scope, matching rules); the person answered in the same
 round with the complete decision set below. The driver recorded both the question and the full answer verbatim in
-`evidence/design-artifacts-run/completed/state.json`; `after-round1.png` is the orchestration Session after that answer.
+`evidence/design-artifacts-run/completed/state.json`; `after-design-artifacts-round1.png` is the orchestration Session
+after that answer, and `after-design-artifacts-completed.png` is the Session after the Ticket ended.
 
 The person's decision set, from `completed/state.json`:
 
@@ -59,33 +60,71 @@ The design session landed those decisions in the repository and stopped at the s
   `8863d1b` (the spec, glossary and ADRs) and `2bc8e68` (the docs-only PR body). No issue entries or handoff manifest
   were produced.
 
-### Spec provenance
+### Decision sources
 
-Every spec section comes from the D keys above; the table names the source of each decision. The remaining
-implementation-level specifics inside a decision (the XDG cache path and per-worktree file name, `git ls-files`
-discovery, the exact `.md` suffix rule, Unicode case folding) are implementation choices the spec's Implementation
-Decisions section makes inside D3–D8; they add no requirement the person did not confirm.
+The decision keys are the person's answer in `completed/state.json`. Every spec statement is a confirmed decision (Dn),
+a direct consequence of one, or an implementation choice the design session made inside one. The implementation
+choices are listed with their lines after the table; they are not attributed to the person.
 
-| Spec section or decision | Source |
-| --- | --- |
-| Problem Statement | D1, D3, D4, D7, D8 |
-| Solution: command and usage | D1 |
-| Solution: query rules | D2 |
-| Solution: scope | D3 |
-| Solution: index and refresh | D4, D5, D6 |
-| Solution: output and exit contract | D7 |
-| Solution: runtime | D8 |
-| User Stories: all-keyword hits, offline run, exact location, Git worktree, refresh, scope, ordering/exit, index deletion, bilingual text | D1, D2, D3, D4, D5, D7, D8, D10 |
-| Implementation Decisions: Command shape | D1, D8 |
-| Implementation Decisions: Document scope | D3 |
-| Implementation Decisions: Query matching | D2 |
-| Implementation Decisions: Search index | D4, D5, D6 |
-| Implementation Decisions: Output contract and Exit status | D7 |
-| Implementation Decisions: Runtime and Language behavior | D8, D10 |
-| Testing Decisions | D9 |
-| Out of Scope | D3, D10 |
-| Further Notes: metadata freshness caveat | D5 consequence |
-| Further Notes: every text line searchable | D6 consequence |
+| Spec lines | Statement | Source |
+| --- | --- | --- |
+| 5–12 | Problem: Markdown corpus, offline, Markdown-only, no network/service, no GUI | D3, D4, D1 |
+| 16–18 | `md-search` command, usage, keyword hit rule | D1, D2 |
+| 20–23 | derived index, refresh, output and exit contract | D4, D5, D7 |
+| 27–28 | story: every Markdown line with all keywords | D2 |
+| 29 | story: run offline | D4 |
+| 30 | story: `path:line:content` with relative paths | D7 |
+| 31 | story: run inside a Git worktree | D1 |
+| 32–33 | story: new, changed and deleted documents reflected on the next search | D5 |
+| 34–35 | story: untracked non-ignored Markdown in, ignored and non-Markdown out | D3 |
+| 36 | story: predictable ordering and exit codes | D7 |
+| 37 | story: delete the index and still get correct hits | D4 |
+| 38 | story: Chinese and English documents use the same matching rules | D10 |
+| 44–46 | one Python file at the repository root, run directly, requires Python 3 and `git`, no third-party dependency | D1, D8; implementation choice: repository-root location, direct run, `git` requirement |
+| 47–48 | usage, at least one keyword, missing keyword exits 2 on stderr | D1, D7 |
+| 49–50 | locate the Git worktree root; refuse to run outside a worktree | D1, D7 |
+| 54–56 | document scope | D3 |
+| 57–59 | discovery with `git ls-files`, tracked documents stay in scope even when `.gitignore` matches | D3; implementation choice: the two `git ls-files` commands and tracked-even-if-ignored |
+| 60 | a name ends in exactly `.md`; `.MD` is out | D3; implementation choice: the suffix case rule |
+| 64–65 | whitespace-separated keywords, line-level AND | D2 |
+| 66–67 | case-insensitive literal substring, Unicode case folding | D2; implementation choice: Unicode case folding |
+| 68–69 | no regex, tokenization, stemming, fuzzy matching, word-boundary matching or ranking | D2 |
+| 73–75 | SQLite file under the OS cache directory, XDG path, per-worktree hash file name | D4; implementation choice: the XDG path and hash name |
+| 76–78 | derived, never committed or in the worktree, no service | D4 |
+| 79–80 | index records path, modification time, size and numbered lines | D6 |
+| 81–83 | refresh by modification time and size; replace new or changed, remove departed | D5 |
+| 87–88 | `path:line:content`, relative path, 1-based line, trailing line ending removed | D7; implementation choice: preserving other characters |
+| 89 | order by path then line | D7 |
+| 90 | hits to stdout, errors to stderr, nothing else on stdout | D7 |
+| 91–92 | exit 0 hit, 1 no hit, 2 any error | D7; implementation choice: the unreadable-document and index-failure examples |
+| 96–97 | black-box tests in real worktrees, asserting only stdout, stderr, exit status and visible files | D9 |
+| 98 | no internal functions or SQLite schema inspection | D9 |
+| 99–101 | test coverage of scope, output order and exit statuses | D9 |
+| 102 | delete the index and rebuild to the same hits | D9, D4 |
+| 103–104 | `XDG_CACHE_HOME` test isolation; standard-library test runner | D9; implementation choice: `XDG_CACHE_HOME` isolation and the stdlib runner |
+| 108 | no interactive, TUI, web or graphical interface | D1 |
+| 109 | no PDF, web, source-code or non-Markdown search | D3 |
+| 110 | no network, external service, shared or committed index | D4 |
+| 111 | no background daemon or service | D4 |
+| 112–113 | no regex, other query syntax, tokenization, stemming, fuzzy matching, word-boundary matching or ranking | D2 |
+| 114 | no search outside the worktree or across repositories | D1, D3 |
+| 118–119 | modification time and size are the whole freshness rule; content hashing is excluded | D5 consequence |
+| 120 | every text line is indexed, so headings, prose, lists and code blocks are searchable | D6 consequence |
+| 121–122 | only Markdown is read, so the command and other files never appear in hits | D3 consequence |
+| 123 | Chinese has no case or word boundaries; literal matching treats it like English text | D10, D2 consequence |
+| 124 | the index is local; another worktree builds its own | D4 consequence |
+
+Implementation choices the design session made inside a confirmed decision, not stated by the person:
+
+- repository-root location, direct execution and the `git` requirement (D1, D8) — lines 44–46
+- locating the worktree root from the current directory (D1) — lines 49–50
+- `git ls-files` and `git ls-files --others --exclude-standard`, and keeping tracked documents when `.gitignore` matches (D3) — lines 57–59
+- the exact `.md` suffix rule (D3) — line 60
+- Unicode case folding (D2) — lines 66–67
+- the XDG cache path and per-worktree hash file name (D4) — lines 73–75
+- preserving other characters in the `content` field (D7) — lines 87–88
+- the unreadable-document and index-failure examples (D7) — lines 91–92
+- `XDG_CACHE_HOME` test isolation and the standard-library test runner (D9) — lines 103–104
 
 ## An abandoned interview keeps its partial work
 
@@ -99,8 +138,8 @@ with reason `先停在这里，保留已产出`.
 - The worktree and branch stay, and the uncommitted `GLOSSARY.md` still holds the partial `Export scope` definition; no
   spec was written yet.
 - The collected partial file, its diff, the git status and the run state are under
-  `evidence/design-artifacts-run/abandoned/`; `evidence/design-artifacts-run/after-abandoned.png` shows the
-  orchestration Session after the stop.
+  `evidence/design-artifacts-run/abandoned/`; `evidence/design-artifacts-run/after-design-artifacts-abandoned.png` shows
+  the orchestration Session after the stop.
 
 ## Reproduce
 
@@ -110,12 +149,19 @@ with reason `先停在这里，保留已产出`.
    `pnpm exec tsx evidence/seed-design-relay.ts <home> <repository> <workRoot>`.
 3. Copy this installation's `profiles/web` into `<home>/profiles`, and start the isolated instance from the checkout:
    `DSH_HOME=<home> pnpm dsh web --no-open --port 0`. The model key comes from the caller's environment.
-4. Run `node evidence/design-artifacts-qa.mjs "<url>?token=…" <outDir> <state.json> <workRoot>` for the completed
-   interview. The driver sends the complete D1–D11 decision set to each question and records every question and answer
-   in the state file; the run ends at the confirmed spec.
-5. Run `node evidence/design-artifacts-abandon.mjs "<url>" <outDir> <state.json> <workRoot>` for the abandoned
-   interview.
-6. Capture the panel comparison with `node evidence/capture-design-artifacts.mjs "<url>" <outPrefix>` against a base
-   worktree and the ticket branch.
+4. Run `mkdir -p evidence/design-artifacts-run/completed evidence/design-artifacts-run/abandoned` for the state paths
+   below.
+5. Run `node evidence/capture-design-artifacts.mjs "<url>?token=…" evidence/before-design-artifacts` against a base
+   worktree and `… evidence/after-design-artifacts` against this branch. The script writes
+   `evidence/before-design-artifacts-design-work.png` and `evidence/after-design-artifacts-design-work.png`.
+6. Run `node evidence/design-artifacts-qa.mjs "<url>" evidence/design-artifacts-run
+   evidence/design-artifacts-run/completed/state.json <workRoot>` for the completed interview. The driver sends the
+   complete D1–D11 decision set to each question and records every question and answer; it writes
+   `after-design-artifacts-round1.png` and `after-design-artifacts-completed.png` in
+   `evidence/design-artifacts-run/`.
+7. Run `node evidence/design-artifacts-abandon.mjs "<url>" evidence/design-artifacts-run
+   evidence/design-artifacts-run/abandoned/state.json <workRoot>` for the abandoned interview; it writes
+   `after-design-artifacts-abandoned.png` in the same directory.
 
-The temporary home, repository, worktrees and session logs were removed after the captures above.
+The committed image names are exactly the names the scripts write. The temporary home, repository, worktrees and session
+logs were removed after the captures above.

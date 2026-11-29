@@ -97,14 +97,16 @@ try {
   state.firstQuestion = asked.attention.question
   log('Q1:', asked.attention.question.replace(/\s+/g, ' ').slice(0, 240))
   const answer = '按 A：在这里新设计一个导出功能；范围只按 Markdown 文件；术语叫“导出范围”，只写定义，不写行为规则或实现细节，先写进 GLOSSARY.md；规格可以后面再写。'
+  // The worktree is a linked worktree of the seeded repository; take its glossary before the answer as the baseline.
+  const worktree = `${workRoot}/design-${ticket.id.slice(0, 12)}`
+  let seedGlossary = ''
+  try { seedGlossary = readFileSync(`${worktree}/GLOSSARY.md`, 'utf8') } catch { /* the worktree may still be preparing */ }
   await send(answer)
   state.answer = answer
   const afterAnswer = await waitAnswered(ticket.id, asked.attention.question)
   state.phaseAfterAnswer = afterAnswer.design?.phase
   // Give the design session a turn to write the confirmed term, then stop it and keep whatever the worktree holds.
   // Poll the worktree itself: a report that mentions GLOSSARY.md is not the artifact.
-  const worktree = `${workRoot}/design-${ticket.id.slice(0, 12)}`
-  const seedGlossary = readFileSync(`${workRoot}/../repo/GLOSSARY.md`, 'utf8')
   const written = () => {
     try {
       if (readFileSync(`${worktree}/GLOSSARY.md`, 'utf8') !== seedGlossary) return true
