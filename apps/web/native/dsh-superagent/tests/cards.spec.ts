@@ -25,11 +25,15 @@ const RULES: [rule: string, file: string, says: string[], gone?: string[]][] = [
       '`## Implementation Decisions`', '`## Testing Decisions`', '`## Out of Scope`', '`## Further Notes`',
       'Write only what the interview established', 'Write each artifact as soon as it is settled',
       'so an abandoned interview keeps what it produced', 'the slicing granularity confirmation',
-      'Keep each slice vertical and independently verifiable', '`depends_on` names only the slices that must finish first',
-      'ask them to confirm the granularity', 'a question that confirms nothing is not a confirmation',
-      'The manifest follows the proposal they confirmed, never an earlier one',
+      'Keep each slice vertical and independently verifiable', '`depends_on` names only true blockers',
+      'ask them to confirm the granularity', 'A question that confirms nothing is not a confirmation',
+      'A question holds at most 1,000 characters', 'present it in labeled parts', 'each part ends by asking the person to continue', 'every point is shown',
+      'only that answer authorizes the manifest', 'Never truncate or omit a point to fit',
+      'a part or a partial answer is not the final confirmation',
+      'The manifest follows the confirmed proposal, never an earlier one',
       'write `docs/specs/<feature>/superagent.yml`', 'with exactly `feature`, `spec` and `tickets`',
-      'a restated design decision', 'a change request is not a confirmation', 'the tickets blockers first',
+      'the repository-relative path of the spec under `docs/specs/<feature>/`',
+      'a restated design decision', 'a change request, a part or a partial answer is not the final confirmation', 'the tickets blockers first',
       'If the person stops before confirming, keep the proposal you gave and write no manifest']],
   ['An Executor rechecks a proactive ticket itself, whatever the team sections say', 'work',
     ['acceptance by the orchestrator is not proof', 'A localized element or few CSS edits do not establish small visual impact',
@@ -127,7 +131,7 @@ it('keeps each role\'s own instructions short', () => {
   expect(workerPrompt.length).toBeLessThan(1000)
   // The design session's role and work are sized with its own budget in tests/model-surface.spec.ts.
   expect(designPrompt.length).toBeLessThan(1000)
-  expect(designWorkPrompt.length).toBeLessThan(4000)
+  expect(designWorkPrompt.length).toBeLessThan(4500)
 })
 
 const trigger: Trigger = { id: 'request-1', source: 'feishu', threads: [{ source: 'feishu', id: 'oc_team:om_42' }], actor: { source: 'feishu', id: 'ou_alice' }, human: true,

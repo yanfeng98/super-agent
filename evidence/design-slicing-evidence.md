@@ -15,7 +15,7 @@ and scroll position at the `Design session work` section.
 | Revision | Capture |
 | --- | --- |
 | Ticket base (`main` after slice 3, rebuilt in a detached worktree) | `evidence/before-design-slicing-design-work.png` — the old design work text stops at the confirmed spec and says slicing "is not this Ticket's work" |
-| Ticket branch head carrying this change | `evidence/after-design-slicing-design-work.png` — the design work text says the slices are proposed to the person, the granularity is confirmed, and only then is `superagent.yml` written |
+| Ticket branch head carrying this change | `evidence/after-design-slicing-design-work.png` — the design work text says the slices are proposed to the person, a proposal too long for one question is shown in labeled parts, the granularity is confirmed, and only then is `superagent.yml` written |
 
 ## A real flow: proposal, adjustment, manifest
 
@@ -84,6 +84,27 @@ Ticket with reason `先停在这里，保留已产出的建议`.
   transcript; the worktree and branch stay, with the spec committed and no manifest; `evidence/design-slicing-run/after-design-slicing-abandoned.png`
   shows the orchestration Session after the stop.
 
+## Review fixes (round 1)
+
+An independent review asked for three changes: a fallback for proposals longer than the 1,000-character `human_action`
+question, the `docs/001` Ticket term row naming the slice proposal and manifest, and the design-work spec path aligned with
+the handoff contract's repository-relative `docs/specs/<feature>/` path. The prompt now presents a proposal that does not
+fit in labeled parts, each ending by asking the person to continue; after the last part it asks one final question over the
+whole proposal, and only that answer authorizes the manifest. Nothing is truncated. `docs/001`'s Ticket term and
+`prompts/design-work.md` carry both changes.
+
+`evidence/design-slicing-segments/` re-runs the flow with the final prompt and a four-slice proposal:
+
+- The proposal arrived in three questions: part 1 628 characters, part 2 498 characters, and the final confirmation 304
+  characters. Every question stayed under the 1,000-character limit, and each part asked whether to continue.
+- `state.json` `manifestChecks` is empty at all three checkpoints, so no manifest existed while the parts were being shown;
+  the manifest was committed as `59661f2` only after the person confirmed the whole proposal.
+- The committed manifest has the four confirmed slices (`md-links-core`, `repo-scan`, `link-syntax`, `target-rules`), the
+  same blocking edges (`repo-scan`, `link-syntax` and `target-rules` each depend on `md-links-core`), and every acceptance
+  point shown in the parts.
+- `after-design-slicing-part1.png`, `after-design-slicing-part2.png` and `after-design-slicing-segments-completed.png`
+  show the two parts and the completed Ticket.
+
 ## Reproduce
 
 1. Build the package: `pnpm --filter dsh-superagent run build` (and `pnpm run build:artifacts` from a fresh worktree).
@@ -101,6 +122,9 @@ Ticket with reason `先停在这里，保留已产出的建议`.
 6. Run `ABANDON=1 node evidence/design-slicing-qa.mjs "<url>" evidence/design-slicing-run
    evidence/design-slicing-run/abandoned-state.json <workRoot>` for the abandoned flow; it stops at the first proposal and
    asserts no manifest.
+7. Run `node evidence/design-slicing-segments.mjs "<url>" evidence/design-slicing-segments
+   evidence/design-slicing-segments/state.json <workRoot>` for the four-slice fallback; it continues through the labeled
+   parts, confirms the whole proposal, and checks every question's length and the missing manifest at each checkpoint.
 
 The committed image names are exactly the names the scripts write. The temporary home, repository, worktrees and session
 logs were removed after the captures above.

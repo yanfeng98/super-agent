@@ -1,0 +1,39 @@
+feature: markdown-link-check
+spec: docs/specs/markdown-link-check/spec.md
+tickets:
+  - key: md-links-core
+    title: Command entry and single-file link checks
+    worktree_name: md-links-core
+    depends_on: []
+    acceptance:
+      - "Running `./md-links tracked.md` inside a temporary Git repository reports a missing relative `.md` target on stdout as `path:line -> target` and exits 1."
+      - "A relative `.md` target that exists and a skipped external URL produce no stdout and exit 0."
+      - "Running outside a Git work tree, with a missing PATH, or on an unreadable tracked `.md` file writes a diagnostic to stderr and exits 2."
+  - key: repo-scan
+    title: Default repository scan and path scoping
+    worktree_name: repo-scan
+    depends_on:
+      - md-links-core
+    acceptance:
+      - "With no arguments, every Git-tracked `.md` under the current directory is checked and untracked `.md` files do not participate."
+      - "A directory argument checks only the tracked `.md` files under that directory, and multiple broken links are ordered by path and line."
+      - "An explicitly named untracked `.md` file is rejected with exit 2."
+      - "Overlapping PATHs (a parent directory plus a file inside it) report each document once."
+  - key: link-syntax
+    title: Images, reference definitions, and code exclusion
+    worktree_name: link-syntax
+    depends_on:
+      - md-links-core
+    acceptance:
+      - "A missing image target is reported and an existing image target passes."
+      - "A missing reference-definition target is reported at the definition line, and unused definitions are checked too."
+      - "Links inside fenced code blocks, indented code blocks, inline code, and HTML comments produce no output."
+  - key: target-rules
+    title: Fragment/query handling, path normalization, and target eligibility
+    worktree_name: target-rules
+    depends_on:
+      - md-links-core
+    acceptance:
+      - "A link to `missing.md#section?raw` is reported using the stripped path, while `#only`, `?only`, `/abs`, `//host`, `http://`, and `mailto:` targets produce no output."
+      - "Missing `.pdf`, extensionless, and directory targets are ignored, while a missing `.md` target is reported."
+      - "A percent-encoded path resolves, and a relative target in a nested document is resolved from that document's directory."

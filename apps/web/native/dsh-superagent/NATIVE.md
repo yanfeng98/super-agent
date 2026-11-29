@@ -491,12 +491,16 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 39. **Design slicing and the handoff manifest.** After the confirmed spec, the design session proposes vertical slices, each
     independently verifiable and carrying its blocking edge and acceptance points, gives the whole proposal to the person
     through the ordinary Attention path, and writes `docs/specs/<feature>/superagent.yml` only after the person confirms
-    the granularity. A request to change the granularity revises the proposal first, so the manifest follows the confirmed
-    proposal; before that confirmation no manifest exists, and an abandoned design keeps the proposal it already gave.
-    `prompts/design-work.md` carries the contract: the proposal before the confirmation, the new stop point, the manifest
-    path, exactly `feature`, `spec` and `tickets` with the five ticket fields, unique kebab-case keys and worktree names,
-    blockers first, and acceptance points as verifiable outcomes rather than implementation steps or restated design
-    decisions. `prompts/design.md` and the design-session assignment name the slices and the manifest.
+    the granularity. A proposal longer than the 1,000-character `human_action` question is presented in labeled parts,
+    every acceptance point shown, and a final question then confirms the whole proposal; a part or a partial answer is not
+    the final confirmation, and nothing is truncated to fit. A request to change the granularity revises the proposal
+    first, so the manifest follows the confirmed proposal; before that confirmation no manifest exists, and an abandoned
+    design keeps the proposal it already gave. `prompts/design-work.md` carries the contract: the proposal before the
+    confirmation, the segmented fallback and final confirmation, the new stop point, the manifest path, exactly `feature`,
+    `spec` and `tickets` with the five ticket fields and the spec's repository-relative path under `docs/specs/<feature>/`,
+    unique kebab-case keys and worktree names, blockers first, and acceptance points as verifiable outcomes rather than
+    implementation steps or restated design decisions. `prompts/design.md` and the design-session assignment name the
+    slices and the manifest.
     `tests/cards.spec.ts` checks the terms and `tests/design-intake.spec.ts` the composed design prompt; `docs/001`,
     `docs/002`, `docs/003`, `docs/004`, `docs/006`, `docs/007` and `GLOSSARY.md` describe the behavior.
 

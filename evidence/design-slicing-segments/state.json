@@ -1,0 +1,80 @@
+{
+  "startedAt": "2026-11-29T18:42:53.827Z",
+  "ticketId": "866f4553a0f7239895be78b4da2edc13",
+  "request": "设计：给这个仓库加一个本地 Markdown 链接检查命令。",
+  "worktree": "/tmp/design-slicing-review/work/design-866f4553a0f7",
+  "rounds": [
+    {
+      "index": 1,
+      "at": "2026-11-29T18:44:45.333Z",
+      "question": "先确认 4 个影响行为的边界：\n\n1. 校验范围：只检查相对链接指向的文件/目录是否存在（含图片），跳过外部 URL、mailto、以 `/` 开头的根路径和纯 `#锚点`（推荐）；还是也校验本地 Markdown 的标题锚点？锚点规则（重复标题、Unicode、显式 anchor）容易误报，建议后续再做。\n2. 链接写法：内联链接、图片、引用式定义都查，跳过代码块和行内代码（推荐）；还是只查内联链接，或连原始 HTML 链接也查？\n3. 扫描范围：无参数时递归当前目录所有 `.md`，跳过 `.git/`、`node_modules/` 等依赖目录，可用文件或目录参数缩小范围（推荐）；还是必须显式传路径？\n4. 命令契约：`python3 scripts/check-md-links.py [path ...]`；每条断链输出 `文件:行号: 原因`，末尾给汇总；退出码 0=无断链、1=有断链、2=用法或内部错误。是否接受？",
+      "answer": "第 1 轮回答（按这一轮的补充和保留决定）：\n1) 形态：一个 `md-links [PATH ...]` 命令行，PATH 默认当前目录，只在终端运行；不做交互界面、网页或图形界面。\n2) 检查范围：只检查 Git 跟踪的 `.md` 里的相对链接和相对路径；忽略 `http://`、`https://`、`mailto:` 和纯锚点 `#...`；目标含 `#fragment`/`?query` 时先截掉再查存在性；只检查 Markdown 文档和图片目标。\n3) 报告：每个相对目标按所在 Markdown 文件的目录解析，断链写成 `path:line -> target` 输出到 stdout；错误写 stderr；干净退出 0，有断链退出 1，任何错误退出 2。\n4) 实现：仓库根下的单文件 Python 3，只用标准库，无第三方依赖、构建或安装步骤。\n5) 测试：命令行边界黑盒测试，用真实临时目录和真实 Markdown 文件，只断言 stdout、stderr、退出码和可见文件。\n6) 规格：feature slug 用 `markdown-link-check`，规格写 `docs/specs/markdown-link-check/spec.md`，用 eng-to-spec 七段；不需要 ADR，也不要写中文配对文件。\n7) 切片：规格写完后请切成至少 4 个垂直切片，每片至少 2 条验收要点，阻塞边只写真正的阻塞关系。整份建议会超过 1000 字符，请按提示分段展示：每段末尾让我继续，所有段展示完后单独用一轮让我确认整份建议；确认前不要写 `superagent.yml`。",
+      "phaseAfter": "interviewing"
+    }
+  ],
+  "parts": [
+    {
+      "index": 1,
+      "at": "2026-11-29T18:51:02.124Z",
+      "chars": 628,
+      "question": "规格已写入 `docs/specs/markdown-link-check/spec.md`。切片建议（1/2），共 4 片，先给前两片（阻塞方在前）。\n\n**1. md-links-core**（worktree `md-links-core`）\n目标：命令入口、显式单文件检查、内联 `.md` 链接、报告与退出码。\n阻塞：无，可立即开始。\n验收：\n1. 在临时 Git 仓库运行 `./md-links tracked.md`，缺失相对 `.md` 目标时 stdout 为 `path:line -> target`，退出 1。\n2. 相对 `.md` 目标存在、外部 URL 被跳过时 stdout 为空，退出 0。\n3. 不在 Git 工作树、PATH 不存在或跟踪的 `.md` 不可读时 stderr 有诊断，退出 2。\n\n**2. repo-scan**（worktree `repo-scan`）\n目标：默认递归扫描、目录/文件限定、未跟踪过滤、稳定排序。\n阻塞：`md-links-core`。\n验收：\n1. 无参数时检查 cwd 下所有 Git 跟踪的 `.md`，未跟踪 `.md` 不参与。\n2. 传目录只检查该目录下跟踪的 `.md`；多个断链按 path、行号排序。\n3. 显式传入未跟踪的 `.md` 文件时报错并退出 2。\n4. 重叠 PATH（父目录 + 其中文件）只报告同一文档一次。\n\n本段结束；是否继续看后两片？",
+      "final": false,
+      "manifests": [],
+      "advance": "继续，展示下一部分。"
+    },
+    {
+      "index": 2,
+      "at": "2026-11-29T18:51:35.415Z",
+      "chars": 498,
+      "question": "切片建议（2/2）。\n\n**3. link-syntax**（worktree `link-syntax`）\n目标：图片目标、引用式定义、代码与注释排除。\n阻塞：`md-links-core`。\n验收：\n1. 缺失图片目标被报告，存在的图片目标通过。\n2. 缺失引用式定义目标按定义行报告；未被引用的定义也检查。\n3. fenced/indented 代码块、行内代码、HTML 注释中的链接不输出。\n\n**4. target-rules**（worktree `target-rules`）\n目标：片段/查询截断、百分号编码、路径解析与目标筛选。\n阻塞：`md-links-core`。\n验收：\n1. `missing.md#section?raw` 按截断后的路径报告；`#only`、`?only`、`/abs`、`//host`、`http://`、`mailto:` 均不输出。\n2. 缺失的 `.pdf`、无扩展名或目录目标被忽略；缺失的 `.md` 目标被报告。\n3. 百分号编码路径能解析；嵌套文档中的相对目标按该文档目录解析。\n\n以上是全部 4 片；是否继续进入整份建议的确认？",
+      "final": false,
+      "manifests": [],
+      "advance": "继续，展示下一部分。"
+    },
+    {
+      "index": 3,
+      "at": "2026-11-29T18:51:50.629Z",
+      "chars": 304,
+      "question": "全部 4 片已展示完（上一条是 2/2），没有更多切片部分了。现在请确认整份建议：\n\n- `md-links-core`：无阻塞\n- `repo-scan`：阻塞于 `md-links-core`\n- `link-syntax`：阻塞于 `md-links-core`\n- `target-rules`：阻塞于 `md-links-core`\n\n4 片均为垂直切片，每片 3–4 条验收要点；`md-links-core` 可立即开始，其余三片只等它。是否确认按这份 4 片建议和上述阻塞关系实施？确认后我写入 `docs/specs/markdown-link-check/superagent.yml`。",
+      "final": true,
+      "manifests": []
+    }
+  ],
+  "checks": [],
+  "manifestChecks": [
+    {
+      "at": "2026-11-29T18:51:02.124Z",
+      "where": "at proposal question 1, before the final confirmation",
+      "manifests": []
+    },
+    {
+      "at": "2026-11-29T18:51:35.415Z",
+      "where": "at proposal question 2, before the final confirmation",
+      "manifests": []
+    },
+    {
+      "at": "2026-11-29T18:51:50.629Z",
+      "where": "at proposal question 3, before the final confirmation",
+      "manifests": []
+    }
+  ],
+  "confirmation": "确认整份建议，按确认后的切片写清单。",
+  "phaseAfterConfirmation": "interviewing",
+  "phase": "ended",
+  "ended": {
+    "at": "2026-11-29T18:52:57.458Z",
+    "by": "executor",
+    "outcome": "completed"
+  },
+  "manifestPath": "/tmp/design-slicing-review/work/design-866f4553a0f7/docs/specs/markdown-link-check/superagent.yml",
+  "manifest": "feature: markdown-link-check\nspec: docs/specs/markdown-link-check/spec.md\ntickets:\n  - key: md-links-core\n    title: Command entry and single-file link checks\n    worktree_name: md-links-core\n    depends_on: []\n    acceptance:\n      - \"Running `./md-links tracked.md` inside a temporary Git repository reports a missing relative `.md` target on stdout as `path:line -> target` and exits 1.\"\n      - \"A relative `.md` target that exists and a skipped external URL produce no stdout and exit 0.\"\n      - \"Running outside a Git work tree, with a missing PATH, or on an unreadable tracked `.md` file writes a diagnostic to stderr and exits 2.\"\n  - key: repo-scan\n    title: Default repository scan and path scoping\n    worktree_name: repo-scan\n    depends_on:\n      - md-links-core\n    acceptance:\n      - \"With no arguments, every Git-tracked `.md` under the current directory is checked and untracked `.md` files do not participate.\"\n      - \"A directory argument checks only the tracked `.md` files under that directory, and multiple broken links are ordered by path and line.\"\n      - \"An explicitly named untracked `.md` file is rejected with exit 2.\"\n      - \"Overlapping PATHs (a parent directory plus a file inside it) report each document once.\"\n  - key: link-syntax\n    title: Images, reference definitions, and code exclusion\n    worktree_name: link-syntax\n    depends_on:\n      - md-links-core\n    acceptance:\n      - \"A missing image target is reported and an existing image target passes.\"\n      - \"A missing reference-definition target is reported at the definition line, and unused definitions are checked too.\"\n      - \"Links inside fenced code blocks, indented code blocks, inline code, and HTML comments produce no output.\"\n  - key: target-rules\n    title: Fragment/query handling, path normalization, and target eligibility\n    worktree_name: target-rules\n    depends_on:\n      - md-links-core\n    acceptance:\n      - \"A link to `missing.md#section?raw` is reported using the stripped path, while `#only`, `?only`, `/abs`, `//host`, `http://`, and `mailto:` targets produce no output.\"\n      - \"Missing `.pdf`, extensionless, and directory targets are ignored, while a missing `.md` target is reported.\"\n      - \"A percent-encoded path resolves, and a relative target in a nested document is resolved from that document's directory.\"\n",
+  "specPath": "/tmp/design-slicing-review/work/design-866f4553a0f7/docs/specs/markdown-link-check/spec.md",
+  "commits": [
+    "d23fce5 docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令。",
+    "59661f2 docs: add markdown link check ticket manifest",
+    "cd1ca48 docs: add markdown link check spec",
+    "6666773 base"
+  ],
+  "gitStatus": "",
+  "finishedAt": "2026-11-29T18:53:00.995Z"
+}
