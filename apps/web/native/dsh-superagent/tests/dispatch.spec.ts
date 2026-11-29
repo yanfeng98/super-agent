@@ -11,7 +11,7 @@ import { startRuntime, type Host } from './fixtures/host.ts'
 
 const FEATURE = 'checkout-redesign'
 const at = '2026-11-28T00:00:00.000Z'
-const spec = 'docs/specs/checkout-redesign/spec.md'
+const spec = 'https://tracker.example/checkout-redesign/spec'
 const sample = fileURLToPath(new URL('./fixtures/handoff/checkout.yml', import.meta.url))
 
 /** A manifest of `tickets`, each with the acceptance criteria the import copies. */

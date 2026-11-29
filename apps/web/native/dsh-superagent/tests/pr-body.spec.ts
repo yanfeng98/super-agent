@@ -189,6 +189,66 @@ describe('PR body artifact', () => {
     ])
   })
 
+  it('keeps an approval through a rebase and merges the body commit into the target', async () => {
+    const { id, directory, sessionId } = await ticketWithWork()
+    await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary: 'readNote is implemented', pr: { body: PR_BODY, ui: false } })
+    const pr = await waitFor(() => h.runtime.store.tickets.get(id)?.pr?.commit ? h.runtime.store.tickets.get(id)!.pr! : undefined)
+    // The ending review covers the body commit, which is what the person approves.
+    await waitFor(() => h.runtime.store.tickets.get(id)?.review?.head === pr.commit)
+    h.runtime.reviewTicket(id, 'approved')
+    // The target moves after the approval; the merge rebases the reviewed patch, body included, and keeps the approval.
+    writeFileSync(join(repo, 'README.md'), '# Notes\n\nmain moved\n')
+    git(repo, 'add', 'README.md')
+    git(repo, 'commit', '-q', '-m', 'main moved')
+    const merged = await h.runtime.mergeTicket(id)
+    expect(merged.rebased).toBe(true)
+    expect(git(repo, 'show', `main:${prBodyPath(id)}`)).toBe(pr.body)
+    expect(git(directory, 'rev-parse', 'HEAD')).toBe(merged.head)
+  })
+
+  it('clears an approval when a commit landed after it, then merges after a fresh approval', async () => {
+    const { id, directory, sessionId } = await ticketWithWork()
+    await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary: 'readNote is implemented', pr: { body: PR_BODY, ui: false } })
+    await waitFor(() => h.runtime.store.tickets.get(id)?.pr?.commit)
+    await waitFor(() => h.runtime.store.tickets.get(id)?.review?.head)
+    h.runtime.reviewTicket(id, 'approved')
+    // A commit nobody reviewed lands after the approval; a standalone rebase must not carry that approval onto it.
+    writeFileSync(join(directory, 'src/late.js'), 'export const late = true\n')
+    git(directory, 'add', '-A')
+    git(directory, 'commit', '-q', '-m', 'feat(notes): late change')
+    await h.runtime.rebaseTicket(id)
+    expect(h.runtime.store.tickets.get(id)?.reviewed).toBeUndefined()
+    await expect(h.runtime.mergeTicket(id)).rejects.toThrow(/have no review yet/)
+    // A person reviews the recaptured head and approves it; the body and the late change both merge.
+    h.runtime.reviewTicket(id, 'approved')
+    await h.runtime.mergeTicket(id)
+    expect(git(repo, 'show', `main:${prBodyPath(id)}`)).toBe(PR_BODY)
+    expect(git(repo, 'show', 'main:src/late.js')).toBe('export const late = true')
+  })
+
+  it('recaptures a review a crash left before the body commit, so the approval covers the committed body', async () => {
+    const { id, directory, sessionId } = await ticketWithWork()
+    await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary: 'readNote is implemented', pr: { body: PR_BODY, ui: false } })
+    const pr = await waitFor(() => h.runtime.store.tickets.get(id)?.pr?.commit ? h.runtime.store.tickets.get(id)!.pr! : undefined)
+    await waitFor(() => h.runtime.store.tickets.get(id)?.review?.head === pr.commit)
+    const beforeBody = git(directory, 'rev-parse', `${pr.commit}^`)
+    // A merge adopt captured the review at the worker's head before the crash interrupted the body commit.
+    h.runtime.store.atomic(() => {
+      const current = h.runtime.store.tickets.get(id)!
+      current.pr = { ...current.pr!, commit: undefined, path: undefined }
+      current.review = { ...current.review!, head: beforeBody }
+      h.runtime.store.tickets.save(current)
+    })
+    h.runtime.reviewTicket(id, 'approved')
+    await h.runtime.reconcileArchives()
+    const repaired = h.runtime.store.tickets.get(id)!
+    expect(repaired.pr?.commit).toBe(pr.commit)
+    // The review now describes the body commit and the earlier approval no longer covers the branch.
+    expect(repaired.review?.head).toBe(pr.commit)
+    expect(repaired.reviewed).toBeUndefined()
+    await expect(h.runtime.mergeTicket(id)).rejects.toThrow(/have no review yet/)
+  })
+
   it('states explicitly that the comparison does not apply for a Ticket with no UI change', async () => {
     const { id, sessionId } = await ticketWithWork()
     // A UI change must supply both captures; a no-UI body must not pretend to have them.
@@ -211,7 +271,7 @@ describe('PR body artifact', () => {
     // A followed Thread keeps a ready report from ending the Ticket, so the next reports can supersede its body.
     h.runtime.store.atomic(() => {
       const ticket = h.runtime.store.tickets.get(id)!
-      ticket.follows = [{ thread: 'pr-body-follow' }]
+      ticket.follows = [{ thread: 'pr-body-follow', own: false }]
       h.runtime.store.tickets.save(ticket)
     })
     h.runtime.engine.report(id, { state: 'ready', summary: 'ready', pr: { body: PR_BODY, ui: false } })

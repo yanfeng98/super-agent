@@ -41,7 +41,7 @@ import { registerHttp, type HttpHost } from './http.ts'
 import { newestFirst, type LinkTarget } from './views/records.ts'
 import { candidateCard, repliedTo, sourceLink, type LinkHost } from './links.ts'
 import { mergeBlockedByCheck, parseChecks, workspaceChecks } from './check.ts'
-import { captureReview, discardWorkspace, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
+import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
@@ -477,22 +477,28 @@ export class Runtime extends Service implements SourceHost {
   async importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView> {
     if ((input.path === undefined) === (input.manifest === undefined)) throw new Error('Give exactly one of path or manifest')
     const settings = this.store.settings()
+    // The Ticket repository is the configured checkout, which may itself be one directory inside a git working tree.
     const repository = settings.executor.repository.trim() || this.machine.repository
+    // A versioned manifest lives at `docs/specs/<feature>/` in the working tree, so resolve and compare paths from its root
+    // rather than from the configured subdirectory that would report a legal manifest or spec as outside the repository.
+    const importRoot = repository
+      ? await gitToplevel(this.ctx.subprocess, repository, this.stopped.signal) ?? repository
+      : undefined
     let source: string
     let path: string | undefined
     if (input.path !== undefined) {
-      const absolute = isAbsolute(input.path) ? input.path : repository ? join(repository, input.path) : undefined
+      const absolute = isAbsolute(input.path) ? input.path : importRoot ? join(importRoot, input.path) : undefined
       if (!absolute) throw new UserError('handoffPath')
       source = await readFile(absolute, 'utf8').catch((error: unknown) => {
         throw new UserError('handoffUnreadable', { path: absolute, error: error instanceof Error ? error.message : String(error) })
       })
-      const inside = repository ? relative(repository, absolute) : ''
+      const inside = importRoot ? relative(importRoot, absolute) : ''
       path = inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside : absolute
     } else {
       source = input.manifest!
     }
     const plan = parseHandoffManifest(source)
-    const planned = planHandoffImport(plan, this.store.tickets.list(), { ...path ? { path } : {}, ...repository ? { repository } : {} })
+    const planned = planHandoffImport(plan, this.store.tickets.list(), { ...path ? { path } : {}, ...importRoot ? { repository: importRoot } : {} })
     if (planned.conflicts.length) throw new HandoffImportError(planned.conflicts)
     const ids = new Map(planned.order.map(item => [item.entry.key, item.ticketId]))
     const at = now()
@@ -674,8 +680,21 @@ export class Runtime extends Service implements SourceHost {
         if (!ticket.ended) continue
         // A crash between a ready report and its body commit leaves the body in the report only; finish that step first.
         if (ticket.pr && !ticket.pr.commit && !ticket.pr.error) await this.recordPrBody(ticket, this.ctx)
+        // A merge adopt or a changed-branch capture may have reviewed the branch before this repair committed the body.
+        // Re-capture that review at the commit the branch now holds, and drop an approval of the earlier head, so the
+        // repaired body cannot sit outside the review a merge gate checks.
+        const bodyTicket = this.store.tickets.get(ticket.id)
+        const bodyHead = bodyTicket?.pr?.commit
+        const bodyDirectory = bodyTicket?.execution?.directory
+        if (bodyDirectory && bodyTicket?.review?.head && bodyHead && bodyTicket.review.head !== bodyHead) {
+          const head = await workspaceHead(this.ctx.subprocess, bodyDirectory, this.stopped.signal)
+          if (head && head !== bodyTicket.review.head) await this.refuseChangedBranch(ticket.id, head).catch(() => {
+            // A Ticket that changed again while this capture ran owns a newer review; the next merge reads that one.
+          })
+        }
         if (await archiveNeedsClose(ticket)) {
-          let review = ticket.review
+          // Read the review the repair above may have recaptured, not the snapshot taken before it ran.
+          let review = this.store.tickets.get(ticket.id)?.review
           if (!review) {
             review = await captureReview(this.ctx.subprocess, ticket, this.stopped.signal)
             if (review) this.store.atomic(() => {
@@ -1922,6 +1941,9 @@ export class Runtime extends Service implements SourceHost {
   private async recordPrBody(ticket: Ticket, ctx: Context): Promise<void> {
     // A person's stop, a merged branch and a removed worktree end the Ticket without delivering work to a branch.
     if (ticket.ended?.by === 'human' || ticket.merged || ticket.discarded || ticket.cleaned) return
+    // A new Assignment's stale-body cleanup may still be committing the deletion on this branch; finish it first, so the
+    // deletion cannot remove the body this ending is about to commit.
+    await this.clearing.get(ticket.id)
     const report = latestReport(ticket)
     if (!ticket.pr && report?.state === 'ready') {
       const derived = { at: now(), ...derivedPrBody(report.summary), derived: true as const }

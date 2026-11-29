@@ -35,10 +35,15 @@ const body = [
 ].join('\n')
 
 describe('merged PR bodies and documentation gates', () => {
-  it('recognizes the per-Ticket body path on POSIX and Windows', () => {
+  it('recognizes only the per-Ticket body directory, on POSIX and Windows', () => {
     expect(isPrBodyPath(bodyPath)).toBe(true)
     expect(isPrBodyPath(bodyPath.replaceAll('/', '\\'))).toBe(true)
+    expect(isPrBodyPath(`${PR_BODY_PREFIX}nested/note.md`)).toBe(true)
+    // A lookalike file or directory outside that exact directory stays maintained documentation.
     expect(isPrBodyPath('docs/pr-body.md')).toBe(false)
+    expect(isPrBodyPath('.dsh-superagent/pr.md')).toBe(false)
+    expect(isPrBodyPath('.dsh-superagent/prx/note.md')).toBe(false)
+    expect(isPrBodyPath('docs/.dsh-superagent/pr/note.md')).toBe(false)
   })
 
   it('keeps the excluded body from tripping repository, link and concrete-term gates while the same text fails in a doc', () => {
@@ -51,6 +56,10 @@ describe('merged PR bodies and documentation gates', () => {
     expect(findRepositoryReferences(bodyPath, body, commits)).toEqual([])
     expect(findUnavailableRepositoryReferences(bodyPath, body)).toEqual([])
     expect(findConcreteTermViolations(bodyPath, body)).toEqual([])
+    // The exclusion stays inside that directory: its lookalike sibling is still checked as maintained source.
+    expect(findRepositoryReferences('.dsh-superagent/prx/note.md', body, commits)).not.toEqual([])
+    expect(findUnavailableRepositoryReferences('.dsh-superagent/prx/note.md', body)).not.toEqual([])
+    expect(findConcreteTermViolations('.dsh-superagent/prx/note.md', body)).not.toEqual([])
   })
 
   it('has no bilingual pairing requirement and no documentation budget', () => {

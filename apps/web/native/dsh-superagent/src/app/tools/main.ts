@@ -357,7 +357,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       schema: z.object({
         path: z.string().trim().min(1).max(2_000).optional()
           .describe('The versioned manifest at docs/specs/<feature>/superagent.yml in the ticket repository, relative or absolute; a manifest elsewhere is refused.'),
-        manifest: z.string().min(1).max(262_144).optional().describe('The manifest YAML text, when the committed file was read elsewhere; its spec must still be under docs/specs/<feature>/ or a URL.'),
+        manifest: z.string().min(1).max(262_144).optional().describe('The manifest YAML text, when the committed file was read elsewhere; its spec must still be under docs/specs/<feature>/ or a URL, and a relative spec needs a configured ticket repository to check it.'),
       }).strict()
         .refine(args => (args.path === undefined) !== (args.manifest === undefined), 'Give exactly one of path or manifest'),
       execute: async args => await host.importHandoff(args),

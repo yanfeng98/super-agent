@@ -70,7 +70,7 @@ export interface HandoffImportPlan {
 export interface HandoffImportLocation {
   /** The manifest file's path, as given, when the import reads it from a file. */
   readonly path?: string
-  /** The repository root a relative `spec` resolves against; absent when the manifest was given as text. */
+  /** The ticket repository's working-tree root a relative `spec` resolves against; absent when no repository is known. */
   readonly repository?: string
   /** Whether an absolute spec path exists, for a test; defaults to the file system. */
   readonly exists?: (path: string) => boolean
@@ -146,7 +146,8 @@ function changedFields(entry: HandoffTicket, imported: TicketHandoff, index: num
  * dependency order (stable by manifest position), which dependency order may correct; each correction is reported.
  * @param plan - The parsed manifest.
  * @param tickets - Every Ticket already recorded.
- * @param location - The manifest file path and repository root, when the import read a file.
+ * @param location - The manifest file path and the ticket repository's root, which a relative spec is resolved and
+ *   checked against; a relative spec with no repository is refused.
  * @returns The dependency-ordered items, what to create or reuse, conflicts, and order corrections.
  */
 export function planHandoffImport(plan: HandoffPlan, tickets: readonly Ticket[], location: HandoffImportLocation = {}): HandoffImportPlan {
@@ -177,21 +178,29 @@ export function planHandoffImport(plan: HandoffPlan, tickets: readonly Ticket[],
     }
   }
   // The spec is the versioned artifact the manifest restates. A manifest given as text has no location of its own, but
-  // its spec must still be a file under the feature's docs/specs directory (or a URL); the repository is otherwise known.
-  if (location.repository !== undefined && !remoteSpec(plan.spec)) {
+  // its spec must still be a file under the feature's docs/specs directory (or a URL). A relative spec names no URL and
+  // no repository is known, so it cannot be located or checked; refusing it is what keeps the documented location rule
+  // from being skipped rather than merely unenforced.
+  if (!remoteSpec(plan.spec)) {
     const repository = location.repository
-    const spec = isAbsolute(plan.spec) ? plan.spec : resolve(repository, plan.spec)
-    const specInside = relative(repository, spec).split(sep).join('/')
-    const inFeature = specInside !== '' && !specInside.startsWith('..') && !isAbsolute(specInside)
-      && specInside.startsWith(`docs/specs/${plan.feature}/`)
-    if (isAbsolute(plan.spec) || !inFeature) {
+    if (repository === undefined) {
       conflicts.push(conflict('spec-location', '$.spec',
-        `$.spec "${plan.spec}" must be the repository-relative path of a file under docs/specs/${plan.feature}/, or a URL.`))
+        `$.spec "${plan.spec}" is a repository path, but no ticket repository is configured to resolve and check it. `
+        + 'Set Execution → Repository to a checkout of the ticket repository, or name a URL spec.'))
     } else {
-      const exists = location.exists ?? existsSync
-      if (!exists(spec)) {
-        conflicts.push(conflict('spec-missing', '$.spec',
-          `$.spec "${plan.spec}" does not exist in the ticket repository ${repository}. Fix the path or import a manifest whose spec exists.`))
+      const spec = isAbsolute(plan.spec) ? plan.spec : resolve(repository, plan.spec)
+      const specInside = relative(repository, spec).split(sep).join('/')
+      const inFeature = specInside !== '' && !specInside.startsWith('..') && !isAbsolute(specInside)
+        && specInside.startsWith(`docs/specs/${plan.feature}/`)
+      if (isAbsolute(plan.spec) || !inFeature) {
+        conflicts.push(conflict('spec-location', '$.spec',
+          `$.spec "${plan.spec}" must be the repository-relative path of a file under docs/specs/${plan.feature}/, or a URL.`))
+      } else {
+        const exists = location.exists ?? existsSync
+        if (!exists(spec)) {
+          conflicts.push(conflict('spec-missing', '$.spec',
+            `$.spec "${plan.spec}" does not exist in the ticket repository ${repository}. Fix the path or import a manifest whose spec exists.`))
+        }
       }
     }
   }

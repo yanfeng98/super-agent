@@ -1,12 +1,14 @@
 /** Importing a handoff manifest as real Tickets: one-to-one mapping, dependency gates, order, idempotency and refusals. */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ticket, TicketHandoff } from '../src/core/index.ts'
 import { HandoffImportError, handoffRequest, handoffTicketId, planHandoffImport } from '../src/app/handoff-import.ts'
 import { parseHandoffManifest } from '../src/app/handoff.ts'
+import { gitEnv } from './fixtures/git.ts'
 import { startRuntime, type Host } from './fixtures/host.ts'
 
 const sample = fileURLToPath(new URL('./fixtures/handoff/checkout.yml', import.meta.url))
@@ -29,9 +31,12 @@ function marker(overrides: Partial<TicketHandoff> = {}): TicketHandoff {
 }
 
 describe('planHandoffImport', () => {
+  /** A known repository whose spec exists, for plans that do not exercise the location rules. */
+  const located = { repository: '/repo', exists: () => true }
+
   it('plans every entry of a valid manifest in dependency order', () => {
     const plan = parseHandoffManifest(sampleText())
-    const planned = planHandoffImport(plan, [])
+    const planned = planHandoffImport(plan, [], located)
     expect(planned.conflicts).toEqual([])
     expect(planned.order.map(item => item.entry.key)).toEqual(['schema', 'api'])
     expect(planned.create.map(item => item.entry.key)).toEqual(['schema', 'api'])
@@ -46,7 +51,7 @@ describe('planHandoffImport', () => {
     const schemaId = handoffTicketId('checkout-redesign', 'schema'), apiId = handoffTicketId('checkout-redesign', 'api')
     const tickets = [imported(schemaId, marker()), imported(apiId, marker({ key: 'api', title: 'Expose checkout through the API',
       worktreeName: 'checkout-api', dependsOn: ['schema'], acceptance: ['A client can create and fetch an order.'] }))]
-    const planned = planHandoffImport(plan, tickets)
+    const planned = planHandoffImport(plan, tickets, located)
     expect(planned.conflicts).toEqual([])
     expect(planned.create).toEqual([])
     expect(planned.reuse.map(item => item.ticketId)).toEqual([schemaId, apiId])
@@ -60,7 +65,7 @@ describe('planHandoffImport', () => {
       '  - key: schema', '    title: Add the checkout schema', '    worktree_name: checkout-schema',
       '    depends_on: []', '    acceptance: [The migration applies.]',
     ].join('\n'))
-    const planned = planHandoffImport(plan, [])
+    const planned = planHandoffImport(plan, [], located)
     expect(planned.order.map(item => item.entry.key)).toEqual(['schema', 'api'])
     expect(planned.orderNotes).toHaveLength(1)
     expect(planned.orderNotes[0]).toContain('$.tickets[0] "api" is listed before "schema" (position 2)')
@@ -69,7 +74,7 @@ describe('planHandoffImport', () => {
   it('refuses a changed entry and names its manifest field', () => {
     const plan = parseHandoffManifest(sampleText())
     const tickets = [imported('t-schema', marker({ title: 'Old schema title' }))]
-    const planned = planHandoffImport(plan, tickets)
+    const planned = planHandoffImport(plan, tickets, located)
     expect(planned.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'entry-changed',
       path: '$.tickets[0].title', message: expect.stringContaining('"schema" was imported as "Old schema title"') })]))
   })
@@ -78,7 +83,7 @@ describe('planHandoffImport', () => {
     const plan = parseHandoffManifest(sampleText().replace('spec: docs/specs/checkout-redesign/spec.md',
       'spec: docs/specs/checkout-redesign/spec.md\nsource: retro'))
     const tickets = [imported(handoffTicketId('checkout-redesign', 'schema'), marker())]
-    const planned = planHandoffImport(plan, tickets)
+    const planned = planHandoffImport(plan, tickets, located)
     expect(planned.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'source-changed',
       path: '$.source', message: expect.stringContaining('imported from a feature spec') })]))
   })
@@ -91,14 +96,14 @@ describe('planHandoffImport', () => {
     ].join('\n'))
     const tickets = [imported('t-schema', marker()), imported('t-api', marker({ key: 'api', title: 'Expose checkout through the API',
       worktreeName: 'checkout-api', dependsOn: ['schema'], acceptance: ['A client can create and fetch an order.'] }))]
-    const planned = planHandoffImport(plan, tickets)
+    const planned = planHandoffImport(plan, tickets, located)
     expect(planned.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'entry-dropped',
       message: expect.stringContaining('"api" was imported') })]))
   })
 
   it('refuses an empty manifest', () => {
     const plan = parseHandoffManifest('feature: checkout-redesign\nspec: docs/specs/checkout-redesign/spec.md\ntickets: []\n')
-    expect(planHandoffImport(plan, []).conflicts).toEqual([expect.objectContaining({ code: 'empty-manifest', path: '$.tickets' })])
+    expect(planHandoffImport(plan, [], located).conflicts).toEqual([expect.objectContaining({ code: 'empty-manifest', path: '$.tickets' })])
   })
 
   it('refuses a manifest whose directory does not match its feature', () => {
@@ -133,6 +138,16 @@ describe('planHandoffImport', () => {
       message: expect.stringContaining('configure Execution') })]))
   })
 
+  it('refuses a repository-relative spec when no repository is known instead of skipping the check', () => {
+    const plan = parseHandoffManifest(sampleText())
+    // A text manifest has no file location, but a relative spec still needs the repository root to resolve and check it.
+    expect(planHandoffImport(plan, []).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({
+      code: 'spec-location', path: '$.spec', message: expect.stringContaining('no ticket repository is configured') })]))
+    // A URL spec names its own location and needs no repository.
+    const url = parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', 'https://tracker.example/issue/1'))
+    expect(planHandoffImport(url, []).conflicts).toEqual([])
+  })
+
   it('requires the spec under the feature directory in the repository, or a URL', () => {
     const escape = parseHandoffManifest(sampleText().replace('docs/specs/checkout-redesign/spec.md', '../outside.md'))
     expect(planHandoffImport(escape, [], { path: 'docs/specs/checkout-redesign/superagent.yml', repository: '/repo',
@@ -153,7 +168,7 @@ describe('planHandoffImport', () => {
   it('refuses a Ticket id another request already holds', () => {
     const plan = parseHandoffManifest(sampleText())
     const taken = imported(handoffTicketId('checkout-redesign', 'schema'), marker({ feature: 'other-feature' }))
-    const planned = planHandoffImport(plan, [taken])
+    const planned = planHandoffImport(plan, [taken], located)
     expect(planned.conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'ticket-id-taken' })]))
   })
 })
@@ -278,6 +293,27 @@ describe('handoff import in the runtime', () => {
     await expect(importManifest(path)).rejects.toThrow(/does not exist in the ticket repository/u)
     const wrong = writeManifest(sampleText(), 'another-feature')
     await expect(importManifest(wrong)).rejects.toThrow(/"checkout-redesign", but the manifest sits in "another-feature\/"/u)
+  })
+
+  it('imports a manifest at the working-tree root when the ticket repository is one subdirectory of it', async () => {
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env: gitEnv() })
+    mkdirSync(join(root, 'packages', 'pkg'), { recursive: true })
+    writeManifest(sampleText())
+    const settings = h.runtime.store.settings()
+    h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: join(root, 'packages', 'pkg') } })
+    // Resolve the working-tree root the way real git does, while the fixture keeps answering the other subprocesses.
+    const original = h.subprocess.spawn
+    const reader = (text: string) => ({ readFrom: () => ({ text, nextOffset: text.length, lossy: false }) })
+    h.subprocess.spawn = vi.fn((spec: { argv: readonly string[]; cwd: string }) => {
+      if (spec.argv[0] === 'git' && spec.argv.includes('rev-parse') && spec.argv.includes('--show-toplevel')) {
+        return { done: Promise.resolve({ exitCode: 0, signal: null }),
+          collected: { stdout: reader(`${root}\n`), stderr: reader('') } }
+      }
+      return original(spec as never)
+    }) as never
+    // The documented path is working-tree relative, so a repository setting one directory deep must still find it.
+    const result = await h.runtime.importHandoff({ path: 'docs/specs/checkout-redesign/superagent.yml' })
+    expect(result).toMatchObject({ feature: 'checkout-redesign', created: 2, path: 'docs/specs/checkout-redesign/superagent.yml' })
   })
 
   it('refuses a manifest outside the versioned docs/specs location', async () => {

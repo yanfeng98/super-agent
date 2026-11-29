@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SubprocessRuntime } from '@deepseek-ai/dsh-subprocess'
 import type { Ticket } from '../src/core/index.ts'
-import { captureReview, discardWorkspace, mergeWorkspace, parseDiff, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, remapNoteAnchors, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceHead } from '../src/app/review.ts'
+import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, parseDiff, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, remapNoteAnchors, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceHead } from '../src/app/review.ts'
 
 let dir: string
 let repo: string
@@ -89,6 +89,20 @@ describe('captureReview', () => {
     mkdirSync(empty)
     expect((await captureReview(subprocess(), { execution: { name: 't4', directory: empty, assignment: '' } } as Ticket, signal))!.error)
       .toContain('is empty')
+  })
+})
+
+describe('gitToplevel', () => {
+  it('names the working-tree root of a subdirectory and nothing outside a repository', async () => {
+    git('init', '-q')
+    const nested = join(repo, 'packages', 'pkg')
+    mkdirSync(nested, { recursive: true })
+    // A configured ticket repository may be one directory inside the tree; repository-relative handoff paths resolve from
+    // the root, not from that directory.
+    expect(await gitToplevel(subprocess(), nested, signal)).toBe(repo)
+    const outside = join(dir, 'plain')
+    mkdirSync(outside)
+    expect(await gitToplevel(subprocess(), outside, signal)).toBeUndefined()
   })
 })
 

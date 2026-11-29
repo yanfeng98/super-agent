@@ -47,6 +47,14 @@ export const workspaceHead = (subprocess: SubprocessRuntime, directory: string, 
   run(subprocess, directory, ['rev-parse', 'HEAD'], signal)
 
 /**
+ * The root of the git working tree that contains `directory`, which is what a repository-relative path such as
+ * `docs/specs/<feature>/superagent.yml` resolves against even when the ticket repository names one subdirectory of it.
+ * @returns The absolute working-tree root, or undefined when `directory` is not inside a git working tree.
+ */
+export const gitToplevel = (subprocess: SubprocessRuntime, directory: string, signal: AbortSignal): Promise<string | undefined> =>
+  run(subprocess, directory, ['rev-parse', '--show-toplevel'], signal).then(output => output?.split('\n')[0] || undefined)
+
+/**
  * The commit the ticket branch forked from the repository's branch, which is where its review starts even when the branch
  * merged or rebased the repository's newer commits in after it launched.
  * @returns `undefined` when the ticket records no workspace or target branch, or git cannot answer.
