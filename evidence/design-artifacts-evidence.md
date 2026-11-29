@@ -62,75 +62,37 @@ The design session landed those decisions in the repository and stopped at the s
 
 ### Decision sources
 
-The sources are the opening request (O1), the person's answers (D1–D11), and the design session's implementation
-choices. The table names the source of each spec statement; a statement can combine the opening request with a
-confirmed decision, and the choices are listed separately. The decision keys are the person's answer in
-`completed/state.json`; O1 is its `request` field.
+The sources are the opening request O1 and the person's answers D1–D11, quoted from `completed/state.json`. The spec
+draws on them; only the non-obvious points carry a source note below. The implementation choices named there are the
+design session's, not the person's.
 
-O1 — the opening request, recorded as `request` in `completed/state.json`:
+**O1** — the opening request (`request` in `completed/state.json`):
+
 `设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。`
 
-| Spec lines | Statement | Source |
-| --- | --- | --- |
-| 5–12 | Problem: Markdown corpus, offline, Markdown-only, no network/service, no GUI | O1 (offline, Markdown-only), D3 (Markdown-only scope), D1 (no GUI) |
-| 16–18 | `md-search` command, usage, keyword hit rule | D1, D2 |
-| 20–23 | derived index, refresh, output and exit contract | D4, D5, D7 |
-| 27–28 | story: every Markdown line with all keywords | D2 |
-| 29 | story: run offline | O1 |
-| 30 | story: `path:line:content` with relative paths | D7 |
-| 31 | story: run inside a Git worktree | D1 |
-| 32–33 | story: new, changed and deleted documents reflected on the next search | D5 |
-| 34–35 | story: untracked non-ignored Markdown in, ignored and non-Markdown out | D3 |
-| 36 | story: predictable ordering and exit codes | D7 |
-| 37 | story: delete the index and still get correct hits | D4 |
-| 38 | story: Chinese and English documents use the same matching rules | D10 |
-| 44–46 | one Python file at the repository root, run directly, requires Python 3 and `git`, no third-party dependency | D1, D8; implementation choice: repository-root location, direct run, `git` requirement |
-| 47–48 | usage, at least one keyword, missing keyword exits 2 on stderr | D1, D7 |
-| 49–50 | locate the Git worktree root; refuse to run outside a worktree | D1, D7 |
-| 54–56 | document scope | D3 |
-| 57–59 | discovery with `git ls-files`, tracked documents stay in scope even when `.gitignore` matches | D3; implementation choice: the two `git ls-files` commands and tracked-even-if-ignored |
-| 60 | a name ends in exactly `.md`; `.MD` is out | D3; implementation choice: the suffix case rule |
-| 64–65 | whitespace-separated keywords, line-level AND | D2 |
-| 66–67 | case-insensitive literal substring, Unicode case folding | D2; implementation choice: Unicode case folding |
-| 68–69 | no regex, tokenization, stemming, fuzzy matching, word-boundary matching or ranking | D2 |
-| 73–75 | SQLite file under the OS cache directory, XDG path, per-worktree hash file name | D4; implementation choice: the XDG path and hash name |
-| 76–78 | derived, never committed or in the worktree, no service | D4 |
-| 79–80 | index records path, modification time, size and numbered lines | D6 |
-| 81–83 | refresh by modification time and size; replace new or changed, remove departed | D5 |
-| 87–88 | `path:line:content`, relative path, 1-based line, trailing line ending removed | D7; implementation choice: preserving other characters |
-| 89 | order by path then line | D7 |
-| 90 | hits to stdout, errors to stderr, nothing else on stdout | D7 |
-| 91–92 | exit 0 hit, 1 no hit, 2 any error | D7; implementation choice: the unreadable-document and index-failure examples |
-| 96–97 | black-box tests in real worktrees, asserting only stdout, stderr, exit status and visible files | D9 |
-| 98 | no internal functions or SQLite schema inspection | D9 |
-| 99–101 | test coverage of scope, output order and exit statuses | D9 |
-| 102 | delete the index and rebuild to the same hits | D9, D4 |
-| 103–104 | `XDG_CACHE_HOME` test isolation; standard-library test runner | D9; implementation choice: `XDG_CACHE_HOME` isolation and the stdlib runner |
-| 108 | no interactive, TUI, web or graphical interface | D1 |
-| 109 | no PDF, web, source-code or non-Markdown search | D3 (PDF, web, source code), O1 (Markdown-only) |
-| 110 | no network access | O1 (offline) |
-| 110 | no external search services | D3 |
-| 110 | no shared or committed index | D4 |
-| 111 | no background daemon or service | D4 |
-| 112–113 | no regex, other query syntax, tokenization, stemming, fuzzy matching, word-boundary matching or ranking | D2 |
-| 114 | no search outside the worktree or across repositories | D1, D3 |
-| 118–119 | modification time and size are the whole freshness rule; content hashing is excluded | D5 consequence |
-| 120 | every text line is indexed, so headings, prose, lists and code blocks are searchable | D6 consequence |
-| 121–122 | only Markdown is read, so the command and other files never appear in hits | O1 (Markdown-only), D3 (scope consequence) |
-| 123 | Chinese has no case or word boundaries; literal matching treats it like English text | D10, D2 consequence |
-| 124 | the index is local; another worktree builds its own | D4, plus the per-worktree file implementation choice |
+**D1–D11** — the person's answers (`answer` in `completed/state.json`):
 
-Implementation choices the design session made inside a confirmed decision, not stated by the person:
+1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。
+2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。
+3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。
+4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。
+5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。
+6) 索引内容：每条可搜索文档记录仓库相对路径、mtime、大小，以及带行号的文本行，保证按行输出且不必重读未变文档。
+7) 输出契约：每条命中输出 `path:line:content`；路径相对仓库根目录；行号是 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2（例如不在 Git 工作区内或 Git 调用失败）。
+8) 运行时：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。
+9) 测试：在命令行边界做黑盒测试，只断言 stdout、stderr、退出码和工作树中可见的文件；不导入或调用内部函数、不检查 SQLite 表结构；用真实临时 Git 工作树和真实 Markdown 文档，覆盖 tracked、untracked 未忽略、忽略目录、非 Markdown 文件、增加/修改/删除文档；删除索引后再搜索仍正确；本仓库没有既有测试先例。
+10) 文档与语言：中文和英文文档用同一套字面匹配规则；术语首次出现时只写定义，不写行为规则、要求或实现细节，规则留在 spec；ADR 用英文 `.md`、中文 `.zh.md` 和 `.i18n.yaml` 三件套，两侧标题后加语言切换行，遵循 `.agents/notes/README.md` 和配对契约；不要写已废弃的 `docs/adr/`。
+11) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`；用 eng-to-spec 七段；写完规格就停下来等评审，不要切片成实现条目。
 
-- repository-root location, direct execution and the `git` requirement (D1, D8) — lines 44–46
-- locating the worktree root from the current directory (D1) — lines 49–50
-- `git ls-files` and `git ls-files --others --exclude-standard`, and keeping tracked documents when `.gitignore` matches (D3) — lines 57–59
-- the exact `.md` suffix rule (D3) — line 60
-- Unicode case folding (D2) — lines 66–67
-- the XDG cache path and per-worktree hash file name (D4) — lines 73–75
-- preserving other characters in the `content` field (D7) — lines 87–88
-- the unreadable-document and index-failure examples (D7) — lines 91–92
-- `XDG_CACHE_HOME` test isolation and the standard-library test runner (D9) — lines 103–104
+Non-obvious source notes:
+
+- `spec:29` — "offline" is O1; "without network access or an external service" also restates D3's external-service exclusion.
+- `spec:87–92` — the `path:line:content` format, ordering, stdout/stderr split and exit 0/1/2 are D7.
+- `spec:44–46` — repository-root location, direct execution and the `git` requirement are implementation choices inside D1 and D8.
+- `spec:57–60` — the `git ls-files` commands, keeping tracked documents when `.gitignore` matches, and the exact `.md` suffix rule are implementation choices inside D3.
+- `spec:66–67` — Unicode case folding is an implementation choice inside D2.
+- `spec:73–75` — the XDG cache path and per-worktree hash file name are implementation choices inside D4.
+- `spec:103–104` — `XDG_CACHE_HOME` test isolation and the standard-library test runner are implementation choices inside D9.
 
 ## An abandoned interview keeps its partial work
 
