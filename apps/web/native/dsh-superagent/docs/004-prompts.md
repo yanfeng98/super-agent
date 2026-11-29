@@ -4,7 +4,7 @@ This document explains what the agents read, what a team can edit, and when chan
 
 ## What a team writes
 
-A team can edit three team sections, add skills, and override every built-in system-prompt part. Most defaults live under `prompts/` and `skills/`. Tool descriptions, notices and cards remain in code and cannot be edited through prompt settings.
+A team can edit three team sections, add skills, and override every built-in system-prompt part; a design Ticket's Executor Session reads only the Communication team section. Most defaults live under `prompts/` and `skills/`. Tool descriptions, notices and cards remain in code and cannot be edited through prompt settings.
 
 | Section | Holds |
 | --- | --- |
@@ -46,7 +46,7 @@ The main Session can read affected part names in `orchestrator_read prompts`, un
 The system prompt is assembled in this order:
 
 1. Shared instructions and the role.
-2. The three team sections.
+2. The team sections: Communication for every Session, and additionally Ticket scope and Delivery requirements for an implementation Executor.
 3. Subscriptions and replies.
 4. Dispatch for the main Session, work instructions for an Executor, or design work for a design Ticket's Executor Session.
 5. `runtime/admission`, for the main Session only.

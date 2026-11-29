@@ -413,8 +413,8 @@ Some generic modules still refer directly to Feishu:
 
 | Test | Covers |
 | --- | --- |
-| `tests/core-engine.spec.ts` | Domain rules on in-memory repositories: receiving, Eval, fan-out, resume and stop, interrupted Assignments, the pause, Policy changes, reports and outcomes, attaching, replies, failed deliveries and dismissed problems, dependencies that optionally hold the first Assignment, and design requests that open design Tickets without an assessor |
-| `tests/design-intake.spec.ts` | The orchestration session's design intake and the design session: a typed `设计：` message opens a marked design Ticket without a candidate, ordinary messages and relays open none, the design Ticket reads the design prompt, three question-and-answer rounds reach the same persistent Session through `orchestrator_answer`, an interrupted Assignment resumes it, a person's stop abandons it and refuses further questions, and a later request opens a new design Ticket |
+| `tests/core-engine.spec.ts` | Domain rules on in-memory repositories: receiving, Eval, fan-out, resume and stop, interrupted Assignments, the pause, Policy changes, reports and outcomes, attaching, replies, failed deliveries and dismissed problems, dependencies that optionally hold the first Assignment, design requests that open design Tickets without an assessor, and the design interview's question lifecycle, phases after an answer or Retry, and withdrawn questions |
+| `tests/design-intake.spec.ts` | The orchestration session's design intake and the design session: a typed `设计：` message opens a marked design Ticket without a candidate, ordinary messages and relays open none, the design Ticket reads the design prompt, three question-and-answer rounds reach the same persistent Session through `orchestrator_answer`, a Feishu answer arrives through its own Thread, an interrupted Assignment resumes it, a person's stop abandons it and refuses further questions and answers, and a later request opens a new design Ticket |
 | `tests/stage.spec.ts` | The Ticket stages, row by row |
 | `tests/policy.spec.ts` | Source scope, the gate, the admission table, Mandate revalidation, the Policy version and assessment outcomes |
 | `tests/registry.spec.ts` | `SourceRegistry`: instances, validation, Policy parts, Channels and Thread context |
@@ -463,7 +463,7 @@ Some generic modules still refer directly to Feishu:
 | `tests/store.spec.ts` | Repositories and their working sets, in SQLite as in memory, the kv area, with every key of `KV` spelled only in `src/kv.ts`, settings history and queries |
 | `tests/prompts.spec.ts` | Prompt validation, assembly and versions |
 | `tests/cards.spec.ts` | The rules the built-in text must state, file by file |
-| `tests/model-surface.spec.ts` | Everything models read: tools, prompts, skills and inputs, checked against the tool schemas, the execution environment and the glossary, within a size budget per role |
+| `tests/model-surface.spec.ts` | Everything models read: tools, prompts, skills and inputs, checked against the tool schemas, the execution environment and the glossary, within a size budget for the main Session, an Executor and a design session |
 | `tests/deployment.spec.ts`, `tests/installed.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration, the repository the installation sits in, the agent's process environment, the plugin entry |
 | `tests/service-script.spec.ts` | `scripts/dsh-superagent` against fake `ps`, `tmux` and `dsh` |
 | `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |

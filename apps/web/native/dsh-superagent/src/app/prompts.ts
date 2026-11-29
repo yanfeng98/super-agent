@@ -136,7 +136,7 @@ export interface DefaultChange { part: string; base?: string; previous?: string;
 export class PromptConflict extends Error {}
 /**
  * Stores numbered prompt configurations in `Store` via `Versions` and composes role system prompts and skills with the execution environment.
- * `Sessions` reads the composed prompts and skills for orchestrator and worker runs, while management routes and tools validate, preview, and save revisions through it.
+ * `Sessions` reads the composed prompts and skills for the main Session, an Executor Session and a design Session, while management routes and tools validate, preview, and save revisions through it.
  */
 export class Prompts {
   private readonly versions: Versions<PromptVersion>

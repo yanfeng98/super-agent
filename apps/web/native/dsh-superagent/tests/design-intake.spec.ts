@@ -199,6 +199,25 @@ describe('design session Q&A forwarding', () => {
     expect(texts).toEqual(['第一个回答', '第二个回答', '第三个回答'])
   }, 30_000)
 
+  it('takes a Feishu design answer from its own Thread into the same design session', async () => {
+    host = await startRuntime()
+    host.runtime.receive(feishu('800', '设计：把导出做成离线可用'))
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_report'))
+    await host.runTool(worker, 'orchestrator_report', { state: 'progress', summary: 'need the format',
+      human_action: '导出格式选哪个？', question_for_trigger_id: ticket.origin.triggerId })
+    expect(host.runtime.store.tickets.get(ticket.id)!.attention).toMatchObject({ question: '导出格式选哪个？' })
+    // The answer is a later Feishu message on the same Topic: no orchestrator_answer call is involved.
+    const answer = feishu('801', '只做 Markdown 导出。', { root_id: 'om_800' })
+    host.runtime.receive(answer)
+    await host.runtime.idle()
+    const answered = host.runtime.store.tickets.get(ticket.id)!
+    expect(answered.attention).toBeUndefined()
+    expect(answered.inputs).toEqual([expect.objectContaining({ kind: 'trigger', triggerId: answer.id, human: true })])
+    expect(host.deliveries.mock.calls.some(([call]) => call.sessionId === worker && call.text.includes('只做 Markdown 导出。'))).toBe(true)
+  }, 20_000)
+
   it('abandons the design session, refuses its report and asks nothing more', async () => {
     host = await startRuntime(undefined, { local: true })
     const ticket = await designTicket(host)
@@ -211,11 +230,14 @@ describe('design session Q&A forwarding', () => {
     // The finished design session can no longer report a question for the abandoned Ticket.
     await expect(host.runTool(`worker-${ticket.id}`, 'orchestrator_report',
       { state: 'progress', summary: '再问一个', human_action: '还能继续吗？' })).rejects.toThrow('Ticket ended')
-    // A later person's message cannot resume the abandoned design Ticket or ask a question for it.
-    await host.runTool(host.runtime.masterId, 'orchestrator_answer', { ticket_id: ticket.id, text: '继续' }).catch(() => undefined)
+    // A later person's answer cannot revive the abandoned design Ticket or become a new candidate.
+    const before = host.candidates().length
+    await expect(host.runTool(host.runtime.masterId, 'orchestrator_answer', { ticket_id: ticket.id, text: '继续' }))
+      .rejects.toThrow(/stopped/i)
     await host.runtime.idle()
     const after = host.runtime.store.tickets.get(ticket.id)!
     expect(after.attention).toBeUndefined()
     expect(after.inputs).toHaveLength(stopped.inputs.length)
+    expect(host.candidates()).toHaveLength(before)
   }, 20_000)
 })

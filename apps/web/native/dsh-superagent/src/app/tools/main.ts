@@ -380,7 +380,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     }),
     tool({
       name: 'orchestrator_answer',
-      description: 'Send the person\'s answer to a local Ticket\'s conversation; its worker reads it as an Input, and an ended Ticket resumes (a stopped one does not).',
+      description: 'Send one person\'s answer to a local Ticket\'s conversation; its worker reads it as an Input, and an ended Ticket resumes. Call it once per answer: each call is a new message, and a stopped Ticket is refused.',
       schema: z.object({
         ticket_id: z.string().min(1).describe('The local Ticket the person is answering.'),
         text: z.string().trim().min(1).max(20_000).describe('The person\'s answer in their own words.'),
@@ -388,8 +388,11 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       execute: async args => {
         const ticket = host.store.tickets.get(args.ticket_id)
         if (!ticket) throw new UserError('unknownTicket')
+        // A person's stop withdraws the Mandate: the answer must not reopen the work or become a new candidate.
+        if (ticket.ended?.by === 'human') throw new UserError('ticketStopped')
         const channel = ticket.channels.find(item => item.source === 'local')
         if (!channel) throw new UserError('notLocalTicket')
+        // Each call appends one person's message; the main Session calls it once per answer.
         const sent = await host.localFollowup({ thread: channel.thread, text: args.text }, { mainSession: true })
         return { ...sent, ticket: ticketCard(host.store.tickets.get(ticket.id) ?? ticket) }
       },

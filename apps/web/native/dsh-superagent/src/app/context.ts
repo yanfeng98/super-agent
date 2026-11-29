@@ -1,4 +1,4 @@
-/** Built-in prompt sections, role policies, and transcript projections for orchestrator and worker Sessions. */
+/** Built-in prompt sections, role policies, and transcript projections for the main Session, Executor Sessions and design sessions. */
 import { bundledSkills, promptFile } from './skill-files.ts'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 export { textPage } from './cards.ts'

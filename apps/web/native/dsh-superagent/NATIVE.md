@@ -461,6 +461,20 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 
 36. **Retrospective environment Tickets.** A handoff manifest takes an optional root `source: spec | retro`; a `retro` manifest restates a retrospective's environment entries (AGENTS.md, an automated check, a coding standard, a navigation pointer) and imports through the same plan, Tickets, dependency gates, dispatch and review gate, with no bypass for environment changes. Every newly imported Ticket records `handoff.source`, the panel marks a retro entry on its row and page, and `GET tickets?source=retro` filters handoff entries by source. `tests/handoff.spec.ts` covers parsing and source refusal, `tests/handoff-import.spec.ts` the one-source-per-feature refusal, and `tests/retro.spec.ts` a committed real retro manifest imported as four environment Tickets, the dependency start gate, the source filter and the review gate; `docs/001`–`003`, `docs/006` and `docs/007` describe the behavior.
 
+37. **Design requests and design sessions.** A person's `设计：` message in the main Session, or a Feishu message whose
+   recorded question starts that way, opens a design Ticket without an assessor. The Ticket's Executor Session is its
+   design session and reads `runtime/design` and `runtime/design-work` in place of the worker role and work
+   (`prompts/design.md`, `prompts/design-work.md`); the shared prompt's worker line says "Workers own their investigation",
+   so it covers design work as well. A question is an ordinary Attention, and the person's answer returns as a follow-up;
+   `src/core/tickets.ts` clears an open question when a person's message arrives and withdraws an unsent one when the
+   Ticket ends, and `src/core/design.ts` derives `design.phase` from the Ticket stage. The panel's Full prompt preview
+   offers the design session and lists the two new parts. This one entry covers slices 1 and 2: a sync must re-apply the
+   two prompt files, the `runtime/design`/`runtime/design-work` keys, `Attention.at` and the question lifecycle, the
+   `design` field and phase, the design Ticket intake, the locale labels, and `tests/design-intake.spec.ts`,
+   `tests/core-engine.spec.ts`, `tests/cards.spec.ts`, `tests/model-surface.spec.ts`, `tests/fixtures/host.ts` and
+   `tests/fixtures/panel-server.ts`; `docs/001`, `docs/003`, `docs/004`, `docs/005`, `docs/006`, `docs/007` and
+   `GLOSSARY.md` describe it.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.

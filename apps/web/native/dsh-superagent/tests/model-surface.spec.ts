@@ -41,6 +41,8 @@ interface Skill { name: string; description: string; content: string }
  */
 // The worker budget includes the PR body contract: the report field and the report instructions it adds.
 const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_200 }
+// A design Ticket's Executor Session reads the design role and work, and keeps the worker tools, so it has the worker budget.
+const DESIGN_BUDGET = 32_200
 const PROMPTS = 'prompts/, skills/', TOOLS = 'src/app/tools/', SESSIONS = 'src/app/sessions.ts'
 const NOTICES = 'src/app/notices.ts', LINKS = 'src/app/links.ts', ASSESSMENT = 'src/app/assessment.ts'
 const EXECUTOR = 'src/executor/dsh.ts', ERRORS = 'src/core/errors.ts'
@@ -206,6 +208,16 @@ async function drive(host: Host) {
     await runtime.pump()
     expect(runtime.store.tickets.get(a)!.inputs.some(input => input.kind === 'resumed')).toBe(true)
   })
+  // A design Ticket's Executor Session is the design session the model-surface checks must cover too.
+  await runtime.receive(feishu('20', '设计：把导出做成离线可用'))
+  await vi.waitFor(async () => {
+    await runtime.pump()
+    expect(runtime.store.tickets.list().some(ticket => ticket.design !== undefined)).toBe(true)
+  })
+  await runtime.idle()
+  const designTicket = runtime.store.tickets.list().find(ticket => ticket.design !== undefined)!
+  const designSession = workerSessionId(designTicket.id)
+  await vi.waitFor(() => expect(host.sections.get(designSession)).toBeDefined())
   const policy = runtime.store.settings().policy
   // The rule ticket b was accepted under changes, so its worker is told how; the one it was not is disabled, which tells no one.
   const rules = policy.rules.map(rule => rule.id === 'visual' ? { ...rule, enabled: false }
@@ -222,7 +234,7 @@ async function drive(host: Host) {
   runtime.executor.resume()
   await runtime.pump()
   await runtime.idle()
-  return { a, b, workerA, workerB, refusal }
+  return { a, b, workerA, workerB, refusal, design: { ticket: designTicket.id, session: designSession } }
 }
 
 function walk(node: unknown, visit: (node: Record<string, unknown>, property?: string) => void, property?: string): void {
@@ -238,12 +250,12 @@ function walk(node: unknown, visit: (node: Record<string, unknown>, property?: s
 }
 
 /** Collect all model-visible text surfaces (prompt sections, tool schemas, skills, errors, and session inputs) with their owning module. */
-function collect(host: Host, { a, b, workerA, workerB, refusal }: Awaited<ReturnType<typeof drive>>): Surface[] {
+function collect(host: Host, { a, b, workerA, workerB, refusal, design }: Awaited<ReturnType<typeof drive>>): Surface[] {
   const { runtime } = host
   const surfaces: Surface[] = []
   const config = runtime.prompts.current().config
   const shared = new Set(['runtime/shared', 'communication', 'scope', 'delivery', 'runtime/subscriptions', 'runtime/replies'])
-  for (const [role, sessionId] of [['orchestrator', runtime.masterId], ['worker', workerA], ['worker', workerB]] as const) {
+  for (const [role, sessionId] of [['orchestrator', runtime.masterId], ['worker', workerA], ['worker', workerB], ['worker', design.session]] as const) {
     const parts = promptParts(config, role)
     for (const { name, text } of parts) {
       surfaces.push({ where: `${role} prompt ${name}`, owner: PROMPTS, role: shared.has(name) ? 'both' : role, text })
@@ -252,6 +264,14 @@ function collect(host: Host, { a, b, workerA, workerB, refusal }: Awaited<Return
     const generated = parts.reduce((text, part) => text.replace(part.text, ''), host.sections.get(sessionId)!({}))
     surfaces.push({ where: `${role} prompt from the runtime`, owner: SESSIONS, role, text: generated })
   }
+  // The design session's role and work replace the worker ones; it keeps the worker tools, so its surfaces are checked as a worker.
+  for (const { name, text } of promptParts(config, 'worker', undefined, undefined, true)) {
+    surfaces.push({ where: `designer prompt ${name}`, owner: PROMPTS, role: shared.has(name) ? 'both' : 'worker', text })
+  }
+  const designParts = promptParts(config, 'worker', undefined, undefined, true)
+  const designGenerated = designParts.reduce((text, part) => text.replace(part.text, ''), host.sections.get(design.session)!({}))
+  surfaces.push({ where: 'designer prompt from the runtime', owner: SESSIONS, role: 'worker', text: designGenerated })
+  surfaces.push({ where: 'designer input assignment', owner: EXECUTOR, role: 'worker', text: runtime.store.tickets.get(design.ticket)!.execution!.assignment })
   for (const [role, sessionId] of [['orchestrator', runtime.masterId], ['worker', workerA]] as const) {
     for (const tool of host.tools.get(sessionId)!.values()) {
       const descriptions = [tool.description]
@@ -359,7 +379,8 @@ it('collects both roles\' tools, prompts, skills and inputs', () => {
     expect(toolsOf('orchestrator').has(name)).toBe(false)
   }
   const wheres = new Set(surfaces.map(surface => surface.where))
-  for (const where of ['orchestrator prompt runtime/dispatch', 'worker prompt runtime/work', 'skill dsh-superagent-feishu',
+  for (const where of ['orchestrator prompt runtime/dispatch', 'worker prompt runtime/work', 'designer prompt runtime/design',
+    'designer prompt runtime/design-work', 'designer prompt from the runtime', 'designer input assignment', 'skill dsh-superagent-feishu',
     'orchestrator prompt runtime/admission', 'orchestrator input candidate', 'orchestrator input worker_attention', 'orchestrator input worker_report',
     'orchestrator input thread_unrelated', 'orchestrator input ticket_ended', 'orchestrator input settings_saved', 'worker input assignment (explicit)',
     'worker input assignment (inferred)', 'worker input policy-changed', 'worker input resumed', 'worker input status',
@@ -396,6 +417,15 @@ it.each(['orchestrator', 'worker'] as const)('keeps the %s within its character 
   const definitions = [...toolsOf(role).values()].map(({ name, description, parameters }) => ({ name, description, parameters }))
   const tools = JSON.stringify(definitions).length
   expect(prompt + tools, `${prompt} characters of prompt and ${tools} of tools`).toBeLessThanOrEqual(BUDGET[role])
+})
+
+it('keeps the design session within its character budget', () => {
+  // The design session keeps the worker tools, so the same budget covers its prompt, tool definitions and delivery contract.
+  const builtIn = (text: string) => ruleLines().reduce((rest, line) => rest.replace(line, ''), text).replace(/ = "[^"\n]*"/g, ' = ""')
+  const prompt = builtIn(host.sections.get(sessions.design.session)!({})).length
+  const definitions = [...toolsOf('worker').values()].map(({ name, description, parameters }) => ({ name, description, parameters }))
+  const tools = JSON.stringify(definitions).length
+  expect(prompt + tools, `${prompt} characters of design prompt and ${tools} of tools`).toBeLessThanOrEqual(DESIGN_BUDGET)
 })
 
 it('keeps the routing rules in dispatch, which says the main Session may accept the rest of a stop message as new work', () => {

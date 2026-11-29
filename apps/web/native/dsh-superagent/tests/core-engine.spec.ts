@@ -1907,10 +1907,35 @@ describe('design requests', () => {
     h.engine.inputsDelivered(ticketId, running.id, [])
     h.engine.report(ticketId, { state: 'failed', summary: 'the provider failed', question: null })
     expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('failed')
+    // Retry replaces the failed Assignment, so the phase leaves failed with the state instead of reading the old report.
+    h.engine.retryTicket(ticketId)
+    h.pump()
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('interviewing')
+    // A blocked design session is its own phase, and a person's message lifts it back to the interview.
+    h.engine.report(ticketId, { state: 'blocked', summary: 'need the repository', question: null })
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('blocked')
+    h.tick(1)
+    h.engine.receive(trigger('3', { text: 'Use the widgets repo.' }))
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('interviewing')
+    const last = h.engine.report(ticketId, { state: 'progress', summary: 'one more', question: 'Which branch?' })
     const stopped = h.engine.stopTicket(ticketId, '方向不对')
     expect(designSessionPhase(stopped)).toBe('abandoned')
     // Ending the Ticket withdraws a question still waiting for the person.
-    expect(h.withdrawn).toEqual([key('attention-reply', asked.attention!.id), key('attention-reply', next.attention!.id)])
+    expect(h.withdrawn).toEqual([key('attention-reply', asked.attention!.id), key('attention-reply', next.attention!.id),
+      key('attention-reply', last.attention!.id)])
+  })
+  it('leaves a design question open when a person\'s message reached the Ticket for context only', () => {
+    const h = harness()
+    h.engine.receive(design('1', '把搜索做成离线可用'))
+    h.pump()
+    const ticketId = h.repo.tickets.list()[0]!.id
+    h.engine.report(ticketId, { state: 'progress', summary: 'need scope', question: 'Which documents?' })
+    h.engine.followForContext(ticketId, { source: 'chat', id: 't2' })
+    h.engine.receive(trigger('4', { threads: [{ source: 'chat', id: 't2' }] }))
+    const current = h.repo.tickets.get(ticketId)!
+    expect(current.attention).toMatchObject({ question: 'Which documents?' })
+    expect(current.inputs).toEqual([expect.objectContaining({ kind: 'trigger', triggerId: '4', context: true })])
+    expect(designSessionPhase(current)).toBe('awaiting-answer')
   })
   it('withdraws an unsent question when a design Ticket ends, so an abandoned session asks nothing more', () => {
     const h = harness()

@@ -1,6 +1,9 @@
-/** Recognition of a design request: the `设计：` prefix a person types in the orchestration session. */
-import { latestReport } from './model.ts'
+/**
+ * Design requests: recognition of the `设计：` prefix a person types in the orchestration session, and the phase of the
+ * design session its Ticket runs.
+ */
 import type { Ticket, Trigger } from './model.ts'
+import { ticketStage } from './stage.ts'
 
 /**
  * The prefix that opens the design flow, in either colon width. A Feishu group message carries its mentions before the
@@ -57,24 +60,30 @@ export function designTitle(question: string): string {
 }
 
 /**
- * The design session a design Ticket carries, as far as a person or the main Session needs to tell its state: designing,
- * waiting for the person's answer, unable to deliver an Input, failed, abandoned, or ended.
+ * The design session a design Ticket carries: designing, waiting for the person's answer, unable to deliver an Input,
+ * blocked or failed, waiting for its result to be reviewed, abandoned, or ended.
  */
-export type DesignSessionPhase = 'interviewing' | 'awaiting-answer' | 'delivery-failed' | 'failed' | 'abandoned' | 'ended'
+export type DesignSessionPhase = 'interviewing' | 'awaiting-answer' | 'delivery-failed' | 'blocked' | 'failed' | 'review'
+  | 'abandoned' | 'ended'
 
 /**
- * The phase of the design session a design Ticket runs. It follows the Ticket's own facts, so a restart, a retry or an
- * answer moves it without a second state record: an abandonment is a person's stop, an answer is the open question
- * clearing, and a failed design turn is the report the Executor made.
+ * The phase of the design session a design Ticket runs. It reads the same stage as the Ticket card, so a Retry, a person's
+ * answer or a new Assignment moves the phase with the state instead of leaving an old report's phase behind.
  * @param ticket - The Ticket, which must be a design one for a phase to exist.
  * @returns The phase, or undefined when the Ticket is not a design Ticket.
  */
-export function designSessionPhase(ticket: Pick<Ticket, 'design' | 'attention' | 'delivery' | 'ended' | 'assignments'>): DesignSessionPhase | undefined {
+export function designSessionPhase(ticket: Ticket): DesignSessionPhase | undefined {
   if (!ticket.design) return undefined
   if (ticket.design.abandoned || ticket.ended?.outcome === 'stopped') return 'abandoned'
-  if (ticket.ended) return 'ended'
-  if (ticket.delivery) return 'delivery-failed'
-  if (ticket.attention) return 'awaiting-answer'
-  if (latestReport(ticket)?.state === 'failed') return 'failed'
-  return 'interviewing'
+  const stage = ticketStage(ticket)
+  if (stage.stage === 'ended') return 'ended'
+  if (stage.stage !== 'person') return 'interviewing'
+  switch (stage.action) {
+    case 'answer': return 'awaiting-answer'
+    case 'delivery': return 'delivery-failed'
+    case 'blocked': return 'blocked'
+    case 'failed': return 'failed'
+    case 'review': return 'review'
+    case 'approval': return 'interviewing'
+  }
 }

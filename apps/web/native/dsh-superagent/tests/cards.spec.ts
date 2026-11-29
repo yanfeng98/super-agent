@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { masterPrompt, workerPrompt } from '../src/app/context.ts'
+import { designPrompt, designWorkPrompt, masterPrompt, workerPrompt } from '../src/app/context.ts'
 import { composePrompt, defaultPrompts } from '../src/app/prompts.ts'
 import { bundledSkills, promptFile } from '../src/app/skill-files.ts'
 import { TICKET_STATES, decisionCard, decisionDetails, ticketCard, ticketDetails, triggerCard, threadCard } from '../src/app/cards.ts'
@@ -111,6 +111,9 @@ it.each(RULES)('%s (%s)', (_rule, file, says, gone = []) => {
 it('keeps each role\'s own instructions short', () => {
   expect(masterPrompt.length).toBeLessThan(1400)
   expect(workerPrompt.length).toBeLessThan(1000)
+  // The design session's role and work are sized with its own budget in tests/model-surface.spec.ts.
+  expect(designPrompt.length).toBeLessThan(1000)
+  expect(designWorkPrompt.length).toBeLessThan(4000)
 })
 
 const trigger: Trigger = { id: 'request-1', source: 'feishu', threads: [{ source: 'feishu', id: 'oc_team:om_42' }], actor: { source: 'feishu', id: 'ou_alice' }, human: true,
@@ -168,6 +171,14 @@ it('shows a ticket card\'s state from a closed set: the open ticket\'s stage, th
   expect(ticketCard(ticket)).toMatchObject({ ticket_id: 'ticket-1', strength: 'explicit' })
   expect(ticketCard(ticket)).not.toHaveProperty('attention')
   expect(ticketCard({ ...ticket, attention: { id: 'q', question: 'Desktop too?' } })).toMatchObject({ attention: { question: 'Desktop too?' } })
+  // A design Ticket's card carries the phase the stage derives, and the time its open question was asked.
+  const design = { ...ticket, design: { question: '把导出做成离线可用', at: 'd' } }
+  expect(ticketCard(design)).toMatchObject({ design: { phase: 'review' } })
+  expect(ticketCard({ ...design, attention: { id: 'q', question: 'Move it?', at: '2026-09-23T00:00:05Z' } }))
+    .toMatchObject({ design: { phase: 'awaiting-answer' }, attention: { question: 'Move it?', asked_at: '2026-09-23T00:00:05Z' } })
+  expect(ticketCard({ ...design, design: { ...design.design, abandoned: { at: 'e', reason: 'Not now' } },
+    ended: { at: 'e', by: 'human', outcome: 'stopped', reason: 'Not now' } }))
+    .toMatchObject({ design: { phase: 'abandoned', abandoned_at: 'e' } })
 })
 it('shows a decision with snake_case keys and a reference to its details', () => {
   const decision: Decision = { id: 'd1', evalId: 'e1', threadKey: 'feishu:oc_team:om_42', triggerIds: ['request-1'], policyVersion: 'v1', at: 'a', kind: 'accept', reason: [said('r')],
