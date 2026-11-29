@@ -21,8 +21,8 @@ Overrides use these keys:
 
 | Parts | Keys |
 | --- | --- |
-| Shared instructions and roles | `runtime/shared`, `runtime/orchestrator`, `runtime/worker` |
-| Working instructions | `runtime/subscriptions`, `runtime/replies`, `runtime/dispatch`, `runtime/work`, `runtime/admission` |
+| Shared instructions and roles | `runtime/shared`, `runtime/orchestrator`, `runtime/worker`, `runtime/design` |
+| Working instructions | `runtime/subscriptions`, `runtime/replies`, `runtime/dispatch`, `runtime/work`, `runtime/design-work`, `runtime/admission` |
 | Handoff instructions | `runtime/handoff/orchestrator`, `runtime/handoff/worker` |
 | Source skills | `skill/feishu` |
 | Generated sections | `runtime/environment`, `runtime/policy`, `runtime/policy/none` |
@@ -48,7 +48,7 @@ The system prompt is assembled in this order:
 1. Shared instructions and the role.
 2. The three team sections.
 3. Subscriptions and replies.
-4. Dispatch for the main Session, or work instructions for an Executor.
+4. Dispatch for the main Session, work instructions for an Executor, or design work for a design Ticket's Executor Session.
 5. `runtime/admission`, for the main Session only.
 6. Handoff instructions.
 7. `runtime/environment`.
@@ -59,6 +59,8 @@ Admission instructions come from `prompts/admission.md`. They describe proactive
 The environment section gives the main Session deployment-wide values and each Executor its Ticket-specific values. The Policy section is regenerated from settings on every model request. It contains the Policy version, accept mode, the explicit-request exemption, and enabled rules as `- <name> (<id>): <instruction>`, or a statement that none is enabled. It is last so a Policy change leaves the preceding prompt text unchanged.
 
 Executors also read DeepSeek Harness's coding prompt and the repository's `AGENTS.md`; the main Session does not. An inferred Ticket adds a final note limiting its Executor to the matched rules. Assignments and incoming messages arrive inline as Trigger cards, with resource pointers only for truncated content.
+
+A design Ticket's Executor Session is its design session, and reads `runtime/design` and `runtime/design-work` in place of `runtime/worker` and `runtime/work`. It reads only the Communication team section: Ticket scope and Delivery requirements describe implementation Tickets. Its prompt tells it to interview the person through `orchestrator_report` and `human_action`, to keep every round in this same session, and to implement no product code. The Full prompt preview offers it as the design session, assembled from the same configuration.
 
 Executors work unattended. Their tools exclude those that ask a person, present UI to them or change the profile, such as `ask_user_question`, `present` and `plugin_manager`.
 

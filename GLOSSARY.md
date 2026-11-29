@@ -5,8 +5,8 @@ The shared vocabulary of the engineering workflow that designs work and the Supe
 ## Terms
 
 **Design session** (设计会话):
-The engineering session that produces a confirmed spec and its issue entries. It decides what the work is and which entries block which; it does not execute the work or create Superagent Tickets.
-设计会话产出已确认的 spec 与 issue 条目，决定工作内容以及条目之间的阻塞关系；它不执行工作，也不创建 Superagent Ticket。
+The engineering session that produces a confirmed spec and its issue entries. It decides what the work is and which entries block which; it does not execute the work or create Superagent Tickets. A Superagent design Ticket hosts it in one persistent Executor Session, where its questions and the person's answers cross the orchestration session.
+设计会话产出已确认的 spec 与 issue 条目，决定工作内容以及条目之间的阻塞关系；它不执行工作，也不创建 Superagent Ticket。Superagent 的设计工单把它承载在一个持续的执行器 Session 里，提问与回答经编排会话往返。
 _Avoid_: planning session, spec session
 
 **Design Ticket** (设计工单):

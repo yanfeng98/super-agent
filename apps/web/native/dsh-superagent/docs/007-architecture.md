@@ -227,13 +227,13 @@ A Policy-version change calculates `policyEffects`, records which Tickets were n
 
 `Prompts` (`src/app/prompts.ts`) stores configurations as `Versions`. `current`, `version` and `history` read them; `validate`, `preview` and `save(value, baseRevision, source)` check and save them. `compose` and `skills` build Session text.
 
-`builtInParts` lists override keys, roles, default text and required template placeholders. Each override stores team `text` and a `base`: the `builtInBase` key of its original default. Saves preserve that default under `KV.prompts.builtIn`. `defaultChanged` then reports changed defaults, their old text when available, and removed parts.
+`builtInParts` lists override keys, roles, default text and required template placeholders. Each override stores team `text` and a `base`: the `builtInBase` key of its original default. Saves preserve that default under `KV.prompts.builtIn`. `defaultChanged` then reports changed defaults, their old text when available, and removed parts. A design Ticket's worker Session composes `runtime/design` and `runtime/design-work` in place of the worker parts and reads only the Communication team section; `preview` returns that assembly as `designer`.
 
 Validation inherits an omitted base from the saved override, drops removed parts already present in saved data, and rejects blank text or other unknown keys. This allows the save tool to round-trip a configuration it read. `environmentSection` and `policySection` substitute template values once, using own keys only. Configurations without overrides use defaults.
 
 ### Sessions
 
-`Sessions` (`src/app/sessions.ts`) manages DeepSeek Harness Sessions for both roles. `ensure` creates a Session with its role's model. Recovery recreates a removed main Session under its recorded id, with the router preset, and shares one in-flight attempt across concurrent callers; it also restores the durable sidebar workspace group. `install` follows agent events and registers prompts, skills and tools for managed Sessions.
+`Sessions` (`src/app/sessions.ts`) manages DeepSeek Harness Sessions for the main Session and the Executor Sessions; a design Ticket's Executor Session composes the design prompt instead of the worker one. `ensure` creates a Session with its role's model. Recovery recreates a removed main Session under its recorded id, with the router preset, and shares one in-flight attempt across concurrent callers; it also restores the durable sidebar workspace group. `install` follows agent events and registers prompts, skills and tools for managed Sessions.
 
 `prompt` delivers once per request id. A missing main Session is recreated before delivery, so removing the Session in the Web GUI does not leave incoming messages unanswered. `relay` and `notify` enqueue main-Session messages handled by the `relay` and `notice` effects; a notice whose Session cannot be resolved yet reschedules without dropping the queued row. `src/app/notices.ts` defines their content; `delivery` checks whether a message arrived.
 
@@ -302,7 +302,7 @@ Some generic modules still refer directly to Feishu:
 | `src/core/ports.ts` | The ports: `Repositories`, `Policy`, `SourceScope`, `Assessor`, `Executor`, `Outbox`, and the domain events |
 | `src/core/engine.ts` | The Engine, the core's entry point, and the role interfaces `EngineForSources`, `EngineForMainSession`, `EngineForPeople`, `EngineForSettings` and `EngineForExecutor` |
 | `src/core/part.ts` | `EnginePart`, the base of the Engine's parts, and `EngineOptions` |
-| `src/core/design.ts` | `designQuestion`, `designQuestionOf`, `designTitle` and `isDesignRequest`: recognition of the `设计：` prefix and the question it carries |
+| `src/core/design.ts` | `designQuestion`, `designQuestionOf`, `designTitle` and `isDesignRequest` for the `设计：` prefix and its question, and `designSessionPhase`, the design session's state from the Ticket's facts |
 | `src/core/intake.ts` | `Intake`: Triggers from Sources, to their Tickets and, unless a person's message reached one, to Eval |
 | `src/core/evals.ts` | `Evals`: the Evals of Threads and their Decisions |
 | `src/core/tickets.ts` | `Tickets`: the Ticket lifecycle, the Threads a Ticket follows, Subscriptions and Inputs |
@@ -414,7 +414,7 @@ Some generic modules still refer directly to Feishu:
 | Test | Covers |
 | --- | --- |
 | `tests/core-engine.spec.ts` | Domain rules on in-memory repositories: receiving, Eval, fan-out, resume and stop, interrupted Assignments, the pause, Policy changes, reports and outcomes, attaching, replies, failed deliveries and dismissed problems, dependencies that optionally hold the first Assignment, and design requests that open design Tickets without an assessor |
-| `tests/design-intake.spec.ts` | The orchestration session's design intake: a typed `设计：` message opens a marked design Ticket without a candidate, ordinary messages and relays open none, a person's stop abandons it and keeps its work, and a later request opens a new design Ticket |
+| `tests/design-intake.spec.ts` | The orchestration session's design intake and the design session: a typed `设计：` message opens a marked design Ticket without a candidate, ordinary messages and relays open none, the design Ticket reads the design prompt, three question-and-answer rounds reach the same persistent Session through `orchestrator_answer`, an interrupted Assignment resumes it, a person's stop abandons it and refuses further questions, and a later request opens a new design Ticket |
 | `tests/stage.spec.ts` | The Ticket stages, row by row |
 | `tests/policy.spec.ts` | Source scope, the gate, the admission table, Mandate revalidation, the Policy version and assessment outcomes |
 | `tests/registry.spec.ts` | `SourceRegistry`: instances, validation, Policy parts, Channels and Thread context |

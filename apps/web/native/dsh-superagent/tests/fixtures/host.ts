@@ -275,6 +275,8 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   /** Each Session's next step, which takes the messages that wait for one. */
   const steps = new Map<string, () => void>(), claims = new Map<string, () => void>()
   const tools = new Map<string, Map<string, RegisteredTool>>()
+  /** The system-prompt section each Session registered, so a test can read what the host tells it. */
+  const promptSections = new Map<string, { name?: string; text: (context: unknown) => string }>()
   const deliveries = vi.fn<(request: Delivery) => void>()
   let http!: HttpHandler
   const resolveDefault = async (id: string) => agents.has(id) ? { agent: agents.get(id) } : { error: { code: 'session/not-found' } }
@@ -287,7 +289,9 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
       const register = (tool: RegisteredTool) => { sessionTools.set(tool.name, tool); return () => sessionTools.delete(tool.name) }
       agentCtx.reflect.provide('tools', { register, get: () => undefined, restrict: vi.fn(() => () => {}), guard: vi.fn(() => () => {}) })
       agentCtx.reflect.provide('skills', { register: () => () => {} })
-      agentCtx.reflect.provide('systemPrompt', { section: () => () => {} })
+      agentCtx.reflect.provide('systemPrompt', { section: (options: { name?: string; text: (context: unknown) => string }) => {
+        promptSections.set(sessionId, options); return () => { promptSections.delete(sessionId) }
+      } })
       const inbox = { nextTurn: [] as UserMessage[], nextStep: [] as UserMessage[],
         // A pending message taken out, as DSH's inbox does by its id.
         remove: (id: string) => [inbox.nextTurn, inbox.nextStep].some(list => {
@@ -421,7 +425,9 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   const step = (sessionId: string) => { steps.get(sessionId)!() }
   /** A step of the worker claims what waits for it, and is cut off before the Session took it. */
   const claim = (sessionId: string) => { claims.get(sessionId)!() }
+  /** The rendered system prompt a managed Session registered, for tests that check which role it read. */
+  const prompt = (sessionId: string): string | undefined => promptSections.get(sessionId)?.text({})
   return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, persistence, subprocess, hooks, resolveDefault, stop,
-    jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, workspaces: ctx.get('workspaceRegistry')! }
+    jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, prompt, workspaces: ctx.get('workspaceRegistry')! }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>

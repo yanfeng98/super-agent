@@ -105,3 +105,117 @@ describe('design intake from the orchestration session', () => {
     expect(second.design?.abandoned).toBeUndefined()
   })
 })
+
+describe('design session Q&A forwarding', () => {
+  const designTicket = async (h: Host, question = '把搜索做成离线可用'): Promise<Ticket> => {
+    h.userMessage(`设计：${question}`)
+    const ticket = await waitFor(() => designTickets(h).at(0))
+    // The design session is the Ticket's Executor Session: wait for its launch, which registers its tools and prompt.
+    await waitFor(() => h.tools.get(`worker-${ticket.id}`)?.get('orchestrator_report'))
+    return ticket
+  }
+  /** The design session asks one question through the ordinary report path and waits. */
+  const ask = async (h: Host, ticket: Ticket, question: string) => {
+    const worker = `worker-${ticket.id}`
+    return await h.runTool(worker, 'orchestrator_report', { state: 'progress', summary: `需要你决定：${question}`,
+      human_action: question, question_for_trigger_id: ticket.origin.triggerId })
+  }
+  /** The person answers in the orchestration session; the orchestrator forwards it to the same design Ticket. */
+  const answer = async (h: Host, ticket: Ticket, text: string) => {
+    h.userMessage(text)
+    return await h.runTool(h.runtime.masterId, 'orchestrator_answer', { ticket_id: ticket.id, text })
+  }
+  const inputs = (h: Host, ticket: Ticket) => h.runtime.store.tickets.get(ticket.id)!.inputs
+
+  it('gives a design Ticket the design-session prompt instead of the implementation worker prompt', async () => {
+    host = await startRuntime(undefined, { local: true })
+    const ticket = await designTicket(host)
+    const prompt = host.prompt(`worker-${ticket.id}`)
+    expect(prompt).toBeDefined()
+    expect(prompt).toContain('You are the design session of a design Ticket.')
+    expect(prompt).toContain('## design work')
+    // The implementation role and its scope and delivery sections are not part of a design session's prompt.
+    expect(prompt).not.toContain('You are a worker.')
+    expect(prompt).not.toContain('## Ticket scope')
+    expect(prompt).not.toContain('## Delivery requirements')
+    // The orchestration Session never reads the design role.
+    expect(host.prompt(host.runtime.masterId)).not.toContain('You are the design session')
+  }, 20_000)
+
+  it('carries three question-and-answer rounds through the orchestration Session into the same design session', async () => {
+    host = await startRuntime(undefined, { local: true })
+    const ticket = await designTicket(host)
+    const worker = `worker-${ticket.id}`
+    const answers = ['离线搜索，先从本地文档开始', '只覆盖 Markdown 文档，不做 PDF', '切片粒度按“索引、查询、UI”三片']
+    for (const [round, text] of answers.entries()) {
+      const asked = await ask(host, ticket, `第 ${round + 1} 轮：${text.slice(0, 6)}？`)
+      expect(asked.attention).toMatchObject({ question: expect.stringContaining(`第 ${round + 1} 轮`) })
+      // The question reaches the orchestration Session as a structured worker_attention relay.
+      await host.runtime.idle()
+      expect(host.relays(host.runtime.masterId).some(item => item.kind === 'worker_attention'
+        && (item.ticket as { ticket_id: string }).ticket_id === ticket.id)).toBe(true)
+      await answer(host, ticket, text)
+      await host.runtime.idle()
+      const current = host.runtime.store.tickets.get(ticket.id)!
+      // Answering closes the open question, so the ticket no longer reads as waiting for the person.
+      expect(current.attention).toBeUndefined()
+      // The answer reaches the design session verbatim, in order, as a follow-up on the Ticket.
+      expect(host.deliveries.mock.calls.some(([call]) => call.sessionId === worker && call.text.includes(text))).toBe(true)
+    }
+    const current = host.runtime.store.tickets.get(ticket.id)!
+    // Three rounds ran in one Assignment and one persistent Session, so the interview's context stayed in one place.
+    expect(current.assignments).toHaveLength(1)
+    expect(host!.agents.has(worker)).toBe(true)
+    const answered = inputs(host, current).flatMap(input => input.kind === 'trigger' && input.human
+      ? [host!.runtime.store.triggers.get(input.triggerId)?.text ?? ''] : [])
+    expect(answered).toEqual(answers)
+  }, 30_000)
+
+  it('continues after an interrupted assignment in the same design session', async () => {
+    host = await startRuntime(undefined, { local: true })
+    const ticket = await designTicket(host)
+    const worker = `worker-${ticket.id}`
+    await ask(host, ticket, '第一个问题？')
+    await answer(host, ticket, '第一个回答')
+    await ask(host, ticket, '第二个问题？')
+    // A host restart interrupts the handed-off Assignment: it starts again while the open question waits.
+    const running = host.runtime.store.tickets.get(ticket.id)!.assignments.at(-1)!
+    host.runtime.engine.assignmentInterrupted(ticket.id, running.id)
+    await host.runtime.idle()
+    const resumed = host.runtime.store.tickets.get(ticket.id)!
+    expect(resumed.attention).toMatchObject({ question: '第二个问题？' })
+    expect(resumed.assignments.length).toBeGreaterThan(1)
+    // The person answers after the interruption, and the same design Session carries the interview on.
+    await answer(host, ticket, '第二个回答')
+    await host.runtime.idle()
+    await ask(host, ticket, '第三个问题？')
+    await answer(host, ticket, '第三个回答')
+    await host.runtime.idle()
+    const current = host.runtime.store.tickets.get(ticket.id)!
+    expect(current.attention).toBeUndefined()
+    expect(host!.agents.has(worker)).toBe(true)
+    const texts = inputs(host, current).flatMap(input => input.kind === 'trigger' && input.human
+      ? [host!.runtime.store.triggers.get(input.triggerId)?.text ?? ''] : [])
+    expect(texts).toEqual(['第一个回答', '第二个回答', '第三个回答'])
+  }, 30_000)
+
+  it('abandons the design session, refuses its report and asks nothing more', async () => {
+    host = await startRuntime(undefined, { local: true })
+    const ticket = await designTicket(host)
+    await ask(host, ticket, '还想问一个问题？')
+    await host.runtime.idle()
+    expect((await host.api('POST', `tickets/${ticket.id}/stop`, { reason: '方向不对' })).status).toBe(200)
+    const stopped = host.runtime.store.tickets.get(ticket.id)!
+    expect(stopped.ended).toMatchObject({ outcome: 'stopped' })
+    expect(stopped.design?.abandoned).toMatchObject({ reason: '方向不对' })
+    // The finished design session can no longer report a question for the abandoned Ticket.
+    await expect(host.runTool(`worker-${ticket.id}`, 'orchestrator_report',
+      { state: 'progress', summary: '再问一个', human_action: '还能继续吗？' })).rejects.toThrow('Ticket ended')
+    // A later person's message cannot resume the abandoned design Ticket or ask a question for it.
+    await host.runTool(host.runtime.masterId, 'orchestrator_answer', { ticket_id: ticket.id, text: '继续' }).catch(() => undefined)
+    await host.runtime.idle()
+    const after = host.runtime.store.tickets.get(ticket.id)!
+    expect(after.attention).toBeUndefined()
+    expect(after.inputs).toHaveLength(stopped.inputs.length)
+  }, 20_000)
+})

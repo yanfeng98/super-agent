@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Engine, MemoryRepositories, UserError, followupOwners, key, runningAssignment, ticketOutcome, ticketStage,
+import { Engine, MemoryRepositories, UserError, designSessionPhase, followupOwners, key, runningAssignment, ticketOutcome, ticketStage,
   waitsForPerson } from '../src/core/index.ts'
 import type { Assessor, Assignment, Candidate, EngineOptions, Executor, OutboundMessage, Outcome, Policy, Ticket, Trigger } from '../src/core/index.ts'
 
@@ -1880,6 +1880,46 @@ describe('design requests', () => {
     const normal = accepted(h, '2', 't2').ticketId!
     expect(() => h.engine.blockTicket(normal, designTicket.id, true)).toThrow(new UserError('designDependency'))
     expect(() => h.engine.blockTicket(designTicket.id, normal, true)).toThrow(new UserError('designDependency'))
+  })
+  it('keeps the interview in one design Ticket, closes its question on the person\'s answer, and states its phase', () => {
+    const h = harness()
+    h.engine.receive(design('1', '把搜索做成离线可用'))
+    h.pump()
+    const ticketId = h.repo.tickets.list()[0]!.id
+    const asked = h.engine.report(ticketId, { state: 'progress', summary: 'need scope', question: 'Which documents?' })
+    expect(asked.attention).toMatchObject({ question: 'Which documents?', at: expect.any(String) })
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('awaiting-answer')
+    // The person's answer arrives as a follow-up on the Ticket's own Thread: the question closes and an unsent copy is withdrawn.
+    h.engine.receive(trigger('2', { text: 'Markdown only.' }))
+    const answered = h.repo.tickets.get(ticketId)!
+    expect(answered.attention).toBeUndefined()
+    expect(h.withdrawn).toEqual([key('attention-reply', asked.attention!.id)])
+    expect(designSessionPhase(answered)).toBe('interviewing')
+    expect(answered.inputs).toEqual([expect.objectContaining({ kind: 'trigger', triggerId: '2', human: true })])
+    // The same Ticket asks its next question; the interview moved on rather than opening another Ticket.
+    const next = h.engine.report(ticketId, { state: 'progress', summary: 'next', question: 'Where do notes live?' })
+    expect(next.attention).toMatchObject({ question: 'Where do notes live?' })
+    expect(h.repo.tickets.list()).toHaveLength(1)
+    // A failed answer delivery is a state of the Q&A channel rather than of the model turn.
+    const running = h.repo.tickets.get(ticketId)!.assignments.at(-1)!
+    h.engine.deliveryFailed(ticketId, running.id, 'conversation offline')
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('delivery-failed')
+    h.engine.inputsDelivered(ticketId, running.id, [])
+    h.engine.report(ticketId, { state: 'failed', summary: 'the provider failed', question: null })
+    expect(designSessionPhase(h.repo.tickets.get(ticketId)!)).toBe('failed')
+    const stopped = h.engine.stopTicket(ticketId, '方向不对')
+    expect(designSessionPhase(stopped)).toBe('abandoned')
+    // Ending the Ticket withdraws a question still waiting for the person.
+    expect(h.withdrawn).toEqual([key('attention-reply', asked.attention!.id), key('attention-reply', next.attention!.id)])
+  })
+  it('withdraws an unsent question when a design Ticket ends, so an abandoned session asks nothing more', () => {
+    const h = harness()
+    h.engine.receive(design('1', '把搜索做成离线可用'))
+    h.pump()
+    const ticketId = h.repo.tickets.list()[0]!.id
+    const asked = h.engine.report(ticketId, { state: 'progress', summary: 'need scope', question: 'Which documents?' })
+    h.engine.stopTicket(ticketId)
+    expect(h.withdrawn).toEqual([key('attention-reply', asked.attention!.id)])
   })
   it('accepts a host-recorded design request whose trigger text has no prefix', () => {
     const h = harness()

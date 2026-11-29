@@ -1,5 +1,6 @@
 /** Recognition of a design request: the `设计：` prefix a person types in the orchestration session. */
-import type { Trigger } from './model.ts'
+import { latestReport } from './model.ts'
+import type { Ticket, Trigger } from './model.ts'
 
 /**
  * The prefix that opens the design flow, in either colon width. A Feishu group message carries its mentions before the
@@ -53,4 +54,27 @@ export function designQuestionOf(trigger: Pick<Trigger, 'text' | 'meta'>): strin
 export function designTitle(question: string): string {
   const line = question.split('\n').map(item => item.replace(/\s+/g, ' ').trim()).find(Boolean) ?? ''
   return (line || 'Design request').slice(0, TITLE_CHARS)
+}
+
+/**
+ * The design session a design Ticket carries, as far as a person or the main Session needs to tell its state: designing,
+ * waiting for the person's answer, unable to deliver an Input, failed, abandoned, or ended.
+ */
+export type DesignSessionPhase = 'interviewing' | 'awaiting-answer' | 'delivery-failed' | 'failed' | 'abandoned' | 'ended'
+
+/**
+ * The phase of the design session a design Ticket runs. It follows the Ticket's own facts, so a restart, a retry or an
+ * answer moves it without a second state record: an abandonment is a person's stop, an answer is the open question
+ * clearing, and a failed design turn is the report the Executor made.
+ * @param ticket - The Ticket, which must be a design one for a phase to exist.
+ * @returns The phase, or undefined when the Ticket is not a design Ticket.
+ */
+export function designSessionPhase(ticket: Pick<Ticket, 'design' | 'attention' | 'delivery' | 'ended' | 'assignments'>): DesignSessionPhase | undefined {
+  if (!ticket.design) return undefined
+  if (ticket.design.abandoned || ticket.ended?.outcome === 'stopped') return 'abandoned'
+  if (ticket.ended) return 'ended'
+  if (ticket.delivery) return 'delivery-failed'
+  if (ticket.attention) return 'awaiting-answer'
+  if (latestReport(ticket)?.state === 'failed') return 'failed'
+  return 'interviewing'
 }

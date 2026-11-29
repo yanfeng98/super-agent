@@ -673,6 +673,9 @@ export class Tickets extends EnginePart {
    */
   addInput(ticket: Ticket, input: TicketInput): void {
     if (ticket.inputs.some(existing => existing.id === input.id)) return
+    // A person's message is the answer the worker waited for: the question stops counting as open, and an unsent copy of it
+    // is withdrawn so the person is not asked again after answering. The worker reads the message and asks again if needed.
+    if (liveTicket(ticket) && input.kind === 'trigger' && input.human && !input.context) this.answered(ticket)
     ticket.inputs.push(input); ticket.updatedAt = this.now()
     // Hold back automated inputs while the worker is waiting on a person.
     const held = liveTicket(ticket) && automatic(input) && waitsForPerson(ticket)
@@ -714,6 +717,12 @@ export class Tickets extends EnginePart {
     this.repo.tickets.save(ticket)
     this.options.executor.start(ticket, assignment)
     this.emit('ticket.resumed', { ticketId, triggerId: first.triggerId })
+  }
+  /** Clear the question a person's message answers, withdrawing an unsent question from the outbox. */
+  private answered(ticket: Ticket): void {
+    if (!ticket.attention) return
+    this.replies.withdrawAttention(ticket.attention.id)
+    delete ticket.attention
   }
   /** The Triggers of a ticket's trigger Inputs, or of those of them whose Input ids are `ids`. */
   private triggersOf(ticket: Ticket, ids?: readonly string[]): Trigger[] {
@@ -806,6 +815,8 @@ export class Tickets extends EnginePart {
       delete ticket.autoMerge.next
       ticket.autoMerge.attempts = 0
     }
+    // An ended Ticket asks nothing more: a question still waiting for its person is withdrawn before the record drops it.
+    if (ticket.attention) this.replies.withdrawAttention(ticket.attention.id)
     delete ticket.attention; delete ticket.delivery
     // The Assignments the end stops end with it; the ticket's end says why.
     for (const assignment of stopping) { assignment.state = 'ended'; assignment.endedAt = at }

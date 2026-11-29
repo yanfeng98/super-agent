@@ -142,7 +142,7 @@ it('leaves the Feishu skill out when no Feishu bot is configured', async () => {
   await mount()
   await click(tab(zh.promptViewFull))
   expect([...field<HTMLSelectElement>(zh.promptPreviewTarget).options].map(option => option.textContent)).toEqual(['主 Session',
-    '执行器 Session'])
+    '执行器 Session', '设计会话（执行器）'])
 })
 
 it('shows a Source\'s health in the interface language, and a diagnostic as reported', async () => {

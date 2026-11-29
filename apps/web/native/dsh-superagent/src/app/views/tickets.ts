@@ -1,5 +1,5 @@
 /** Ticket list, ticket detail, mandate basis formatting, and executor load views. */
-import { handoffSourceOf, liveTicket, noteOutdated, threadKey, ticketStage, type AcceptMode, type ActionOrigin, type AdmissionCell,
+import { designSessionPhase, handoffSourceOf, liveTicket, noteOutdated, threadKey, ticketStage, type AcceptMode, type ActionOrigin, type AdmissionCell,
   type HandoffSource, type MandateBasis, type Ticket, type TicketStage } from '../../core/index.ts'
 import { workerSessionId } from '../../executor/dsh.ts'
 import type { Store } from '../store.ts'
@@ -171,7 +171,7 @@ export function ticketDetail(host: ViewHost, id: string) {
       source: handoffSourceOf(ticket.handoff),
       ...ticket.handoff.path ? { path: ticket.handoff.path } : {}, dependsOn: ticket.handoff.dependsOn,
       importedAt: ticket.handoff.importedAt } } : {},
-    ...ticket.design ? { design: ticket.design } : {},
+    ...ticket.design ? { design: { ...ticket.design, phase: designSessionPhase(ticket) } } : {},
     related: (ticket.related ?? []).flatMap(id => {
       const other = store.tickets.get(id)
       return other ? [{ id, number: view.number(other.id), title: other.title }] : []

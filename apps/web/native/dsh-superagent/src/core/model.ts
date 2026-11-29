@@ -284,7 +284,13 @@ export type TicketEndBy = 'executor' | 'human'
 /** How a ticket ended: with its result, with a followed thread merged or closed unmerged, with nothing to do, or stopped by a person. */
 export type TicketOutcome = 'completed' | 'merged' | 'closed' | 'dropped' | 'stopped'
 /** A question for a person; `triggerId` is the human message that raised it, whose conversation it goes back to. */
-export interface Attention { id: string; question: string; triggerId?: string }
+export interface Attention {
+  id: string
+  question: string
+  triggerId?: string
+  /** When the worker asked it, so a waiting question can say since when; absent on questions asked before this was recorded. */
+  at?: string
+}
 /** The sources a handoff manifest may name, in reporting order; a manifest without one restates a feature spec. */
 export const HANDOFF_SOURCES = ['spec', 'retro'] as const
 /**
