@@ -1,0 +1,22 @@
+feature: markdown-link-check
+spec: docs/specs/markdown-link-check/spec.md
+tickets:
+  - key: md-links-parsing
+    title: Markdown link parsing and missing-target detection
+    worktree_name: md-links-parsing
+    depends_on: []
+    acceptance:
+      - Parses inline links, images, and reference definitions; for the Markdown files passed to it, reports missing relative Markdown and image targets.
+      - Strips `#fragment` and `?query` before checking existence, and ignores external URLs, `mailto:`, pure anchors, absolute targets, HTML `<a>`, bare URLs, non-Markdown/non-image targets, and content inside code blocks.
+      - Black-box tests use real temporary Markdown files and assert stdout; the standard-library test suite passes.
+      - This slice does not implement Git-tracked discovery, PATH defaults and output ordering, stderr handling, or exit status; those belong to the `md-links-cli` slice.
+  - key: md-links-cli
+    title: md-links command-line entry, reporting, and exit status
+    worktree_name: md-links-cli
+    depends_on:
+      - md-links-parsing
+    acceptance:
+      - "`python3 scripts/md-links.py [PATH ...]` defaults PATH to the current directory, accepts files and directories, and checks only Git-tracked `.md` files under them; a PATH with no tracked `.md` files exits 0, and a nonexistent PATH or one outside the repository exits 2 with an error on stderr."
+      - Each broken link is printed to stdout as `<repository-relative-path>:<line> -> <target>`, sorted by path, then line, then occurrence order; errors are written to stderr.
+      - Exit status is 0 for a clean run, 1 when at least one broken link is found, and 2 for any operational error.
+      - Black-box tests cover PATH handling, untracked files, sorting, exit codes, and error paths; the first slice's tests continue to pass.

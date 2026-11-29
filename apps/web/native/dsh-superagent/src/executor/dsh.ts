@@ -37,7 +37,8 @@ const DESIGN_ASSIGNMENT = 'This is a design Ticket, opened from the person\'s шо
   + 'do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview in '
   + 'this Ticket\'s worktree: ask the person the questions you need with orchestrator_report and its human_action, one focused '
   + 'question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. Keep the confirmed '
-  + 'decisions and the documents they produce in the worktree and branch.'
+  + 'decisions and the documents they produce in the worktree and branch, and after the person confirms the slicing granularity, '
+  + 'write the handoff manifest beside the spec.'
 /** True when `directory` is a directory with no entries; false when it is absent or holds any. */
 const emptyDirectory = (directory: string): Promise<boolean> =>
   readdir(directory).then(entries => entries.length === 0, () => false)

@@ -483,9 +483,22 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     and the confirmed spec goes to `docs/specs/<feature>/spec.md` with the eng-to-spec sections (Problem Statement,
     Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes). Each artifact is
     written when it settles, so an abandoned interview keeps what it produced, and the spec adds nothing the interview
-    did not establish; the design session then reports ready and starts no slicing. `prompts/design-work.md` carries the
-    contract; `tests/cards.spec.ts` checks its terms and `tests/design-intake.spec.ts` checks the composed design prompt.
-    `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006`, `docs/007` and `GLOSSARY.md` describe it.
+    did not establish; slice 3 ends at the confirmed spec and starts no slicing (slice 4 below adds it).
+    `prompts/design-work.md` carries the contract; `tests/cards.spec.ts` checks its terms and
+    `tests/design-intake.spec.ts` checks the composed design prompt. `docs/001`, `docs/002`, `docs/003`, `docs/004`,
+    `docs/006`, `docs/007` and `GLOSSARY.md` describe it.
+
+39. **Design slicing and the handoff manifest.** After the confirmed spec, the design session proposes vertical slices, each
+    independently verifiable and carrying its blocking edge and acceptance points, gives the whole proposal to the person
+    through the ordinary Attention path, and writes `docs/specs/<feature>/superagent.yml` only after the person confirms
+    the granularity. A request to change the granularity revises the proposal first, so the manifest follows the confirmed
+    proposal; before that confirmation no manifest exists, and an abandoned design keeps the proposal it already gave.
+    `prompts/design-work.md` carries the contract: the proposal before the confirmation, the new stop point, the manifest
+    path, exactly `feature`, `spec` and `tickets` with the five ticket fields, unique kebab-case keys and worktree names,
+    blockers first, and acceptance points as verifiable outcomes rather than implementation steps or restated design
+    decisions. `prompts/design.md` and the design-session assignment name the slices and the manifest.
+    `tests/cards.spec.ts` checks the terms and `tests/design-intake.spec.ts` the composed design prompt; `docs/001`,
+    `docs/002`, `docs/003`, `docs/004`, `docs/006`, `docs/007` and `GLOSSARY.md` describe the behavior.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the

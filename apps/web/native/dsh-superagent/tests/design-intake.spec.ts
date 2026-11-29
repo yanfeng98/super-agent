@@ -134,12 +134,18 @@ describe('design session Q&A forwarding', () => {
     expect(prompt).toBeDefined()
     expect(prompt).toContain('You are the design session of a design Ticket.')
     expect(prompt).toContain('## design work')
-    // The design session lands the interview in the glossary, the ADR folder and the spec, then stops before slicing.
+    // The design session lands the interview in the glossary, the ADR folder and the spec, then slices only after the
+    // person confirms the granularity and writes the handoff manifest beside the spec.
     expect(prompt).toContain('`GLOSSARY.md`')
     expect(prompt).toContain('the owning document carries the rules and fields')
     expect(prompt).toContain('`.agents/notes/implemented/process/`')
     expect(prompt).toContain("the repository's pairing contract")
     expect(prompt).toContain('`docs/specs/<feature>/spec.md`')
+    expect(prompt).toContain('the slicing granularity confirmation')
+    expect(prompt).toContain('`docs/specs/<feature>/superagent.yml`')
+    expect(prompt).toContain('a question that confirms nothing is not a confirmation')
+    expect(prompt).toContain('a change request is not a confirmation')
+    expect(prompt).toContain('If the person stops before confirming, keep the proposal you gave and write no manifest')
     // The implementation role and its scope and delivery sections are not part of a design session's prompt.
     expect(prompt).not.toContain('You are a worker.')
     expect(prompt).not.toContain('## Ticket scope')
