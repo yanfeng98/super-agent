@@ -161,12 +161,15 @@ function MandateDetails({ ticket, actor }: { ticket: TicketPageView; actor: stri
   // Omit `sender` when it matches `actor`, which is already shown on the status line.
   const facts = ticket.basis.facts.filter(item => !(item.name === 'sender' && item.value === actor))
   const direction = decision?.direction
+  const triggerRow: [string, ReactNode] = [t('term.trigger'), <button type="button" className="dt-trigger-link"
+    onClick={() => navigate({ page: 'trigger', id: decision?.thread ?? '', query: { trigger: decision?.triggerIds[0] ?? '' } })}>
+    <span className="dt-trigger-text">{readableMarkers(t, decision?.preview ?? '') || t('empty')}</span>
+    <span className="dt-row-meta"><span>{valueLabel(t, 'source', mandate.actor.source)} · {actor}</span>
+      {decision && <When at={decision.at} />}</span>
+  </button>]
   const rows: [string, ReactNode][] = decision ? [
-    [t('term.trigger'), <button type="button" className="dt-trigger-link" onClick={() => navigate({ page: 'trigger', id: decision.thread,
-      query: { trigger: decision.triggerIds[0] ?? '' } })}>
-      <span className="dt-trigger-text">{readableMarkers(t, decision.preview) || t('empty')}</span>
-      <span className="dt-row-meta"><span>{valueLabel(t, 'source', mandate.actor.source)} · {actor}</span><When at={decision.at} /></span>
-    </button>],
+    // A design Ticket's Request section is its question; its Trigger would repeat the same words.
+    ...(ticket.design ? [] : [triggerRow]),
     [t('term.decision'), <div className="dt-kv-stack">
       <span>{decisionMark(t, decision.outcome).label}</span>
       <Hint>{reasonLabel(t, decision.reason)}</Hint>
@@ -206,6 +209,7 @@ export function TicketPage({ id }: { id: string }) {
   const noteTextRef = useRef<HTMLTextAreaElement>(null)
   const [notesBusy, setNotesBusy] = useState(false)
   const [reviewBusy, setReviewBusy] = useState(false)
+  const [abandonReason, setAbandonReason] = useState('')
   const [mergeStrategy, setMergeStrategy] = useState<'ff' | 'squash' | 'merge'>('ff')
   const [mergePush, setMergePush] = useState(false)
   const [replyNoteId, setReplyNoteId] = useState<string>()
@@ -795,10 +799,13 @@ export function TicketPage({ id }: { id: string }) {
     </Modal>}
     {data.actions.stop && <div className="dt-danger-zone">
       <span className="dt-hint">{data.design ? t('designAbandonHint') : t('stopHint')}</span>
+      {data.design && <Input value={abandonReason} maxLength={500} aria-label={t('designAbandonReason')}
+        placeholder={t('designAbandonReasonPlaceholder')} onChange={event => setAbandonReason(event.target.value)} />}
       <ConfirmButton variant="outline" label={data.design ? t('designAbandon') : t('stop')}
         title={data.design ? t('designAbandonTitle') : t('stopConfirmTitle')}
         message={data.design ? t('designAbandonConfirm', { title: data.title }) : t('stopConfirm', { title: data.title })}
-        onConfirm={() => after(call('POST tickets/:id/stop', { id }))} />
+        onConfirm={() => after(call('POST tickets/:id/stop',
+          { id, ...(data.design ? { body: { reason: abandonReason.trim() || undefined } } : {}) }))} />
     </div>}
   </>
 }

@@ -5,7 +5,7 @@ import type { FileAttachmentRef, ImageAttachmentRef, ImageMediaType } from '@dee
 import type {} from '@deepseek-ai/dsh-llm'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { key, threadKey, type OutboundMessage, type Trigger } from '../core/index.ts'
+import { designQuestion, key, threadKey, type OutboundMessage, type Trigger } from '../core/index.ts'
 import { checkedImText } from '../infra/text.ts'
 import { admissionFileKeys, admissionImageKeys, feishuChatLink, SOURCE, withMentionNames } from './feishu-shared.ts'
 import { dshIm, dshImOf, setDshIm, type DshImBotDescription, type DshImEvent, type DshImHistory, type DshImMessage, type DshImService } from './dsh-im.ts'
@@ -75,6 +75,22 @@ const routeAddress = (event: DshImEvent): Record<string, string> => ({
 })
 
 /**
+ * The design question a Feishu message asks, when the person wrote `设计：` after the mentions a group message carries before
+ * its own words. The raw text holds the mention keys, which have no spaces, so the question is read from the text after them;
+ * a display name with several words therefore changes nothing.
+ * @param event - The authenticated inbound or recovered message.
+ * @returns The `design` and `designQuestion` fields to record on the Trigger, or nothing when the message is not a request.
+ */
+function designMeta(event: DshImEvent): { design?: true; designQuestion?: string } {
+  if (event.actor.kind !== 'user') return {}
+  const keys = event.mentions.flatMap(mention => mention.key ? [mention.key] : [])
+  const escaped = keys.map(mention => mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const text = keys.length ? event.text.replace(new RegExp(`^\\s*(?:(?:${escaped})\\s+)*`), '') : event.text
+  const question = designQuestion(text)
+  return question ? { design: true, designQuestion: question } : {}
+}
+
+/**
  * Converts one authenticated dsh-im event into a domain Trigger; its id is the Feishu message id.
  *
  * The Thread is keyed by the message that opened the conversation's Topic: Feishu gives that message a `thread_id` but no
@@ -88,6 +104,7 @@ const routeAddress = (event: DshImEvent): Record<string, string> => ({
  */
 export function imTrigger(event: DshImEvent, root = event.reply.rootId): Trigger {
   const direct = event.conversation.kind === 'dm'
+  const design = designMeta(event)
   return {
     id: key(SOURCE, event.messageId), source: SOURCE,
     threads: [{ source: SOURCE, id: `${event.conversation.id}:${root ?? event.messageId}` }],
@@ -98,6 +115,7 @@ export function imTrigger(event: DshImEvent, root = event.reply.rootId): Trigger
     // dsh-im already read the AppLink, so the link needs no second lookup; an older dsh-im resolves it later.
     ...event.appLink ? { url: event.appLink } : {},
     meta: { botId: event.botId, chatId: event.conversation.id, messageId: event.messageId, direct, mentioned: event.mentionedAccount,
+      ...design,
       ...event.messageType ? { messageType: event.messageType } : {},
       ...event.images?.length ? { images: event.images } : {},
       ...event.actor.kind === 'bot' ? { bot: true } : {},

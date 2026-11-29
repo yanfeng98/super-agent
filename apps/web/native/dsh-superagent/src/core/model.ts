@@ -123,8 +123,8 @@ export type MandateBasis = Received & { sender?: string; rules?: string[] } & (
   | { via: 'listed'; addressed?: 'mention' | 'direct'; observation?: { mode?: AcceptMode }; authority?: string }
   /** A person's explicit import of a handoff manifest, which authorizes one ticket per entry; it has no Trigger. */
   | { via: 'import'; authority?: string }
-  /** A person's explicit design request in the orchestration session, opened by the `设计：` prefix; it has no Source row. */
-  | { via: 'design' }
+  /** A person's explicit design request in the orchestration session, opened by the `设计：` prefix; the gate's basis stays. */
+  | { via: 'design'; addressed?: 'mention' | 'direct' }
   /** A message of a bot on its Source's bot list: an inferred candidate at most, never an explicit request or a stop. */
   | { via: 'bot'; addressed?: 'mention' | 'direct'; observation: { mode: AcceptMode } }
 )

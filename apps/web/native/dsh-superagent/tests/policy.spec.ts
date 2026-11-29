@@ -215,6 +215,14 @@ describe('revalidate and version', () => {
     expect(setup({ ...base, policy: { ...base.policy, rules: base.policy.rules.map(rule => ({ ...rule, enabled: rule.id !== 'copy' })) } }).policy.revalidate(inferred)).toBe(false)
     expect(setup(nobody).policy.revalidate({ ...mandate, basis: { via: 'followup' } })).toBe(true)
   })
+  it('holds a design Mandate only while its requester stays allowed and the Source still listens', () => {
+    const basis: MandateBasis = { via: 'design', source: 'feishu', scope: { chatId: CHAT, direct: false, mentioned: true }, row: CHAT,
+      sender: 'Alice', addressed: 'mention' }
+    const mandate = { strength: 'explicit' as const, policyVersion: 'v', basis, actor: { source: 'feishu', id: MEMBER }, scope: 'design' }
+    expect(policy.revalidate(mandate)).toBe(true)
+    expect(setup({ ...base, policy: { ...base.policy, sources: {} } }).policy.revalidate(mandate)).toBe(false)
+    expect(setup({ ...base, sources: { feishu: feishuSource({ chats: [], directMessages: true }) } }).policy.revalidate(mandate)).toBe(false)
+  })
   it('changes the Policy version for rules, accept mode and the Sources\' parts, not for pause, concurrency, models or Source configuration', () => {
     const version = setup().version
     expect(setup({ ...base, paused: true, executor: { ...base.executor, maxWorkers: 9 }, eval: { ...base.eval, timeoutSeconds: 300 }, sources: { feishu: feishuSource({ chats: [], directMessages: false }) } }).version).toBe(version)

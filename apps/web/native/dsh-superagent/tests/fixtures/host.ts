@@ -412,11 +412,16 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
       data: { id, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user', rpcId: id } } } as never)
     return id
   }
+  /** The text of the last message injected into a Session, without waking its model, such as a notice. */
+  const lastInjected = (sessionId: string): string | undefined => {
+    const message = agents.get(sessionId)?.inject.mock.calls.at(-1)?.[0] as UserMessage | undefined
+    return message?.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
+  }
   /** The Session's model takes its next step, which takes the messages steered in since its last. */
   const step = (sessionId: string) => { steps.get(sessionId)!() }
   /** A step of the worker claims what waits for it, and is cut off before the Session took it. */
   const claim = (sessionId: string) => { claims.get(sessionId)!() }
   return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, persistence, subprocess, hooks, resolveDefault, stop,
-    jobs, subagents, userMessage, step, claim, replies, bindings, suppressions, workspaces: ctx.get('workspaceRegistry')! }
+    jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, workspaces: ctx.get('workspaceRegistry')! }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>

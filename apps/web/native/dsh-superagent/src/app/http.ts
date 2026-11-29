@@ -339,7 +339,13 @@ function routes(runtime: HttpHost): Routes {
     'GET tags': () => ({ tags: ticketTags(store) }),
     'GET tickets/:id': ({ params }) => ticketPage(runtime, params.id),
     'POST tickets/:id/retry': ({ params }) => { const id = ticket(params.id); runtime.engine.retryTicket(id); return { retried: true } },
-    'POST tickets/:id/stop': ({ params }) => { const id = ticket(params.id); runtime.engine.stopTicket(id); runtime.dequeueMerges([id]); return { stopped: true } },
+    'POST tickets/:id/stop': async ({ params, body }) => {
+      const id = ticket(params.id)
+      const { reason } = z.object({ reason: z.string().trim().max(500).optional() }).strict().parse(await body() ?? {})
+      runtime.engine.stopTicket(id, reason)
+      runtime.dequeueMerges([id])
+      return { stopped: true }
+    },
     'POST tickets/:id/reopen': ({ params }) => { const id = ticket(params.id); runtime.engine.reopenTicket(id); return { reopened: true } },
     'POST tickets/:id/approve': ({ params }) => { const id = ticket(params.id); runtime.approveTicket(id); return { approved: true } },
     'GET tickets/:id/diff': async ({ params, query }) => {

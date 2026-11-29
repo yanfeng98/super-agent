@@ -147,9 +147,14 @@ export function ticketDetail(host: ViewHost, id: string) {
   if (ticket.discarded) history.push({ code: 'discarded', at: ticket.discarded.at })
   history.sort((a, b) => a.at.localeCompare(b.at))
   const origin = store.triggers.get(ticket.origin.triggerId)
-  const request = origin ? { text: plain(readable(ticket.request?.text ?? origin.text), true), at: origin.at,
-    ...(ticket.request ? { editedAt: ticket.request.at } : {}) }
-    : ticket.request ? { text: plain(readable(ticket.request.text), true), at: ticket.request.at } : undefined
+  // A design Ticket shows the question it was opened for. Its creation-time record is not an edit, so no fake "edited"
+  // timestamp appears, and the Request section does not repeat the originating Trigger's text.
+  const request = ticket.design
+    ? { text: plain(readable(ticket.request?.text ?? ticket.design.question), true), at: ticket.design.at,
+      ...(ticket.request && ticket.request.at > ticket.createdAt ? { editedAt: ticket.request.at } : {}) }
+    : origin ? { text: plain(readable(ticket.request?.text ?? origin.text), true), at: origin.at,
+      ...(ticket.request ? { editedAt: ticket.request.at } : {}) }
+      : ticket.request ? { text: plain(readable(ticket.request.text), true), at: ticket.request.at } : undefined
   // A check from before the current ending belongs to work that was resumed and must not be shown as this ending's.
   const checks = ticket.checks && (!ticket.ended || ticket.checks.at >= ticket.ended.at) ? ticket.checks : undefined
   const local = ticket.channels.find(channel => channel.source === 'local')

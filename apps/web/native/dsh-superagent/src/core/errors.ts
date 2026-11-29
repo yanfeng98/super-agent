@@ -21,6 +21,7 @@ export const USER_ERRORS = {
   ticketCleaned: ['refused', 'This ticket workspace was removed after its merge; create a new ticket for more work'],
   ticketMerged: ['refused', 'This ticket branch was already merged; create a new ticket for more work'],
   designReopened: ['refused', 'A design Ticket is not reopened; send 设计： again to open a new one'],
+  designDependency: ['refused', 'A design Ticket is not part of implementation dependencies; it expects no merge'],
   notLocalTicket: ['refused', 'This ticket did not come from the local Source; answer it in the conversation it came from'],
   selfLink: ['refused', 'A ticket cannot be related to itself'],
   blockCycle: ['refused', 'That dependency would make each ticket wait for the other'],

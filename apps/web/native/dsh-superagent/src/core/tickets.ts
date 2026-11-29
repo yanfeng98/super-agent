@@ -47,9 +47,9 @@ export class Tickets extends EnginePart {
     const origin = { triggerId: primary?.id ?? triggerIds[0]!, triggerIds }
     let ticket: Ticket = { id, title: outcome.title, decisionId, mandate, channels: [], assignments: [], inputs: [], undelivered: [],
       createdAt: at, updatedAt: at, origin,
-      // A design request records its question as the Ticket's request, so the page shows it without the prefix and the
-      // worker reads it even when the originating message carried more than the question.
-      ...outcome.design ? { design: { question: outcome.design.question, at }, request: { text: outcome.design.question, at } } : {} }
+      // A design Ticket keeps the question in its design record; its page shows that question instead of pretending the
+      // request was edited, and the originating Trigger stays the person's original message.
+      ...outcome.design ? { design: { question: outcome.design.question, at } } : {} }
     for (const triggerId of triggerIds) {
       const channel = this.repo.triggers.get(triggerId)?.channel
       if (channel && !ticket.channels.some(item => sameChannel(item, channel))) ticket.channels.push(channel)
@@ -305,7 +305,9 @@ export class Tickets extends EnginePart {
   block(ticketId: string, otherId: string, blocked: boolean, start = false): Ticket {
     if (ticketId === otherId) throw new UserError('selfBlock')
     const ticket = this.require(ticketId)
-    this.require(otherId)
+    const other = this.require(otherId)
+    // A design Ticket expects no merge, so it can neither wait for an implementation Ticket nor hold one forever.
+    if (ticket.design || other.design) throw new UserError('designDependency')
     const ids = new Set(ticket.blockedBy ?? [])
     const starts = new Set(ticket.startAfter ?? [])
     if (blocked) {

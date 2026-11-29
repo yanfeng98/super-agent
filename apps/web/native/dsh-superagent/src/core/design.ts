@@ -22,15 +22,13 @@ export function designQuestion(text: string): string | undefined {
 }
 
 /**
- * Whether a Trigger asks for design work: a person's message that opens with `设计：`, or a local request the host recorded
- * from such a message and marked as a design request.
+ * Whether a Trigger asks for design work. A Source records the question it recognized in `meta.designQuestion`; the core does
+ * not infer design work from display text, so a local request whose title happens to start with `设计：` stays a normal one.
  * @param trigger - The Trigger to inspect; only a person's can start a design Ticket.
- * @returns True when the Trigger carries a non-empty design question.
+ * @returns True when the Trigger carries a non-empty recorded design question.
  */
-export function isDesignRequest(trigger: Pick<Trigger, 'human' | 'text' | 'meta'>): boolean {
-  if (!trigger.human) return false
-  if (typeof trigger.meta.designQuestion === 'string' && trigger.meta.designQuestion.trim()) return true
-  return designQuestion(trigger.text) !== undefined
+export function isDesignRequest(trigger: Pick<Trigger, 'human' | 'meta'>): boolean {
+  return trigger.human && typeof trigger.meta.designQuestion === 'string' && trigger.meta.designQuestion.trim() !== ''
 }
 
 /**

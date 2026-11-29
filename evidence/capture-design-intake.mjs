@@ -5,7 +5,7 @@ import playwright from '../node_modules/.pnpm/playwright@1.61.1/node_modules/pla
 const { chromium } = playwright
 const [port, token, out] = process.argv.slice(2)
 if (!port || !token || !out) throw new Error('usage: node evidence/capture-design-intake.mjs <port> <token> <outDir>')
-const QUESTION = '把同步延迟降到 50ms'
+const QUESTION = '把缓存命中率提到 90%'
 const TITLE = QUESTION
 const browser = await chromium.launch({ headless: true })
 async function settle(page, ms = 2000) { await page.waitForTimeout(ms) }
