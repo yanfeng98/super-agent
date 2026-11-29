@@ -62,17 +62,21 @@ The design session landed those decisions in the repository and stopped at the s
 
 ### Decision sources
 
-The decision keys are the person's answer in `completed/state.json`. Every spec statement is a confirmed decision (Dn),
-a direct consequence of one, or an implementation choice the design session made inside one. The implementation
-choices are listed with their lines after the table; they are not attributed to the person.
+The sources are the opening request (O1), the person's answers (D1–D11), and the design session's implementation
+choices. The table names the source of each spec statement; a statement can combine the opening request with a
+confirmed decision, and the choices are listed separately. The decision keys are the person's answer in
+`completed/state.json`; O1 is its `request` field.
+
+O1 — the opening request, recorded as `request` in `completed/state.json`:
+`设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。`
 
 | Spec lines | Statement | Source |
 | --- | --- | --- |
-| 5–12 | Problem: Markdown corpus, offline, Markdown-only, no network/service, no GUI | D3, D4, D1 |
+| 5–12 | Problem: Markdown corpus, offline, Markdown-only, no network/service, no GUI | O1 (offline, Markdown-only), D3 (Markdown-only scope), D1 (no GUI) |
 | 16–18 | `md-search` command, usage, keyword hit rule | D1, D2 |
 | 20–23 | derived index, refresh, output and exit contract | D4, D5, D7 |
 | 27–28 | story: every Markdown line with all keywords | D2 |
-| 29 | story: run offline | D4 |
+| 29 | story: run offline | O1 |
 | 30 | story: `path:line:content` with relative paths | D7 |
 | 31 | story: run inside a Git worktree | D1 |
 | 32–33 | story: new, changed and deleted documents reflected on the next search | D5 |
@@ -103,16 +107,18 @@ choices are listed with their lines after the table; they are not attributed to 
 | 102 | delete the index and rebuild to the same hits | D9, D4 |
 | 103–104 | `XDG_CACHE_HOME` test isolation; standard-library test runner | D9; implementation choice: `XDG_CACHE_HOME` isolation and the stdlib runner |
 | 108 | no interactive, TUI, web or graphical interface | D1 |
-| 109 | no PDF, web, source-code or non-Markdown search | D3 |
-| 110 | no network, external service, shared or committed index | D4 |
+| 109 | no PDF, web, source-code or non-Markdown search | D3 (PDF, web, source code), O1 (Markdown-only) |
+| 110 | no network access | O1 (offline) |
+| 110 | no external search services | D3 |
+| 110 | no shared or committed index | D4 |
 | 111 | no background daemon or service | D4 |
 | 112–113 | no regex, other query syntax, tokenization, stemming, fuzzy matching, word-boundary matching or ranking | D2 |
 | 114 | no search outside the worktree or across repositories | D1, D3 |
 | 118–119 | modification time and size are the whole freshness rule; content hashing is excluded | D5 consequence |
 | 120 | every text line is indexed, so headings, prose, lists and code blocks are searchable | D6 consequence |
-| 121–122 | only Markdown is read, so the command and other files never appear in hits | D3 consequence |
+| 121–122 | only Markdown is read, so the command and other files never appear in hits | O1 (Markdown-only), D3 (scope consequence) |
 | 123 | Chinese has no case or word boundaries; literal matching treats it like English text | D10, D2 consequence |
-| 124 | the index is local; another worktree builds its own | D4 consequence |
+| 124 | the index is local; another worktree builds its own | D4, plus the per-worktree file implementation choice |
 
 Implementation choices the design session made inside a confirmed decision, not stated by the person:
 
