@@ -314,7 +314,14 @@ const ROUTES: readonly Route[] = [
     else if (section === 'result') {
       // The report and the PR body are one record; the body appears here even when it is longer than the relay's preview.
       const summary = latestReport(ticket)?.summary ?? ''
-      body = ticket.pr?.body && ticket.pr.body !== summary ? [summary, ticket.pr.body].filter(Boolean).join('\n\n') : summary
+      // A design Ticket's report names the engineering skills its session actually loaded, phase by phase, with the
+      // catalog origin that governed each one, so a silent skill drift is visible in the report.
+      const skills = ticket.design?.skillLoads?.length
+        ? [`Loaded design skills:\n${ticket.design.skillLoads.map(load => `- ${load.phase}: ${load.name} (${load.provider}, ${load.source}`
+          + `${load.upstream === undefined ? '' : `, ${load.upstream}`}${load.path === undefined ? '' : `, ${load.path}`}`
+          + `${load.personal ? ', personal copy allowed by the person' : ''})`).join('\n')}`]
+        : []
+      body = [...skills, summary, ...ticket.pr?.body && ticket.pr.body !== summary ? [ticket.pr.body] : []].filter(Boolean).join('\n\n')
     }
     else if (section === 'notes') {
       main(read)

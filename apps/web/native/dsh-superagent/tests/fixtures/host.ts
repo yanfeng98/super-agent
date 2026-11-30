@@ -5,10 +5,11 @@
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Workspace, WorkspaceId, WorkspaceWorktree } from '@deepseek-ai/dsh-workspace'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { vi, type Mock } from 'vitest'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { Runtime } from '../../src/app/runtime.ts'
@@ -18,7 +19,7 @@ import { feishuImKind, imTrigger } from '../../src/sources/feishu-im.ts'
 import { setDshIm, type DshImEvent, type DshImService } from '../../src/sources/dsh-im.ts'
 import { localKind } from '../../src/sources/local.ts'
 import { Commands } from '../../src/infra/commands.ts'
-import type { Trigger } from '../../src/core/index.ts'
+import type { DesignSkillPhase, Trigger } from '../../src/core/index.ts'
 import { testMachine } from './deployment.ts'
 
 export const MEMBER = 'ou_alice'
@@ -244,9 +245,44 @@ function dshImService(replies: { botId: string; route: DshImEvent['reply']; text
       deleted: false }),
   }
 }
+/** One skill entry the fixture's registry serves, with the catalog facts the host reports. */
+export interface FixtureSkill {
+  name: string
+  description: string
+  provider: string
+  source: string
+  path?: string
+  upstream?: string
+  content: string
+  modelInvocable: boolean
+  userInvocable: boolean
+}
+/** This checkout's vendored engineering assets, so the drill loads the same skill text a deployment does. */
+const ENGINEERING_ASSETS = fileURLToPath(new URL('../../../../../../packages/skill/skill-engineering/assets/', import.meta.url))
+/** The engineering skills a design session loads, in phase order. */
+export const DESIGN_FIXTURE_SKILLS = ['eng-grilling', 'eng-domain-modeling', 'eng-to-spec', 'eng-to-tickets'] as const
+/** Reads the four shipped engineering skills into the fixture catalog; a test may delete or replace one to model a failure or a copy. */
+export function designSkillCatalog(): Map<string, FixtureSkill> {
+  return new Map(DESIGN_FIXTURE_SKILLS.map(name => {
+    const path = join(ENGINEERING_ASSETS, name, 'SKILL.md')
+    const text = readFileSync(path, 'utf8')
+    const match = /^---\n([\s\S]*?)\n---\n\n?([\s\S]*)$/u.exec(text)
+    const front = match?.[1] ?? ''
+    const body = match?.[2] ?? text
+    const description = /^description: (.*)$/mu.exec(front)?.[1]?.replace(/^"|"$/gu, '') ?? name
+    return [name, { name, description, provider: 'dsh-engineering', source: 'bundled',
+      upstream: 'mattpocock/skills', content: body, modelInvocable: !/^disable-model-invocation: true$/mu.test(front), userInvocable: true }]
+  }))
+}
+/** One catalog entry as the registry returns it: a summary, or a definition with its body. */
+const fixtureSkillSummary = (skill: FixtureSkill) => ({ name: skill.name, description: skill.description, provider: skill.provider,
+  source: skill.source, ...skill.path === undefined ? {} : { path: skill.path }, ...skill.upstream === undefined ? {} : { upstream: skill.upstream },
+  invocation: { modelInvocable: skill.modelInvocable, userInvocable: skill.userInvocable } })
 /** @param seed - writes to the database before the Runtime opens it, such as records an earlier version stored. */
 export async function startRuntime(seed?: (store: Store) => void, options: { local?: boolean } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'orchestrator-host-'))
+  /** The design Session's skill catalog; replacing or deleting an entry models a shadowing copy or a missing skill. */
+  const skills = designSkillCatalog()
   // What the Source sent through dsh-im, in order: the assertions on a reply read it instead of a CLI call.
   const replies: { botId: string; route: DshImEvent['reply']; text: string; options: unknown }[] = []
   const bindings: { sessionId: string; description: { channel: string; botId: string; conversationKey: string; chatId?: string } }[] = []
@@ -288,7 +324,9 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
       tools.set(sessionId, sessionTools)
       const register = (tool: RegisteredTool) => { sessionTools.set(tool.name, tool); return () => sessionTools.delete(tool.name) }
       agentCtx.reflect.provide('tools', { register, get: () => undefined, restrict: vi.fn(() => () => {}), guard: vi.fn(() => () => {}) })
-      agentCtx.reflect.provide('skills', { register: () => () => {} })
+      agentCtx.reflect.provide('skills', { register: () => () => {},
+        list: async () => [...skills.values()].map(fixtureSkillSummary),
+        get: async (name: string) => { const skill = skills.get(name); return skill && { ...fixtureSkillSummary(skill), content: skill.content } } })
       agentCtx.reflect.provide('systemPrompt', { section: (options: { name?: string; text: (context: unknown) => string }) => {
         promptSections.set(sessionId, options); return () => { promptSections.delete(sessionId) }
       } })
@@ -428,6 +466,15 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   /** The rendered system prompt a managed Session registered, for tests that check which role it read. */
   const prompt = (sessionId: string): string | undefined => promptSections.get(sessionId)?.text({})
   return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, persistence, subprocess, hooks, resolveDefault, stop,
-    jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, prompt, workspaces: ctx.get('workspaceRegistry')! }
+    jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, skills, prompt, workspaces: ctx.get('workspaceRegistry')! }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>
+/**
+ * Loads design phases through the design session's own tool, as the session does before a phase.
+ * @param h - The running fixture.
+ * @param ticketId - The design Ticket whose worker Session loads the skills.
+ * @param phases - The phases to load, in order.
+ */
+export async function loadDesignPhases(h: Host, ticketId: string, ...phases: DesignSkillPhase[]): Promise<void> {
+  for (const phase of phases) await h.runTool(`worker-${ticketId}`, 'orchestrator_design_skill', { phase })
+}

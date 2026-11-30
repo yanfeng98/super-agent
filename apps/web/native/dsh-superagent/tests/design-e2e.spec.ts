@@ -32,7 +32,7 @@ import type { HandoffDispatchView } from '../src/app/dispatch.ts'
 import { realSubprocess } from './fixtures/real-subprocess.ts'
 import { gitEnv } from './fixtures/git.ts'
 import { designHandoffCommand } from '../src/sources/feishu-im.ts'
-import { feishu, feishuEvent, startRuntime, type Host } from './fixtures/host.ts'
+import { feishu, feishuEvent, loadDesignPhases, startRuntime, type Host } from './fixtures/host.ts'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url))
 const FEATURE = 'markdown-link-check'
@@ -304,6 +304,35 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     record.step('The design session read the design prompt: it submits structured content, never files or git, and the '
       + 'slice proposal must be shown in parts with a separate final confirmation when it exceeds one question.')
 
+    // Stage 2b: the design session loads the engineering skills by phase, from the shipped catalog.
+    record.stage('2b. The design session loads each phase\'s engineering skills')
+    const interviewSkills = await host.runTool(worker, 'orchestrator_design_skill', { phase: 'interview' }) as {
+      skills: { name: string; provider: string; source: string; content: string }[] }
+    expect(interviewSkills.skills.map(skill => skill.name)).toEqual(['eng-grilling', 'eng-domain-modeling'])
+    // The body is the shipped skill text, not a prompt paraphrase.
+    expect(interviewSkills.skills[0]!.content).toContain('design tree')
+    expect(interviewSkills.skills[0]!.provider).toBe('dsh-engineering')
+    expect(interviewSkills.skills[0]!.source).toBe('bundled')
+    expect(ticket(opened.id).design!.skillLoads).toMatchObject([
+      { phase: 'interview', name: 'eng-grilling', provider: 'dsh-engineering', source: 'bundled' },
+      { phase: 'interview', name: 'eng-domain-modeling', provider: 'dsh-engineering', source: 'bundled' }])
+    // The host refuses a phase's work until that phase's skill loaded; a missing phase is not silently skipped.
+    const phaseGate = await host.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS }).then(() => undefined, (error: unknown) => (error as Error).message)
+    expect(phaseGate).toContain('Load the spec skill first')
+    expect(ticket(opened.id).design?.spec).toBeUndefined()
+    // The Ticket report reads the recorded loads, so a person or agent sees which skill governed the interview.
+    const reportResource = JSON.stringify(await host.runTool(worker, 'orchestrator_read',
+      { resource: `ticket/${opened.id}/result`, offset: 0 }))
+    expect(reportResource).toContain('Loaded design skills')
+    expect(reportResource).toContain('eng-grilling (dsh-engineering, bundled')
+    record.step('The session loaded `eng-grilling` and `eng-domain-modeling` for the interview phase. The tool returned the '
+      + 'shipped skill bodies (the grilling body starts from the design tree), and the host recorded both loads with their '
+      + 'provider and bundled source on the Ticket; the Ticket report lists them by phase.')
+    record.code(`interview skills: ${interviewSkills.skills.map(skill => `${skill.name} (${skill.provider}, ${skill.source})`).join(', ')}\n`
+      + `recorded loads: ${JSON.stringify(ticket(opened.id).design!.skillLoads)}\n`
+      + `spec before its skill: ${phaseGate}`)
+
     // Stage 3: interview rounds cross the orchestration Session into the same persistent design session.
     record.stage('3. Interview rounds forwarded through the orchestration Session')
     await ask(opened, '范围：只检查仓库里的 Markdown 文件，外部 URL、mailto 和纯锚点跳过，可以吗？')
@@ -352,6 +381,8 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
 
     // Stage 5: an incomplete or invalid submission is refused before anything reaches the branch.
     record.stage('5. Content incomplete or unsafe is refused and writes nothing')
+    // The spec and slicing skills are loaded, so each refusal below is the content rule it names, not a missing skill.
+    await loadDesignPhases(host, opened.id, 'spec', 'slicing')
     const directory = directoryOf(opened)
     /** The error a refused submission threw, asserted against the expected reason and kept for the record. */
     const failure = async (promise: Promise<unknown>, expected: string): Promise<string> => {
@@ -433,6 +464,8 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
 
     // Stage 8: the long slice proposal is shown in parts, no part confirms it, and only the final round authorizes the manifest.
     record.stage('7. Slice proposal in labeled parts, then one separate final confirmation')
+    // The slicing skill loaded before this stage; the host records the phases in load order.
+    expect(ticket(opened.id).design!.skillLoads?.map(load => load.phase)).toEqual(['interview', 'interview', 'spec', 'slicing'])
     const checkpoint = (label: string): void => {
       const current = ticket(opened.id)
       expect(current.design?.manifest).toBeUndefined()
@@ -620,6 +653,7 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const feishuTicket = await waitFor(() => designTickets().find(item => item.id !== opened.id))
     const feishuWorker = workerOf(feishuTicket)
     await waitFor(() => host.tools.get(feishuWorker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host, feishuTicket.id, 'interview', 'spec', 'slicing')
     await host.runTool(feishuWorker, 'orchestrator_design_submit',
       { kind: 'spec', feature: FEISHU_FEATURE, title: 'Source header check', sections: FEISHU_SECTIONS })
     await host.runTool(feishuWorker, 'orchestrator_design_submit',

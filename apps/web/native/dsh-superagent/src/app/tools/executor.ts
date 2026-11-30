@@ -1,9 +1,11 @@
 /** Executor Session tools for reading ticket context, acknowledging requests, managing threads, handing back out-of-scope triggers, and reporting status. */
 import { z } from 'zod'
-import { liveTicket, type DesignHandoff, type EngineForExecutor, type Ticket } from '../../core/index.ts'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { liveTicket, type DesignHandoff, type DesignSkillPhase, type EngineForExecutor, type Ticket } from '../../core/index.ts'
 import { IM_WORDS } from '../../infra/text.ts'
 import { readResource, type ResourceHost } from '../resources.ts'
 import type { DesignSubmission } from '../design-artifacts.ts'
+import { requireDesignSkills } from '../design-skills.ts'
 import type { Store } from '../store.ts'
 import { receiptNotice, reportRelay, threadFollowedNotice } from '../notices.ts'
 import { checkPrBody, derivedPrBody, PR_BODY_LIMIT } from '../pr.ts'
@@ -17,6 +19,8 @@ export interface ExecutorToolsHost {
   readonly resources: ResourceHost
   /** Writes one structured design submission on the Ticket branch and returns what it recorded. */
   designSubmit(ticketId: string, input: DesignSubmission): Promise<Record<string, unknown>>
+  /** Loads one design phase's engineering skills from the Session's catalog and records what resolved. */
+  designSkill(ticketId: string, phase: DesignSkillPhase, allowPersonal: boolean, agent: Agent, signal: AbortSignal): Promise<Record<string, unknown>>
   /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
   designHandoff(ticketId: string): Promise<DesignHandoff>
   sendReplies(): Promise<void>
@@ -83,12 +87,29 @@ function designSubmitTool(host: ExecutorToolsHost, ticketId: string): Tool {
   })
 }
 
-export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
+/** The tool that loads one design phase's engineering workflow skills, the session's authority for how to work that phase. */
+function designSkillTool(host: ExecutorToolsHost, ticketId: string, agent: Agent): Tool {
+  return tool({
+    name: 'orchestrator_design_skill',
+    description: 'Load one design phase\'s engineering skills before doing it: the interview loads eng-grilling and '
+      + 'eng-domain-modeling, spec loads eng-to-spec, slicing loads eng-to-tickets. The loaded text governs how you ask, '
+      + 'write and slice; the host keeps the stop points, submission fields, paths and commit. A missing skill, a '
+      + 'shadowing personal copy or a failed load is reported; never continue the phase without its skill.',
+    schema: z.object({
+      phase: z.enum(['interview', 'spec', 'slicing']).describe('The design phase whose skills to load.'),
+      allow_personal_copy: z.boolean().optional()
+        .describe('Set only after the person explicitly allowed a personal copy that shadows the shipped skill.'),
+    }).strict(),
+    execute: async (args, signal) => await host.designSkill(ticketId, args.phase, args.allow_personal_copy === true, agent, signal),
+  })
+}
+
+export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Agent): Tool[] {
   const ticketId = ticket.id
   return [
     readTool('Read one page of a resource of this ticket that the resource parameter lists. Follow next_offset, and next_resource where a page names one.',
       true, (resource, offset, limit, signal) => readResource(host.resources, resource, offset, limit, ticketId, signal)),
-    ...ticket.design ? [designSubmitTool(host, ticketId)] : [],
+    ...ticket.design ? [designSubmitTool(host, ticketId), designSkillTool(host, ticketId, agent)] : [],
     tool({
       name: 'orchestrator_ack',
       description: 'Acknowledge one original human request before substantial work, as the replies section says; it posts as a reply to that message.',
@@ -157,6 +178,12 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
           throw new Error('A PR body belongs to a ready report, not to progress, blocked, failed or dropped')
         }
         if (args.pr) checkPrBody(args.pr.body, args.pr.ui)
+        // A design step that depends on a skill phase cannot run before that phase loaded. A blocked or failed report
+        // stays possible, so a missing skill can be reported to the person instead of silently skipped.
+        if (current.design && args.state === 'ready') requireDesignSkills(current, ['interview', 'spec', 'slicing'])
+        if (current.design && args.state === 'progress' && args.human_action != null) {
+          requireDesignSkills(current, current.design.spec ? ['interview', 'slicing'] : ['interview'])
+        }
         const pr = args.pr ? { body: args.pr.body, ui: args.pr.ui }
           : args.state === 'ready' ? { ...derivedPrBody(args.summary), derived: true as const } : undefined
         // A completed design states the manifest's own slice count and frontier, so a ready report needs the confirmed

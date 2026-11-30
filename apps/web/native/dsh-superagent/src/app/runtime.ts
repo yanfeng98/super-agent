@@ -16,7 +16,8 @@ import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type ActorRef, type DesignArtifactImport, type DesignArtifactMerge, type DesignHandoff, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
-  type TicketCheck, type TicketCheckRun, type DesignManifestTicket, type TicketNote, type TicketReview, type Trigger } from '../core/index.ts'
+  type TicketCheck, type TicketCheckRun, type DesignManifestTicket, type DesignSkillPhase, type TicketNote, type TicketReview,
+  type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
 import { Commands } from '../infra/commands.ts'
@@ -47,6 +48,8 @@ import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, re
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
+import { designSkillRecords, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
+  type DesignSkillCatalog } from './design-skills.ts'
 import { appendGlossary, adrSlug, commitDesignFiles, designFileExists, DesignSubmissionError, GLOSSARY_PATH, KEBAB, manifestPath, renderAdr,
   renderManifest, renderSpec, specPath, type DesignSubmission } from './design-artifacts.ts'
 import { parseHandoffManifest } from './handoff.ts'
@@ -184,7 +187,7 @@ export class Runtime extends Service implements SourceHost {
       const sessions = this.sessions = new Sessions({ context: ctx, store, prompts, effects, health: board.claim('models'), masterId, master,
         onMasterReady: () => this.queueOrchestratorGroup(), lifetime: this.lifetime,
         closing: () => this.closing(), environment,
-        tools: (agent, ticket) => ticket ? executorTools(this.toolHost, ticket) : mainTools(this.toolHost, agent) })
+        tools: (agent, ticket) => ticket ? executorTools(this.toolHost, ticket, agent) : mainTools(this.toolHost, agent) })
       const policyChanged: EngineForSettings['policyChanged'] = (from, to, effects) => { this.engine.policyChanged(from, to, effects) }
       this.settings = new Settings({ store, sources, engine: { policyChanged }, health: board, context: ctx, lifetime: this.lifetime, sessions,
         sourceHost: this, setup, requestPass: () => { this.passes.request() } })
@@ -308,6 +311,7 @@ export class Runtime extends Service implements SourceHost {
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources,
         localRequest: input => this.localRequest(input),
         designSubmit: (id, input) => runtime.submitDesignArtifact(id, input),
+        designSkill: (id, phase, allowPersonal, agent, signal) => runtime.loadDesignSkill(id, phase, allowPersonal, agent, signal),
         designHandoff: id => runtime.designHandoff(id),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
         handbackTicket: (id, input, origin) => runtime.handbackTicket(id, input, origin),
@@ -557,6 +561,45 @@ export class Runtime extends Service implements SourceHost {
       }),
       created: planned.create.length, reused: planned.reuse.length, order_notes: planned.orderNotes }
   }
+  /**
+   * Loads one design phase's engineering skills from the Session's own skill catalog and records what resolved with the
+   * Ticket, so the design report and the panel show which skill and source governed each phase. The session reads the
+   * returned bodies; a missing skill, a same-name personal copy that won, or a load failure is reported instead of falling
+   * back to a design without it.
+   * @param id - The design Ticket, by id or display number.
+   * @param phase - The phase to load: the interview, the spec, or the slicing.
+   * @param allowPersonal - Whether the person allowed a personal copy that shadows the shipped skill.
+   * @param agent - The design Session, whose skill layers the lookup reads.
+   * @param signal - Cancels the catalog read with the tool call.
+   * @returns The phase's skills, with their catalog origin and the bodies the session reads.
+   * @throws DesignSkillError when a required skill is missing, shadowed without permission, or unreadable.
+   */
+  async loadDesignSkill(id: string, phase: DesignSkillPhase, allowPersonal: boolean, agent: Agent,
+    signal: AbortSignal): Promise<Record<string, unknown>> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket) throw new Error('Unknown ticket')
+    if (!ticket.design) throw new Error('Design skills belong to a design Ticket')
+    if (!liveTicket(ticket)) throw new Error('Ticket ended; do not resume it')
+    const directory = ticket.execution?.directory
+    if (!directory) throw new DesignSkillError('missing', 'The design Ticket has no workspace to read its skills from', phase)
+    const catalog = agent.ctx.get('skills') as DesignSkillCatalog | undefined
+    if (!catalog) throw new DesignSkillError('missing', 'This Session has no skill catalog', phase)
+    const loaded = await loadDesignSkills(ticket, phase, { catalog, cwd: directory, scope: agent, allowPersonal, signal })
+    const at = now()
+    this.store.atomic(() => {
+      const current = this.store.tickets.get(ticketId)
+      if (!current?.design) return
+      const names = new Set(loaded.map(skill => skill.name))
+      const kept = (current.design.skillLoads ?? []).filter(load => load.phase !== phase || !names.has(load.name))
+      current.design = { ...current.design, skillLoads: [...kept, ...designSkillRecords(loaded, at)] }
+      this.store.tickets.save(current)
+    })
+    return { phase, skills: loaded.map(skill => ({ name: skill.name, phase: skill.phase, provider: skill.provider,
+      source: skill.source, ...skill.upstream === undefined ? {} : { upstream: skill.upstream },
+      ...skill.path === undefined ? {} : { path: skill.path }, ...skill.personal ? { personal: true } : {}, content: skill.content })),
+      ...allowPersonal ? { personal_copy_allowed: true } : {} }
+  }
   /** Checks and normalises the kebab-case feature slug a design submission names. */
   private designFeature(value: string): string {
     const feature = value.trim()
@@ -578,6 +621,7 @@ export class Runtime extends Service implements SourceHost {
     if (!ticket) throw new Error('Unknown ticket')
     if (!ticket.design) throw new Error('Design documents belong to a design Ticket')
     if (!liveTicket(ticket)) throw new Error('Ticket ended; do not resume it')
+    requireDesignSkills(ticket, submissionPhases(input.kind))
     if (ticket.design.manifest) {
       throw new DesignSubmissionError('This design Ticket already submitted its handoff manifest; open a new design for more work')
     }

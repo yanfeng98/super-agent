@@ -542,6 +542,21 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `docs/**` pair; the design-spec contract and the documentation policy own that decision, and `docs/003` records the
     constraint.
 
+42. **Design phase skills and their recorded loads.** A design session no longer carries a second copy of the
+    grill → spec → tickets contract. `orchestrator_design_skill` loads one phase's engineering workflow skill from the
+    Session's own catalog each time: `eng-grilling` and `eng-domain-modeling` for the interview, `eng-to-spec` for the
+    spec and `eng-to-tickets` for slicing. The loaded text governs how the session asks, writes and slices; the prompts
+    keep only the host-enforced stop points, submission fields, fixed paths and prohibitions. The host records every
+    loaded name with its provider, source, upstream or path in `design.skillLoads`; `ticket/<id>/result`, the Ticket
+    card and a panel section list them by phase. A missing skill, a same-name personal copy that won the name, or an
+    unreadable body throws with the person's options, and a phase's submission or question is refused until its skills
+    loaded; a person who allows a personal copy has the session reload with `allow_personal_copy=true`. The vendored
+    `eng-*` bodies are unchanged. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`,
+    `src/app/sessions.ts`, `src/app/cards.ts`, `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`,
+    `src/client/locales.ts`, `prompts/design.md` and `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts`
+    covers resolution and the gate, `tests/design-handoff.spec.ts` the missing and shadowed failures, and
+    `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.

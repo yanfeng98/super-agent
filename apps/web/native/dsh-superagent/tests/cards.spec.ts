@@ -17,22 +17,21 @@ const RULES: [rule: string, file: string, says: string[], gone?: string[]][] = [
     ['call orchestrator_thread_unrelated with the thread key and a one-sentence reason; do not acknowledge it or reply there.']],
   ['A located element or a few CSS lines settle no design', 'team/scope',
     ['Locating a visual element or changing few CSS lines proves neither settled design direction nor small visual impact']],
-  ['A design interview lands its terms, decisions and spec, then slices only after the person confirms', 'design-work',
-    ['`GLOSSARY.md`', '`.agents/notes/implemented/process/`', 'never write the retired `docs/adr/`',
-      'no behavior rule, requirement or implementation detail', 'the owning document carries the rules and fields',
+  ['A design session loads the phase skills, applies their text, and the host keeps the stop points and submission fields', 'design-work',
+    ['orchestrator_design_skill', 'The loaded text governs how you interview the person, write the spec and cut the slices',
+      'never continue that phase without it', 'a definition only, no behavior rule, requirement or implementation detail',
+      '`GLOSSARY.md`', '`.agents/notes/implemented/process/`', 'never write the retired `docs/adr/`',
       "the repository's pairing contract", 'the English `.md`, its `.zh.md` counterpart and the `.i18n.yaml` record',
       '`docs/specs/<feature>/spec.md`', '`## Problem Statement`', '`## Solution`', '`## User Stories`',
       '`## Implementation Decisions`', '`## Testing Decisions`', '`## Out of Scope`', '`## Further Notes`',
-      'Add only what the interview established', 'Submit each artifact as it settles',
+      'Add no requirement, decision or detail the person did not confirm', 'Submit each artifact as it settles',
       'so an abandoned interview keeps what the host already wrote', 'the slicing granularity confirmation',
-      'Keep each slice vertical and independently verifiable', '`depends_on` names only true blockers',
       'ask them to confirm the granularity', 'A question that confirms nothing is not a confirmation',
       'A question holds at most 1,000 characters', 'present it in labeled parts', 'each part ends by asking the person to continue', 'every point is shown',
       'An answer to a part never confirms the whole proposal', 'ask a separate final question', 'that round accepts only a confirmation or an adjustment', 'only a confirmation there authorizes the manifest', 'Never truncate or omit a point to fit',
       'The manifest follows the confirmed proposal, never an earlier one',
       'writes `docs/specs/<feature>/superagent.yml`', 'with exactly `feature`, `spec` and `tickets`',
-      '`spec` its repository-relative path under `docs/specs/<feature>/`',
-      'restated decision', 'the tickets go blockers first',
+      '`spec` its repository-relative path under `docs/specs/<feature>/`', 'the tickets go blockers first',
       'If the person stops before confirming, keep the proposal you gave and submit no manifest']],
   ['An Executor rechecks a proactive ticket itself, whatever the team sections say', 'work',
     ['acceptance by the orchestrator is not proof', 'A localized element or few CSS edits do not establish small visual impact',
@@ -192,6 +191,11 @@ it('shows a ticket card\'s state from a closed set: the open ticket\'s stage, th
   // A design Ticket's card carries the phase the stage derives, and the time its open question was asked.
   const design = { ...ticket, design: { question: '把导出做成离线可用', at: 'd' } }
   expect(ticketCard(design)).toMatchObject({ design: { phase: 'review' } })
+  // The design card carries the engineering skills the session loaded, with the catalog entry each name resolved to.
+  const load = { phase: 'interview' as const, name: 'eng-grilling', provider: 'dsh-engineering', source: 'bundled',
+    upstream: 'mattpocock/skills', at: '2026-11-30T06:00:00.000Z' }
+  expect(ticketCard({ ...design, design: { ...design.design, skillLoads: [load] } }))
+    .toMatchObject({ design: { skills: [expect.objectContaining({ phase: 'interview', name: 'eng-grilling', provider: 'dsh-engineering' })] } })
   expect(ticketCard({ ...design, attention: { id: 'q', question: 'Move it?', at: '2026-09-23T00:00:05Z' } }))
     .toMatchObject({ design: { phase: 'awaiting-answer' }, attention: { question: 'Move it?', asked_at: '2026-09-23T00:00:05Z' } })
   expect(ticketCard({ ...design, design: { ...design.design, abandoned: { at: 'e', reason: 'Not now' } },

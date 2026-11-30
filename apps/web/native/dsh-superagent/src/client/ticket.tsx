@@ -1,6 +1,7 @@
 /** Ticket detail page: stage and actions, Mandate details, undelivered/delivered Inputs, subscribed Threads, and Assignments. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { DiffFile } from '../app/review.ts'
+import type { DesignSkillLoad } from '../core/index.ts'
 import { ApiError, usePoll, type TicketPageView } from './api.ts'
 import { Button, DisclosureRow, Dot, Icon, Input, Modal, Tag, type IconName } from './controls.tsx'
 import { patchLines } from './diff.ts'
@@ -403,6 +404,8 @@ export function TicketPage({ id }: { id: string }) {
     catch (failure) { notify(errorText(failure)) }
     finally { setCheckBusy(false) }
   }
+  // The Ticket row's summary omits the loaded skills; the detail view carries them when the session loaded any.
+  const designSkills = (data.design as { skillLoads?: DesignSkillLoad[] } | undefined)?.skillLoads
   return <>
     <PageHead title={data.title}>
       {opening?.url && <ActionLink href={opening.url}>{t('openThread', { source: valueLabel(t, 'source', opening.source) })}</ActionLink>}
@@ -440,6 +443,13 @@ export function TicketPage({ id }: { id: string }) {
     </form>}
     {ended && <Hint>{ended}</Hint>}
     {data.design?.abandoned && <Hint>{t('ticketDesignAbandonedHint', { at: when(data.design.abandoned.at, t('lang')) })}</Hint>}
+    {designSkills?.length ? <Section title={t('designSkillsTitle')} hint={t('designSkillsHint')}>
+      <ul className="dt-plain-list dt-mono">{designSkills.map((skill, index) => <li key={`${skill.phase}:${skill.name}:${index}`}>
+        {skill.phase}: {skill.name} ({skill.provider}, {skill.source}
+        {skill.upstream ? `, ${skill.upstream}` : ''}{skill.path ? `, ${skill.path}` : ''}
+        {skill.personal ? `, ${t('designSkillPersonal')}` : ''})
+      </li>)}</ul>
+    </Section> : null}
     {data.attention && <div className="dt-banner"><span className="dt-banner-label">{t('attentionPrefix')}</span><MarkdownLite
       text={data.attention.question} />
       {channel && <div className="dt-banner-actions">

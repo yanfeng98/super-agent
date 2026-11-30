@@ -19,7 +19,7 @@ import type { DesignSubmission } from '../src/app/design-artifacts.ts'
 import { realSubprocess } from './fixtures/real-subprocess.ts'
 import { gitEnv } from './fixtures/git.ts'
 import { designHandoffCommand } from '../src/sources/feishu-im.ts'
-import { feishu, feishuEvent, startRuntime, type Host } from './fixtures/host.ts'
+import { feishu, feishuEvent, loadDesignPhases, startRuntime, type Host } from './fixtures/host.ts'
 
 const FEATURE = 'notes-cli'
 const SPEC = `docs/specs/${FEATURE}/spec.md`
@@ -76,6 +76,7 @@ async function completedDesign(h: Host, question = '设计：给这个仓库加�
   const ticket = await waitFor(() => designTickets(h).at(0))
   const worker = `worker-${ticket.id}`
   await waitFor(() => h.tools.get(worker)?.get('orchestrator_design_submit'))
+  await loadDesignPhases(h, ticket.id, 'interview', 'spec', 'slicing')
   const submit = async (args: Record<string, unknown>) => await h.runTool(worker, 'orchestrator_design_submit', args)
   await submit({ kind: 'spec', feature: FEATURE, title: 'Local Markdown link check', sections: SPEC_SECTIONS })
   await submit({ kind: 'glossary', entries: [GLOSSARY_ENTRY] })
@@ -168,16 +169,46 @@ describe('design handoff', () => {
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
     await expect(host!.runTool(worker, 'orchestrator_report', { state: 'ready', summary: 'done' }))
       .rejects.toThrow('kind=manifest')
     expect(host!.runtime.store.tickets.get(ticket.id)!.ended).toBeUndefined()
   })
+
+  it('stops a phase when its skill is missing or shadowed, and loads a copy only on the person\'s allowance', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    const shipped = host!.skills.get('eng-to-spec')!
+    // A missing skill is reported by name, and the phase records nothing.
+    host!.skills.delete('eng-to-spec')
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }))
+      .rejects.toThrow(/not in this Session's skill catalog/u)
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads).toBeUndefined()
+    // The interview loads; a spec before its own phase is still refused.
+    await loadDesignPhases(host!, ticket.id, 'interview')
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })).rejects.toThrow('Load the spec skill first')
+    // A same-name personal copy wins the name and is reported, not silently used.
+    host!.skills.set('eng-to-spec', { ...shipped, source: 'project-agents', provider: 'filesystem',
+      path: '/repo/.agents/skills/eng-to-spec/SKILL.md' })
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }))
+      .rejects.toThrow(/project-agents\/filesystem/u)
+    // The person's explicit allowance loads it and the record names the copy.
+    const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec', allow_personal_copy: true }) as {
+      skills: { name: string; source: string; provider: string; personal?: true }[] }
+    expect(loaded.skills).toMatchObject([{ name: 'eng-to-spec', source: 'project-agents', provider: 'filesystem', personal: true }])
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads)
+      .toContainEqual(expect.objectContaining({ phase: 'spec', name: 'eng-to-spec', personal: true }))
+  }, 60_000)
 
   it('refuses an incomplete submission and writes nothing', async () => {
     host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
     const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
     await expect(host!.runTool(worker, 'orchestrator_design_submit',
       { kind: 'spec', feature: FEATURE, sections: { ...SPEC_SECTIONS, further_notes: '' } })).rejects.toThrow()
@@ -193,6 +224,7 @@ describe('design handoff', () => {
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
     const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
     const submit = async (input: DesignSubmission) => await host!.runtime.submitDesignArtifact(ticket.id, input)
     // An ADR needs both language versions; one side alone writes nothing.
@@ -214,6 +246,7 @@ describe('design handoff', () => {
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
     const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
     // The feature is a slug, never a path: the host chooses docs/specs/<feature>/ itself.
     await expect(host!.runTool(worker, 'orchestrator_design_submit',
@@ -286,6 +319,7 @@ describe('design handoff', () => {
     host!.runtime.receive(feishu('950', '设计：给这个仓库加一个本地 Markdown 链接检查命令。'))
     const ticket = await waitFor(() => designTickets(host!).at(0))
     await waitFor(() => host!.tools.get(`worker-${ticket.id}`)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
     // Complete the design through the same host writer, from the Feishu-origin session.
     const worker = `worker-${ticket.id}`
     await host!.runTool(worker, 'orchestrator_design_submit', { kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })

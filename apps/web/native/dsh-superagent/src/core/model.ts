@@ -367,6 +367,34 @@ export interface HandoffImport {
 }
 
 /**
+ * The design phase an engineering workflow skill serves: the interview, after which glossary terms and an ADR are
+ * submitted; the confirmed spec; or the slicing that produces the handoff manifest.
+ */
+export type DesignSkillPhase = 'interview' | 'spec' | 'slicing'
+
+/**
+ * One engineering workflow skill a design session loaded, with the catalog entry it actually resolved to. A personal copy
+ * that shadows the shipped skill is recorded with its own provider and source, so a design report shows the drift.
+ */
+export interface DesignSkillLoad {
+  phase: DesignSkillPhase
+  /** The skill name the host resolved, such as `eng-to-spec`. */
+  name: string
+  /** The provider that owns the loaded body. */
+  provider: string
+  /** The discovery source of the winning entry: `bundled` for the shipped engineering skill, else the nearer layer. */
+  source: string
+  /** The project the shipped text came from, when its provider records one. */
+  upstream?: string
+  /** The instruction file the loaded body came from, for a filesystem copy. */
+  path?: string
+  /** A non-shipped copy won the name and the person allowed its use. */
+  personal?: true
+  /** When the host recorded the load. */
+  at: string
+}
+
+/**
  * The design request a Ticket was opened from: a person's `设计：` message in the orchestration session. The Ticket runs a
  * design session that submits structured design content, and the host writes and commits the documents; it implements no
  * product code and expects no implementation merge, and a person may abandon it, which keeps whatever the host wrote.
@@ -385,6 +413,11 @@ export interface TicketDesign {
   feature?: string
   /** The spec the host wrote at `docs/specs/<feature>/spec.md`, with the commit that carries it. */
   spec?: DesignDocument
+  /**
+   * The engineering workflow skills the design session loaded, one record per phase and skill, in the order the session
+   * loaded them; the report and the design are observable from these facts.
+   */
+  skillLoads?: DesignSkillLoad[]
   /** The glossary terms the host appended, one record per submission. */
   glossary?: DesignGlossaryRecord[]
   /** The Agent Note triplets the host wrote under `.agents/notes/implemented/process/`. */

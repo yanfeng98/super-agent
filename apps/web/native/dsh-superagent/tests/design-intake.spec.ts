@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '../src/core/index.ts'
 import { ticketDetail } from '../src/app/views/tickets.ts'
-import { feishu, startRuntime, type Host } from './fixtures/host.ts'
+import { feishu, loadDesignPhases, startRuntime, type Host } from './fixtures/host.ts'
 
 let host: Host | undefined
 afterEach(async () => { await host?.stop(); host = undefined })
@@ -112,6 +112,7 @@ describe('design session Q&A forwarding', () => {
     const ticket = await waitFor(() => designTickets(h).at(0))
     // The design session is the Ticket's Executor Session: wait for its launch, which registers its tools and prompt.
     await waitFor(() => h.tools.get(`worker-${ticket.id}`)?.get('orchestrator_report'))
+    await loadDesignPhases(h, ticket.id, 'interview')
     return ticket
   }
   /** The design session asks one question through the ordinary report path and waits. */
@@ -135,7 +136,7 @@ describe('design session Q&A forwarding', () => {
     expect(prompt).toContain('You are the design session of a design Ticket.')
     expect(prompt).toContain('## design work')
     // The design session submits structured content; the host validates it, writes it at its fixed path and commits it.
-    expect(prompt).toContain('You do not write files and never run git')
+    expect(prompt).toContain('You write no file and run no git')
     expect(prompt).toContain('orchestrator_design_submit')
     expect(prompt).toContain('`kind: glossary`')
     expect(prompt).toContain('`kind: adr`')
@@ -166,6 +167,30 @@ describe('design session Q&A forwarding', () => {
     expect(prompt).not.toContain('## Delivery requirements')
     // The orchestration Session never reads the design role.
     expect(host.prompt(host.runtime.masterId)).not.toContain('You are the design session')
+  }, 20_000)
+
+  it('refuses a phase\'s work before its skills load, while a blocked report can still ask the person', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('设计：把搜索做成离线可用')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    // A progress question is a step of the interview, so it needs the interview skills.
+    await expect(host!.runTool(worker, 'orchestrator_report', { state: 'progress', summary: '需要你决定',
+      human_action: '范围多大？' })).rejects.toThrow('Load the interview skill')
+    // A submission is a phase's output, so it needs that phase's skills too.
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'glossary', entries: [{ term: 'Hit', term_zh: '命中', definition: 'A line.', definition_zh: '一行。' }] }))
+      .rejects.toThrow('Load the interview skill')
+    await loadDesignPhases(host!, ticket.id, 'interview')
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: 'offline-search', sections: { problem_statement: 'p', solution: 's', user_stories: 'u',
+        implementation_decisions: 'i', testing_decisions: 't', out_of_scope: 'o', further_notes: 'f' } }))
+      .rejects.toThrow('Load the spec skill first')
+    // A blocked report may carry the question that names the missing skill, so the person can decide.
+    const blocked = await host!.runTool(worker, 'orchestrator_report', { state: 'blocked', summary: '需要你决定',
+      human_action: '技能不可用，要怎么处理？' }) as { attention?: { question: string } }
+    expect(blocked.attention).toMatchObject({ question: '技能不可用，要怎么处理？' })
   }, 20_000)
 
   it('carries three question-and-answer rounds through the orchestration Session into the same design session', async () => {
@@ -231,6 +256,7 @@ describe('design session Q&A forwarding', () => {
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_report'))
+    await loadDesignPhases(host!, ticket.id, 'interview')
     await host.runTool(worker, 'orchestrator_report', { state: 'progress', summary: 'need the format',
       human_action: '导出格式选哪个？', question_for_trigger_id: ticket.origin.triggerId })
     expect(host.runtime.store.tickets.get(ticket.id)!.attention).toMatchObject({ question: '导出格式选哪个？' })
