@@ -486,3 +486,24 @@ describe('design skill loads and their permission answer', () => {
     expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
   }, 60_000)
 })
+
+describe('design manifest ownership before the ready report', () => {
+  it('refuses the ordinary import of a design manifest between its submission and the ready report', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
+    const submit = async (args: Record<string, unknown>) => await host!.runTool(worker, 'orchestrator_design_submit', args)
+    await submit({ kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })
+    await submit({ kind: 'manifest', feature: FEATURE, tickets: TICKETS })
+    // The manifest is committed on the design branch, but the host has not derived the handoff yet (no ready report).
+    const stored = host!.runtime.store.tickets.get(ticket.id)!
+    expect(stored.design?.manifest?.feature).toBe(FEATURE)
+    expect(stored.design?.handoff).toBeUndefined()
+    const manifest = readFileSync(join(stored.execution!.directory!, MANIFEST_PATH), 'utf8')
+    // The design Ticket owns its manifest from submission, so the ordinary import cannot create its Tickets early.
+    await expect(host!.runtime.importHandoff({ manifest })).rejects.toThrow('belongs to design Ticket')
+    expect(host!.runtime.store.tickets.list()).toHaveLength(1)
+  }, 60_000)
+})

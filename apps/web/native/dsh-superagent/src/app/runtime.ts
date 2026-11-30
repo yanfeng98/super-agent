@@ -520,7 +520,9 @@ export class Runtime extends Service implements SourceHost {
     // A design Ticket's manifest is imported only by its requester's exact `按清单做`, which records the import on the
     // design Ticket. Any other import of it would create the Tickets without that record, or before the artifacts landed.
     if (input.design === undefined) {
-      const owner = this.store.tickets.list().find(ticket => ticket.design?.handoff?.feature === plan.feature)
+      // The manifest record exists from its submission, before a ready report derives the handoff, so both name the owner.
+      const owner = this.store.tickets.list().find(ticket =>
+        (ticket.design?.handoff?.feature ?? ticket.design?.manifest?.feature) === plan.feature)
       if (owner) {
         throw new Error(`The handoff manifest of "${plan.feature}" belongs to design Ticket ${this.ticketLabel(owner)}; `
           + 'its requester\'s exact 按清单做 imports it after 合并')
