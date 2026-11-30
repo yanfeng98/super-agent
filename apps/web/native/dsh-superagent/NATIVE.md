@@ -499,8 +499,8 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     nothing is truncated to fit. A request to change the granularity revises the proposal
     first, so the manifest follows the confirmed proposal; before that confirmation no manifest exists, and an abandoned
     design keeps the proposal it already gave. `prompts/design-work.md` carries the contract: the proposal before the
-    confirmation, the segmented fallback and final confirmation, the new stop point, the manifest path, exactly `feature`,
-    `spec` and `tickets` with the five ticket fields and the spec's repository-relative path under `docs/specs/<feature>/`,
+    confirmation, the segmented fallback and final confirmation, the new stop point, the manifest path, exactly `feature` and
+    `tickets` with the five ticket fields, the host-derived `spec` path under `docs/specs/<feature>/`,
     unique kebab-case keys and worktree names, blockers first, and acceptance points as verifiable outcomes rather than
     implementation steps or restated design decisions; the session submits it and the host writes and commits it. `prompts/design.md` and the design-session assignment name the
     slices and the manifest.
@@ -550,16 +550,20 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     keep only the host-enforced stop points, submission fields, fixed paths and prohibitions. The host records every
     loaded name with its provider, source, upstream or path in `design.skillLoads`; `ticket/<id>/result`, the Ticket
     card and a panel section list them by phase. A missing skill, a same-name personal copy that won the name, or an
-    unreadable body stops the phase. For a copy the host records the question it asked and the exact reply that allows
-    it; the copy loads only after that reply arrives from the design requester as a person-originated Input, with a local
-    relay accepted only as the documented unverified exemption, and the load records the requester and that route. The model holds no permission flag, so it cannot allow its own copy. A submission is refused until its
-    phase's skills loaded, and a progress question needs the interview skills. `eng-to-spec` and `eng-to-tickets` are
+    unreadable body stops the phase; a failed load also clears that phase's earlier `skillLoads`, so an earlier success
+    cannot keep authorizing submissions after the catalog changed. For a copy the host records when it asked and the
+    exact reply that allows it; the copy loads only after that reply arrives from the design requester as a
+    person-originated Input that did not reach the Ticket only for context, with a local relay accepted only as the
+    documented unverified exemption, and the load records the requester and that route. The model holds no permission
+    flag, so it cannot allow its own copy. A submission is refused until its phase's skills loaded, and a progress
+    question needs the interview skills. `eng-to-spec` and `eng-to-tickets` are
     user-only in the general catalog; this tool is a host path offered only on a design Session, only for the four named
     skills, and it records every load, so it is not a model-invocation bypass. The vendored `eng-*` bodies are unchanged.
-    A Feishu answer is the requester's own Thread message; a local answer arrives through the main Session's
-    `orchestrator_answer`, so the host marks the Trigger `unverified` rather than `human`, records it as a local relay,
-    and cannot prove the person typed it; the gate accepts it only as the documented exemption. The copy loads
-    only after the reply, the Source's text after its mentions, trimmed, equals the recorded phrase; leading mentions need no separating whitespace and the longest key wins; a refusal or a quoted
+    A Feishu answer is the requester's own Thread message; for a local design a panel reply is the requester's
+    own human follow-up, while an answer relayed through the main Session's `orchestrator_answer` is marked `unverified`
+    rather than `human`, recorded as a local relay, and cannot prove the person typed it; the gate accepts it only as the
+    documented exemption. The copy loads only after the reply, the Source's text after its mentions, trimmed, equals the
+    recorded phrase; leading mentions need no separating whitespace and the longest key wins; a refusal or a quoted
     question does not. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
     `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`, `src/client/locales.ts`, `prompts/design.md` and
     `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts` covers resolution and the gate,
@@ -577,7 +581,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,534 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,539 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a
