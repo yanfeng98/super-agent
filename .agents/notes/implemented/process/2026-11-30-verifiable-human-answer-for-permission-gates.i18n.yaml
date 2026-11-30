@@ -14,24 +14,27 @@
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/no-model-supplied-permission:
   en: 9e4cc53ce873eeb9
   zh: 3a043410c136e260
-/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/the-requester-s-own-answer-after-the-question:
-  en: 818ccd4015051e4e
-  zh: cea4dffb982e6068
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/the-requester-s-own-answer-or-a-documented-relay-exemption:
+  en: ff38f2fc2e507dd9
+  zh: 94cfac0404fde113
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/the-local-relay-exemption:
+  en: 9a669b695e910b64
+  zh: 9cb009dac8686e24
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/exact-match-after-source-normalization:
   en: 6da7f954dee61003
   zh: 39f3b0fc619c6308
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/verifiable-records-and-reports:
-  en: ded1b2ba268170ce
-  zh: 3904fa4d7f835670
+  en: 441a3bd128ddd88a
+  zh: 9f4530a084166e77
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/the-five-defects-and-their-fixes:
-  en: 0f142570e47ff58c
-  zh: d16e1c67b6e552a7
+  en: f1c19783d8ea8413
+  zh: 734764350b42cb44
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/alternatives-considered:
-  en: 5e3db05b5168481d
-  zh: eccfa006b683ff72
+  en: 97823a00239882b6
+  zh: 392e166af4e82556
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/consequences:
-  en: 94e6f7a4879b2ef8
-  zh: e4558c850eb7e487
+  en: 1e17992e03331427
+  zh: b0939aa6709de092
 /agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/verification:
-  en: fd9bd45d586cb1e4
-  zh: a315bc0302e91383
+  en: 358232e50f8c762a
+  zh: 94bc4463b674896f

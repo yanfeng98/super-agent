@@ -199,7 +199,7 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
   const workerOf = (design: Ticket): string => `worker-${design.id}`
   const directoryOf = (design: Ticket): string => ticket(design.id).execution!.directory!
   /** The inputs a person's answers produced on the Ticket, in order. */
-  const answerTexts = (design: Ticket): string[] => ticket(design.id).inputs.flatMap(input => input.kind === 'trigger' && input.human
+  const answerTexts = (design: Ticket): string[] => ticket(design.id).inputs.flatMap(input => input.kind === 'trigger' && (input.human || input.unverified)
     ? [host.runtime.store.triggers.get(input.triggerId)?.text ?? ''] : [])
   /** Runs one of the main Session's tools, the same path a real orchestration Session uses. */
   const master = async <T>(name: string, args: unknown): Promise<T> => await host.runTool(host.runtime.masterId, name, args) as T

@@ -217,8 +217,14 @@ describe('design handoff', () => {
     await master(`Question was: reply 「${phrase}」`)
     await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
     expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
-    // The requester's exact answer allows it; the record names the copy, the person and the local relay.
+    // The requester's answer is relayed by the main Session: it is marked unverified, still allowed, and named as a local relay.
     await master(phrase)
+    const relay = host!.runtime.store.tickets.get(ticket.id)!.inputs.find(input => input.kind === 'trigger'
+      && host!.runtime.store.triggers.get(input.triggerId)?.text === phrase)
+    expect(relay).toMatchObject({ kind: 'trigger', unverified: true })
+    expect(relay).not.toHaveProperty('human')
+    const relayTrigger = relay?.kind === 'trigger' ? host!.runtime.store.triggers.get(relay.triggerId) : undefined
+    expect(relayTrigger).toMatchObject({ human: false, unverified: true })
     const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
       skills: { name: string; source: string; provider: string; personal?: true; allowed_by?: { source: string; id: string } }[] }
     expect(loaded.skills).toMatchObject([{ name: 'eng-to-spec', source: 'project-agents', provider: 'filesystem', personal: true,

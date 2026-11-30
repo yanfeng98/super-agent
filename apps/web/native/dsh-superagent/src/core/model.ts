@@ -28,6 +28,12 @@ export interface Trigger {
   actor: ActorRef
   /** Source-declared: the event was written by a person rather than a bot or this agent. */
   human: boolean
+  /**
+   * Source-declared: the event relays a person's message through this agent, so the Source cannot verify who wrote it.
+   * A relay is not `human`; it still counts as a person-originated message for the Ticket lifecycle and is an explicit,
+   * auditable exemption where a verified human answer is required.
+   */
+  unverified?: true
   /** Source-declared: the sender addressed the agent, by mentioning it or in a direct message to it. */
   addressed?: 'mention' | 'direct'
   at: string
@@ -37,6 +43,22 @@ export interface Trigger {
   /** Source-native details for adapters; the core never interprets them. */
   meta: Record<string, unknown>
 }
+
+/**
+ * Whether a Trigger is a person-originated message: a person's own event or a relay whose authorship the Source cannot
+ * verify. The distinction remains on the Trigger (`human` vs `unverified`) wherever an answer needs verification.
+ * @param trigger - The Trigger to classify.
+ * @returns True for a person's event and for an unverified relay.
+ */
+export const personTrigger = (trigger: Pick<Trigger, 'human' | 'unverified'>): boolean => trigger.human || trigger.unverified === true
+/**
+ * Whether a Ticket Input is a person-originated message: a trigger from a person or an unverified relay, unless it reached
+ * the Ticket only as context. A direct text input, such as a status request, counts because the host wrote it.
+ * @param input - The Input to classify.
+ * @returns True for a person's message, a relay, or a host text input.
+ */
+export const personInput = (input: TicketInput | undefined): boolean =>
+  input?.kind === 'trigger' ? !!(input.human || input.unverified) && !input.context : input?.kind === 'text'
 
 /** Where a trigger went after intake; it grants nothing, but decides who decides a person's follow-up (see `followupOwners`). */
 export interface TriggerDisposition {
@@ -72,8 +94,8 @@ export interface FollowupRecords {
  * an Eval holds it, which an earlier version may have queued. While a ticket owns it, the message goes to no Eval, and the
  * main Session may only stop the work on it.
  */
-export function followupOwners(trigger: Pick<Trigger, 'id' | 'human' | 'threads'>, records: FollowupRecords): string[] {
-  if (!trigger.human) return []
+export function followupOwners(trigger: Pick<Trigger, 'id' | 'human' | 'unverified' | 'threads'>, records: FollowupRecords): string[] {
+  if (!personTrigger(trigger)) return []
   const disposition = records.triggers.disposition(trigger.id)
   if (!disposition || disposition.requeued) return []
   // The disposition alone rules most messages out, so a Thread or a ticket is read only for one that may have an owner.
@@ -245,8 +267,8 @@ export interface Assignment {
 }
 
 export type TicketInput =
-  /** A Trigger on one of its Threads, or attached to it; `human` when a person wrote it. */
-  | { id: string; kind: 'trigger'; triggerId: string; at: string; note?: string; human?: true
+  /** A Trigger on one of its Threads, or attached to it; `human` when a person wrote it, `unverified` for a relay. */
+  | { id: string; kind: 'trigger'; triggerId: string; at: string; note?: string; human?: true; unverified?: true
     /** It reached the ticket only on a Thread its Executor follows for context. */
     context?: true
     /**
@@ -898,5 +920,5 @@ export function readUntil(ticket: Pick<Ticket, 'assignments'>, progress = true):
 export function waitsForPerson(ticket: Ticket): boolean {
   const report = latestAssignment(ticket)?.report
   if (report?.state !== 'blocked' && report?.state !== 'failed') return false
-  return !ticket.inputs.some(input => input.kind === 'trigger' && input.human && !input.context && input.at > report.at)
+  return !ticket.inputs.some(input => input.kind === 'trigger' && (input.human || input.unverified) && !input.context && input.at > report.at)
 }

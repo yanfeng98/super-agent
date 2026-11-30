@@ -217,7 +217,7 @@ describe('design session Q&A forwarding', () => {
     // Three rounds ran in one Assignment and one persistent Session, so the interview's context stayed in one place.
     expect(current.assignments).toHaveLength(1)
     expect(host!.agents.has(worker)).toBe(true)
-    const answered = inputs(host, current).flatMap(input => input.kind === 'trigger' && input.human
+    const answered = inputs(host, current).flatMap(input => input.kind === 'trigger' && (input.human || input.unverified)
       ? [host!.runtime.store.triggers.get(input.triggerId)?.text ?? ''] : [])
     expect(answered).toEqual(answers)
   }, 30_000)
@@ -245,7 +245,7 @@ describe('design session Q&A forwarding', () => {
     const current = host.runtime.store.tickets.get(ticket.id)!
     expect(current.attention).toBeUndefined()
     expect(host!.agents.has(worker)).toBe(true)
-    const texts = inputs(host, current).flatMap(input => input.kind === 'trigger' && input.human
+    const texts = inputs(host, current).flatMap(input => input.kind === 'trigger' && (input.human || input.unverified)
       ? [host!.runtime.store.triggers.get(input.triggerId)?.text ?? ''] : [])
     expect(texts).toEqual(['第一个回答', '第二个回答', '第三个回答'])
   }, 30_000)

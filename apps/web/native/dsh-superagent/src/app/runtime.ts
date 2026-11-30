@@ -571,7 +571,8 @@ export class Runtime extends Service implements SourceHost {
    * back to a design without it.
    *
    * A shadowing copy is never loaded on the session's word: the host records the question and the exact reply that allows
-   * it, and the load succeeds only after that reply arrives from the design request's requester as a human Input.
+   * it, and the load succeeds only after that reply arrives from the design request's requester as a person-originated
+   * Input. A local relay is accepted only as the documented unverified exemption and is recorded as such.
    * @param id - The design Ticket, by id or display number.
    * @param phase - The phase to load: the interview, the spec, or the slicing.
    * @param agent - The design Session, whose skill layers the lookup reads.
@@ -644,22 +645,27 @@ export class Runtime extends Service implements SourceHost {
       ...skill.allowedVia === undefined ? {} : { allowed_via: skill.allowedVia }, content: skill.content })) }
   }
   /**
-   * The requester's exact answer that allows one shadowing copy: a human Input after the host asked, from the actor who
-   * opened this design Ticket, whose text carries the permission phrase.
+   * The requester's exact answer that allows one shadowing copy: a person-originated Input after the host asked, from the
+   * actor who opened this design Ticket, whose text carries the permission phrase. A local relay is accepted as the
+   * documented unverified exemption and recorded as `local-relay`, never as a verified human answer.
    */
   private designSkillAnswer(ticket: Ticket, permission: DesignSkillPermission): { triggerId: string; by: ActorRef;
     via: 'requester-channel' | 'local-relay' } | undefined {
     const requester = this.store.triggers.get(ticket.origin.triggerId)?.actor
     if (!requester) return undefined
     for (const input of ticket.inputs) {
-      if (input.kind !== 'trigger' || input.human !== true || input.at < permission.askedAt) continue
+      if (input.kind !== 'trigger' || input.at < permission.askedAt) continue
+      if (!input.human && !input.unverified) continue
       const trigger = this.store.triggers.get(input.triggerId)
-      if (!trigger?.human || trigger.actor.source !== requester.source || trigger.actor.id !== requester.id) continue
+      if (!trigger) continue
+      // A relay persisted before the `unverified` marker carries `meta.mainSession`; it is the same unverified exemption.
+      const relayed = input.unverified === true || trigger.unverified === true || trigger.meta.mainSession === true
+      if (!trigger.human && !relayed) continue
+      if (trigger.actor.source !== requester.source || trigger.actor.id !== requester.id) continue
       // The exact reply to the Source's text after its mentions; a negation or a quoted question is not the reply.
       const reply = typeof trigger.meta.textAfterMentions === 'string' ? trigger.meta.textAfterMentions : trigger.text
       if (designSkillReply(reply) !== permission.phrase) continue
-      return { triggerId: trigger.id, by: trigger.actor,
-        via: trigger.source === 'local' ? 'local-relay' : 'requester-channel' }
+      return { triggerId: trigger.id, by: trigger.actor, via: relayed ? 'local-relay' : 'requester-channel' }
     }
     return undefined
   }

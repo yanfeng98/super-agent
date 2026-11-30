@@ -1,5 +1,5 @@
 /** Thread list, timeline detail, cross-entity search, and decision list views. */
-import { canDeleteThread, latestReport, threadKey, type Thread, type Ticket, type Trigger } from '../../core/index.ts'
+import { canDeleteThread, latestReport, personTrigger, threadKey, type Thread, type Ticket, type Trigger } from '../../core/index.ts'
 import type { ThreadFilter } from '../api.ts'
 import type { TextCache } from '../cache.ts'
 import { mergePosition } from '../merge-queue.ts'
@@ -171,7 +171,7 @@ export function search(host: ViewHost, query: string, links: Pick<TextCache, 'en
     const filtered = home ? {} : { filtered: store.triggers.disposition(trigger.id)?.filtered ?? '' }
     return { ...row, threadTitle: home ? threadTitle(store, home) : undefined, ...filtered }
   }
-  const items = [...found.values()].filter(trigger => trigger.human || !shownThreads.has(threadKey(trigger.threads[0]!)))
+  const items = [...found.values()].filter(trigger => personTrigger(trigger) || !shownThreads.has(threadKey(trigger.threads[0]!)))
   const shown = items.sort((a, b) => b.at.localeCompare(a.at))
   const nextOffset = matched.length > offset + 50 ? offset + 50 : null
   return { tickets, items: shown.slice(0, 30).map(item), threads, more: nextOffset !== null || shown.length > 30, next_offset: nextOffset }

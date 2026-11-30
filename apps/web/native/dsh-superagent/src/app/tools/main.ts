@@ -380,7 +380,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     }),
     tool({
       name: 'orchestrator_answer',
-      description: 'Send one person\'s answer to a local Ticket\'s conversation; its worker reads it as an Input, and an ended Ticket resumes. Call it once per answer: each call is a new message, and a stopped Ticket is refused.',
+      description: 'Send one person\'s answer to a local Ticket\'s conversation; its worker reads it as an Input, and an ended Ticket resumes. The host records it as an unverified relay. Call it once per answer: each call is a new message, and a stopped Ticket is refused.',
       schema: z.object({
         ticket_id: z.string().min(1).describe('The local Ticket the person is answering.'),
         text: z.string().trim().min(1).max(20_000).describe('The person\'s answer in their own words.'),

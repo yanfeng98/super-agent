@@ -144,9 +144,9 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     conversation as a local ticket request (`orchestrator_request` in `src/app/tools/main.ts`) and send their answer to a
     local ticket's Thread (`orchestrator_answer`). Both reuse the local Source's `createLocalRequest`/`createLocalFollowup`
     through `Runtime.localRequest` (`src/app/runtime.ts`), which seeds the local Policy part with the operator on first use
-    and refuses a disabled Source or an empty list; the answer tool only accepts a ticket with a local Channel and marks
-    its Trigger `mainSession`, so the main Session is not notified of its own follow-up (`src/sources/local.ts`,
-    `src/app/notices.ts`). `prompts/orchestrator.md` limits both to the person's own messages. `tests/chat-tools.spec.ts`
+    and refuses a disabled Source or an empty list; the answer tool only accepts a ticket with a local Channel, marks its
+    Trigger `unverified` rather than `human`, and records `mainSession`, so the main Session is not notified of its own
+    follow-up (`src/sources/local.ts`, `src/app/notices.ts`). `prompts/orchestrator.md` limits both to the person's own messages. `tests/chat-tools.spec.ts`
     covers creating, answering, resuming, and the refusals. The same session merges an ended Ticket with `orchestrator_ticket_merge`, which runs the panel's gates locally, rebases a branch the repository moved past, runs a configured check that has not passed, and removes the worktree afterwards when asked with `cleanup`. The Executor records the main working tree's branch at launch (`Execution.target`) and a merge or rebase refuses a repository that moved to another branch (`src/app/review.ts`); `tests/merge.spec.ts` covers the sequencing.
 
 13. **Ticket dependencies and review visibility.** A Ticket records the Tickets whose merge comes first (`Ticket.blockedBy`
@@ -550,19 +550,20 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     loaded name with its provider, source, upstream or path in `design.skillLoads`; `ticket/<id>/result`, the Ticket
     card and a panel section list them by phase. A missing skill, a same-name personal copy that won the name, or an
     unreadable body stops the phase. For a copy the host records the question it asked and the exact reply that allows
-    it; the copy loads only after that reply arrives from the design requester as a human Input, and the load records the
-    requester. The model holds no permission flag, so it cannot allow its own copy. A submission is refused until its
+    it; the copy loads only after that reply arrives from the design requester as a person-originated Input, with a local
+    relay accepted only as the documented unverified exemption, and the load records the requester and that route. The model holds no permission flag, so it cannot allow its own copy. A submission is refused until its
     phase's skills loaded, and a progress question needs the interview skills. `eng-to-spec` and `eng-to-tickets` are
     user-only in the general catalog; this tool is a host path offered only on a design Session, only for the four named
     skills, and it records every load, so it is not a model-invocation bypass. The vendored `eng-*` bodies are unchanged.
     A Feishu answer is the requester's own Thread message; a local answer arrives through the main Session's
-    `orchestrator_answer`, so the host records it as a local relay and cannot prove the person typed it. The copy loads
+    `orchestrator_answer`, so the host marks the Trigger `unverified` rather than `human`, records it as a local relay,
+    and cannot prove the person typed it; the gate accepts it only as the documented exemption. The copy loads
     only after the reply, the Source's text after its mentions, trimmed, equals the recorded phrase; leading mentions need no separating whitespace and the longest key wins; a refusal or a quoted
     question does not. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
     `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`, `src/client/locales.ts`, `prompts/design.md` and
     `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts` covers resolution and the gate,
-    `tests/design-handoff.spec.ts` the missing, shadowed, refusal, quoted-question and requester-answer paths, and
-    `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
+    `tests/design-handoff.spec.ts` the missing, shadowed, refusal, quoted-question and requester-answer paths,
+    `tests/local.spec.ts` the unverified relay marker, and `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the

@@ -353,7 +353,10 @@ async function createLocalRequestOnce(host: SourceHost, input: LocalRequest, ide
 }
 
 /**
- * Adds a person's message to an existing local ticket's Thread, where the Ticket's worker reads it as an Input (and an ended Ticket resumes).
+ * Adds a person's message to an existing local ticket's Thread, where the Ticket's worker reads it as an Input (and an ended
+ * Ticket resumes). A follow-up the main Session relays (`mainSession`) is marked `unverified`, not `human`: the model wrote
+ * it on the person's behalf, so the Source cannot verify who typed it. It still answers, resumes, and is an explicit
+ * exemption where a verified human answer is required.
  * @throws when the Source is off, `thread` is not a local Thread, or the Thread has no archived request.
  */
 export async function createLocalFollowup(host: SourceHost, input: LocalFollowup,
@@ -372,10 +375,12 @@ export async function createLocalFollowup(host: SourceHost, input: LocalFollowup
   const before = await readFile(file, 'utf8').catch(() => undefined)
   const restore = async (): Promise<void> => { if (before !== undefined) await writeFile(file, before).catch(() => { /* The archive is a record; its loss must not hide the intake failure. */ }) }
   await appendFollowup(file, { at, text: input.text })
+  const relayed = options.mainSession === true
   const trigger: Trigger = {
-    id: key(SOURCE, id), source: SOURCE, threads: [thread.ref], actor: { source: SOURCE, id: OPERATOR }, human: true,
+    id: key(SOURCE, id), source: SOURCE, threads: [thread.ref], actor: { source: SOURCE, id: OPERATOR }, human: !relayed,
+    ...relayed ? { unverified: true as const } : {},
     addressed: 'direct', at, text: input.text, channel: { source: SOURCE, thread: input.thread, address: { request, file } },
-    meta: { requestId: request, messageId: id, followup: true, ...options.mainSession ? { mainSession: true } : {} },
+    meta: { requestId: request, messageId: id, followup: true, ...relayed ? { mainSession: true } : {} },
   }
   let received: Awaited<ReturnType<SourceContext['receive']>>
   try { received = await ctx.receive(trigger) } catch (error) { await restore(); throw error }

@@ -105,7 +105,8 @@ export function triggerView(view: Snapshot, trigger: Trigger, threadDecisions?: 
   const staleUnavailable = decision?.kind === 'unavailable' && !!home
     && threadSettlement(store, home, id => mergePosition(store, id) !== undefined) === 'settled'
   const requeue = trigger.human && !queued && !evaluating && unjudged && !staleUnavailable && !decision?.dismissed
-  return { id: trigger.id, source: trigger.source, actor: view.actor(trigger.actor, trigger.human), human: trigger.human, at: trigger.at,
+  return { id: trigger.id, source: trigger.source, actor: view.actor(trigger.actor, trigger.human), human: trigger.human,
+    ...trigger.unverified ? { unverified: true } : {}, at: trigger.at,
     text: plain(readable(trigger.text), true),
     preview: preview(trigger.text), url: trigger.url, threads: trigger.threads.map(threadKey), actions: { requeue },
     disposition: { queued, evaluating, delivered, filtered: disposition?.filtered, fanout: disposition?.fanout ?? [],

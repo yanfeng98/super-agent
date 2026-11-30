@@ -156,6 +156,15 @@ describe('local tickets', () => {
     await expect(createLocalFollowup(h.host, { thread: 'feishu:oc_1', text: 'x' })).rejects.toThrow(/unknown/)
   })
 
+  it('marks a main-Session relay unverified, never human, and still appends it to the Thread', async () => {
+    const h = harness()
+    const created = await createLocalRequest(h.host, { title: '转达', text: '先看窄屏。' })
+    const relayed = await createLocalFollowup(h.host, { thread: created.thread, text: '补充：只改移动端。' }, { mainSession: true })
+    expect(h.store.triggers.get(relayed.trigger)).toMatchObject({ source: 'local', human: false, unverified: true,
+      meta: { mainSession: true }, threads: [{ source: 'local', id: created.request }] })
+    expect(readFileSync(created.file, 'utf8')).toContain('补充：只改移动端。')
+  })
+
   it('serializes writes to one archive so concurrent retries append once', async () => {
     const h = harness()
     const created = await createLocalRequest(h.host, { title: '并发', text: '写一次。' })

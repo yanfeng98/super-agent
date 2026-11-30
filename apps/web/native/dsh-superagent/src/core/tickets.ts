@@ -16,7 +16,8 @@ const AUTO_MERGE_WAITS = [60_000, 120_000, 240_000, 480_000, 900_000] as const
 
 const sameChannel = (a: ChannelRef, b: ChannelRef): boolean => JSON.stringify(a) === JSON.stringify(b)
 /** Whether an Input is a message no person wrote, such as a bot's or the main Session's note. */
-export const automatic = (input: TicketInput | undefined): boolean => input?.kind === 'note' || (input?.kind === 'trigger' && !input.human)
+export const automatic = (input: TicketInput | undefined): boolean => input?.kind === 'note'
+  || (input?.kind === 'trigger' && !input.human && !input.unverified)
 /**
  * Whether a ticket's worker read a Trigger Input before `until`, its latest report or turn end: its Session took the message
  * into a step before then. One delivered before reads were recorded counts as read once it reached the worker by then.
@@ -165,7 +166,7 @@ export class Tickets extends EnginePart {
     const existing = ticket.inputs.find(input => input.id === id)
     const at = this.now()
     const input = (inputId: string): TicketInput => ({ id: inputId, kind: 'trigger', triggerId: trigger.id, at, ...(note ? { note } : {}),
-      ...trigger.human ? { human: true } : {} })
+      ...trigger.human ? { human: true } : {}, ...trigger.unverified ? { unverified: true } : {} })
     if (existing?.kind !== 'trigger') this.addInput(ticket, input(id))
     else if (note && ticket.undelivered.includes(id)) { existing.note = note; ticket.updatedAt = at; this.repo.tickets.save(ticket) }
     // A person sent it to Eval, or the ticket let it go before its worker took it up, read it for context only, or ended after
@@ -675,7 +676,7 @@ export class Tickets extends EnginePart {
     if (ticket.inputs.some(existing => existing.id === input.id)) return
     // A person's message is the answer the worker waited for: the question stops counting as open, and an unsent copy of it
     // is withdrawn so the person is not asked again after answering. The worker reads the message and asks again if needed.
-    if (liveTicket(ticket) && input.kind === 'trigger' && input.human && !input.context) this.answered(ticket)
+    if (liveTicket(ticket) && input.kind === 'trigger' && (input.human || input.unverified) && !input.context) this.answered(ticket)
     ticket.inputs.push(input); ticket.updatedAt = this.now()
     // Hold back automated inputs while the worker is waiting on a person.
     const held = liveTicket(ticket) && automatic(input) && waitsForPerson(ticket)
@@ -705,7 +706,7 @@ export class Tickets extends EnginePart {
     if (policy.paused) return
     if (!policy.revalidate(ticket.mandate)) { this.refuse(ticket); return }
     // A human's message is what resumes an ended ticket through `wake`; bot triggers wait alongside inputs from before the ticket ended. A host finding of its own resumes one through `resumeWithNote`.
-    const first = ticket.undelivered.map(id => ticket.inputs.find(input => input.id === id)).find(input => input?.kind === 'trigger' && input.human)
+    const first = ticket.undelivered.map(id => ticket.inputs.find(input => input.id === id)).find(input => input?.kind === 'trigger' && (input.human || input.unverified))
     if (first?.kind !== 'trigger') return
     const at = this.now()
     delete ticket.ended; delete ticket.review; delete ticket.checks; delete ticket.reviewed; delete ticket.pr
