@@ -1,8 +1,8 @@
 /** The design session's engineering-skill resolution: shipped text, a shadowing copy, a missing skill and the phase gate. */
 import { expect, it } from 'vitest'
 import type { SkillDefinition, SkillSummary } from '@deepseek-ai/dsh-skill'
-import { DesignSkillError, DESIGN_PHASES, designSkillPhrase, designSkillQuestion, designSkillRecords, loadDesignSkills,
-  requireDesignSkills, shippedDesignSkill, submissionPhases, type DesignSkillCatalog } from '../src/app/design-skills.ts'
+import { DesignSkillError, DESIGN_PHASES, designSkillPhrase, designSkillQuestion, designSkillRecords, designSkillReply,
+  loadDesignSkills, requireDesignSkills, shippedDesignSkill, submissionPhases, type DesignSkillCatalog } from '../src/app/design-skills.ts'
 import type { DesignSkillLoad, Ticket } from '../src/core/index.ts'
 
 const summary = (name: string, overrides: Partial<SkillSummary> = {}): SkillSummary => ({ name, description: name,
@@ -63,6 +63,15 @@ it('reports a same-name personal copy and loads it only after the host records t
   const allowedBy = { source: 'local', id: 'operator' }
   expect(designSkillRecords([{ ...loaded[0]!, allowedBy }], 'now')[0]).toMatchObject({ personal: true, source: 'project-agents',
     provider: 'filesystem', allowedBy })
+})
+
+it('accepts only the exact permission reply, never a sentence that contains it', () => {
+  const phrase = designSkillPhrase('eng-to-spec')
+  expect(designSkillReply(`  ${phrase}  `)).toBe(phrase)
+  expect(designSkillReply(`@_user_1 @_user_2 ${phrase}`)).toBe(phrase)
+  expect(designSkillReply(`不允许使用副本：eng-to-spec`)).not.toBe(phrase)
+  expect(designSkillReply(`The host asked: reply 「${phrase}」`)).not.toBe(phrase)
+  expect(designSkillReply(`允许使用副本：eng-to-spec 吗？`)).not.toBe(phrase)
 })
 
 it('reports a body that cannot be read', async () => {

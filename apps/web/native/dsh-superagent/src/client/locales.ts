@@ -633,6 +633,7 @@ const TEXT = {
   designSkillsTitle: ['加载的设计技能', 'Loaded design skills'],
   designSkillsHint: ['设计会话按阶段实际加载的技能，以及每个名字解析到的来源；同名个人副本会显示为它自己的来源。', 'The engineering skills the design session actually loaded, by phase, and the catalog origin each name resolved to; a same-name personal copy shows its own origin.'],
   designSkillPersonal: ['个人副本已获允许，允许人', 'personal copy allowed by'],
+  designSkillLocalRelay: ['本地转答，无法证明本人输入', 'local relay; authorship not provable'],
   designAbandonReason: ['放弃原因', 'Reason for abandoning'],
   designAbandonReasonPlaceholder: ['可选：为什么放弃这个设计方向', 'Optional: why this design direction is abandoned'],
   ticketActorLabel: ['发起', 'From'],

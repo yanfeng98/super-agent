@@ -61,10 +61,15 @@ The real run above proves the loaded and recorded path. The failure path is cove
 
 - A missing name and an unreadable body each throw with the catalog origin and the person's options, and the session
   cannot run that phase. A shadowing copy throws with the exact question for the design requester; the host records when
-  it asked, and the copy loads only after that requester's exact reply arrives as a human Input. The session holds no
-  permission flag. `tests/design-skills.spec.ts` covers resolution, the question and the gate;
-  `tests/design-handoff.spec.ts` drives a missing `eng-to-spec`, a shadowing `project-agents` copy, a refusal, and both a
-  local answer and a Feishu Topic where Bob's identical words do not allow the copy but Alice's do.
+  it asked, and the copy loads only after that requester's reply, with leading mentions and whitespace removed, equals
+  the recorded phrase. A refusal or a quoted question does not. The session holds no permission flag.
+  `tests/design-skills.spec.ts` covers the phrase, exact matching, the question and the gate;
+  `tests/design-handoff.spec.ts` drives a missing `eng-to-spec`, a shadowing `project-agents` copy, a plain refusal, a
+  negation that contains the phrase, a quoted question, and both a local answer and a Feishu Topic where Bob's identical
+  words do not allow the copy but Alice's do.
+- The answer route is recorded: a Feishu message is the requester's own Thread input (`requester-channel`); a local
+  answer comes through the main Session's `orchestrator_answer`, and the load records `local-relay` because the host
+  cannot prove the person typed it. The panel, card and `ticket/<id>/result` show that limitation.
 - The host refuses a phase's output before its skills loaded: a progress question needs the interview skills, any
   artifact needs them, a spec needs `eng-to-spec`, and a manifest needs `eng-to-tickets`. `tests/design-e2e.spec.ts`
   stage 2b asserts the refusal on a spec before its skill; `tests/design-intake.spec.ts` asserts the gate while a `blocked`

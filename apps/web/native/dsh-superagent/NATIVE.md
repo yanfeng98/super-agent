@@ -555,11 +555,14 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     phase's skills loaded, and a progress question needs the interview skills. `eng-to-spec` and `eng-to-tickets` are
     user-only in the general catalog; this tool is a host path offered only on a design Session, only for the four named
     skills, and it records every load, so it is not a model-invocation bypass. The vendored `eng-*` bodies are unchanged.
-    `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
+    A Feishu answer is the requester's own Thread message; a local answer arrives through the main Session's
+    `orchestrator_answer`, so the host records it as a local relay and cannot prove the person typed it. The copy loads
+    only after the reply, with leading mentions and whitespace removed, equals the recorded phrase; a refusal or a quoted
+    question does not. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
     `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`, `src/client/locales.ts`, `prompts/design.md` and
     `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts` covers resolution and the gate,
-    `tests/design-handoff.spec.ts` the missing, shadowed and requester-answer paths, and `tests/design-e2e.spec.ts` the
-    whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
+    `tests/design-handoff.spec.ts` the missing, shadowed, refusal, quoted-question and requester-answer paths, and
+    `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
@@ -572,7 +575,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,532 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,533 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

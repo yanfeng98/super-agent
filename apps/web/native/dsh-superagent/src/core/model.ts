@@ -392,9 +392,18 @@ export interface DesignSkillLoad {
   personal?: true
   /** The requester whose answer allowed the personal copy. */
   allowedBy?: ActorRef
+  /** How that answer reached the host, so a local relay's authorship limit is visible in the record. */
+  allowedVia?: DesignSkillAnswerVia
   /** When the host recorded the load. */
   at: string
 }
+
+/**
+ * How a requester's permission answer reached the host. A Feishu answer is the requester's own message on the Ticket
+ * Thread. A local answer arrives through the main Session's `orchestrator_answer`, which cannot prove that the requester
+ * typed it, so the record names that relay as a limitation.
+ */
+export type DesignSkillAnswerVia = 'requester-channel' | 'local-relay'
 
 /**
  * A host question that asks the design request's requester whether a same-name copy of a required skill may be used.
@@ -420,6 +429,8 @@ export interface DesignSkillPermission {
   triggerId?: string
   /** The requester who answered. */
   by?: ActorRef
+  /** How the answer reached the host; see {@link DesignSkillAnswerVia}. */
+  via?: DesignSkillAnswerVia
 }
 
 /**

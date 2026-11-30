@@ -48,7 +48,7 @@ import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, re
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
-import { designSkillPhrase, designSkillRecords, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
+import { designSkillPhrase, designSkillRecords, designSkillReply, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
   type DesignSkillCatalog, type DesignSkillOrigin, type LoadedDesignSkill } from './design-skills.ts'
 import { appendGlossary, adrSlug, commitDesignFiles, designFileExists, DesignSubmissionError, GLOSSARY_PATH, KEBAB, manifestPath, renderAdr,
   renderManifest, renderSpec, specPath, type DesignSubmission } from './design-artifacts.ts'
@@ -597,7 +597,7 @@ export class Runtime extends Service implements SourceHost {
       if (permission.allowedAt) return true
       const answer = this.designSkillAnswer(ticket, permission)
       if (!answer) return false
-      granted.push({ ...permission, allowedAt: at, triggerId: answer.triggerId, by: answer.by })
+      granted.push({ ...permission, allowedAt: at, triggerId: answer.triggerId, by: answer.by, via: answer.via })
       return true
     }
     let loaded: LoadedDesignSkill[]
@@ -622,7 +622,11 @@ export class Runtime extends Service implements SourceHost {
     const permissionFor = (skill: (typeof loaded)[number]): DesignSkillPermission | undefined =>
       [...granted, ...(ticket.design?.skillPermissions ?? [])].find(item => sameDesignSkillOrigin(item, {
         name: skill.name, provider: skill.provider, source: skill.source, ...skill.path === undefined ? {} : { path: skill.path } }))
-    for (const skill of loaded) if (skill.personal) skill.allowedBy = permissionFor(skill)?.by
+    for (const skill of loaded) if (skill.personal) {
+      const permission = permissionFor(skill)
+      skill.allowedBy = permission?.by
+      skill.allowedVia = permission?.via
+    }
     this.store.atomic(() => {
       const current = this.store.tickets.get(ticketId)
       if (!current?.design) return
@@ -636,20 +640,25 @@ export class Runtime extends Service implements SourceHost {
     return { phase, skills: loaded.map(skill => ({ name: skill.name, phase: skill.phase, provider: skill.provider,
       source: skill.source, ...skill.upstream === undefined ? {} : { upstream: skill.upstream },
       ...skill.path === undefined ? {} : { path: skill.path }, ...skill.personal ? { personal: true } : {},
-      ...skill.allowedBy === undefined ? {} : { allowed_by: skill.allowedBy }, content: skill.content })) }
+      ...skill.allowedBy === undefined ? {} : { allowed_by: skill.allowedBy },
+      ...skill.allowedVia === undefined ? {} : { allowed_via: skill.allowedVia }, content: skill.content })) }
   }
   /**
    * The requester's exact answer that allows one shadowing copy: a human Input after the host asked, from the actor who
    * opened this design Ticket, whose text carries the permission phrase.
    */
-  private designSkillAnswer(ticket: Ticket, permission: DesignSkillPermission): { triggerId: string; by: ActorRef } | undefined {
+  private designSkillAnswer(ticket: Ticket, permission: DesignSkillPermission): { triggerId: string; by: ActorRef;
+    via: 'requester-channel' | 'local-relay' } | undefined {
     const requester = this.store.triggers.get(ticket.origin.triggerId)?.actor
     if (!requester) return undefined
     for (const input of ticket.inputs) {
       if (input.kind !== 'trigger' || input.human !== true || input.at < permission.askedAt) continue
       const trigger = this.store.triggers.get(input.triggerId)
       if (!trigger?.human || trigger.actor.source !== requester.source || trigger.actor.id !== requester.id) continue
-      if (trigger.text.includes(permission.phrase)) return { triggerId: trigger.id, by: trigger.actor }
+      // The exact reply, after leading mentions and whitespace only; a negation or a quoted question is not the reply.
+      if (designSkillReply(trigger.text) !== permission.phrase) continue
+      return { triggerId: trigger.id, by: trigger.actor,
+        via: trigger.source === 'local' ? 'local-relay' : 'requester-channel' }
     }
     return undefined
   }

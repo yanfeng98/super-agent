@@ -9,7 +9,7 @@
  * and it records every load. The design flow needs those texts as the authority for its spec and slicing phases.
  */
 import type { SkillDefinition, SkillSummary } from '@deepseek-ai/dsh-skill'
-import type { ActorRef, DesignSkillLoad, DesignSkillPhase, Ticket } from '../core/index.ts'
+import type { ActorRef, DesignSkillAnswerVia, DesignSkillLoad, DesignSkillPhase, Ticket } from '../core/index.ts'
 
 /** The skill names each design phase loads, in load order. */
 export const DESIGN_PHASES: Record<DesignSkillPhase, readonly string[]> = {
@@ -59,6 +59,7 @@ export interface LoadedDesignSkill {
   path?: string
   personal?: true
   allowedBy?: ActorRef
+  allowedVia?: DesignSkillAnswerVia
   content: string
 }
 
@@ -73,6 +74,17 @@ export function designSkillPhrase(name: string): string {
 }
 
 /**
+ * The reply text the host compares with {@link designSkillPhrase}: leading Feishu mentions and surrounding whitespace are
+ * removed, and nothing else is. A sentence that merely contains the phrase, such as a refusal or a quoted question, is
+ * not the exact reply.
+ * @param text - The human message as its Source delivered it.
+ * @returns The trimmed reply with any leading mentions removed.
+ */
+export function designSkillReply(text: string): string {
+  return text.replace(/^(?:\s*@\S+)+\s*/u, '').trim()
+}
+
+/**
  * The host's question for a requester whose shipped skill is shadowed by a copy. The design session reports it as its
  * `human_action` unchanged; only the requester's exact reply allows the copy.
  * @param name - The skill name whose shipped text is shadowed.
@@ -81,8 +93,9 @@ export function designSkillPhrase(name: string): string {
  */
 export function designSkillQuestion(name: string, skill: Pick<SkillSummary, 'source' | 'provider' | 'path'>): string {
   return `The shipped design skill "${name}" is shadowed by a copy from ${originOf(skill)}. To use that copy for this `
-    + `design, reply exactly 「${designSkillPhrase(name)}」; to keep the shipped skill, replace or remove the copy and load `
-    + 'the skill again. The design session cannot decide this for you.'
+    + 'design, reply with exactly this line and nothing else:\n'
+    + `${designSkillPhrase(name)}\n`
+    + 'To keep the shipped skill, replace or remove the copy and load it again. The design session cannot decide this for you.'
 }
 
 /** The catalog origin of a winning entry, for a failure a person reads. */
@@ -169,7 +182,8 @@ export async function loadDesignSkills(ticket: Ticket, phase: DesignSkillPhase,
 export function designSkillRecords(loaded: readonly LoadedDesignSkill[], at: string): DesignSkillLoad[] {
   return loaded.map(skill => ({ phase: skill.phase, name: skill.name, provider: skill.provider, source: skill.source,
     ...skill.upstream === undefined ? {} : { upstream: skill.upstream }, ...skill.path === undefined ? {} : { path: skill.path },
-    ...skill.personal ? { personal: true as const } : {}, ...skill.allowedBy === undefined ? {} : { allowedBy: skill.allowedBy }, at }))
+    ...skill.personal ? { personal: true as const } : {}, ...skill.allowedBy === undefined ? {} : { allowedBy: skill.allowedBy },
+    ...skill.allowedVia === undefined ? {} : { allowedVia: skill.allowedVia }, at }))
 }
 
 /**

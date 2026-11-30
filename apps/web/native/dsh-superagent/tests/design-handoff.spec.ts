@@ -211,16 +211,21 @@ describe('design handoff', () => {
     // Another answer does not allow the copy, and the tool keeps refusing.
     await master('继续用内置技能，不要用副本。')
     await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    // The phrase inside a refusal or a quoted question is not the exact reply.
+    await master('不允许使用副本：eng-to-spec')
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    await master(`Question was: reply 「${phrase}」`)
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
     expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
-    // The requester's exact answer allows it; the record names the copy and the person who allowed it.
+    // The requester's exact answer allows it; the record names the copy, the person and the local relay.
     await master(phrase)
     const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
       skills: { name: string; source: string; provider: string; personal?: true; allowed_by?: { source: string; id: string } }[] }
     expect(loaded.skills).toMatchObject([{ name: 'eng-to-spec', source: 'project-agents', provider: 'filesystem', personal: true,
-      allowed_by: { source: 'local', id: 'operator' } }])
+      allowed_by: { source: 'local', id: 'operator' }, allowed_via: 'local-relay' }])
     const design = host!.runtime.store.tickets.get(ticket.id)!.design!
     expect(design.skillLoads).toContainEqual(expect.objectContaining({ phase: 'spec', name: 'eng-to-spec', personal: true,
-      allowedBy: { source: 'local', id: 'operator' } }))
+      allowedBy: { source: 'local', id: 'operator' }, allowedVia: 'local-relay' }))
     expect(design.skillPermissions).toContainEqual(expect.objectContaining({ name: 'eng-to-spec', allowedAt: expect.any(String),
       by: { source: 'local', id: 'operator' } }))
   }, 60_000)
@@ -241,12 +246,13 @@ describe('design handoff', () => {
     host!.runtime.receive(feishu('961', phrase, { root_id: 'om_960', sender_id: 'ou_bob' }))
     await host!.runtime.idle()
     await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
-    // The requester's identical words in the same Topic allow it.
-    host!.runtime.receive(feishu('962', phrase, { root_id: 'om_960' }))
+    // The requester's identical words in the same Topic, after a mention the Source carries, allow it.
+    host!.runtime.receive(feishu('962', `@_user_1 ${phrase}`, { root_id: 'om_960' }))
     await host!.runtime.idle()
     const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
-      skills: { personal?: true; allowed_by?: { source: string; id: string } }[] }
-    expect(loaded.skills).toMatchObject([{ personal: true, allowed_by: { source: 'feishu', id: 'ou_alice' } }])
+      skills: { personal?: true; allowed_by?: { source: string; id: string }; allowed_via?: string }[] }
+    expect(loaded.skills).toMatchObject([{ personal: true, allowed_by: { source: 'feishu', id: 'ou_alice' },
+      allowed_via: 'requester-channel' }])
   }, 60_000)
 
   it('refuses an incomplete submission and writes nothing', async () => {
