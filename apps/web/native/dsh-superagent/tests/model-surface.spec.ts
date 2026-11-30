@@ -41,7 +41,7 @@ interface Skill { name: string; description: string; content: string }
  */
 // The worker budget includes the PR body contract: the report field and the report instructions it adds.
 const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_200 }
-// A design Ticket's Executor Session reads the design role and work, and keeps the worker tools, so it has the worker budget.
+// A design Ticket's Executor Session reads the design role and work with only the read-only tools plus the host's design writer.
 const DESIGN_BUDGET = 32_200
 const PROMPTS = 'prompts/, skills/', TOOLS = 'src/app/tools/', SESSIONS = 'src/app/sessions.ts'
 const NOTICES = 'src/app/notices.ts', LINKS = 'src/app/links.ts', ASSESSMENT = 'src/app/assessment.ts'
@@ -264,7 +264,7 @@ function collect(host: Host, { a, b, workerA, workerB, refusal, design }: Awaite
     const generated = parts.reduce((text, part) => text.replace(part.text, ''), host.sections.get(sessionId)!({}))
     surfaces.push({ where: `${role} prompt from the runtime`, owner: SESSIONS, role, text: generated })
   }
-  // The design session's role and work replace the worker ones; it keeps the worker tools, so its surfaces are checked as a worker.
+  // The design session's role and work replace the worker ones; its surfaces are read separately with its own tools.
   for (const { name, text } of promptParts(config, 'worker', undefined, undefined, true)) {
     surfaces.push({ where: `designer prompt ${name}`, owner: PROMPTS, role: shared.has(name) ? 'both' : 'worker', text })
   }

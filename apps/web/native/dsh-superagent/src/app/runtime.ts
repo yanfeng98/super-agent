@@ -643,6 +643,11 @@ export class Runtime extends Service implements SourceHost {
       throw new DesignSubmissionError(`The handoff manifest must carry the settled feature "${ticket.design.feature}", not "${feature}"`)
     }
     if (!input.tickets.length) throw new DesignSubmissionError('The handoff manifest must list at least one slice')
+    for (const [index, entry] of input.tickets.entries()) {
+      if (!entry.acceptance.length) {
+        throw new DesignSubmissionError(`manifest.tickets[${index}].acceptance must list at least one verifiable outcome`)
+      }
+    }
     const source = renderManifest(feature, input.tickets)
     // The same parser the import uses refuses a malformed entry, a duplicate key or worktree name, an unknown dependency or
     // a cycle here, so the host never writes a manifest that cannot be imported.

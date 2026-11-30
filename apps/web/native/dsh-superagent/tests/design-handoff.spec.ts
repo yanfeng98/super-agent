@@ -8,8 +8,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import { createScope } from '@deepseek-ai/dsh-scope'
+import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { designHandoffAction, type Ticket } from '../src/core/index.ts'
 import { designToolNames } from '../src/app/sessions.ts'
+import type { DesignSubmission } from '../src/app/design-artifacts.ts'
 import { realSubprocess } from './fixtures/real-subprocess.ts'
 import { gitEnv } from './fixtures/git.ts'
 import { designHandoffCommand } from '../src/sources/feishu-im.ts'
@@ -127,6 +133,27 @@ describe('design handoff', () => {
     expect(allowed).not.toContain('subagent')
   })
 
+  it("removes write, edit, shell and subagent tools from a design session's installed tool view", async () => {
+    // Apply the read-only allow list through DSH's real tool registry, not through a fixture stub, and read the view a
+    // Session would see after installation.
+    const ctx = new Context()
+    // The registry only needs the prompt hook to expose its tools here; a real System prompt plugin needs the whole
+    // Session projection service, which this focused check does not exercise.
+    ctx.reflect.provide('systemPrompt', { tools: () => ({ definitions: [], knownNames: [] }) })
+    await ctx.plugin(ToolRuntime)
+    const define = (name: string): ToolDefinition => ({ name, description: name, parameters: { type: 'object', properties: {} },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+      execute: async () => name })
+    for (const name of ['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output']) ctx.tools.register(define(name))
+    let scope: ReturnType<typeof createScope> | undefined
+    const key = { id: 'worker-design' as SessionId } as Agent
+    await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, key) }, { inject: ['tools', 'systemPrompt'] }))
+    scope!.ctx.tools.restrict({ allow: designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output']) })
+    for (const removed of ['write', 'edit', 'bash', 'pwsh', 'subagent', 'job_output']) expect(ctx.tools.get(removed, key)).toBeUndefined()
+    expect(ctx.tools.get('read', key)).toBeDefined()
+    await ctx.fiber.dispose()
+  })
+
   it('recognizes only the two exact replies as design-handoff commands', () => {
     expect(designHandoffAction('合并')).toBe('merge')
     expect(designHandoffAction('  按清单做  ')).toBe('import')
@@ -160,6 +187,27 @@ describe('design handoff', () => {
       { kind: 'manifest', feature: FEATURE, tickets: TICKETS })).rejects.toThrow('Submit the confirmed spec')
     expect(() => readFileSync(join(directory, MANIFEST_PATH), 'utf8')).toThrow()
   })
+
+  it('refuses an ADR with one language, a glossary entry with a missing field and a manifest with empty acceptance', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
+    const submit = async (input: DesignSubmission) => await host!.runtime.submitDesignArtifact(ticket.id, input)
+    // An ADR needs both language versions; one side alone writes nothing.
+    await expect(submit({ kind: 'adr', adr: { ...ADR, title_zh: '' } })).rejects.toThrow('adr.title_zh must not be empty')
+    expect(() => readFileSync(join(directory, '.agents/notes/implemented/process'), 'utf8')).toThrow()
+    // A glossary entry needs every field of its English/Chinese definition.
+    await expect(submit({ kind: 'glossary', entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] }))
+      .rejects.toThrow('glossary.definition_zh must not be empty')
+    expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).not.toContain('**Hit**')
+    // A manifest entry needs at least one verifiable acceptance outcome.
+    await submit({ kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })
+    await expect(submit({ kind: 'manifest', feature: FEATURE,
+      tickets: [{ ...TICKETS[0]!, acceptance: [] }] })).rejects.toThrow('acceptance must list at least one verifiable outcome')
+    expect(() => readFileSync(join(directory, MANIFEST_PATH), 'utf8')).toThrow()
+  }, 60_000)
 
   it('refuses a feature slug that would name a path, and keeps the host-written artifacts when the person abandons the design', async () => {
     host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')

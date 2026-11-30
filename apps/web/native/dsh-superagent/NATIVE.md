@@ -481,16 +481,17 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     came with a real trade-off becomes an ADR triplet under `.agents/notes/implemented/process/` following
     `.agents/notes/README.md` and the pairing contract (`docs/adr/` stays retired),
     and the confirmed spec goes to `docs/specs/<feature>/spec.md` with the eng-to-spec sections (Problem Statement,
-    Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes). Each artifact is
-    written when it settles, so an abandoned interview keeps what it produced, and the spec adds nothing the interview
-    did not establish; slice 3 ends at the confirmed spec and starts no slicing (slice 4 below adds it).
+    Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes). The session
+    submits each artifact as structured content and the host writes and commits it when it settles, so an abandoned
+    interview keeps what it produced, and the spec adds nothing the interview did not establish; slice 3 ends at the
+    confirmed spec and starts no slicing (slice 4 below adds it, and slice 5 reworks submission and commits).
     `prompts/design-work.md` carries the contract; `tests/cards.spec.ts` checks its terms and
     `tests/design-intake.spec.ts` checks the composed design prompt. `docs/001`, `docs/002`, `docs/003`, `docs/004`,
     `docs/006`, `docs/007` and `GLOSSARY.md` describe it.
 
 39. **Design slicing and the handoff manifest.** After the confirmed spec, the design session proposes vertical slices, each
     independently verifiable and carrying its blocking edge and acceptance points, gives the whole proposal to the person
-    through the ordinary Attention path, and writes `docs/specs/<feature>/superagent.yml` only after the person confirms
+    through the ordinary Attention path, and submits `docs/specs/<feature>/superagent.yml` only after the person confirms
     the granularity. A proposal longer than the 1,000-character `human_action` question is presented in labeled parts,
     every acceptance point shown, and a separate final question then confirms the whole proposal; an answer to any part
     is never the whole confirmation, even when it says confirm, and that round accepts only confirmation or adjustment;
@@ -500,10 +501,29 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     confirmation, the segmented fallback and final confirmation, the new stop point, the manifest path, exactly `feature`,
     `spec` and `tickets` with the five ticket fields and the spec's repository-relative path under `docs/specs/<feature>/`,
     unique kebab-case keys and worktree names, blockers first, and acceptance points as verifiable outcomes rather than
-    implementation steps or restated design decisions. `prompts/design.md` and the design-session assignment name the
+    implementation steps or restated design decisions; the session submits it and the host writes and commits it. `prompts/design.md` and the design-session assignment name the
     slices and the manifest.
     `tests/cards.spec.ts` checks the terms and `tests/design-intake.spec.ts` the composed design prompt; `docs/001`,
     `docs/002`, `docs/003`, `docs/004`, `docs/006`, `docs/007` and `GLOSSARY.md` describe the behavior.
+
+40. **Host-written design artifacts and their handoff.** The design session no longer writes files or runs git: its
+    Session keeps only the profile's read-only tools plus `orchestrator_design_submit`, and `src/app/design-artifacts.ts`
+    validates one complete submission, renders it at a fixed repository path and commits exactly those files, restoring
+    the previous content when git refuses. It covers the spec, first-seen glossary entries, the ADR triplet (including
+    the pairing record) and the handoff manifest, and refuses an incomplete section, a duplicate glossary term, a
+    one-language ADR or an empty manifest acceptance before anything is written. `src/app/design-handoff.ts` derives the
+    manifest's slice count and frontier, which the host states when a ready design report carries the manifest it wrote;
+    a design Ticket cannot complete without one. The requester's exact whole-message `合并` is the only design merge
+    path (a fast-forward after a rebase when the target moved, with no implementation review or branch-scope check) and
+    the exact `按清单做` imports the landed manifest and starts the frontier; the ordinary merge and import tools refuse a
+    design Ticket and its manifest, and the ordinary merge waits for a design merge of the same reply. `src/app/runtime.ts`,
+    `src/app/sessions.ts`, `src/app/tools/executor.ts`, `src/app/design.ts`, `src/app/source-context.ts`,
+    `src/sources/{host,feishu-im}.ts`, `src/core/{design,model,index}.ts`, `src/executor/dsh.ts`, `prompts/design.md`,
+    `prompts/design-work.md` and `prompts/orchestrator.md` carry the change. `tests/design-artifacts.spec.ts` covers the
+    writer and its negative cases, `tests/design-handoff.spec.ts` the real-git handoff, the exact replies, the ordinary
+    refusals and a real tool-registry restriction, and `tests/design-intake.spec.ts`/`tests/cards.spec.ts`/
+    `tests/model-surface.spec.ts` the prompt and tool surfaces. `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006`,
+    `docs/007`, `GLOSSARY.md` and `evidence/design-host-writes-evidence.md` describe it.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
@@ -516,7 +536,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,506 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,523 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a
