@@ -75,16 +75,17 @@ const routeAddress = (event: DshImEvent): Record<string, string> => ({
 })
 
 /**
- * The design question a Feishu message asks, when the person wrote `设计：` after the mentions a group message carries before
- * its own words. The raw text holds the mention keys, which have no spaces, so the question is read from the text after them;
- * a display name with several words therefore changes nothing.
+ * The person's text after the mentions a group message carries before its own words. Every leading mention key is removed,
+ * whether or not whitespace separates it from the next mention or the text, with the longest key tried first so
+ * `@_user_1` cannot consume the prefix of `@_user_10`; the trigger also records this text for a later exact reply.
  * @param event - The authenticated inbound or recovered message.
- * @returns The `design` and `designQuestion` fields to record on the Trigger, or nothing when the message is not a request.
+ * @returns The message text after its leading mentions.
  */
 function textAfterMentions(event: DshImEvent): string {
-  const keys = event.mentions.flatMap(mention => mention.key ? [mention.key] : [])
+  // Longest key first so @_user_1 cannot consume the prefix of @_user_10; no separating whitespace is required.
+  const keys = event.mentions.flatMap(mention => mention.key ? [mention.key] : []).sort((left, right) => right.length - left.length)
   const escaped = keys.map(mention => mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-  return keys.length ? event.text.replace(new RegExp(`^\\s*(?:(?:${escaped})\\s+)*`), '') : event.text
+  return keys.length ? event.text.replace(new RegExp(`^\\s*(?:(?:${escaped})\\s*)*`), '') : event.text
 }
 function designMeta(event: DshImEvent): { design?: true; designQuestion?: string } {
   if (event.actor.kind !== 'user') return {}

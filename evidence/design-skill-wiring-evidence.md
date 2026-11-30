@@ -62,7 +62,7 @@ The real run above proves the loaded and recorded path. The failure path is cove
 - A missing name and an unreadable body each throw with the catalog origin and the person's options, and the session
   cannot run that phase. A shadowing copy throws with the exact question for the design requester; the host records when
   it asked, and the copy loads only after that requester's reply, the Source's text after its mentions, trimmed, equals
-  the recorded phrase. A refusal or a quoted question does not. The session holds no permission flag.
+  the recorded phrase (mentions need no separating whitespace and the longest key wins). A refusal or a quoted question does not. The session holds no permission flag.
   `tests/design-skills.spec.ts` covers the phrase, exact matching, the question and the gate;
   `tests/design-handoff.spec.ts` drives a missing `eng-to-spec`, a shadowing `project-agents` copy, a plain refusal, a
   negation that contains the phrase, a quoted question, and both a local answer and a Feishu Topic where Bob's identical

@@ -4,7 +4,8 @@ import { KV } from '../src/kv.ts'
 import { sourceLink } from '../src/app/links.ts'
 import { feishuImPage } from '../src/app/resources.ts'
 import { setDshIm, type DshImEvent, type DshImService } from '../src/sources/dsh-im.ts'
-import { feishuImKind, imTrigger, isStopCommand, sendFeishuIm, setFeishuConfig, watchFeishuIm, type FeishuConfig, type FeishuWatchContext } from '../src/sources/feishu-im.ts'
+import { designHandoffCommand, feishuImKind, imTrigger, isStopCommand, sendFeishuIm, setFeishuConfig, watchFeishuIm,
+  type FeishuConfig, type FeishuWatchContext } from '../src/sources/feishu-im.ts'
 import type { SourceContext } from '../src/sources/host.ts'
 import { backfillChat, refreshChatLabels, runFeishuImBackfill } from '../src/sources/feishu-im-loops.ts'
 import { consumerRetry } from '../src/sources/poll.ts'
@@ -353,6 +354,21 @@ describe('dsh-im Feishu recovery and identity', () => {
     expect(trigger.meta.messageType).toBe('image')
     expect(imTrigger(event({ actor: { kind: 'bot', id: 'cli_ci' } })).human).toBe(false)
     expect(imTrigger(event()).human).toBe(true)
+  })
+
+  it('reads the person text after any mention spacing, including none, several, a full-width space and a newline', () => {
+    const bot = (key: string, name = 'Some Bot') => ({ id: 'ou_bot', key, name })
+    const design = (text: string, mentions: { id: string; key: string; name: string }[]) => imTrigger(event({ text, mentions }))
+    // A SPACED display name with no separating whitespace in the event text still leaves the question alone.
+    expect(design('@_user_1设计：离线模式', [bot('@_user_1')]).meta.designQuestion).toBe('离线模式')
+    expect(design('@_user_1@_user_2设计：多 mention', [bot('@_user_1'), bot('@_user_2', 'Team Bot')]).meta.designQuestion)
+      .toBe('多 mention')
+    expect(design('@_user_1　设计：全角空格', [bot('@_user_1')]).meta.designQuestion).toBe('全角空格')
+    expect(design('@_user_1\n设计：换行', [bot('@_user_1')]).meta.designQuestion).toBe('换行')
+    // The longest key wins, so @_user_1 does not consume the prefix of @_user_10.
+    expect(design('@_user_10设计：长 key', [bot('@_user_1'), bot('@_user_10', 'Long Bot')]).meta.designQuestion).toBe('长 key')
+    expect(designHandoffCommand(event({ text: '@_user_1合并', mentions: [bot('@_user_1')] }))).toBe('merge')
+    expect(design('@_user_1设计：离线模式', [bot('@_user_1')]).meta.textAfterMentions).toBe('设计：离线模式')
   })
 
   it('retries an ambiguous reply with the same uuid instead of dropping it', async () => {
