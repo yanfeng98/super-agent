@@ -353,10 +353,10 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     // Stage 5: an incomplete or invalid submission is refused before anything reaches the branch.
     record.stage('5. Content incomplete or unsafe is refused and writes nothing')
     const directory = directoryOf(opened)
-    /** The error a refused submission threw, for the record. */
-    const failure = async (promise: Promise<unknown>): Promise<string> => {
+    /** The error a refused submission threw, asserted against the expected reason and kept for the record. */
+    const failure = async (promise: Promise<unknown>, expected: string): Promise<string> => {
       const message = await promise.then(() => undefined, (error: unknown) => (error as Error).message)
-      expect(message).toBeTruthy()
+      expect(message).toContain(expected)
       // A tool-schema refusal is a JSON issue list; the host refusal recorded next to it names the missing field.
       return message!.startsWith('[') ? `tool schema refused (${message!.length} characters of validation detail)` : message!
     }
@@ -369,23 +369,27 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const refusals: string[] = []
     // The tool schema refuses a blank field before the host writer runs; the host writer refuses it too when called directly.
     refusals.push(await failure(submit(opened, { kind: 'spec', feature: FEATURE,
-      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })))
+      sections: { ...SPEC_SECTIONS, further_notes: '  ' } }), 'too_small'))
     refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'spec', feature: FEATURE,
-      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })))
+      sections: { ...SPEC_SECTIONS, further_notes: '  ' } }), 'spec.sections.further_notes must not be empty'))
     const absentSpec = absent(SPEC)
     // A feature slug shaped like a path would name `docs/escape/spec.md`; the host refuses the slug, so neither it nor a
     // commit exists. Later submissions create other paths, so this checkpoint is the evidence.
-    refusals.push(await failure(submit(opened, { kind: 'spec', feature: '../escape', sections: SPEC_SECTIONS })))
+    refusals.push(await failure(submit(opened, { kind: 'spec', feature: '../escape', sections: SPEC_SECTIONS }),
+      'kebab-case feature slug'))
     const absentEscape = absent('docs/escape/spec.md')
-    refusals.push(await failure(submit(opened, { kind: 'manifest', feature: FEATURE, tickets: [...SLICES] })))
+    refusals.push(await failure(submit(opened, { kind: 'manifest', feature: FEATURE, tickets: [...SLICES] }),
+      'Submit the confirmed spec'))
     const absentManifest = absent(MANIFEST_PATH)
-    refusals.push(await failure(submit(opened, { kind: 'adr', adr: { ...ADR, title_zh: '' } })))
-    refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'adr', adr: { ...ADR, title_zh: '' } })))
+    refusals.push(await failure(submit(opened, { kind: 'adr', adr: { ...ADR, title_zh: '' } }), 'too_small'))
+    refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'adr', adr: { ...ADR, title_zh: '' } }),
+      'adr.title_zh must not be empty'))
     const adrStem = `.agents/notes/implemented/process/${new Date().toISOString().slice(0, 10)}-check-relative-targets-literally`
     const absentAdr = ['.md', '.zh.md', '.i18n.yaml'].map(suffix => absent(`${adrStem}${suffix}`))
-    refusals.push(await failure(submit(opened, { kind: 'glossary', entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })))
+    refusals.push(await failure(submit(opened, { kind: 'glossary', entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] }),
+      'too_small'))
     refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'glossary',
-      entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })))
+      entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] }), 'glossary.definition_zh must not be empty'))
     expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).not.toContain('**Link hit**')
     expect(git(directory, 'log', '--format=%s', 'main..HEAD', '--', 'GLOSSARY.md')).toBe('')
     expect(ticket(opened.id).design?.spec).toBeUndefined()
