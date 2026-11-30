@@ -20,7 +20,7 @@ export interface ExecutorToolsHost {
   /** Writes one structured design submission on the Ticket branch and returns what it recorded. */
   designSubmit(ticketId: string, input: DesignSubmission): Promise<Record<string, unknown>>
   /** Loads one design phase's engineering skills from the Session's catalog and records what resolved. */
-  designSkill(ticketId: string, phase: DesignSkillPhase, allowPersonal: boolean, agent: Agent, signal: AbortSignal): Promise<Record<string, unknown>>
+  designSkill(ticketId: string, phase: DesignSkillPhase, agent: Agent, signal: AbortSignal): Promise<Record<string, unknown>>
   /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
   designHandoff(ticketId: string): Promise<DesignHandoff>
   sendReplies(): Promise<void>
@@ -94,13 +94,13 @@ function designSkillTool(host: ExecutorToolsHost, ticketId: string, agent: Agent
     description: 'Load one design phase\'s engineering skills before doing it: the interview loads eng-grilling and '
       + 'eng-domain-modeling, spec loads eng-to-spec, slicing loads eng-to-tickets. The loaded text governs how you ask, '
       + 'write and slice; the host keeps the stop points, submission fields, paths and commit. A missing skill, a '
-      + 'shadowing personal copy or a failed load is reported; never continue the phase without its skill.',
+      + 'shadowing personal copy or a failed load is reported; never continue the phase without its skill. A shadowing '
+      + 'copy stays refused until the design requester answers the host\'s exact question; call this tool again after '
+      + 'their answer, without deciding for them.',
     schema: z.object({
       phase: z.enum(['interview', 'spec', 'slicing']).describe('The design phase whose skills to load.'),
-      allow_personal_copy: z.boolean().optional()
-        .describe('Set only after the person explicitly allowed a personal copy that shadows the shipped skill.'),
     }).strict(),
-    execute: async (args, signal) => await host.designSkill(ticketId, args.phase, args.allow_personal_copy === true, agent, signal),
+    execute: async (args, signal) => await host.designSkill(ticketId, args.phase, agent, signal),
   })
 }
 
@@ -181,9 +181,7 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
         // A design step that depends on a skill phase cannot run before that phase loaded. A blocked or failed report
         // stays possible, so a missing skill can be reported to the person instead of silently skipped.
         if (current.design && args.state === 'ready') requireDesignSkills(current, ['interview', 'spec', 'slicing'])
-        if (current.design && args.state === 'progress' && args.human_action != null) {
-          requireDesignSkills(current, current.design.spec ? ['interview', 'slicing'] : ['interview'])
-        }
+        if (current.design && args.state === 'progress' && args.human_action != null) requireDesignSkills(current, ['interview'])
         const pr = args.pr ? { body: args.pr.body, ui: args.pr.ui }
           : args.state === 'ready' ? { ...derivedPrBody(args.summary), derived: true as const } : undefined
         // A completed design states the manifest's own slice count and frontier, so a ready report needs the confirmed

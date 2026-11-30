@@ -388,10 +388,38 @@ export interface DesignSkillLoad {
   upstream?: string
   /** The instruction file the loaded body came from, for a filesystem copy. */
   path?: string
-  /** A non-shipped copy won the name and the person allowed its use. */
+  /** A non-shipped copy won the name and the requester's exact answer allowed its use. */
   personal?: true
+  /** The requester whose answer allowed the personal copy. */
+  allowedBy?: ActorRef
   /** When the host recorded the load. */
   at: string
+}
+
+/**
+ * A host question that asks the design request's requester whether a same-name copy of a required skill may be used.
+ * The question is answered through the ordinary Attention and Input path; only the requester's exact reply allows the
+ * copy, so the design session cannot authorize its own use.
+ */
+export interface DesignSkillPermission {
+  /** The skill name whose shipped text is shadowed. */
+  name: string
+  /** The provider of the winning copy. */
+  provider: string
+  /** The discovery source of the winning copy. */
+  source: string
+  /** The instruction file of a filesystem copy. */
+  path?: string
+  /** When the host first asked the requester. */
+  askedAt: string
+  /** The exact reply that allows this copy, such as `允许使用副本：eng-to-spec`. */
+  phrase: string
+  /** When the requester's exact reply arrived; absent while the question waits or after a refusal. */
+  allowedAt?: string
+  /** The human Trigger whose exact reply allowed the copy. */
+  triggerId?: string
+  /** The requester who answered. */
+  by?: ActorRef
 }
 
 /**
@@ -418,6 +446,12 @@ export interface TicketDesign {
    * loaded them; the report and the design are observable from these facts.
    */
   skillLoads?: DesignSkillLoad[]
+  /**
+   * The questions the host asked the requester about a shadowing skill copy, and the exact answers that allowed one.
+   * A question waits until the requester answers through the ordinary Input path; the design session never holds the
+   * permission as a tool argument.
+   */
+  skillPermissions?: DesignSkillPermission[]
   /** The glossary terms the host appended, one record per submission. */
   glossary?: DesignGlossaryRecord[]
   /** The Agent Note triplets the host wrote under `.agents/notes/implemented/process/`. */

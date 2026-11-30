@@ -175,10 +175,15 @@ describe('design handoff', () => {
     expect(host!.runtime.store.tickets.get(ticket.id)!.ended).toBeUndefined()
   })
 
-  it('stops a phase when its skill is missing or shadowed, and loads a copy only on the person\'s allowance', async () => {
+  it('stops a phase when its skill is missing or shadowed, and loads a copy only on the requester\'s exact answer', async () => {
     host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
     const ticket = await waitFor(() => designTickets(host!).at(0))
     const worker = `worker-${ticket.id}`
+    const master = async (text: string) => {
+      host!.userMessage(text)
+      await host!.runTool(host!.runtime.masterId, 'orchestrator_answer', { ticket_id: ticket.id, text })
+      await host!.runtime.idle()
+    }
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
     const shipped = host!.skills.get('eng-to-spec')!
     // A missing skill is reported by name, and the phase records nothing.
@@ -190,17 +195,58 @@ describe('design handoff', () => {
     await loadDesignPhases(host!, ticket.id, 'interview')
     await expect(host!.runTool(worker, 'orchestrator_design_submit',
       { kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })).rejects.toThrow('Load the spec skill first')
-    // A same-name personal copy wins the name and is reported, not silently used.
-    host!.skills.set('eng-to-spec', { ...shipped, source: 'project-agents', provider: 'filesystem',
-      path: '/repo/.agents/skills/eng-to-spec/SKILL.md' })
-    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }))
-      .rejects.toThrow(/project-agents\/filesystem/u)
-    // The person's explicit allowance loads it and the record names the copy.
-    const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec', allow_personal_copy: true }) as {
-      skills: { name: string; source: string; provider: string; personal?: true }[] }
-    expect(loaded.skills).toMatchObject([{ name: 'eng-to-spec', source: 'project-agents', provider: 'filesystem', personal: true }])
-    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads)
-      .toContainEqual(expect.objectContaining({ phase: 'spec', name: 'eng-to-spec', personal: true }))
+    // A same-name personal copy wins the name and is reported with the exact question for the requester.
+    const copy = { ...shipped, source: 'project-agents', provider: 'filesystem', path: '/repo/.agents/skills/eng-to-spec/SKILL.md' }
+    host!.skills.set('eng-to-spec', copy)
+    const phrase = '允许使用副本：eng-to-spec'
+    const asked = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })
+      .catch((error: unknown) => (error as Error).message) as string
+    expect(asked).toContain('project-agents/filesystem')
+    expect(asked).toContain(phrase)
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillPermissions)
+      .toMatchObject([{ name: 'eng-to-spec', phrase, source: 'project-agents', provider: 'filesystem' }])
+    // The tool schema still exposes no permission boolean, so a caller cannot self-authorize.
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec', allow_personal_copy: true }))
+      .rejects.toThrow()
+    // Another answer does not allow the copy, and the tool keeps refusing.
+    await master('继续用内置技能，不要用副本。')
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
+    // The requester's exact answer allows it; the record names the copy and the person who allowed it.
+    await master(phrase)
+    const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
+      skills: { name: string; source: string; provider: string; personal?: true; allowed_by?: { source: string; id: string } }[] }
+    expect(loaded.skills).toMatchObject([{ name: 'eng-to-spec', source: 'project-agents', provider: 'filesystem', personal: true,
+      allowed_by: { source: 'local', id: 'operator' } }])
+    const design = host!.runtime.store.tickets.get(ticket.id)!.design!
+    expect(design.skillLoads).toContainEqual(expect.objectContaining({ phase: 'spec', name: 'eng-to-spec', personal: true,
+      allowedBy: { source: 'local', id: 'operator' } }))
+    expect(design.skillPermissions).toContainEqual(expect.objectContaining({ name: 'eng-to-spec', allowedAt: expect.any(String),
+      by: { source: 'local', id: 'operator' } }))
+  }, 60_000)
+
+  it('takes the personal-copy answer only from the design requester', async () => {
+    host!.runtime.receive(feishu('960', '设计：给这个仓库加一个本地 Markdown 链接检查命令。'))
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    const copy = { ...host!.skills.get('eng-to-spec')!, source: 'project-agents', provider: 'filesystem',
+      path: '/repo/.agents/skills/eng-to-spec/SKILL.md' }
+    host!.skills.set('eng-to-spec', copy)
+    const phrase = '允许使用副本：eng-to-spec'
+    const asked = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })
+      .catch((error: unknown) => (error as Error).message) as string
+    expect(asked).toContain(phrase)
+    // Another person's identical words on the design Thread are not the requester's answer.
+    host!.runtime.receive(feishu('961', phrase, { root_id: 'om_960', sender_id: 'ou_bob' }))
+    await host!.runtime.idle()
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    // The requester's identical words in the same Topic allow it.
+    host!.runtime.receive(feishu('962', phrase, { root_id: 'om_960' }))
+    await host!.runtime.idle()
+    const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
+      skills: { personal?: true; allowed_by?: { source: string; id: string } }[] }
+    expect(loaded.skills).toMatchObject([{ personal: true, allowed_by: { source: 'feishu', id: 'ou_alice' } }])
   }, 60_000)
 
   it('refuses an incomplete submission and writes nothing', async () => {

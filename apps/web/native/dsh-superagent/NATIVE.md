@@ -549,13 +549,17 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     keep only the host-enforced stop points, submission fields, fixed paths and prohibitions. The host records every
     loaded name with its provider, source, upstream or path in `design.skillLoads`; `ticket/<id>/result`, the Ticket
     card and a panel section list them by phase. A missing skill, a same-name personal copy that won the name, or an
-    unreadable body throws with the person's options, and a phase's submission or question is refused until its skills
-    loaded; a person who allows a personal copy has the session reload with `allow_personal_copy=true`. The vendored
-    `eng-*` bodies are unchanged. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`,
-    `src/app/sessions.ts`, `src/app/cards.ts`, `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`,
-    `src/client/locales.ts`, `prompts/design.md` and `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts`
-    covers resolution and the gate, `tests/design-handoff.spec.ts` the missing and shadowed failures, and
-    `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
+    unreadable body stops the phase. For a copy the host records the question it asked and the exact reply that allows
+    it; the copy loads only after that reply arrives from the design requester as a human Input, and the load records the
+    requester. The model holds no permission flag, so it cannot allow its own copy. A submission is refused until its
+    phase's skills loaded, and a progress question needs the interview skills. `eng-to-spec` and `eng-to-tickets` are
+    user-only in the general catalog; this tool is a host path offered only on a design Session, only for the four named
+    skills, and it records every load, so it is not a model-invocation bypass. The vendored `eng-*` bodies are unchanged.
+    `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
+    `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`, `src/client/locales.ts`, `prompts/design.md` and
+    `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts` covers resolution and the gate,
+    `tests/design-handoff.spec.ts` the missing, shadowed and requester-answer paths, and `tests/design-e2e.spec.ts` the
+    whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
@@ -568,7 +572,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,524 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,532 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

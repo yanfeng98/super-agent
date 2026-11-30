@@ -447,7 +447,7 @@ export function TicketPage({ id }: { id: string }) {
       <ul className="dt-plain-list dt-mono">{designSkills.map((skill, index) => <li key={`${skill.phase}:${skill.name}:${index}`}>
         {skill.phase}: {skill.name} ({skill.provider}, {skill.source}
         {skill.upstream ? `, ${skill.upstream}` : ''}{skill.path ? `, ${skill.path}` : ''}
-        {skill.personal ? `, ${t('designSkillPersonal')}` : ''})
+        {skill.personal ? `, ${t('designSkillPersonal')}${skill.allowedBy ? ` ${skill.allowedBy.source}:${skill.allowedBy.id}` : ''}` : ''})
       </li>)}</ul>
     </Section> : null}
     {data.attention && <div className="dt-banner"><span className="dt-banner-label">{t('attentionPrefix')}</span><MarkdownLite

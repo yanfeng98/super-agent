@@ -19,7 +19,7 @@ const RULES: [rule: string, file: string, says: string[], gone?: string[]][] = [
     ['Locating a visual element or changing few CSS lines proves neither settled design direction nor small visual impact']],
   ['A design session loads the phase skills, applies their text, and the host keeps the stop points and submission fields', 'design-work',
     ['orchestrator_design_skill', 'The loaded text governs how you interview the person, write the spec and cut the slices',
-      'never continue that phase without it', 'a definition only, no behavior rule, requirement or implementation detail',
+      'Never continue that phase without its skill',
       '`GLOSSARY.md`', '`.agents/notes/implemented/process/`', 'never write the retired `docs/adr/`',
       "the repository's pairing contract", 'the English `.md`, its `.zh.md` counterpart and the `.i18n.yaml` record',
       '`docs/specs/<feature>/spec.md`', '`## Problem Statement`', '`## Solution`', '`## User Stories`',

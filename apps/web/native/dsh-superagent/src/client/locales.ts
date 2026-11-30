@@ -632,7 +632,7 @@ const TEXT = {
   designAbandonConfirm: ['放弃“{title}”？设计工单以放弃结束，工作树与分支保留；之后再发一次“设计：”会开一个新的。', 'Abandon "{title}"? The design Ticket ends abandoned and its worktree and branch stay; a later 设计： request opens a new one.'],
   designSkillsTitle: ['加载的设计技能', 'Loaded design skills'],
   designSkillsHint: ['设计会话按阶段实际加载的技能，以及每个名字解析到的来源；同名个人副本会显示为它自己的来源。', 'The engineering skills the design session actually loaded, by phase, and the catalog origin each name resolved to; a same-name personal copy shows its own origin.'],
-  designSkillPersonal: ['个人副本已获允许', 'personal copy allowed'],
+  designSkillPersonal: ['个人副本已获允许，允许人', 'personal copy allowed by'],
   designAbandonReason: ['放弃原因', 'Reason for abandoning'],
   designAbandonReasonPlaceholder: ['可选：为什么放弃这个设计方向', 'Optional: why this design direction is abandoned'],
   ticketActorLabel: ['发起', 'From'],

@@ -237,6 +237,8 @@ try {
   }
   const ready = await waitReview(ticket.id)
   state.phase = ready.design?.phase
+  // The design session's loaded engineering skills, as the panel and the Ticket report read them.
+  state.skillLoads = ready.design?.skillLoads ?? []
   state.ended = ready.ended ?? null
   state.review = ready.review ? { branch: ready.review.branch, head: ready.review.head } : null
   state.assignments = ready.assignments?.map(({ state: assignmentState, report }) => ({ state: assignmentState, report: report?.state, summary: report?.summary })) ?? []

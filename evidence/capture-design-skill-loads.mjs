@@ -1,13 +1,12 @@
-// Capture the design Ticket's page with the loaded engineering skills row: the same seeded Ticket, viewport, theme and
-// scroll position on a baseline revision and on the changed one.
-// Usage: node evidence/capture-design-skill-loads.mjs <port> <token> <outDir> <before|after>
+// Capture the real design Ticket's page with the loaded engineering skills row: the same recorded Ticket, viewport,
+// theme and scroll position on a baseline revision and on the changed one.
+// Usage: node evidence/capture-design-skill-loads.mjs <port> <token> <outDir> <before|after> <ticketId> <title>
 import playwright from '../node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.js'
 const { chromium } = playwright
-const [port, token, out, mode] = process.argv.slice(2)
-if (!port || !token || !out || !['before', 'after'].includes(mode)) {
-  throw new Error('usage: node evidence/capture-design-skill-loads.mjs <port> <token> <outDir> <before|after>')
+const [port, token, out, mode, ticketId, title] = process.argv.slice(2)
+if (!port || !token || !out || !['before', 'after'].includes(mode) || !ticketId || !title) {
+  throw new Error('usage: node evidence/capture-design-skill-loads.mjs <port> <token> <outDir> <before|after> <ticketId> <title>')
 }
-const TITLE = '把搜索做成离线可用'
 const browser = await chromium.launch({ headless: true })
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function dismiss(page) {
@@ -26,16 +25,15 @@ async function dismiss(page) {
 }
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
-  // Open the seeded Ticket's page directly, recorded the way the panel keeps its route, on both revisions.
-  await page.addInitScript(() => sessionStorage.setItem('dsh-superagent/route',
-    JSON.stringify({ route: { page: 'execution', id: 'design-skills' }, stack: [] })))
+  // Open the recorded Ticket's page directly, in the same route form the panel stores.
+  await page.addInitScript(id => sessionStorage.setItem('dsh-superagent/route',
+    JSON.stringify({ route: { page: 'execution', id }, stack: [] })), ticketId)
   await page.goto(`http://127.0.0.1:${port}/?token=${token}`, { waitUntil: 'domcontentloaded' })
   await wait(4000)
   await dismiss(page)
   await page.getByText('Superagent', { exact: true }).first().click()
   await wait(3000)
-  await page.getByText(TITLE, { exact: true }).first().waitFor({ timeout: 30_000 })
-  // The section scrolls with the page; the full capture keeps the same viewport, theme and page for both revisions.
+  await page.getByText(title, { exact: true }).first().waitFor({ timeout: 30_000 })
   await page.screenshot({ path: `${out}/${mode}-design-skills.png`, fullPage: true })
   const heading = page.getByText(/^(Loaded design skills|加载的设计技能)$/).first()
   const shown = await heading.count() ? await heading.isVisible() : false

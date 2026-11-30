@@ -319,7 +319,7 @@ const ROUTES: readonly Route[] = [
       const skills = ticket.design?.skillLoads?.length
         ? [`Loaded design skills:\n${ticket.design.skillLoads.map(load => `- ${load.phase}: ${load.name} (${load.provider}, ${load.source}`
           + `${load.upstream === undefined ? '' : `, ${load.upstream}`}${load.path === undefined ? '' : `, ${load.path}`}`
-          + `${load.personal ? ', personal copy allowed by the person' : ''})`).join('\n')}`]
+          + `${load.personal ? `, personal copy allowed by ${load.allowedBy ? `${load.allowedBy.source}:${load.allowedBy.id}` : 'the person'}` : ''})`).join('\n')}`]
         : []
       body = [...skills, summary, ...ticket.pr?.body && ticket.pr.body !== summary ? [ticket.pr.body] : []].filter(Boolean).join('\n\n')
     }

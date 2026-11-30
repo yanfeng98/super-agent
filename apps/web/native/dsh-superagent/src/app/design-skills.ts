@@ -3,9 +3,13 @@
  * `eng-to-spec` and `eng-to-tickets` texts, resolved through the Session's own skill registry so a personal copy that
  * shadows a shipped skill is visible. The host records what loaded, gates each phase's submissions on it, and refuses to
  * continue when a skill is missing or cannot be read.
+ *
+ * The shipped `eng-to-spec` and `eng-to-tickets` are user-only (`disable-model-invocation`) in the general catalog. This
+ * host tool is not a model-invocation bypass: it is registered only on a design Session, only for the four phase names,
+ * and it records every load. The design flow needs those texts as the authority for its spec and slicing phases.
  */
 import type { SkillDefinition, SkillSummary } from '@deepseek-ai/dsh-skill'
-import type { DesignSkillLoad, DesignSkillPhase, Ticket } from '../core/index.ts'
+import type { ActorRef, DesignSkillLoad, DesignSkillPhase, Ticket } from '../core/index.ts'
 
 /** The skill names each design phase loads, in load order. */
 export const DESIGN_PHASES: Record<DesignSkillPhase, readonly string[]> = {
@@ -22,9 +26,18 @@ export const DESIGN_SKILL_SOURCE = 'bundled'
 /** Why a design skill could not be used. */
 export type DesignSkillFailure = 'missing' | 'shadowed' | 'failed' | 'unloaded'
 
+/** The catalog origin of a shadowing copy, as a failure, record and question name it. */
+export interface DesignSkillOrigin {
+  name: string
+  provider: string
+  source: string
+  path?: string
+}
+
 /** A required design skill is missing, shadowed by a copy, unreadable, or has not been loaded for its phase. */
 export class DesignSkillError extends Error {
-  constructor(readonly code: DesignSkillFailure, message: string, readonly phase: DesignSkillPhase, readonly skill?: string) {
+  constructor(readonly code: DesignSkillFailure, message: string, readonly phase: DesignSkillPhase, readonly skill?: string,
+    readonly origin?: DesignSkillOrigin, readonly question?: string) {
     super(message)
     this.name = 'DesignSkillError'
   }
@@ -45,6 +58,7 @@ export interface LoadedDesignSkill {
   upstream?: string
   path?: string
   personal?: true
+  allowedBy?: ActorRef
   content: string
 }
 
@@ -53,7 +67,25 @@ export function shippedDesignSkill(skill: Pick<SkillSummary, 'source' | 'provide
   return skill.source === DESIGN_SKILL_SOURCE && skill.provider === DESIGN_SKILL_PROVIDER
 }
 
-/** The one-line catalog origin of a winning entry, for a failure a person reads. */
+/** The exact reply the requester gives to allow one shadowing copy. */
+export function designSkillPhrase(name: string): string {
+  return `允许使用副本：${name}`
+}
+
+/**
+ * The host's question for a requester whose shipped skill is shadowed by a copy. The design session reports it as its
+ * `human_action` unchanged; only the requester's exact reply allows the copy.
+ * @param name - The skill name whose shipped text is shadowed.
+ * @param skill - The winning catalog entry.
+ * @returns One question under the 1,000-character question limit.
+ */
+export function designSkillQuestion(name: string, skill: Pick<SkillSummary, 'source' | 'provider' | 'path'>): string {
+  return `The shipped design skill "${name}" is shadowed by a copy from ${originOf(skill)}. To use that copy for this `
+    + `design, reply exactly 「${designSkillPhrase(name)}」; to keep the shipped skill, replace or remove the copy and load `
+    + 'the skill again. The design session cannot decide this for you.'
+}
+
+/** The catalog origin of a winning entry, for a failure a person reads. */
 function originOf(skill: Pick<SkillSummary, 'source' | 'provider' | 'path'>): string {
   return `${skill.source}/${skill.provider}${skill.path ? ` at ${skill.path}` : ''}`
 }
@@ -65,10 +97,10 @@ function missingMessage(phase: DesignSkillPhase, name: string): string {
 }
 
 /** The failure message for a required skill a personal or other copy won. */
-function shadowedMessage(phase: DesignSkillPhase, name: string, skill: Pick<SkillSummary, 'source' | 'provider' | 'path'>): string {
+function shadowedMessage(phase: DesignSkillPhase, name: string, skill: Pick<SkillSummary, 'source' | 'provider' | 'path'>,
+  question: string): string {
   return `The required design skill "${name}" resolves to ${originOf(skill)}, not the shipped engineering skill. Report `
-    + 'blocked with human_action and ask the person whether to use that copy; call this tool again with '
-    + `allow_personal_copy=true only after they allow it. Do not run the ${phase} phase without a decision.`
+    + `blocked with human_action exactly: ${question} Do not run the ${phase} phase until the requester answers.`
 }
 
 /** The failure message for a required skill whose body could not be read. */
@@ -87,12 +119,14 @@ function unloadedMessage(phase: DesignSkillPhase, names: readonly string[]): str
  * Loads every skill of one design phase from the Session's catalog.
  * @param ticket - The design Ticket, whose Session view selects the catalog layers.
  * @param phase - The phase whose skills to load.
- * @param options - The catalog, the Session's directory and viewing scope, and whether a person allowed a shadowing copy.
+ * @param options - The catalog, the Session's directory and viewing scope, and whether the requester already allowed a
+ *   shadowing copy. The callback cannot grant the permission itself; it only reports a host-recorded answer.
  * @returns The loaded skills, in phase order, with the bodies the Session reads.
- * @throws DesignSkillError when a required skill is missing, shadowed by a copy the person has not allowed, or unreadable.
+ * @throws DesignSkillError when a required skill is missing, shadowed by a copy the requester has not allowed, or unreadable.
  */
 export async function loadDesignSkills(ticket: Ticket, phase: DesignSkillPhase,
-  options: { catalog: DesignSkillCatalog; cwd: string; scope: object; allowPersonal: boolean; signal?: AbortSignal }): Promise<LoadedDesignSkill[]> {
+  options: { catalog: DesignSkillCatalog; cwd: string; scope: object; allowedPersonal: (skill: DesignSkillOrigin) => boolean;
+    signal?: AbortSignal }): Promise<LoadedDesignSkill[]> {
   if (!ticket.design) throw new DesignSkillError('unloaded', 'Design skills belong to a design Ticket', phase)
   const names = DESIGN_PHASES[phase]
   let summaries: readonly SkillSummary[]
@@ -108,7 +142,13 @@ export async function loadDesignSkills(ticket: Ticket, phase: DesignSkillPhase,
     const summary = wins.get(name)
     if (!summary) { blocked ??= new DesignSkillError('missing', missingMessage(phase, name), phase, name); continue }
     const personal = !shippedDesignSkill(summary)
-    if (personal && !options.allowPersonal) { blocked ??= new DesignSkillError('shadowed', shadowedMessage(phase, name, summary), phase, name); continue }
+    const origin: DesignSkillOrigin = { name, provider: summary.provider, source: summary.source,
+      ...summary.path === undefined ? {} : { path: summary.path } }
+    const question = personal ? designSkillQuestion(name, summary) : ''
+    if (personal && !options.allowedPersonal(origin)) {
+      blocked ??= new DesignSkillError('shadowed', shadowedMessage(phase, name, summary, question), phase, name, origin, question)
+      continue
+    }
     let definition: SkillDefinition | undefined
     try {
       definition = await options.catalog.get(name, { cwd: options.cwd, scope: options.scope, signal: options.signal })
@@ -129,7 +169,7 @@ export async function loadDesignSkills(ticket: Ticket, phase: DesignSkillPhase,
 export function designSkillRecords(loaded: readonly LoadedDesignSkill[], at: string): DesignSkillLoad[] {
   return loaded.map(skill => ({ phase: skill.phase, name: skill.name, provider: skill.provider, source: skill.source,
     ...skill.upstream === undefined ? {} : { upstream: skill.upstream }, ...skill.path === undefined ? {} : { path: skill.path },
-    ...skill.personal ? { personal: true as const } : {}, at }))
+    ...skill.personal ? { personal: true as const } : {}, ...skill.allowedBy === undefined ? {} : { allowedBy: skill.allowedBy }, at }))
 }
 
 /**

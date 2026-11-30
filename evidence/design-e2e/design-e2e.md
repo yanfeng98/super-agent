@@ -1,22 +1,22 @@
 # Design chain end-to-end drill
 
-Run at: 2026-11-30T05:43:24.467Z
+Run at: 2026-11-30T06:32:43.273Z
 
-Isolated repository (a clone of this checkout): `/tmp/design-e2e-VIsaPs/super-agent`
-Temporary state directory: `/tmp/orchestrator-host-x2cul9`
+Isolated repository (a clone of this checkout): `/tmp/design-e2e-MXB7ow/super-agent`
+Temporary state directory: `/tmp/orchestrator-host-LuHg52`
 
 Every started Ticket in this run had its own linked worktree under the temporary state directory. The design session's submissions and the orchestration Session's answers are scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, design-artifact merge and manifest import are the production code path. In a real deployment the interview answers, `合并` and `按清单做` are 待主会话执行 (carried out by the main Session); this drill calls that same Session's own tools and entry points. Nothing ran in the shared checkout, and this temporary repository and state directory are removed when the test ends.
 
 ## 0. Isolation
 
-- The drill cloned this checkout into `/tmp/design-e2e-VIsaPs/super-agent` and used `/tmp/orchestrator-host-x2cul9` as its state directory.
+- The drill cloned this checkout into `/tmp/design-e2e-MXB7ow/super-agent` and used `/tmp/orchestrator-host-LuHg52` as its state directory.
 - The clone has its own refs and index; every started Ticket's worktree is a linked worktree under the temporary state directory.
 
 ```text
-$ git clone --quiet --shared --branch main --single-branch /home/luyanfeng/.dsh/state/superagent/work/design-skill-wiring-b7717803739e/ /tmp/design-e2e-VIsaPs/super-agent
-$ git -C /tmp/design-e2e-VIsaPs/super-agent rev-parse --abbrev-ref HEAD  # main
-$ git -C /tmp/design-e2e-VIsaPs/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 切片 6：设计链路端到端演练
-$ git -C /tmp/design-e2e-VIsaPs/super-agent status --porcelain           # (clean)
+$ git clone --quiet --shared --branch main --single-branch /home/luyanfeng/.dsh/state/superagent/work/design-skill-wiring-b7717803739e/ /tmp/design-e2e-MXB7ow/super-agent
+$ git -C /tmp/design-e2e-MXB7ow/super-agent rev-parse --abbrev-ref HEAD  # main
+$ git -C /tmp/design-e2e-MXB7ow/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 切片 6：设计链路端到端演练
+$ git -C /tmp/design-e2e-MXB7ow/super-agent status --porcelain           # (clean)
 ```
 
 ## 1. Intake: only the exact 设计： prefix opens a design Ticket
@@ -30,11 +30,11 @@ tickets: 0
 
 ## 2. A 设计： request opens a design Ticket
 
-- The host opened design Ticket `88ca12c5e63ec2db9a3a80d4766747ef` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
+- The host opened design Ticket `f250c1259aef33206a8dd1f9bdfcfd81` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
 
 ```text
 design.question: 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
-mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261130T054324-bee74bcf","messageId":"local-20261130T054324-bee74bcf","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
+mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261130T063243-032fb4b2","messageId":"local-20261130T063243-032fb4b2","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
 design.phase: interviewing
 assignment brief: This is a design Ticket, opened from the person's 设计： request. It produces design documents only: do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.
 tools: orchestrator_read, orchestrator_design_submit, orchestrator_design_skill, orchestrator_ack, orchestrator_thread_unrelated, orchestrator_thread_follow, orchestrator_trigger_handback, orchestrator_report
@@ -47,7 +47,7 @@ tools: orchestrator_read, orchestrator_design_submit, orchestrator_design_skill,
 
 ```text
 interview skills: eng-grilling (dsh-engineering, bundled), eng-domain-modeling (dsh-engineering, bundled)
-recorded loads: [{"phase":"interview","name":"eng-grilling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-11-30T05:43:26.872Z"},{"phase":"interview","name":"eng-domain-modeling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-11-30T05:43:26.872Z"}]
+recorded loads: [{"phase":"interview","name":"eng-grilling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-11-30T06:32:45.901Z"},{"phase":"interview","name":"eng-domain-modeling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-11-30T06:32:45.901Z"}]
 spec before its skill: Load the spec skill first: call orchestrator_design_skill with phase="spec" and read "eng-to-spec" before this step.
 ```
 
@@ -69,11 +69,11 @@ attention: null
 - The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not registered, and DSH's real tool registry drops each after `designToolNames` restricts the design view.
 
 ```text
-write: Tool write is not registered for worker-88ca12c5e63ec2db9a3a80d4766747ef
-edit: Tool edit is not registered for worker-88ca12c5e63ec2db9a3a80d4766747ef
-bash: Tool bash is not registered for worker-88ca12c5e63ec2db9a3a80d4766747ef
-pwsh: Tool pwsh is not registered for worker-88ca12c5e63ec2db9a3a80d4766747ef
-subagent: Tool subagent is not registered for worker-88ca12c5e63ec2db9a3a80d4766747ef
+write: Tool write is not registered for worker-f250c1259aef33206a8dd1f9bdfcfd81
+edit: Tool edit is not registered for worker-f250c1259aef33206a8dd1f9bdfcfd81
+bash: Tool bash is not registered for worker-f250c1259aef33206a8dd1f9bdfcfd81
+pwsh: Tool pwsh is not registered for worker-f250c1259aef33206a8dd1f9bdfcfd81
+subagent: Tool subagent is not registered for worker-f250c1259aef33206a8dd1f9bdfcfd81
 real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output
 orchestrator_design_submit is the only writer: true
 ```
@@ -203,7 +203,7 @@ tickets:
 
 ```text
 conclusion: 设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。
-ended: {"at":"2026-11-30T05:43:27.974Z","by":"executor","outcome":"completed"}
+ended: {"at":"2026-11-30T06:32:47.312Z","by":"executor","outcome":"completed"}
 design.phase: ended
 slices: link-scan, link-target-check, link-ignore-rules, link-cli, link-exit-codes
 frontier: link-scan
@@ -222,7 +222,7 @@ ordinary merge refusal: A design Ticket merges only on the requester's exact 合
 ```text
 decoy 开始吧: handoff.imported=null; tickets=1
 按清单做 before 合并: imported=null; tickets=1
-  answer: {"design_handoff":{"ticket_id":"88ca12c5e63ec2db9a3a80d4766747ef","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
+  answer: {"design_handoff":{"ticket_id":"f250c1259aef33206a8dd1f9bdfcfd81","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
 合并 from feishu:ou_bob: undefined; merged=false
 ```
 
@@ -230,17 +230,17 @@ decoy 开始吧: handoff.imported=null; tickets=1
 - The requester's exact `合并` fast-forwarded the design branch into `main` of the clone; every host-written file, including the committed PR body, is on `main`.
 
 ```text
-$ git -C /tmp/design-e2e-VIsaPs/super-agent log -1 --format=%s main
+$ git -C /tmp/design-e2e-MXB7ow/super-agent log -1 --format=%s main
 docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
 
 merged.by: {"source":"local","id":"operator"}
 merged.target: main
-merged.branch: agent/design-88ca12c5e63e
+merged.branch: agent/design-f250c1259aef
 files:
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md
-  .dsh-superagent/pr/88ca12c5e63ec2db9a3a80d4766747ef.md
+  .dsh-superagent/pr/f250c1259aef33206a8dd1f9bdfcfd81.md
   GLOSSARY.md
   docs/specs/markdown-link-check/spec.md
   docs/specs/markdown-link-check/superagent.yml
@@ -300,7 +300,7 @@ Alice's event: 952, sender ou_alice, text "@_user_1 合并", designHandoffAction
 ```text
 $ git -C /home/luyanfeng/.dsh/state/superagent/work/design-skill-wiring-b7717803739e/ rev-parse --abbrev-ref HEAD  # agent/design-skill-wiring-b7717803739e (before and after)
 $ git -C /home/luyanfeng/.dsh/state/superagent/work/design-skill-wiring-b7717803739e/ status --porcelain           # unchanged (the drill worker's own edits are present at both samples)
-$ git -C /tmp/design-e2e-VIsaPs/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个文件头检查。
+$ git -C /tmp/design-e2e-MXB7ow/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个文件头检查。
 ```
 
 - Findings: the design chain's mechanics ran as specified. The drill exposed one integration defect: the host-written spec is single-language, while this repository's pairing gate requires a bilingual pair for `docs/**`. It is not fixed here because making design specs bilingual changes the confirmed design-spec contract and excluding them changes the documentation pairing policy; the evidence records the gate output, and the item is owned by the design-language contract and the documentation owner. The ADR triplet already satisfies the gate.

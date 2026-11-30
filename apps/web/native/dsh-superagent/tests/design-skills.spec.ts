@@ -1,8 +1,8 @@
 /** The design session's engineering-skill resolution: shipped text, a shadowing copy, a missing skill and the phase gate. */
 import { expect, it } from 'vitest'
 import type { SkillDefinition, SkillSummary } from '@deepseek-ai/dsh-skill'
-import { DesignSkillError, DESIGN_PHASES, designSkillRecords, loadDesignSkills, requireDesignSkills,
-  shippedDesignSkill, submissionPhases, type DesignSkillCatalog } from '../src/app/design-skills.ts'
+import { DesignSkillError, DESIGN_PHASES, designSkillPhrase, designSkillQuestion, designSkillRecords, loadDesignSkills,
+  requireDesignSkills, shippedDesignSkill, submissionPhases, type DesignSkillCatalog } from '../src/app/design-skills.ts'
 import type { DesignSkillLoad, Ticket } from '../src/core/index.ts'
 
 const summary = (name: string, overrides: Partial<SkillSummary> = {}): SkillSummary => ({ name, description: name,
@@ -21,8 +21,9 @@ const catalog = (skills: SkillSummary[], definitions: Record<string, SkillDefini
       ...win.path === undefined ? {} : { path: win.path }, ...win.upstream === undefined ? {} : { upstream: win.upstream } })
   })(),
 })
-const options = (skills: SkillSummary[], definitions: Record<string, SkillDefinition | undefined> = {}, allowPersonal = false) =>
-  ({ catalog: catalog(skills, definitions), cwd: '/work', scope: { id: 'worker' } as object, allowPersonal })
+const options = (skills: SkillSummary[], definitions: Record<string, SkillDefinition | undefined> = {},
+  allowedPersonal: () => boolean = () => false) =>
+  ({ catalog: catalog(skills, definitions), cwd: '/work', scope: { id: 'worker' } as object, allowedPersonal })
 
 it('loads the skills of each phase from the shipped engineering provider', async () => {
   expect(DESIGN_PHASES).toEqual({ interview: ['eng-grilling', 'eng-domain-modeling'], spec: ['eng-to-spec'], slicing: ['eng-to-tickets'] })
@@ -47,23 +48,28 @@ it('refuses a missing required skill instead of running the phase without it', a
   expect((failure as Error).message).toContain('Report blocked with human_action')
 })
 
-it('reports a same-name personal copy and loads it only after the person allows it', async () => {
+it('reports a same-name personal copy and loads it only after the host records the requester\'s answer', async () => {
   const copy = summary('eng-to-spec', { source: 'project-agents', provider: 'filesystem', path: '/repo/.agents/skills/eng-to-spec/SKILL.md' })
   const denied = await loadDesignSkills(design, 'spec', options([copy])).catch((error: unknown) => error)
   expect(denied).toMatchObject({ code: 'shadowed', phase: 'spec', skill: 'eng-to-spec' })
   expect((denied as Error).message).toContain('project-agents/filesystem at /repo/.agents/skills/eng-to-spec/SKILL.md')
-  expect((denied as Error).message).toContain('allow_personal_copy=true')
-  const loaded = await loadDesignSkills(design, 'spec', options([copy], {}, true))
+  // The question names the exact reply the requester must give; the session holds no permission flag.
+  expect(denied).toMatchObject({ question: designSkillQuestion('eng-to-spec', copy) })
+  expect((denied as Error).message).toContain(designSkillPhrase('eng-to-spec'))
+  expect((denied as Error).message).not.toContain('allow_personal_copy')
+  const loaded = await loadDesignSkills(design, 'spec', options([copy], {}, () => true))
   expect(loaded).toEqual([{ phase: 'spec', name: 'eng-to-spec', provider: 'filesystem', source: 'project-agents',
     path: '/repo/.agents/skills/eng-to-spec/SKILL.md', personal: true, content: 'eng-to-spec body' }])
-  expect(designSkillRecords(loaded, 'now')[0]).toMatchObject({ personal: true, source: 'project-agents', provider: 'filesystem' })
+  const allowedBy = { source: 'local', id: 'operator' }
+  expect(designSkillRecords([{ ...loaded[0]!, allowedBy }], 'now')[0]).toMatchObject({ personal: true, source: 'project-agents',
+    provider: 'filesystem', allowedBy })
 })
 
 it('reports a body that cannot be read', async () => {
   const failing: DesignSkillCatalog = { list: async () => [summary('eng-to-tickets')],
     get: async () => { throw new Error('provider is gone') } }
   const failure = await loadDesignSkills(design, 'slicing', { catalog: failing, cwd: '/work', scope: { id: 'worker' } as object,
-    allowPersonal: false }).catch((error: unknown) => error)
+    allowedPersonal: () => false }).catch((error: unknown) => error)
   expect(failure).toMatchObject({ code: 'failed', phase: 'slicing', skill: 'eng-to-tickets' })
   expect((failure as Error).message).toContain('provider is gone')
   expect((failure as Error).message).toContain('Report blocked with human_action')

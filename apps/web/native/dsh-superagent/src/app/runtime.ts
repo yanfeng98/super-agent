@@ -16,7 +16,7 @@ import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type ActorRef, type DesignArtifactImport, type DesignArtifactMerge, type DesignHandoff, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
-  type TicketCheck, type TicketCheckRun, type DesignManifestTicket, type DesignSkillPhase, type TicketNote, type TicketReview,
+  type TicketCheck, type TicketCheckRun, type DesignManifestTicket, type DesignSkillPermission, type DesignSkillPhase, type TicketNote, type TicketReview,
   type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
@@ -48,8 +48,8 @@ import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, re
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
-import { designSkillRecords, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
-  type DesignSkillCatalog } from './design-skills.ts'
+import { designSkillPhrase, designSkillRecords, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
+  type DesignSkillCatalog, type DesignSkillOrigin, type LoadedDesignSkill } from './design-skills.ts'
 import { appendGlossary, adrSlug, commitDesignFiles, designFileExists, DesignSubmissionError, GLOSSARY_PATH, KEBAB, manifestPath, renderAdr,
   renderManifest, renderSpec, specPath, type DesignSubmission } from './design-artifacts.ts'
 import { parseHandoffManifest } from './handoff.ts'
@@ -78,6 +78,9 @@ import { executorTools, type ExecutorToolsHost } from './tools/executor.ts'
 // Source plugins interact with dsh-superagent exclusively through the `SourceHost` service interface.
 declare module '@deepseek-ai/cordis' { interface Context { orchestrator: SourceHost } }
 const now = (): string => new Date().toISOString()
+/** Whether two catalog origins name the same winning skill, so a recorded permission covers exactly that copy. */
+const sameDesignSkillOrigin = (left: DesignSkillOrigin, right: DesignSkillOrigin): boolean =>
+  left.name === right.name && left.provider === right.provider && left.source === right.source && left.path === right.path
 /** Attempts a standing merge request gets before the host gives up and tells the person which gate stayed closed. */
 const AUTO_MERGE_ATTEMPTS = 8
 /** How long an automatic attempt trusts a check that already failed for the same ending, instead of running it again. */
@@ -311,7 +314,7 @@ export class Runtime extends Service implements SourceHost {
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources,
         localRequest: input => this.localRequest(input),
         designSubmit: (id, input) => runtime.submitDesignArtifact(id, input),
-        designSkill: (id, phase, allowPersonal, agent, signal) => runtime.loadDesignSkill(id, phase, allowPersonal, agent, signal),
+        designSkill: (id, phase, agent, signal) => runtime.loadDesignSkill(id, phase, agent, signal),
         designHandoff: id => runtime.designHandoff(id),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
         handbackTicket: (id, input, origin) => runtime.handbackTicket(id, input, origin),
@@ -566,16 +569,17 @@ export class Runtime extends Service implements SourceHost {
    * Ticket, so the design report and the panel show which skill and source governed each phase. The session reads the
    * returned bodies; a missing skill, a same-name personal copy that won, or a load failure is reported instead of falling
    * back to a design without it.
+   *
+   * A shadowing copy is never loaded on the session's word: the host records the question and the exact reply that allows
+   * it, and the load succeeds only after that reply arrives from the design request's requester as a human Input.
    * @param id - The design Ticket, by id or display number.
    * @param phase - The phase to load: the interview, the spec, or the slicing.
-   * @param allowPersonal - Whether the person allowed a personal copy that shadows the shipped skill.
    * @param agent - The design Session, whose skill layers the lookup reads.
    * @param signal - Cancels the catalog read with the tool call.
    * @returns The phase's skills, with their catalog origin and the bodies the session reads.
-   * @throws DesignSkillError when a required skill is missing, shadowed without permission, or unreadable.
+   * @throws DesignSkillError when a required skill is missing, shadowed without the requester's answer, or unreadable.
    */
-  async loadDesignSkill(id: string, phase: DesignSkillPhase, allowPersonal: boolean, agent: Agent,
-    signal: AbortSignal): Promise<Record<string, unknown>> {
+  async loadDesignSkill(id: string, phase: DesignSkillPhase, agent: Agent, signal: AbortSignal): Promise<Record<string, unknown>> {
     const ticketId = this.ticketReference(id) ?? id
     const ticket = this.store.tickets.get(ticketId)
     if (!ticket) throw new Error('Unknown ticket')
@@ -585,20 +589,69 @@ export class Runtime extends Service implements SourceHost {
     if (!directory) throw new DesignSkillError('missing', 'The design Ticket has no workspace to read its skills from', phase)
     const catalog = agent.ctx.get('skills') as DesignSkillCatalog | undefined
     if (!catalog) throw new DesignSkillError('missing', 'This Session has no skill catalog', phase)
-    const loaded = await loadDesignSkills(ticket, phase, { catalog, cwd: directory, scope: agent, allowPersonal, signal })
     const at = now()
+    const granted: DesignSkillPermission[] = []
+    const allowedPersonal = (origin: DesignSkillOrigin): boolean => {
+      const permission = (ticket.design?.skillPermissions ?? []).find(item => sameDesignSkillOrigin(item, origin))
+      if (!permission) return false
+      if (permission.allowedAt) return true
+      const answer = this.designSkillAnswer(ticket, permission)
+      if (!answer) return false
+      granted.push({ ...permission, allowedAt: at, triggerId: answer.triggerId, by: answer.by })
+      return true
+    }
+    let loaded: LoadedDesignSkill[]
+    try {
+      loaded = await loadDesignSkills(ticket, phase, { catalog, cwd: directory, scope: agent, allowedPersonal, signal })
+    } catch (error) {
+      // Record the host's question once, so a later requester answer is checked against when it was asked.
+      if (error instanceof DesignSkillError && error.code === 'shadowed' && error.origin && error.skill) {
+        const origin = error.origin, name = error.skill
+        this.store.atomic(() => {
+          const current = this.store.tickets.get(ticketId)
+          if (!current?.design) return
+          const permissions = current.design.skillPermissions ?? []
+          if (permissions.some(item => sameDesignSkillOrigin(item, origin))) return
+          const permission: DesignSkillPermission = { ...origin, askedAt: at, phrase: designSkillPhrase(name) }
+          current.design = { ...current.design, skillPermissions: [...permissions, permission] }
+          this.store.tickets.save(current)
+        })
+      }
+      throw error
+    }
+    const permissionFor = (skill: (typeof loaded)[number]): DesignSkillPermission | undefined =>
+      [...granted, ...(ticket.design?.skillPermissions ?? [])].find(item => sameDesignSkillOrigin(item, {
+        name: skill.name, provider: skill.provider, source: skill.source, ...skill.path === undefined ? {} : { path: skill.path } }))
+    for (const skill of loaded) if (skill.personal) skill.allowedBy = permissionFor(skill)?.by
     this.store.atomic(() => {
       const current = this.store.tickets.get(ticketId)
       if (!current?.design) return
+      let permissions = current.design.skillPermissions ?? []
+      for (const permission of granted) permissions = [...permissions.filter(item => !sameDesignSkillOrigin(item, permission)), permission]
       const names = new Set(loaded.map(skill => skill.name))
       const kept = (current.design.skillLoads ?? []).filter(load => load.phase !== phase || !names.has(load.name))
-      current.design = { ...current.design, skillLoads: [...kept, ...designSkillRecords(loaded, at)] }
+      current.design = { ...current.design, skillPermissions: permissions, skillLoads: [...kept, ...designSkillRecords(loaded, at)] }
       this.store.tickets.save(current)
     })
     return { phase, skills: loaded.map(skill => ({ name: skill.name, phase: skill.phase, provider: skill.provider,
       source: skill.source, ...skill.upstream === undefined ? {} : { upstream: skill.upstream },
-      ...skill.path === undefined ? {} : { path: skill.path }, ...skill.personal ? { personal: true } : {}, content: skill.content })),
-      ...allowPersonal ? { personal_copy_allowed: true } : {} }
+      ...skill.path === undefined ? {} : { path: skill.path }, ...skill.personal ? { personal: true } : {},
+      ...skill.allowedBy === undefined ? {} : { allowed_by: skill.allowedBy }, content: skill.content })) }
+  }
+  /**
+   * The requester's exact answer that allows one shadowing copy: a human Input after the host asked, from the actor who
+   * opened this design Ticket, whose text carries the permission phrase.
+   */
+  private designSkillAnswer(ticket: Ticket, permission: DesignSkillPermission): { triggerId: string; by: ActorRef } | undefined {
+    const requester = this.store.triggers.get(ticket.origin.triggerId)?.actor
+    if (!requester) return undefined
+    for (const input of ticket.inputs) {
+      if (input.kind !== 'trigger' || input.human !== true || input.at < permission.askedAt) continue
+      const trigger = this.store.triggers.get(input.triggerId)
+      if (!trigger?.human || trigger.actor.source !== requester.source || trigger.actor.id !== requester.id) continue
+      if (trigger.text.includes(permission.phrase)) return { triggerId: trigger.id, by: trigger.actor }
+    }
+    return undefined
   }
   /** Checks and normalises the kebab-case feature slug a design submission names. */
   private designFeature(value: string): string {

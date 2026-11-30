@@ -31,7 +31,8 @@ function designCard(ticket: Ticket, full: boolean) {
     // The engineering skills the session actually loaded, with the catalog entry each name resolved to.
     ...(ticket.design!.skillLoads?.length ? { skills: ticket.design!.skillLoads.map(load => ({ phase: load.phase, name: load.name,
       provider: load.provider, source: load.source, ...(load.upstream === undefined ? {} : { upstream: load.upstream }),
-      ...(load.path === undefined ? {} : { path: load.path }), ...(load.personal ? { personal: true } : {}), at: load.at })) } : {}),
+      ...(load.path === undefined ? {} : { path: load.path }), ...(load.personal ? { personal: true } : {}),
+      ...(load.allowedBy === undefined ? {} : { allowed_by: load.allowedBy }), at: load.at })) } : {}),
     ...(handoff ? { handoff: { feature: handoff.feature, manifest: handoff.manifest, slices: handoff.slices.length,
       frontier: handoff.frontier, concluded_at: handoff.concludedAt,
       ...(handoff.merged ? { merged: { at: handoff.merged.at, by: `${handoff.merged.by.source}:${handoff.merged.by.id}`,
