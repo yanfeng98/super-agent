@@ -530,10 +530,11 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `设计：` request opening a design Ticket without a candidate, two interview rounds forwarded through `orchestrator_answer`
     into one persistent design Session, the read-only design tool surface (the fixture view and DSH's real registry),
     refusals for an empty section, a path-shaped feature, a manifest before the spec, a one-language ADR and a glossary
-    entry missing a field, host-written and committed glossary, ADR triplet and spec, a proposal over the 1,000-character
+    entry missing a field, each asserting no file and no commit, host-written and committed glossary, ADR triplet and spec, a proposal over the 1,000-character
     question limit shown in two labeled parts and followed by a separate final question with no manifest at any
     pre-confirmation checkpoint, the host-derived conclusion, the exact `合并` and `按清单做` replies with a decoy, another
-    person, an import before the merge, and the ordinary merge and import refusing the design Ticket and its manifest,
+    person's real Feishu event and action parsing, an import before the merge, and the ordinary merge and import refusing
+    the design Ticket and its manifest,
     the design branch merged into the clone's `main` and five Tickets imported with the frontier started, and the
     repository pairing gate run on the landed documents. `evidence/design-e2e/design-e2e.md` carries the run output,
     state snapshots and git evidence; `state.json` beside it holds the machine-readable facts. The drill exposed one gap

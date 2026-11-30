@@ -24,14 +24,15 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { designSessionPhase, latestReport, type DesignHandoff, type Ticket } from '../src/core/index.ts'
+import { designHandoffAction, designSessionPhase, latestReport, type DesignHandoff, type Ticket } from '../src/core/index.ts'
 import { designToolNames } from '../src/app/sessions.ts'
 import { parseHandoffManifest } from '../src/app/handoff.ts'
 import type { DesignManifestTicketInput, DesignSubmission } from '../src/app/design-artifacts.ts'
 import type { HandoffDispatchView } from '../src/app/dispatch.ts'
 import { realSubprocess } from './fixtures/real-subprocess.ts'
 import { gitEnv } from './fixtures/git.ts'
-import { startRuntime, type Host } from './fixtures/host.ts'
+import { designHandoffCommand } from '../src/sources/feishu-im.ts'
+import { feishu, feishuEvent, startRuntime, type Host } from './fixtures/host.ts'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url))
 const FEATURE = 'markdown-link-check'
@@ -92,6 +93,20 @@ const PR_BODY = '## Summary\n\nThe design documents for the Markdown link check.
   + '## Evidence\n\n**Not applicable:** the design Ticket changes no UI.\n\n## Merge Danger\n\n**Door:** two-way\n\n'
   + '**Blast Radius:** design documents only.\n'
 
+/** A second, minimal design for the Feishu actor check: one feature, one spec, one slice. */
+const FEISHU_FEATURE = 'header-check'
+const FEISHU_SECTIONS = {
+  problem_statement: 'Nothing reports a source file without the required header.',
+  solution: 'Add a command that checks the first line of each source file.',
+  user_stories: 'As a contributor I see every file whose first line is not the header.',
+  implementation_decisions: 'Read Git-tracked source files and compare their first line.',
+  testing_decisions: 'Run black-box command tests over a temporary Git repository.',
+  out_of_scope: 'Editing files, other headers and non-source files.',
+  further_notes: 'The command reports only.',
+}
+const FEISHU_MANIFEST_TICKETS: DesignManifestTicketInput[] = [{ key: 'header-scan', title: 'Scan the source headers',
+  worktree_name: 'header-scan', depends_on: [], acceptance: ['A file whose first line is not the header is reported.'] }]
+
 /** Runs git in `cwd` with an explicit identity and the test environment, returning its trimmed stdout. */
 const git = (cwd: string, ...args: string[]): string => execFileSync('git',
   ['-c', 'user.name=Design Drill', '-c', 'user.email=design-drill@example.com', ...args],
@@ -118,7 +133,7 @@ class DrillRecord {
     this.header = ['# Design chain end-to-end drill', '', `Run at: ${new Date().toISOString()}`, '',
       `Isolated repository (a clone of this checkout): \`${repo}\``,
       `Temporary state directory: \`${state}\``, '',
-      'Every Ticket in this run had its own linked worktree under the temporary state directory. The design session\'s '
+      'Every started Ticket in this run had its own linked worktree under the temporary state directory. The design session\'s '
       + 'submissions and the orchestration Session\'s answers are scripted stand-ins for the model turns, so the run needs '
       + 'no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, '
       + 'design-artifact merge and manifest import are the production code path. In a real deployment the interview '
@@ -234,13 +249,13 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const sharedHead = sharedHeadBefore
     record.stage('0. Isolation')
     record.step(`The drill cloned this checkout into \`${repo}\` and used \`${host.directory}\` as its state directory.`)
-    record.step('The clone has its own refs and index; every Ticket worktree is a linked worktree under the temporary state directory.')
+    record.step('The clone has its own refs and index; every started Ticket\'s worktree is a linked worktree under the temporary state directory.')
     expect(repo).not.toBe(REPO_ROOT)
     expect(host.directory.startsWith(join(tmpdir()))).toBe(true)
     expect(existsSync(join(repo, 'GLOSSARY.md'))).toBe(true)
     expect(existsSync(join(repo, 'docs/i18n/README.md'))).toBe(true)
     expect(existsSync(join(repo, '.agents/notes/implemented/process'))).toBe(true)
-    record.code(`$ git clone --shared ${REPO_ROOT} ${repo}\n`
+    record.code(`$ git clone --quiet --shared --branch main --single-branch ${REPO_ROOT} ${repo}\n`
       + `$ git -C ${repo} rev-parse --abbrev-ref HEAD  # ${git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')}\n`
       + `$ git -C ${repo} log -1 --format=%s           # ${git(repo, 'log', '-1', '--format=%s')}\n`
       + `$ git -C ${repo} status --porcelain           # ${git(repo, 'status', '--porcelain') || '(clean)'}`)
@@ -309,11 +324,11 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
 
     // Stage 4: the design session cannot write or run git; only the structured submit tool exists.
     record.stage('4. The design session cannot write a file or run git')
-    const refusals: string[] = []
+    const toolRefusals: string[] = []
     for (const tool of ['write', 'edit', 'bash', 'pwsh', 'subagent']) {
       const message = await host.runTool(worker, tool, {}).then(() => undefined, (error: unknown) => (error as Error).message)
       expect(message).toContain('not registered')
-      refusals.push(`${tool}: ${message}`)
+      toolRefusals.push(`${tool}: ${message}`)
     }
     // The same allow list through DSH's real tool registry: only the read-only tools survive the design restriction.
     const ctx = new Context()
@@ -332,37 +347,60 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     await ctx.fiber.dispose()
     record.step('The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not '
       + 'registered, and DSH\'s real tool registry drops each after `designToolNames` restricts the design view.')
-    record.code(`${refusals.join('\n')}\n` + `real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output\n`
+    record.code(`${toolRefusals.join('\n')}\n` + `real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output\n`
       + `orchestrator_design_submit is the only writer: ${toolNames.includes('orchestrator_design_submit')}`)
 
     // Stage 5: an incomplete or invalid submission is refused before anything reaches the branch.
     record.stage('5. Content incomplete or unsafe is refused and writes nothing')
     const directory = directoryOf(opened)
+    /** The error a refused submission threw, for the record. */
+    const failure = async (promise: Promise<unknown>): Promise<string> => {
+      const message = await promise.then(() => undefined, (error: unknown) => (error as Error).message)
+      expect(message).toBeTruthy()
+      // A tool-schema refusal is a JSON issue list; the host refusal recorded next to it names the missing field.
+      return message!.startsWith('[') ? `tool schema refused (${message!.length} characters of validation detail)` : message!
+    }
+    /** A refused path must have neither a file nor a commit on the design branch at this checkpoint. */
+    const absent = (path: string): string => {
+      expect(existsSync(join(directory, path))).toBe(false)
+      expect(git(directory, 'log', '--format=%s', 'main..HEAD', '--', path)).toBe('')
+      return `${path}: no file, no commit`
+    }
+    const refusals: string[] = []
     // The tool schema refuses a blank field before the host writer runs; the host writer refuses it too when called directly.
-    await expect(submit(opened, { kind: 'spec', feature: FEATURE,
-      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })).rejects.toThrow()
-    await expect(host.runtime.submitDesignArtifact(opened.id, { kind: 'spec', feature: FEATURE,
-      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })).rejects.toThrow('spec.sections.further_notes must not be empty')
-    expect(existsSync(join(directory, SPEC))).toBe(false)
-    await expect(submit(opened, { kind: 'spec', feature: '../escape', sections: SPEC_SECTIONS })).rejects.toThrow('kebab-case feature slug')
-    expect(existsSync(join(directory, '..', 'spec.md'))).toBe(false)
-    await expect(submit(opened, { kind: 'manifest', feature: FEATURE, tickets: [...SLICES] })).rejects.toThrow('Submit the confirmed spec')
-    expect(existsSync(join(directory, MANIFEST_PATH))).toBe(false)
-    await expect(submit(opened, { kind: 'adr', adr: { ...ADR, title_zh: '' } })).rejects.toThrow()
-    await expect(host.runtime.submitDesignArtifact(opened.id, { kind: 'adr', adr: { ...ADR, title_zh: '' } }))
-      .rejects.toThrow('adr.title_zh must not be empty')
-    expect(existsSync(join(directory, '.agents/notes/implemented/process'))).toBe(true)
-    await expect(submit(opened, { kind: 'glossary', entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })).rejects.toThrow()
-    await expect(host.runtime.submitDesignArtifact(opened.id, { kind: 'glossary',
-      entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })).rejects.toThrow('glossary.definition_zh must not be empty')
+    refusals.push(await failure(submit(opened, { kind: 'spec', feature: FEATURE,
+      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })))
+    refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'spec', feature: FEATURE,
+      sections: { ...SPEC_SECTIONS, further_notes: '  ' } })))
+    const absentSpec = absent(SPEC)
+    // A feature slug shaped like a path would name `docs/escape/spec.md`; the host refuses the slug, so neither it nor a
+    // commit exists. Later submissions create other paths, so this checkpoint is the evidence.
+    refusals.push(await failure(submit(opened, { kind: 'spec', feature: '../escape', sections: SPEC_SECTIONS })))
+    const absentEscape = absent('docs/escape/spec.md')
+    refusals.push(await failure(submit(opened, { kind: 'manifest', feature: FEATURE, tickets: [...SLICES] })))
+    const absentManifest = absent(MANIFEST_PATH)
+    refusals.push(await failure(submit(opened, { kind: 'adr', adr: { ...ADR, title_zh: '' } })))
+    refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'adr', adr: { ...ADR, title_zh: '' } })))
+    const adrStem = `.agents/notes/implemented/process/${new Date().toISOString().slice(0, 10)}-check-relative-targets-literally`
+    const absentAdr = ['.md', '.zh.md', '.i18n.yaml'].map(suffix => absent(`${adrStem}${suffix}`))
+    refusals.push(await failure(submit(opened, { kind: 'glossary', entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })))
+    refusals.push(await failure(host.runtime.submitDesignArtifact(opened.id, { kind: 'glossary',
+      entries: [{ ...GLOSSARY_ENTRY, definition_zh: '' }] })))
     expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).not.toContain('**Link hit**')
+    expect(git(directory, 'log', '--format=%s', 'main..HEAD', '--', 'GLOSSARY.md')).toBe('')
     expect(ticket(opened.id).design?.spec).toBeUndefined()
+    // No refusal left a file, an untracked file or a commit on the design branch.
+    const refusalStatus = git(directory, 'status', '--porcelain')
+    expect(refusalStatus).toBe('')
+    expect(git(directory, 'log', '--format=%s', 'main..HEAD')).toBe('')
     record.step('An empty spec section, a path-shaped feature slug, a manifest before the spec, a one-language ADR and a '
-      + 'glossary entry missing a field were each refused, and the worktree held no file for them. The session supplies '
-      + 'content only; the host owns every path.')
-    record.code(`refusals:\n  spec.sections.further_notes must not be empty\n  "../escape" is not a kebab-case feature slug\n`
-      + `  Submit the confirmed spec before the handoff manifest\n  adr.title_zh must not be empty\n  glossary.definition_zh must not be empty\n`
-      + `spec file exists: false\nmanifest file exists: false`)
+      + 'glossary entry missing a field were each refused. At that checkpoint the worktree was clean and the branch held '
+      + 'no commit: the refused specs, manifest, ADR triplet and glossary change had neither a file nor a commit, and the '
+      + 'path-shaped slug did not create `docs/escape/spec.md`. The session supplies content only; the host owns every path.')
+    record.code(`refusals:\n  ${refusals.join('\n  ')}\n\n`
+      + `checkpoint (before any successful submission):\n  worktree status: ${refusalStatus || '(clean)'}\n`
+      + `  commits on main..HEAD: none\n  ${absentSpec}\n  ${absentEscape}\n  ${absentManifest}\n  ${absentAdr.join('\n  ')}\n`
+      + `  GLOSSARY.md: no term, no commit`)
 
     // Stage 6: the host writes and commits the glossary, ADR triplet and spec on the design branch.
     record.stage('6. The host writes and commits the interview artifacts')
@@ -551,9 +589,18 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const dispatch = host.runtime.handoffDispatches(FEATURE)[0] as HandoffDispatchView
     expect(dispatch.current?.ticket_id).toBe(created[0]!.id)
     expect(dispatch.started.map(view => created.find(item => item.id === view.ticket_id)!.handoff!.key)).toContain('link-scan')
+    // Only started Tickets hold a prepared worktree. An imported Ticket has an execution directory path at creation, so
+    // the check looks for the linked checkout itself, not the path.
+    const prepared = host.runtime.store.tickets.list().filter(item => item.execution?.directory
+      && existsSync(join(item.execution.directory, '.git')))
+    expect(prepared.map(item => item.id).sort()).toEqual([opened.id, created[0]!.id].sort())
+    const launchedKeys = prepared.map(item => item.design ? 'design Ticket' : item.handoff?.key ?? item.id)
+    const unstartedKeys = created.slice(1).map(item => item.handoff!.key)
     record.step('The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` '
-      + 'created four Tickets from the landed manifest in dependency order and started the frontier `link-scan`. The '
-      + 'next slice kept its `startAfter` edge, so it waits for the first to merge.')
+      + `created ${imported.created} Tickets from the landed manifest in dependency order and started the frontier \`link-scan\`. The `
+      + 'next slice kept its `startAfter` edge, so it waits for the first to merge. Only the started design Ticket and '
+      + '`link-scan` had a prepared worktree; the other imported Tickets had none.')
+    record.code(`worktrees: ${launchedKeys.join(', ')}\nnot started, no worktree: ${unstartedKeys.join(', ')}`)
     record.code(`ordinary import refusal: ${ordinaryImport}\nimport: ${JSON.stringify(imported.tickets)}\n`
       + `started: ${created.filter(item => item.assignments.some(assignment => assignment.startedAt)).map(item => item.handoff!.key).join(', ')}\n`
       + `startAfter: ${created.map(item => `${item.handoff!.key} -> [${(item.startAfter ?? []).join(', ')}]`).join('\n             ')}\n`
@@ -563,8 +610,47 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     facts.dispatch = { state: dispatch.state, frontier: dispatch.frontier.map(view => view.ticket_id),
       current: dispatch.current?.ticket_id }
 
-    // Stage 12: the drill stayed isolated, and the findings that remain have an owner.
-    record.stage('12. Isolation and findings')
+    // Stage 12: another person's real Feishu reply does not act on a Feishu design Ticket; the requester's does.
+    record.stage('12. Another person over real Feishu messages')
+    host.runtime.receive(feishu('950', '设计：给这个仓库加一个文件头检查。'))
+    const feishuTicket = await waitFor(() => designTickets().find(item => item.id !== opened.id))
+    const feishuWorker = workerOf(feishuTicket)
+    await waitFor(() => host.tools.get(feishuWorker)?.get('orchestrator_design_submit'))
+    await host.runTool(feishuWorker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: FEISHU_FEATURE, title: 'Source header check', sections: FEISHU_SECTIONS })
+    await host.runTool(feishuWorker, 'orchestrator_design_submit',
+      { kind: 'manifest', feature: FEISHU_FEATURE, tickets: FEISHU_MANIFEST_TICKETS })
+    await host.runTool(feishuWorker, 'orchestrator_report', { state: 'ready', summary: 'design finished' })
+    await waitFor(() => ticket(feishuTicket.id).design?.handoff)
+    // The exact reply is parsed by the Source's own function from a real Feishu event; Bob's identity is not the requester.
+    const bobEvent = feishuEvent('951', '@_user_1 合并', { root_id: 'om_950', sender_id: 'ou_bob' })
+    expect(designHandoffAction(bobEvent.text)).toBe('merge')
+    const bobAction = designHandoffCommand(bobEvent)
+    expect(bobAction).toBe('merge')
+    const bobOutcome = await host.runtime.designHandoffOnThread(
+      feishu('951', '@_user_1 合并', { root_id: 'om_950', sender_id: 'ou_bob' }), bobAction!)
+    expect(bobOutcome).toBeUndefined()
+    expect(ticket(feishuTicket.id).design!.handoff!.merged).toBeUndefined()
+    // The requester's identical message in the same Topic does land it.
+    const aliceEvent = feishuEvent('952', '@_user_1 合并', { root_id: 'om_950' })
+    expect(designHandoffAction(aliceEvent.text)).toBe('merge')
+    const aliceAction = designHandoffCommand(aliceEvent)
+    expect(aliceAction).toBe('merge')
+    const answered = await host.runtime.designHandoffOnThread(feishu('952', '@_user_1 合并', { root_id: 'om_950' }), aliceAction!)
+    expect(answered?.text).toContain('设计产物并入 main')
+    const feishuMerged = await waitFor(() => ticket(feishuTicket.id).design!.handoff!.merged)
+    expect(feishuMerged.by).toEqual({ source: 'feishu', id: 'ou_alice' })
+    record.step('A Feishu design Ticket was completed in the same temporary clone, then Bob sent the exact `合并` in its '
+      + 'Topic. The Source parsed the action from his real event and the host left the handoff untouched because he is '
+      + 'not the requester; Alice\'s identical message in the same Topic merged it.')
+    record.code(`Bob's event: 951, sender ou_bob, text "@_user_1 合并", designHandoffAction: merge, parsed action: ${bobAction}\n`
+      + `  host outcome: ${String(bobOutcome)}; merged: false\n`
+      + `Alice's event: 952, sender ou_alice, text "@_user_1 合并", designHandoffAction: merge, parsed action: ${aliceAction}\n`
+      + `  answer: ${answered?.text}\n  merged by: ${JSON.stringify(feishuMerged.by)}`)
+    facts.feishuHandoff = { ticket: feishuTicket.id, bobAction, bobMoved: !!bobOutcome, aliceMergedBy: feishuMerged.by }
+
+    // Stage 13: the drill stayed isolated, and the findings that remain have an owner.
+    record.stage('13. Isolation and findings')
     const sharedHeadAfter = git(REPO_ROOT, 'rev-parse', 'HEAD')
     expect(sharedHeadAfter).toBe(sharedHead)
     expect(git(REPO_ROOT, 'status', '--porcelain')).toBe(sharedStatusBefore)

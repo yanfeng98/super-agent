@@ -1,22 +1,22 @@
 # Design chain end-to-end drill
 
-Run at: 2026-11-30T02:25:08.845Z
+Run at: 2026-11-30T02:57:03.974Z
 
-Isolated repository (a clone of this checkout): `/tmp/design-e2e-pjS46b/super-agent`
-Temporary state directory: `/tmp/orchestrator-host-z3IbmO`
+Isolated repository (a clone of this checkout): `/tmp/design-e2e-IkZ9Vy/super-agent`
+Temporary state directory: `/tmp/orchestrator-host-xHAxRc`
 
-Every Ticket in this run had its own linked worktree under the temporary state directory. The design session's submissions and the orchestration Session's answers are scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, design-artifact merge and manifest import are the production code path. In a real deployment the interview answers, `合并` and `按清单做` are 待主会话执行 (carried out by the main Session); this drill calls that same Session's own tools and entry points. Nothing ran in the shared checkout, and this temporary repository and state directory are removed when the test ends.
+Every started Ticket in this run had its own linked worktree under the temporary state directory. The design session's submissions and the orchestration Session's answers are scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, design-artifact merge and manifest import are the production code path. In a real deployment the interview answers, `合并` and `按清单做` are 待主会话执行 (carried out by the main Session); this drill calls that same Session's own tools and entry points. Nothing ran in the shared checkout, and this temporary repository and state directory are removed when the test ends.
 
 ## 0. Isolation
 
-- The drill cloned this checkout into `/tmp/design-e2e-pjS46b/super-agent` and used `/tmp/orchestrator-host-z3IbmO` as its state directory.
-- The clone has its own refs and index; every Ticket worktree is a linked worktree under the temporary state directory.
+- The drill cloned this checkout into `/tmp/design-e2e-IkZ9Vy/super-agent` and used `/tmp/orchestrator-host-xHAxRc` as its state directory.
+- The clone has its own refs and index; every started Ticket's worktree is a linked worktree under the temporary state directory.
 
 ```text
-$ git clone --shared /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ /tmp/design-e2e-pjS46b/super-agent
-$ git -C /tmp/design-e2e-pjS46b/super-agent rev-parse --abbrev-ref HEAD  # main
-$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 切片 5（重做）：宿主写并提交设计产物
-$ git -C /tmp/design-e2e-pjS46b/super-agent status --porcelain           # (clean)
+$ git clone --quiet --shared --branch main --single-branch /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ /tmp/design-e2e-IkZ9Vy/super-agent
+$ git -C /tmp/design-e2e-IkZ9Vy/super-agent rev-parse --abbrev-ref HEAD  # main
+$ git -C /tmp/design-e2e-IkZ9Vy/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 切片 5（重做）：宿主写并提交设计产物
+$ git -C /tmp/design-e2e-IkZ9Vy/super-agent status --porcelain           # (clean)
 ```
 
 ## 1. Intake: only the exact 设计： prefix opens a design Ticket
@@ -30,11 +30,11 @@ tickets: 0
 
 ## 2. A 设计： request opens a design Ticket
 
-- The host opened design Ticket `f4f9822f1f060c206b843994bffdfa2d` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
+- The host opened design Ticket `7490f74ca8b259d6ae6d34a7161b4613` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
 
 ```text
 design.question: 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
-mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261130T022509-9b49702e","messageId":"local-20261130T022509-9b49702e","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
+mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261130T025704-586ef28a","messageId":"local-20261130T025704-586ef28a","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
 design.phase: interviewing
 assignment brief: This is a design Ticket, opened from the person's 设计： request. It produces design documents only: do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.
 tools: orchestrator_read, orchestrator_design_submit, orchestrator_ack, orchestrator_thread_unrelated, orchestrator_thread_follow, orchestrator_trigger_handback, orchestrator_report
@@ -59,28 +59,40 @@ attention: null
 - The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not registered, and DSH's real tool registry drops each after `designToolNames` restricts the design view.
 
 ```text
-write: Tool write is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
-edit: Tool edit is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
-bash: Tool bash is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
-pwsh: Tool pwsh is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
-subagent: Tool subagent is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+write: Tool write is not registered for worker-7490f74ca8b259d6ae6d34a7161b4613
+edit: Tool edit is not registered for worker-7490f74ca8b259d6ae6d34a7161b4613
+bash: Tool bash is not registered for worker-7490f74ca8b259d6ae6d34a7161b4613
+pwsh: Tool pwsh is not registered for worker-7490f74ca8b259d6ae6d34a7161b4613
+subagent: Tool subagent is not registered for worker-7490f74ca8b259d6ae6d34a7161b4613
 real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output
 orchestrator_design_submit is the only writer: true
 ```
 
 ## 5. Content incomplete or unsafe is refused and writes nothing
 
-- An empty spec section, a path-shaped feature slug, a manifest before the spec, a one-language ADR and a glossary entry missing a field were each refused, and the worktree held no file for them. The session supplies content only; the host owns every path.
+- An empty spec section, a path-shaped feature slug, a manifest before the spec, a one-language ADR and a glossary entry missing a field were each refused. At that checkpoint the worktree was clean and the branch held no commit: the refused specs, manifest, ADR triplet and glossary change had neither a file nor a commit, and the path-shaped slug did not create `docs/escape/spec.md`. The session supplies content only; the host owns every path.
 
 ```text
 refusals:
+  tool schema refused (229 characters of validation detail)
   spec.sections.further_notes must not be empty
   "../escape" is not a kebab-case feature slug
   Submit the confirmed spec before the handoff manifest
+  tool schema refused (219 characters of validation detail)
   adr.title_zh must not be empty
+  tool schema refused (237 characters of validation detail)
   glossary.definition_zh must not be empty
-spec file exists: false
-manifest file exists: false
+
+checkpoint (before any successful submission):
+  worktree status: (clean)
+  commits on main..HEAD: none
+  docs/specs/markdown-link-check/spec.md: no file, no commit
+  docs/escape/spec.md: no file, no commit
+  docs/specs/markdown-link-check/superagent.yml: no file, no commit
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md: no file, no commit
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md: no file, no commit
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml: no file, no commit
+  GLOSSARY.md: no term, no commit
 ```
 
 ## 6. The host writes and commits the interview artifacts
@@ -181,7 +193,7 @@ tickets:
 
 ```text
 conclusion: 设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。
-ended: {"at":"2026-11-30T02:25:12.576Z","by":"executor","outcome":"completed"}
+ended: {"at":"2026-11-30T02:57:07.813Z","by":"executor","outcome":"completed"}
 design.phase: ended
 slices: link-scan, link-target-check, link-ignore-rules, link-cli, link-exit-codes
 frontier: link-scan
@@ -200,7 +212,7 @@ ordinary merge refusal: A design Ticket merges only on the requester's exact 合
 ```text
 decoy 开始吧: handoff.imported=null; tickets=1
 按清单做 before 合并: imported=null; tickets=1
-  answer: {"design_handoff":{"ticket_id":"f4f9822f1f060c206b843994bffdfa2d","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
+  answer: {"design_handoff":{"ticket_id":"7490f74ca8b259d6ae6d34a7161b4613","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
 合并 from feishu:ou_bob: undefined; merged=false
 ```
 
@@ -208,17 +220,17 @@ decoy 开始吧: handoff.imported=null; tickets=1
 - The requester's exact `合并` fast-forwarded the design branch into `main` of the clone; every host-written file, including the committed PR body, is on `main`.
 
 ```text
-$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s main
+$ git -C /tmp/design-e2e-IkZ9Vy/super-agent log -1 --format=%s main
 docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
 
 merged.by: {"source":"local","id":"operator"}
 merged.target: main
-merged.branch: agent/design-f4f9822f1f06
+merged.branch: agent/design-7490f74ca8b2
 files:
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md
   .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md
-  .dsh-superagent/pr/f4f9822f1f060c206b843994bffdfa2d.md
+  .dsh-superagent/pr/7490f74ca8b259d6ae6d34a7161b4613.md
   GLOSSARY.md
   docs/specs/markdown-link-check/spec.md
   docs/specs/markdown-link-check/superagent.yml
@@ -239,7 +251,13 @@ verify-translation-pairing: bilingual pairing rules violated (see docs/i18n/READ
 
 ## 11. 按清单做 imports the landed manifest and starts the frontier
 
-- The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` created four Tickets from the landed manifest in dependency order and started the frontier `link-scan`. The next slice kept its `startAfter` edge, so it waits for the first to merge.
+- The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` created 5 Tickets from the landed manifest in dependency order and started the frontier `link-scan`. The next slice kept its `startAfter` edge, so it waits for the first to merge. Only the started design Ticket and `link-scan` had a prepared worktree; the other imported Tickets had none.
+
+```text
+worktrees: link-scan, design Ticket
+not started, no worktree: link-target-check, link-ignore-rules, link-cli, link-exit-codes
+```
+
 
 ```text
 ordinary import refusal: The handoff manifest of "markdown-link-check" belongs to design Ticket T-0001; its requester's exact 按清单做 imports it after 合并
@@ -253,14 +271,26 @@ startAfter: link-scan -> []
 dispatch: {"state":"running","current":"0b8269984e0c8b9e7e7a652f61093a05","frontier":0,"started":1}
 ```
 
-## 12. Isolation and findings
+## 12. Another person over real Feishu messages
+
+- A Feishu design Ticket was completed in the same temporary clone, then Bob sent the exact `合并` in its Topic. The Source parsed the action from his real event and the host left the handoff untouched because he is not the requester; Alice's identical message in the same Topic merged it.
+
+```text
+Bob's event: 951, sender ou_bob, text "@_user_1 合并", designHandoffAction: merge, parsed action: merge
+  host outcome: undefined; merged: false
+Alice's event: 952, sender ou_alice, text "@_user_1 合并", designHandoffAction: merge, parsed action: merge
+  answer: 已把设计产物并入 main（3 个文件）；现在回复「按清单做」开始。
+  merged by: {"source":"feishu","id":"ou_alice"}
+```
+
+## 13. Isolation and findings
 
 - The shared checkout stayed on the same HEAD and its working-tree status was byte-identical before and after, so the drill added no change there; all commits, merges, worktrees and state were in the clone and the temporary state directory, which the drill removes afterwards.
 
 ```text
 $ git -C /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ rev-parse --abbrev-ref HEAD  # agent/design-e2e-636137b2e97f (before and after)
 $ git -C /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ status --porcelain           # unchanged (the drill worker's own edits are present at both samples)
-$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
+$ git -C /tmp/design-e2e-IkZ9Vy/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个文件头检查。
 ```
 
 - Findings: the design chain's mechanics ran as specified. The drill exposed one integration defect: the host-written spec is single-language, while this repository's pairing gate requires a bilingual pair for `docs/**`. It is not fixed here because making design specs bilingual changes the confirmed design-spec contract and excluding them changes the documentation pairing policy; the evidence records the gate output, and the item is owned by the design-language contract and the documentation owner. The ADR triplet already satisfies the gate.
