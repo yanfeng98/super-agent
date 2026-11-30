@@ -186,11 +186,11 @@ describe('design handoff', () => {
     }
     await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
     const shipped = host!.skills.get('eng-to-spec')!
-    // A missing skill is reported by name, and the phase records nothing.
+    // A missing skill is reported by name, and the phase records no load.
     host!.skills.delete('eng-to-spec')
     await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }))
       .rejects.toThrow(/not in this Session's skill catalog/u)
-    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads).toBeUndefined()
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads ?? []).toEqual([])
     // The interview loads; a spec before its own phase is still refused.
     await loadDesignPhases(host!, ticket.id, 'interview')
     await expect(host!.runTool(worker, 'orchestrator_design_submit',
@@ -431,4 +431,58 @@ describe('design handoff', () => {
       .rejects.toThrow(/only for a design Ticket/)
     expect(host!.runtime.store.tickets.get(ticket.id)!.merged).toBeUndefined()
   }, 40_000)
+})
+
+describe('design skill loads and their permission answer', () => {
+  it('stops a phase whose later load is refused, even after that phase loaded once', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await loadDesignPhases(host!, ticket.id, 'interview', 'spec', 'slicing')
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads!.filter(load => load.phase === 'spec')).toHaveLength(1)
+    // The shipped spec skill loaded earlier; a same-name copy starts winning the name afterwards.
+    host!.skills.set('eng-to-spec', { ...host!.skills.get('eng-to-spec')!, source: 'project-agents', provider: 'filesystem',
+      path: '/repo/.agents/skills/eng-to-spec/SKILL.md' })
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    // The refused load clears the phase's earlier record, so every step that needs the spec phase is refused until it loads.
+    const design = host!.runtime.store.tickets.get(ticket.id)!.design!
+    expect(design.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'manifest', feature: FEATURE, tickets: TICKETS })).rejects.toThrow('Load the spec skill first')
+    await expect(host!.runTool(worker, 'orchestrator_report', { state: 'ready', summary: 'done' }))
+      .rejects.toThrow('Load the spec skill first')
+  }, 60_000)
+
+  it('does not take the copy permission from a message that reached the Ticket only for context', async () => {
+    // A second local Ticket gives another Thread the design session can follow for context.
+    const request = await host!.api('POST', 'local/requests', { title: 'Unrelated request', text: 'Check the unrelated file.' })
+    const triggerId = request.body.trigger as string
+    await host!.route({ kind: 'accept', trigger_id: triggerId, title: 'Unrelated request', worktree_name: 'unrelated-request',
+      acknowledgement: '收到，检查无关文件。' })
+    await host!.runtime.idle()
+    const other = host!.runtime.store.tickets.list().find(ticket => ticket.design === undefined && ticket.origin.triggerId === triggerId)
+    expect(other).toBeTruthy()
+    const otherThread = other!.channels.find(channel => channel.source === 'local')!.thread
+
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_skill'))
+    const followed = await host!.runTool(worker, 'orchestrator_thread_follow', { thread: otherThread,
+      reason: 'The related request describes the same repository.' }) as { followed: boolean }
+    expect(followed.followed).toBe(true)
+    host!.skills.set('eng-to-spec', { ...host!.skills.get('eng-to-spec')!, source: 'project-agents', provider: 'filesystem',
+      path: '/repo/.agents/skills/eng-to-spec/SKILL.md' })
+    const phrase = '允许使用副本：eng-to-spec'
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    // The requester's exact words on the followed Thread reach this Ticket only as context, so they grant nothing.
+    expect((await host!.api('POST', 'local/followups', { thread: otherThread, text: phrase })).status).toBe(200)
+    await host!.runtime.idle()
+    const context = host!.runtime.store.tickets.get(ticket.id)!.inputs.find(input => input.kind === 'trigger'
+      && host!.runtime.store.triggers.get(input.triggerId)?.text === phrase)
+    expect(context).toMatchObject({ kind: 'trigger', human: true, context: true })
+    await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.skillLoads?.some(load => load.phase === 'spec')).toBe(false)
+  }, 60_000)
 })

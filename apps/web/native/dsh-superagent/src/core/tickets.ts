@@ -195,12 +195,6 @@ export class Tickets extends EnginePart {
   stop(ticketId: string, reason?: string): Ticket {
     this.end(ticketId, 'human', 'stopped', this.now(), reason)
     const ticket = this.require(ticketId)
-    // A design Ticket a person stops is abandoned: its produced documents stay in the worktree and branch, and no manifest
-    // is generated. The mark keeps that distinct from ending a design Ticket for another reason.
-    if (ticket.design) {
-      ticket.design = { ...ticket.design, abandoned: { at: this.now(), ...(reason ? { reason } : {}) } }
-      this.repo.tickets.save(ticket)
-    }
     // A person's stop withdraws their standing merge request along with the ticket's mandate.
     if (ticket.autoMerge) {
       delete ticket.autoMerge
@@ -808,6 +802,11 @@ export class Tickets extends EnginePart {
     const waiting = this.triggersOf(ticket, ticket.undelivered)
     const left = this.untaken(ticket, ticket.inputs.flatMap(input => input.kind === 'trigger'
       && (!readBefore(input, until) || ticket.undelivered.includes(input.id)) ? [input.id] : []))
+    // A design Ticket a person stops is abandoned: its produced documents stay in the worktree and branch, and no manifest
+    // is generated. Recording it here covers every stop path, not only the panel's.
+    if (ticket.design && outcome === 'stopped' && !ticket.design.abandoned) {
+      ticket.design = { ...ticket.design, abandoned: { at, ...(reason ? { reason } : {}) } }
+    }
     // An end dated earlier, such as a close, does not move the ticket's last change back.
     ticket.ended = { at, by, outcome, ...why }; ticket.undelivered = []; ticket.updatedAt = this.now()
     // A ticket that ends again after resuming starts its standing merge request over, so the next attempt is immediate.

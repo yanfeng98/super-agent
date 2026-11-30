@@ -293,3 +293,18 @@ describe('design session Q&A forwarding', () => {
     expect(host.candidates()).toHaveLength(before)
   }, 20_000)
 })
+
+describe('design abandonment from every stop path', () => {
+  it('records design.abandoned when a routed stop ends the design Ticket', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.userMessage('设计：把搜索做成离线可用')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    // The main Session's route stop reaches the Engine's decide path, not the panel's stop.
+    const decision = host.runtime.engine.decide(ticket.origin.triggerId, { kind: 'stop', ticketId: ticket.id,
+      reason: { code: 'humanStop' } })
+    expect(decision.kind).toBe('stop')
+    const stopped = host.runtime.store.tickets.get(ticket.id)!
+    expect(stopped.ended).toMatchObject({ by: 'human', outcome: 'stopped' })
+    expect(stopped.design?.abandoned).toMatchObject({ at: expect.any(String) })
+  }, 20_000)
+})

@@ -48,8 +48,8 @@ import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, re
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
-import { designSkillPhrase, designSkillRecords, designSkillReply, loadDesignSkills, requireDesignSkills, submissionPhases, DesignSkillError,
-  type DesignSkillCatalog, type DesignSkillOrigin, type LoadedDesignSkill } from './design-skills.ts'
+import { DESIGN_PHASES, designSkillPhrase, designSkillRecords, designSkillReply, loadDesignSkills, requireDesignSkills, submissionPhases,
+  DesignSkillError, type DesignSkillCatalog, type DesignSkillOrigin, type LoadedDesignSkill } from './design-skills.ts'
 import { appendGlossary, adrSlug, commitDesignFiles, designFileExists, DesignSubmissionError, GLOSSARY_PATH, KEBAB, manifestPath, renderAdr,
   renderManifest, renderSpec, specPath, type DesignSubmission } from './design-artifacts.ts'
 import { parseHandoffManifest } from './handoff.ts'
@@ -605,19 +605,25 @@ export class Runtime extends Service implements SourceHost {
     try {
       loaded = await loadDesignSkills(ticket, phase, { catalog, cwd: directory, scope: agent, allowedPersonal, signal })
     } catch (error) {
-      // Record the host's question once, so a later requester answer is checked against when it was asked.
-      if (error instanceof DesignSkillError && error.code === 'shadowed' && error.origin && error.skill) {
-        const origin = error.origin, name = error.skill
-        this.store.atomic(() => {
-          const current = this.store.tickets.get(ticketId)
-          if (!current?.design) return
-          const permissions = current.design.skillPermissions ?? []
-          if (permissions.some(item => sameDesignSkillOrigin(item, origin))) return
-          const permission: DesignSkillPermission = { ...origin, askedAt: at, phrase: designSkillPhrase(name) }
-          current.design = { ...current.design, skillPermissions: [...permissions, permission] }
-          this.store.tickets.save(current)
-        })
-      }
+      // A failed load clears that phase's recorded loads, so its submissions and questions stay refused until a later load
+      // succeeds. Without this, a skill that loaded earlier would keep authorizing the phase after a copy started winning
+      // the name. The question is recorded at the time it is asked, so an earlier reply cannot allow the copy.
+      const askedAt = now()
+      const names = new Set(DESIGN_PHASES[phase])
+      const shadowed = error instanceof DesignSkillError && error.code === 'shadowed' && error.origin && error.skill
+        ? { origin: error.origin, name: error.skill } : undefined
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticketId)
+        if (!current?.design) return
+        let permissions = current.design.skillPermissions ?? []
+        if (shadowed && !permissions.some(item => sameDesignSkillOrigin(item, shadowed.origin))) {
+          const permission: DesignSkillPermission = { ...shadowed.origin, askedAt, phrase: designSkillPhrase(shadowed.name) }
+          permissions = [...permissions, permission]
+        }
+        const skillLoads = (current.design.skillLoads ?? []).filter(load => load.phase !== phase || !names.has(load.name))
+        current.design = { ...current.design, skillPermissions: permissions, skillLoads }
+        this.store.tickets.save(current)
+      })
       throw error
     }
     const permissionFor = (skill: (typeof loaded)[number]): DesignSkillPermission | undefined =>
@@ -655,6 +661,8 @@ export class Runtime extends Service implements SourceHost {
     if (!requester) return undefined
     for (const input of ticket.inputs) {
       if (input.kind !== 'trigger' || input.at < permission.askedAt) continue
+      // A message that reached this Ticket only for context grants no authority, including a copy permission.
+      if (input.context) continue
       if (!input.human && !input.unverified) continue
       const trigger = this.store.triggers.get(input.triggerId)
       if (!trigger) continue
