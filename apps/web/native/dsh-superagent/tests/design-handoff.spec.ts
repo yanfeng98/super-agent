@@ -228,6 +228,10 @@ describe('design handoff', () => {
       allowedBy: { source: 'local', id: 'operator' }, allowedVia: 'local-relay' }))
     expect(design.skillPermissions).toContainEqual(expect.objectContaining({ name: 'eng-to-spec', allowedAt: expect.any(String),
       by: { source: 'local', id: 'operator' } }))
+    // The report names the relay and its limit, so no reader mistakes the main Session's relay for the person's own answer.
+    expect(JSON.stringify(await host!.runTool(worker, 'orchestrator_read',
+      { resource: `ticket/${ticket.id}/result`, offset: 0 })))
+      .toContain('local relay: the host cannot prove the person typed it')
   }, 60_000)
 
   it('takes the personal-copy answer only from the design requester', async () => {

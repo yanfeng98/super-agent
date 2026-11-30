@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for 2026-11-30-verifiable-human-answer-for-permission-gates.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-11-30-verifiable-human-answer-for-permission-gates.md
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer:
+  en: ed19e91796b29818
+  zh: 65d6885364ddb514
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/problem:
+  en: 64574faefe83e17d
+  zh: 94dc79c32165d95a
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision:
+  en: a15c7c13f167e5ac
+  zh: 63bcc2ef60c2f344
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/no-model-supplied-permission:
+  en: 9e4cc53ce873eeb9
+  zh: 3a043410c136e260
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/the-requester-s-own-answer-after-the-question:
+  en: 818ccd4015051e4e
+  zh: cea4dffb982e6068
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/exact-match-after-source-normalization:
+  en: 6da7f954dee61003
+  zh: 39f3b0fc619c6308
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/decision/verifiable-records-and-reports:
+  en: ded1b2ba268170ce
+  zh: 3904fa4d7f835670
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/the-five-defects-and-their-fixes:
+  en: 0f142570e47ff58c
+  zh: d16e1c67b6e552a7
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/alternatives-considered:
+  en: 5e3db05b5168481d
+  zh: eccfa006b683ff72
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/consequences:
+  en: 94e6f7a4879b2ef8
+  zh: e4558c850eb7e487
+/agent-note-bind-a-permission-gate-to-a-verifiable-human-answer/verification:
+  en: fd9bd45d586cb1e4
+  zh: a315bc0302e91383
