@@ -74,14 +74,14 @@ export function designSkillPhrase(name: string): string {
 }
 
 /**
- * The reply text the host compares with {@link designSkillPhrase}: leading Feishu mentions and surrounding whitespace are
- * removed, and nothing else is. A sentence that merely contains the phrase, such as a refusal or a quoted question, is
- * not the exact reply.
- * @param text - The human message as its Source delivered it.
- * @returns The trimmed reply with any leading mentions removed.
+ * The reply text the host compares with {@link designSkillPhrase}: the Source's text after its mentions, trimmed, and
+ * nothing else. A sentence that merely contains the phrase, such as a refusal or a quoted question, is not the exact
+ * reply.
+ * @param text - The human message after its Source removed its own mentions, as the Trigger records it.
+ * @returns The trimmed reply.
  */
 export function designSkillReply(text: string): string {
-  return text.replace(/^(?:\s*@\S+)+\s*/u, '').trim()
+  return text.trim()
 }
 
 /**

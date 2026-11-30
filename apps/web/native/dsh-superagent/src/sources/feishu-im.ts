@@ -126,7 +126,7 @@ export function imTrigger(event: DshImEvent, root = event.reply.rootId): Trigger
     // dsh-im already read the AppLink, so the link needs no second lookup; an older dsh-im resolves it later.
     ...event.appLink ? { url: event.appLink } : {},
     meta: { botId: event.botId, chatId: event.conversation.id, messageId: event.messageId, direct, mentioned: event.mentionedAccount,
-      ...design,
+      textAfterMentions: textAfterMentions(event), ...design,
       ...event.messageType ? { messageType: event.messageType } : {},
       ...event.images?.length ? { images: event.images } : {},
       ...event.actor.kind === 'bot' ? { bot: true } : {},

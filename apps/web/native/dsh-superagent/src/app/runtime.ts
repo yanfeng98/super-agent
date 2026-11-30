@@ -655,8 +655,9 @@ export class Runtime extends Service implements SourceHost {
       if (input.kind !== 'trigger' || input.human !== true || input.at < permission.askedAt) continue
       const trigger = this.store.triggers.get(input.triggerId)
       if (!trigger?.human || trigger.actor.source !== requester.source || trigger.actor.id !== requester.id) continue
-      // The exact reply, after leading mentions and whitespace only; a negation or a quoted question is not the reply.
-      if (designSkillReply(trigger.text) !== permission.phrase) continue
+      // The exact reply to the Source's text after its mentions; a negation or a quoted question is not the reply.
+      const reply = typeof trigger.meta.textAfterMentions === 'string' ? trigger.meta.textAfterMentions : trigger.text
+      if (designSkillReply(reply) !== permission.phrase) continue
       return { triggerId: trigger.id, by: trigger.actor,
         via: trigger.source === 'local' ? 'local-relay' : 'requester-channel' }
     }

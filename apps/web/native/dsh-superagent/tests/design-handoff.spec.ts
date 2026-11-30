@@ -246,8 +246,9 @@ describe('design handoff', () => {
     host!.runtime.receive(feishu('961', phrase, { root_id: 'om_960', sender_id: 'ou_bob' }))
     await host!.runtime.idle()
     await expect(host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' })).rejects.toThrow(/project-agents/u)
-    // The requester's identical words in the same Topic, after a mention the Source carries, allow it.
-    host!.runtime.receive(feishu('962', `@_user_1 ${phrase}`, { root_id: 'om_960' }))
+    // The requester's identical words in the same Topic, after a mention whose display name has a space, allow it:
+    // the Source removes the mention key before the host compares the reply.
+    host!.runtime.receive(feishu('962', `@_user_1 ${phrase}`, { root_id: 'om_960', mentions: [{ id: 'ou_bot', name: 'Some Bot' }] }))
     await host!.runtime.idle()
     const loaded = await host!.runTool(worker, 'orchestrator_design_skill', { phase: 'spec' }) as {
       skills: { personal?: true; allowed_by?: { source: string; id: string }; allowed_via?: string }[] }

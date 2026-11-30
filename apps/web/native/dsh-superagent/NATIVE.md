@@ -557,7 +557,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     skills, and it records every load, so it is not a model-invocation bypass. The vendored `eng-*` bodies are unchanged.
     A Feishu answer is the requester's own Thread message; a local answer arrives through the main Session's
     `orchestrator_answer`, so the host records it as a local relay and cannot prove the person typed it. The copy loads
-    only after the reply, with leading mentions and whitespace removed, equals the recorded phrase; a refusal or a quoted
+    only after the reply, the Source's text after its mentions, trimmed, equals the recorded phrase; a refusal or a quoted
     question does not. `src/app/design-skills.ts`, `src/app/runtime.ts`, `src/app/tools/executor.ts`, `src/app/cards.ts`,
     `src/app/resources.ts`, `src/core/model.ts`, `src/client/ticket.tsx`, `src/client/locales.ts`, `prompts/design.md` and
     `prompts/design-work.md` carry the change; `tests/design-skills.spec.ts` covers resolution and the gate,

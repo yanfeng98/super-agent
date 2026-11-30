@@ -38,11 +38,6 @@ try {
   const heading = page.getByText(/^(Loaded design skills|加载的设计技能)$/).first()
   const shown = await heading.count() ? await heading.isVisible() : false
   console.log(mode, 'section:', shown)
-  if (shown) {
-    await heading.scrollIntoViewIfNeeded()
-    await wait(600)
-    await page.screenshot({ path: `${out}/${mode}-design-skills-section.png`, fullPage: false })
-  }
 } finally {
   await browser.close()
 }

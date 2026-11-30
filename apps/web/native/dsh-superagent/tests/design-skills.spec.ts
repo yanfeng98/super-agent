@@ -68,7 +68,8 @@ it('reports a same-name personal copy and loads it only after the host records t
 it('accepts only the exact permission reply, never a sentence that contains it', () => {
   const phrase = designSkillPhrase('eng-to-spec')
   expect(designSkillReply(`  ${phrase}  `)).toBe(phrase)
-  expect(designSkillReply(`@_user_1 @_user_2 ${phrase}`)).toBe(phrase)
+  // Mentions are removed by the Source before the host sees the reply; only whitespace is trimmed here.
+  expect(designSkillReply(`@Some Bot ${phrase}`)).not.toBe(phrase)
   expect(designSkillReply(`不允许使用副本：eng-to-spec`)).not.toBe(phrase)
   expect(designSkillReply(`The host asked: reply 「${phrase}」`)).not.toBe(phrase)
   expect(designSkillReply(`允许使用副本：eng-to-spec 吗？`)).not.toBe(phrase)

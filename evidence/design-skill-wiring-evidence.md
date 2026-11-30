@@ -20,7 +20,7 @@ scale factor 2, default light theme and top-of-page scroll position.
 | Revision | Capture |
 | --- | --- |
 | Baseline `main` at this Ticket's branch point, no home patch, on a copy of the run's home | `evidence/before-design-skills.png` — the page has Request, Mandate details and Assignments, with no loaded-skills section |
-| Ticket branch, `dsh-superagent` built from it and mounted by the home patch, on the run's own home | `evidence/after-design-skills.png` and the cropped `evidence/after-design-skills-section.png` — the same Ticket page shows `Loaded design skills` with the four phase entries and each name's provider, source and upstream |
+| Ticket branch, `dsh-superagent` built from it and mounted by the home patch, on the run's own home | `evidence/after-design-skills.png` — the same Ticket page shows `Loaded design skills` with the four phase entries and each name's provider, source and upstream |
 
 No panel evidence comes from a seeded Ticket: `design.skillLoads` was written by the real design session through
 `orchestrator_design_skill`, and the baseline app simply has no view for it.
@@ -61,7 +61,7 @@ The real run above proves the loaded and recorded path. The failure path is cove
 
 - A missing name and an unreadable body each throw with the catalog origin and the person's options, and the session
   cannot run that phase. A shadowing copy throws with the exact question for the design requester; the host records when
-  it asked, and the copy loads only after that requester's reply, with leading mentions and whitespace removed, equals
+  it asked, and the copy loads only after that requester's reply, the Source's text after its mentions, trimmed, equals
   the recorded phrase. A refusal or a quoted question does not. The session holds no permission flag.
   `tests/design-skills.spec.ts` covers the phrase, exact matching, the question and the gate;
   `tests/design-handoff.spec.ts` drives a missing `eng-to-spec`, a shadowing `project-agents` copy, a plain refusal, a
