@@ -1,10 +1,11 @@
 /** Executor Session tools for reading ticket context, acknowledging requests, managing threads, handing back out-of-scope triggers, and reporting status. */
 import { z } from 'zod'
-import { liveTicket, type EngineForExecutor, type Ticket } from '../../core/index.ts'
+import { liveTicket, type DesignHandoff, type EngineForExecutor, type Ticket } from '../../core/index.ts'
 import { IM_WORDS } from '../../infra/text.ts'
 import { readResource, type ResourceHost } from '../resources.ts'
+import type { DesignSubmission } from '../design-artifacts.ts'
 import type { Store } from '../store.ts'
-import { reportRelay, threadFollowedNotice } from '../notices.ts'
+import { receiptNotice, reportRelay, threadFollowedNotice } from '../notices.ts'
 import { checkPrBody, derivedPrBody, PR_BODY_LIMIT } from '../pr.ts'
 import type { Sessions } from '../sessions.ts'
 import { AcknowledgementSchema, readTool, tool, type Tool } from './tool.ts'
@@ -14,7 +15,72 @@ export interface ExecutorToolsHost {
   readonly store: Pick<Store, 'tickets' | 'replyStatus' | 'atomic'>
   readonly sessions: Pick<Sessions, 'relay' | 'notify'>
   readonly resources: ResourceHost
+  /** Writes one structured design submission on the Ticket branch and returns what it recorded. */
+  designSubmit(ticketId: string, input: DesignSubmission): Promise<Record<string, unknown>>
+  /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
+  designHandoff(ticketId: string): Promise<DesignHandoff>
   sendReplies(): Promise<void>
+}
+
+/** One spec section, as the session submits it; the host renders the eng-to-spec headings and refuses an empty section. */
+const DesignSpecSchema = z.object({
+  problem_statement: z.string().trim().min(1), solution: z.string().trim().min(1), user_stories: z.string().trim().min(1),
+  implementation_decisions: z.string().trim().min(1), testing_decisions: z.string().trim().min(1), out_of_scope: z.string().trim().min(1),
+  further_notes: z.string().trim().min(1),
+}).strict()
+/** One first-seen glossary term in the file's English/Chinese/`_Avoid_` format. */
+const DesignGlossaryEntrySchema = z.object({
+  term: z.string().trim().min(1), term_zh: z.string().trim().min(1), definition: z.string().trim().min(1),
+  definition_zh: z.string().trim().min(1), avoid: z.string().trim().min(1).optional(),
+}).strict()
+/** One ADR draft, with both language versions' titles and sections. */
+const DesignAdrSchema = z.object({
+  title: z.string().trim().min(1), title_zh: z.string().trim().min(1), problem: z.string().trim().min(1),
+  problem_zh: z.string().trim().min(1), decision: z.string().trim().min(1), decision_zh: z.string().trim().min(1),
+  alternatives: z.string().trim().min(1), alternatives_zh: z.string().trim().min(1), consequences: z.string().trim().min(1),
+  consequences_zh: z.string().trim().min(1),
+}).strict()
+/** One handoff manifest entry, exactly the fields the import contract carries. */
+const DesignManifestTicketSchema = z.object({
+  key: z.string().trim().min(1), title: z.string().trim().min(1), worktree_name: z.string().trim().min(1),
+  depends_on: z.array(z.string().trim().min(1)), acceptance: z.array(z.string().trim().min(1)).min(1),
+}).strict()
+/** The structured design submission tool: content only, with the host choosing and committing every path. */
+function designSubmitTool(host: ExecutorToolsHost, ticketId: string): Tool {
+  return tool({
+    name: 'orchestrator_design_submit',
+    description: 'Submit one complete design artifact for the host to validate, write at its fixed path and commit on this '
+      + 'Ticket\'s branch. You cannot write files or run git. Kinds: spec (feature and all seven sections), glossary (first-seen '
+      + 'terms), adr (English and Chinese versions), manifest (feature and the slices the person confirmed). An incomplete or '
+      + 'invalid submission is refused and writes nothing.',
+    schema: z.object({
+      kind: z.enum(['spec', 'glossary', 'adr', 'manifest']),
+      feature: z.string().trim().min(1).optional().describe('The kebab-case feature slug; required for spec and manifest.'),
+      title: z.string().trim().min(1).optional().describe('The spec title, when the confirmed spec has one.'),
+      sections: DesignSpecSchema.optional().describe('With kind=spec: all seven eng-to-spec sections.'),
+      entries: z.array(DesignGlossaryEntrySchema).min(1).optional().describe('With kind=glossary: the first-seen terms.'),
+      adr: DesignAdrSchema.optional().describe('With kind=adr: one ADR draft in both languages.'),
+      tickets: z.array(DesignManifestTicketSchema).min(1).optional()
+        .describe('With kind=manifest: the slices, blockers first; depends_on names manifest keys.'),
+    }).strict(),
+    execute: async args => {
+      if (args.kind === 'spec') {
+        if (!args.feature || !args.sections) throw new Error('kind=spec needs feature and all seven sections')
+        return await host.designSubmit(ticketId, { kind: 'spec', feature: args.feature, sections: args.sections,
+          ...args.title ? { title: args.title } : {} })
+      }
+      if (args.kind === 'glossary') {
+        if (!args.entries) throw new Error('kind=glossary needs at least one entry')
+        return await host.designSubmit(ticketId, { kind: 'glossary', entries: args.entries })
+      }
+      if (args.kind === 'adr') {
+        if (!args.adr) throw new Error('kind=adr needs the ADR draft')
+        return await host.designSubmit(ticketId, { kind: 'adr', adr: args.adr })
+      }
+      if (!args.feature || !args.tickets) throw new Error('kind=manifest needs feature and the confirmed tickets')
+      return await host.designSubmit(ticketId, { kind: 'manifest', feature: args.feature, tickets: args.tickets })
+    },
+  })
 }
 
 export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
@@ -22,6 +88,7 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
   return [
     readTool('Read one page of a resource of this ticket that the resource parameter lists. Follow next_offset, and next_resource where a page names one.',
       true, (resource, offset, limit, signal) => readResource(host.resources, resource, offset, limit, ticketId, signal)),
+    ...ticket.design ? [designSubmitTool(host, ticketId)] : [],
     tool({
       name: 'orchestrator_ack',
       description: 'Acknowledge one original human request before substantial work, as the replies section says; it posts as a reply to that message.',
@@ -92,6 +159,9 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
         if (args.pr) checkPrBody(args.pr.body, args.pr.ui)
         const pr = args.pr ? { body: args.pr.body, ui: args.pr.ui }
           : args.state === 'ready' ? { ...derivedPrBody(args.summary), derived: true as const } : undefined
+        // A completed design states the manifest's own slice count and frontier, so a ready report needs the confirmed
+        // manifest the host wrote; an incomplete design stays open for the session to submit it.
+        const handoff = args.state === 'ready' && current.design ? await host.designHandoff(ticketId) : undefined
         // Record the report and queue the relay atomically, so an invalid report leaves no partial state and a recorded report always reaches the main Session.
         return host.store.atomic(() => {
           const report = { state: args.state, summary: args.summary, ...pr ? { pr } : {},
@@ -99,10 +169,19 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket): Tool[] {
             ...(args.question_for_trigger_id ? { askedBy: args.question_for_trigger_id } : {}),
             ...(args.reply_to_trigger_id ? { answers: args.reply_to_trigger_id } : {}) }
           const updated = host.engine.report(ticketId, report)
-          const relay = reportRelay(updated, report)
+          // The facts come from the manifest, not the report, and travel with the ending the relay announces.
+          if (handoff && updated.design) {
+            updated.design = { ...updated.design, handoff }
+            host.store.tickets.save(updated)
+          }
+          const relay = reportRelay(updated, report, handoff?.conclusion)
           if (relay) host.sessions.relay(relay.id, relay.text)
+          // The person sees the exact line even when the main Session only acknowledges the result.
+          if (handoff) host.sessions.notify(...receiptNotice({ design_handoff: { ticket_id: ticketId, conclusion: handoff.conclusion } },
+            handoff.conclusion))
           const notification = relay ? 'orchestrator' : 'internal_only'
-          return { reported: true, notification, ...(updated.attention ? { attention: updated.attention } : {}) }
+          return { reported: true, notification, ...(updated.attention ? { attention: updated.attention } : {}),
+            ...(handoff ? { design_handoff: handoff } : {}) }
         })
       },
     }),

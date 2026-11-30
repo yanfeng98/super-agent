@@ -12,6 +12,24 @@ import { ticketStage } from './stage.ts'
 const PREFIX = /^\s*(?:@\S+\s+)*设计\s*[:：]\s*/
 /** Longest design Ticket title kept from the question, in characters. */
 const TITLE_CHARS = 120
+/** The person's exact reply that asks to merge a completed design's artifacts into the target branch. */
+export const DESIGN_MERGE_COMMAND = /^\s*(?:@\S+\s+)*合并\s*$/u
+/** The person's exact reply that asks to import the landed handoff manifest. */
+export const DESIGN_IMPORT_COMMAND = /^\s*(?:@\S+\s+)*按清单做\s*$/u
+
+/** What a person's exact design-handoff reply asks for. */
+export type DesignHandoffAction = 'merge' | 'import'
+
+/**
+ * The design-handoff action a message asks for, only when the whole message is the command (optionally after the mentions
+ * a group message carries). Every other wording is ordinary conversation and asks for neither.
+ * @param text - The person's message as their Source delivered it.
+ * @returns The action, or undefined.
+ */
+export function designHandoffAction(text: string): DesignHandoffAction | undefined {
+  if (DESIGN_MERGE_COMMAND.test(text)) return 'merge'
+  if (DESIGN_IMPORT_COMMAND.test(text)) return 'import'
+}
 
 /**
  * The design question a message asks, after its `设计：` prefix, or undefined when the message does not open with it.

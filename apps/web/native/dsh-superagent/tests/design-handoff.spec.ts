@@ -1,0 +1,289 @@
+/**
+ * A completed design Ticket's handoff: the host writes and commits the submitted documents, states the manifest's slice
+ * count and frontier, only the requester's exact `合并` and `按清单做` replies move it forward, and the merge needs no
+ * implementation review because every file came from the host's writer.
+ */
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { designHandoffAction, type Ticket } from '../src/core/index.ts'
+import { designToolNames } from '../src/app/sessions.ts'
+import { realSubprocess } from './fixtures/real-subprocess.ts'
+import { gitEnv } from './fixtures/git.ts'
+import { designHandoffCommand } from '../src/sources/feishu-im.ts'
+import { feishu, feishuEvent, startRuntime, type Host } from './fixtures/host.ts'
+
+const FEATURE = 'notes-cli'
+const SPEC = `docs/specs/${FEATURE}/spec.md`
+const MANIFEST_PATH = `docs/specs/${FEATURE}/superagent.yml`
+
+let host: Host | undefined
+let roots: string[] = []
+let repo = ''
+
+/** Wait for a value a background listener records, then return it. */
+async function waitFor<T>(read: () => T | undefined, timeoutMs = 20_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const value = read()
+    if (value !== undefined) return value
+    if (Date.now() > deadline) throw new Error('timed out waiting for a design handoff')
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+}
+
+/** Runs git in `cwd` with an explicit identity and the test environment. */
+const git = (cwd: string, ...args: string[]): string => execFileSync('git',
+  ['-c', 'user.name=Design Worker', '-c', 'user.email=design@example.com', ...args],
+  { cwd, encoding: 'utf8', env: gitEnv(), stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+
+const designTickets = (h: Host): Ticket[] => h.runtime.store.tickets.list().filter(ticket => ticket.design !== undefined)
+
+/** A minimal eng-pr body for the design report; design artifacts are the change, so no UI comparison applies. */
+const prBody = (): string => '## Summary\n\nThe design documents.\n\n### Smallest view\n\n- The spec and its handoff manifest.\n\n'
+  + '## Evidence\n\n**Not applicable:** the design Ticket changes no UI.\n\n## Merge Danger\n\n**Door:** two-way\n\n'
+  + '**Blast Radius:** design documents only.\n'
+
+const SPEC_SECTIONS = {
+  problem_statement: 'Nothing reports a broken relative link.', solution: 'Add a local Markdown link check.',
+  user_stories: '- As a contributor I see the broken target.', implementation_decisions: 'Read Git-tracked Markdown files.',
+  testing_decisions: 'Black-box command tests.', out_of_scope: 'External links.', further_notes: 'None.',
+}
+const GLOSSARY_ENTRY = { term: 'Hit', term_zh: '命中', definition: 'A reported line.', definition_zh: '被报告的一行。' }
+const ADR = {
+  title: 'Match targets literally', title_zh: '按字面匹配目标',
+  problem: 'A check must be explainable.', problem_zh: '检查必须可解释。',
+  decision: 'Compare the target as written.', decision_zh: '按写出的目标直接比较。',
+  alternatives: '**Resolve first.** It hides the authored target.', alternatives_zh: '**先解析。** 会隐藏写出的目标。',
+  consequences: 'The output names the authored target.', consequences_zh: '输出指出写出的目标。',
+}
+const TICKETS = [{ key: 'detect', title: 'Detect broken targets', worktree_name: 'notes-detect', depends_on: [],
+  acceptance: ['A broken target is reported.'] },
+{ key: 'cli', title: 'Add the command line', worktree_name: 'notes-cli-cli', depends_on: ['detect'],
+  acceptance: ['The command exits 1 on a broken target.'] }]
+
+/** Opens a design Ticket from the orchestration Session and submits the confirmed documents through the host writer. */
+async function completedDesign(h: Host, question = '设计：给这个仓库加一个本地 Markdown 链接检查命令。'): Promise<Ticket> {
+  h.userMessage(question)
+  const ticket = await waitFor(() => designTickets(h).at(0))
+  const worker = `worker-${ticket.id}`
+  await waitFor(() => h.tools.get(worker)?.get('orchestrator_design_submit'))
+  const submit = async (args: Record<string, unknown>) => await h.runTool(worker, 'orchestrator_design_submit', args)
+  await submit({ kind: 'spec', feature: FEATURE, title: 'Local Markdown link check', sections: SPEC_SECTIONS })
+  await submit({ kind: 'glossary', entries: [GLOSSARY_ENTRY] })
+  await submit({ kind: 'adr', adr: ADR })
+  await submit({ kind: 'manifest', feature: FEATURE, tickets: TICKETS })
+  const stored = h.runtime.store.tickets.get(ticket.id)!
+  expect(stored.design?.spec?.path).toBe(SPEC)
+  expect(stored.design?.glossary?.[0]?.terms).toEqual(['Hit'])
+  expect(stored.design?.adrs?.[0]?.path).toMatch(/^\.agents\/notes\/implemented\/process\/\d{4}-\d{2}-\d{2}-match-targets-literally\.md$/)
+  expect(stored.design?.manifest?.tickets.map(entry => entry.key)).toEqual(['detect', 'cli'])
+  // The host wrote and committed them; the design session never did.
+  const directory = stored.execution!.directory!
+  expect(readFileSync(join(directory, SPEC), 'utf8')).toContain('## Problem Statement')
+  expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).toContain('**Hit** (命中)')
+  const subjects = git(directory, 'log', '--format=%s', 'main..HEAD').split('\n')
+  expect(subjects).toEqual(expect.arrayContaining(['docs: specify notes-cli', 'docs: add design glossary terms (Hit)',
+    'docs: record Match targets literally', 'docs: hand off notes-cli']))
+  const report = await h.runTool(worker, 'orchestrator_report',
+    { state: 'ready', summary: 'design finished', pr: { body: prBody(), ui: false } }) as {
+      design_handoff?: { conclusion: string; frontier: string; slices: string[] } }
+  expect(report.design_handoff).toMatchObject({ frontier: 'detect', slices: ['detect', 'cli'] })
+  return h.runtime.store.tickets.get(ticket.id)!
+}
+
+beforeEach(async () => {
+  const root = mkdtempSync(join(tmpdir(), 'design-handoff-'))
+  roots.push(root)
+  repo = join(root, 'notes')
+  mkdirSync(repo)
+  git(repo, 'init', '-q', '-b', 'main')
+  writeFileSync(join(repo, 'README.md'), '# Pocket Notes\n')
+  writeFileSync(join(repo, 'GLOSSARY.md'), '# Glossary\n\nThe shared vocabulary.\n\n## Terms\n\n**Note** (笔记):\nA record.\n一条记录。\n')
+  mkdirSync(join(repo, '.agents/notes/implemented/process'), { recursive: true })
+  writeFileSync(join(repo, '.agents/notes/README.md'), '# Agent Notes\n')
+  git(repo, 'add', '.')
+  git(repo, 'commit', '-q', '-m', 'base')
+  host = await startRuntime(undefined, { local: true })
+  host.subprocess.spawn = realSubprocess(host.subprocess as never).spawn as never
+  const settings = host.runtime.store.settings()
+  host.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, repository: repo,
+    prepare: `git -C ${repo} worktree add "$DSH_SUPERAGENT_DIR" -b "agent/$DSH_SUPERAGENT_NAME" main` } })
+})
+
+afterEach(async () => {
+  await host?.stop(); host = undefined
+  for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true })
+})
+
+describe('design handoff', () => {
+  it('gives a design session only read-only tools, never a file or shell tool', () => {
+    const allowed = designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output', 'read_image', 'skill'])
+    expect(allowed).toEqual(['read', 'read_image', 'glob', 'grep', 'skill'])
+    expect(allowed).not.toContain('write')
+    expect(allowed).not.toContain('bash')
+    expect(allowed).not.toContain('subagent')
+  })
+
+  it('recognizes only the two exact replies as design-handoff commands', () => {
+    expect(designHandoffAction('合并')).toBe('merge')
+    expect(designHandoffAction('  按清单做  ')).toBe('import')
+    expect(designHandoffAction('@SomeBot 合并')).toBe('merge')
+    expect(designHandoffAction('合并吧')).toBeUndefined()
+    expect(designHandoffAction('按清单做，但先改一处')).toBeUndefined()
+    expect(designHandoffAction('做吧')).toBeUndefined()
+  })
+
+  it('refuses a ready design report until the host has written the confirmed manifest', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    await expect(host!.runTool(worker, 'orchestrator_report', { state: 'ready', summary: 'done' }))
+      .rejects.toThrow('kind=manifest')
+    expect(host!.runtime.store.tickets.get(ticket.id)!.ended).toBeUndefined()
+  })
+
+  it('refuses an incomplete submission and writes nothing', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: FEATURE, sections: { ...SPEC_SECTIONS, further_notes: '' } })).rejects.toThrow()
+    expect(() => readFileSync(join(directory, SPEC), 'utf8')).toThrow()
+    // A manifest before the confirmed spec is refused as well, and no directory is created for it.
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'manifest', feature: FEATURE, tickets: TICKETS })).rejects.toThrow('Submit the confirmed spec')
+    expect(() => readFileSync(join(directory, MANIFEST_PATH), 'utf8')).toThrow()
+  })
+
+  it('refuses a feature slug that would name a path, and keeps the host-written artifacts when the person abandons the design', async () => {
+    host!.userMessage('设计：给这个仓库加一个本地 Markdown 链接检查命令。')
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    const worker = `worker-${ticket.id}`
+    await waitFor(() => host!.tools.get(worker)?.get('orchestrator_design_submit'))
+    const directory = host!.runtime.store.tickets.get(ticket.id)!.execution!.directory!
+    // The feature is a slug, never a path: the host chooses docs/specs/<feature>/ itself.
+    await expect(host!.runTool(worker, 'orchestrator_design_submit',
+      { kind: 'spec', feature: '../escape', sections: SPEC_SECTIONS })).rejects.toThrow('kebab-case feature slug')
+    expect(() => readFileSync(join(directory, '..', 'spec.md'), 'utf8')).toThrow()
+    await host!.runTool(worker, 'orchestrator_design_submit', { kind: 'glossary', entries: [GLOSSARY_ENTRY] })
+    expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).toContain('**Hit** (命中)')
+    // Abandoning keeps the worktree and branch, so the documents the host already wrote survive.
+    expect((await host!.api('POST', `tickets/${ticket.id}/stop`, { reason: '先停在这里' })).status).toBe(200)
+    const stopped = host!.runtime.store.tickets.get(ticket.id)!
+    expect(stopped.design?.abandoned).toMatchObject({ reason: '先停在这里' })
+    expect(readFileSync(join(directory, 'GLOSSARY.md'), 'utf8')).toContain('**Hit** (命中)')
+  }, 60_000)
+
+  it('states the manifest slice count and frontier, and imports only on the exact confirmation after the artifacts merge', async () => {
+    const ticket = await completedDesign(host!)
+    const handoff = host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!
+    expect(handoff).toMatchObject({ feature: FEATURE, manifest: MANIFEST_PATH, slices: ['detect', 'cli'], frontier: 'detect' })
+    expect(handoff.conclusion).toBe('设计完成：共 2 个切片，最先能做的是 `detect`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。')
+    await host!.runtime.idle()
+    const relayed = host!.relays(host!.runtime.masterId).find(item => item.kind === 'worker_report'
+      && (item.ticket as { ticket_id: string }).ticket_id === ticket.id)
+    expect(relayed?.summary).toBe(handoff.conclusion)
+
+    // A different wording is ordinary conversation: it creates no implementation Ticket and imports nothing.
+    host!.userMessage('做吧')
+    await host!.runtime.idle()
+    expect(host!.runtime.store.tickets.list()).toHaveLength(1)
+
+    // The manifest is not in main yet, so the exact import reply guides the person to merge first.
+    host!.userMessage('按清单做')
+    await waitFor(() => host!.lastInjected(host!.runtime.masterId)?.includes('设计产物还没进 main'))
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.imported).toBeUndefined()
+    expect(host!.runtime.store.tickets.list()).toHaveLength(1)
+
+    // 合并 lands the host-written documents, records who merged them and which files they were.
+    host!.userMessage('合并')
+    const merged = await waitFor(() => host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged)
+    expect(merged.by).toEqual({ source: 'local', id: 'operator' })
+    expect(merged.target).toBe('main')
+    expect(merged.files).toEqual(expect.arrayContaining(['GLOSSARY.md', SPEC, MANIFEST_PATH,
+      expect.stringMatching(/^\.agents\/notes\/implemented\/process\/\d{4}-\d{2}-\d{2}-match-targets-literally\.md$/),
+      `.dsh-superagent/pr/${ticket.id}.md`]))
+    expect(git(repo, 'show', `main:${MANIFEST_PATH}`)).toContain('feature: notes-cli')
+    expect(git(repo, 'show', 'main:GLOSSARY.md')).toContain('**Hit**')
+    const detail = await host!.api('GET', `tickets/${ticket.id}`)
+    const audited = (detail.body as { design: { handoff: { merged: { by: string; files: string[]; head?: string } } } }).design.handoff
+    expect(audited.merged).toMatchObject({ files: merged.files })
+    expect(audited.merged.head).toBe(git(repo, 'rev-parse', 'main'))
+
+    // The ordinary import tool cannot take the design manifest: only the requester's exact confirmation imports it and
+    // records the import on the design Ticket.
+    await expect(host!.runtime.importHandoff({ path: MANIFEST_PATH })).rejects.toThrow('belongs to design Ticket')
+    expect(host!.runtime.store.tickets.list()).toHaveLength(1)
+
+    // Now the exact confirmation imports the landed manifest and starts the frontier.
+    host!.userMessage('按清单做')
+    const imported = await waitFor(() => host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.imported)
+    expect(imported).toMatchObject({ by: { source: 'local', id: 'operator' }, feature: FEATURE, created: 2, reused: 0 })
+    expect(imported.tickets.map(entry => entry.key)).toEqual(['detect', 'cli'])
+    expect(host!.runtime.store.tickets.list()).toHaveLength(3)
+    const detect = host!.runtime.store.tickets.list().find(item => item.handoff?.key === 'detect')!
+    const cli = host!.runtime.store.tickets.list().find(item => item.handoff?.key === 'cli')!
+    await waitFor(() => host!.runtime.store.tickets.get(detect.id)!.assignments.some(assignment => assignment.startedAt) || undefined)
+    expect(cli.startAfter).toEqual([detect.id])
+    expect(host!.runtime.store.tickets.get(cli.id)!.assignments.some(assignment => assignment.startedAt)).toBe(false)
+  }, 90_000)
+
+  it('takes the exact replies from the Feishu Thread that asked for the design, and no one else', async () => {
+    host!.runtime.receive(feishu('950', '设计：给这个仓库加一个本地 Markdown 链接检查命令。'))
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    await waitFor(() => host!.tools.get(`worker-${ticket.id}`)?.get('orchestrator_design_submit'))
+    // Complete the design through the same host writer, from the Feishu-origin session.
+    const worker = `worker-${ticket.id}`
+    await host!.runTool(worker, 'orchestrator_design_submit', { kind: 'spec', feature: FEATURE, sections: SPEC_SECTIONS })
+    await host!.runTool(worker, 'orchestrator_design_submit', { kind: 'manifest', feature: FEATURE, tickets: TICKETS })
+    await host!.runTool(worker, 'orchestrator_report', { state: 'ready', summary: 'design finished' })
+    await waitFor(() => host!.runtime.store.tickets.get(ticket.id)!.design?.handoff)
+    expect(designHandoffCommand(feishuEvent('951', '@_user_1 合并', { root_id: 'om_950' }))).toBe('merge')
+    // Another person's identical words neither merge nor import the design artifacts.
+    expect(await host!.runtime.designHandoffOnThread(feishu('952', '合并', { root_id: 'om_950', sender_id: 'ou_bob' }), 'merge'))
+      .toBeUndefined()
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged).toBeUndefined()
+    const answered = await host!.runtime.designHandoffOnThread(feishu('951', '合并', { root_id: 'om_950' }), 'merge')
+    expect(answered?.text).toContain('设计产物并入 main')
+    const merged = host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged!
+    expect(merged.by).toEqual({ source: 'feishu', id: 'ou_alice' })
+    expect(await host!.runtime.designHandoffOnThread(feishu('953', '按清单做', { root_id: 'om_950', sender_id: 'ou_bob' }), 'import'))
+      .toBeUndefined()
+    const importedAnswer = await host!.runtime.designHandoffOnThread(feishu('953', '按清单做', { root_id: 'om_950' }), 'import')
+    expect(importedAnswer?.text).toContain('已按清单创建 2 个工单')
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.imported!.created).toBe(2)
+  }, 90_000)
+
+  it('keeps the ordinary merge path off a design Ticket', async () => {
+    const ticket = await completedDesign(host!)
+    // Even with an approved review, the panel or the chat's ordinary merge refuses: only the exact 合并 reply lands it.
+    host!.runtime.store.atomic(() => {
+      const current = host!.runtime.store.tickets.get(ticket.id)!
+      current.reviewed = { at: '2026-11-30T00:00:00.000Z', decision: 'approved', head: current.review?.head ?? 'abc' }
+      host!.runtime.store.tickets.save(current)
+    })
+    await expect(host!.runtime.mergeTicket(ticket.id)).rejects.toThrow('exact 合并')
+    expect(host!.runtime.store.tickets.get(ticket.id)!.merged).toBeUndefined()
+  }, 60_000)
+
+  it('keeps an implementation Ticket off the design-artifact merge channel', async () => {
+    const { ticket } = await host!.acceptedTicket(feishu('900', '@bot 修一下回归'))
+    host!.runtime.store.atomic(() => {
+      const current = host!.runtime.store.tickets.get(ticket.id)!
+      current.ended = { at: '2026-11-30T00:00:00.000Z', by: 'executor', outcome: 'completed' }
+      current.review = { capturedAt: '2026-11-30T00:00:01.000Z', head: 'abc', commits: [],
+        files: [{ status: 'M', path: 'src/app.ts' }], dirty: [] }
+      current.reviewed = { at: '2026-11-30T00:00:02.000Z', decision: 'approved', head: 'abc' }
+      host!.runtime.store.tickets.save(current)
+    })
+    await expect(host!.runtime.mergeDesignArtifacts(ticket.id, { source: 'local', id: 'operator' }))
+      .rejects.toThrow(/only for a design Ticket/)
+    expect(host!.runtime.store.tickets.get(ticket.id)!.merged).toBeUndefined()
+  }, 40_000)
+})

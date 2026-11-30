@@ -318,17 +318,19 @@ beforeAll(async () => {
 })
 afterAll(async () => { await host?.stop() })
 const toolsOf = (role: Role) => host.tools.get(role === 'orchestrator' ? host.runtime.masterId : sessions.workerA)!
+/** The design session's own tools: the read-only set plus the host's design writer. */
+const designTools = () => host.tools.get(sessions.design.session)!
 
 /** Check collected surfaces for unregistered tools, invalid enum options, legacy terms, banned phrases, and cross-role tool references. */
 function failures(): Map<string, string> {
   const found = new Map<string, string>()
   const options = new Map<string, Set<string>>()
-  const schemas = [...toolsOf('orchestrator').values(), ...toolsOf('worker').values()].map(tool => tool.parameters)
+  const schemas = [...toolsOf('orchestrator').values(), ...toolsOf('worker').values(), ...designTools().values()].map(tool => tool.parameters)
   walk(schemas, (node, property) => {
     if (property && Array.isArray(node.enum)) options.set(property, new Set([...options.get(property) ?? [], ...node.enum.map(String)]))
   })
   for (const name of ['decision', 'purpose', 'state']) expect(options.has(name), `${name} has options`).toBe(true)
-  const tools = { orchestrator: new Set(toolsOf('orchestrator').keys()), worker: new Set(toolsOf('worker').keys()) }
+  const tools = { orchestrator: new Set(toolsOf('orchestrator').keys()), worker: new Set([...toolsOf('worker').keys(), ...designTools().keys()]) }
   const registered = (token: string) => tools.orchestrator.has(token) || tools.worker.has(token)
   const variables = new Set(host.runtime.ticketEnvironment(host.runtime.store.tickets.get(sessions.a)!).map(variable => variable.key))
   for (const { where, owner, role, text } of surfaces) {
@@ -420,10 +422,10 @@ it.each(['orchestrator', 'worker'] as const)('keeps the %s within its character 
 })
 
 it('keeps the design session within its character budget', () => {
-  // The design session keeps the worker tools, so the same budget covers its prompt, tool definitions and delivery contract.
+  // The design session keeps only the read-only tools plus the design writer, and its own prompt stays within this budget.
   const builtIn = (text: string) => ruleLines().reduce((rest, line) => rest.replace(line, ''), text).replace(/ = "[^"\n]*"/g, ' = ""')
   const prompt = builtIn(host.sections.get(sessions.design.session)!({})).length
-  const definitions = [...toolsOf('worker').values()].map(({ name, description, parameters }) => ({ name, description, parameters }))
+  const definitions = [...designTools().values()].map(({ name, description, parameters }) => ({ name, description, parameters }))
   const tools = JSON.stringify(definitions).length
   expect(prompt + tools, `${prompt} characters of design prompt and ${tools} of tools`).toBeLessThanOrEqual(DESIGN_BUDGET)
 })

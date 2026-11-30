@@ -368,8 +368,8 @@ export interface HandoffImport {
 
 /**
  * The design request a Ticket was opened from: a person's `设计：` message in the orchestration session. The Ticket runs a
- * design session that produces design documents in its worktree and branch; it implements no product code and expects no
- * merge, and a person may abandon it, which keeps whatever it produced.
+ * design session that submits structured design content, and the host writes and commits the documents; it implements no
+ * product code and expects no implementation merge, and a person may abandon it, which keeps whatever the host wrote.
  */
 export interface TicketDesign {
   /** The question after the `设计：` prefix, as the person wrote it. */
@@ -378,9 +378,112 @@ export interface TicketDesign {
   at: string
   /**
    * When a person abandoned the design work, with the reason they gave. Abandoning ends the Ticket as a person's stop and
-   * leaves its worktree and branch, so the documents produced so far stay; a later `设计：` request opens a new Ticket.
+   * leaves its worktree and branch, so the documents the host wrote so far stay; a later `设计：` request opens a new Ticket.
    */
   abandoned?: { at: string; reason?: string }
+  /** The kebab-case feature slug the host accepted with the spec; one design Ticket settles one feature. */
+  feature?: string
+  /** The spec the host wrote at `docs/specs/<feature>/spec.md`, with the commit that carries it. */
+  spec?: DesignDocument
+  /** The glossary terms the host appended, one record per submission. */
+  glossary?: DesignGlossaryRecord[]
+  /** The Agent Note triplets the host wrote under `.agents/notes/implemented/process/`. */
+  adrs?: DesignAdrRecord[]
+  /** The handoff manifest the host wrote at `docs/specs/<feature>/superagent.yml`, its entries and commit. */
+  manifest?: DesignManifestRecord
+  /**
+   * The handoff the host derived from the manifest it wrote: the slice count and frontier the person is given, then the
+   * design-artifact merge and the manifest import their exact replies asked for.
+   */
+  handoff?: DesignHandoff
+}
+
+/** One design document the host wrote on the Ticket branch. */
+export interface DesignDocument {
+  /** The repository-relative path the host wrote. */
+  path: string
+  /** When the host wrote it, as an ISO timestamp. */
+  at: string
+  /** The commit the branch holds for it, when git accepted the commit. */
+  commit?: string
+}
+
+/** One glossary submission the host appended to `GLOSSARY.md`. */
+export interface DesignGlossaryRecord extends DesignDocument {
+  /** The canonical terms of this submission, in the order the host wrote them. */
+  terms: string[]
+}
+
+/** One Agent Note triplet the host wrote under `.agents/notes/implemented/process/`. */
+export interface DesignAdrRecord extends DesignDocument {
+  /** The filename slug without the date prefix. */
+  slug: string
+}
+
+/** One entry of the handoff manifest, as the host validated and wrote it. */
+export interface DesignManifestTicket {
+  key: string
+  title: string
+  worktreeName: string
+  dependsOn: string[]
+  acceptance: string[]
+}
+
+/** The handoff manifest the host wrote, kept in the Ticket so the conclusion and import read the same facts. */
+export interface DesignManifestRecord extends DesignDocument {
+  /** The manifest's feature slug, which its directory and spec path carry. */
+  feature: string
+  /** Every entry, in manifest order. */
+  tickets: DesignManifestTicket[]
+}
+
+/**
+ * The handoff of a completed design Ticket, derived from the manifest the host wrote rather than from the session's
+ * report, so the slice count and frontier cannot disagree with the manifest.
+ */
+export interface DesignHandoff {
+  /** The manifest's feature slug. */
+  feature: string
+  /** The manifest's repository-relative path, which the import reads once it is in the target branch. */
+  manifest: string
+  /** Every manifest key in dependency order, for the audit record. */
+  slices: string[]
+  /** The first slice whose dependencies are all empty, which can start as soon as the import creates the Tickets. */
+  frontier: string
+  /** The one-line conclusion the person is given. */
+  conclusion: string
+  /** When the host derived the handoff and stated the conclusion. */
+  concludedAt: string
+  /** The merge of the design branch into the target that the person's `合并` asked for. */
+  merged?: DesignArtifactMerge
+  /** The manifest import that the person's `按清单做` asked for. */
+  imported?: DesignArtifactImport
+}
+
+/** A design-artifact merge, recorded with the person who asked and the files it carried, so it is auditable. */
+export interface DesignArtifactMerge {
+  at: string
+  /** The person whose exact `合并` asked for the merge. */
+  by: ActorRef
+  branch: string
+  target: string
+  /** The commit the target holds after the merge. */
+  head?: string
+  /** The files the branch changed, as the host read them for the record. */
+  files: string[]
+}
+
+/** The import a person's exact `按清单做` asked for after the design artifacts landed. */
+export interface DesignArtifactImport {
+  at: string
+  by: ActorRef
+  feature: string
+  /** The manifest path the import read. */
+  manifest: string
+  /** The Tickets the import created or reused, in dependency order. */
+  tickets: { key: string; ticket_id: string }[]
+  created: number
+  reused: number
 }
 
 /** Ticket aggregate: an authorized work item with its assignments, channels, thread bindings, and inputs. */

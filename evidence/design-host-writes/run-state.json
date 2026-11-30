@@ -1,0 +1,485 @@
+{
+  "startedAt": "2026-11-30T00:46:59.540Z",
+  "ticketId": "360cc833be765e6ad8f01135396a73bf",
+  "title": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+  "request": "设计：给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+  "answer": "1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。\n2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。\n3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。\n4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。\n5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。\n6) 输出：每条命中输出 `path:line:content`；路径相对仓库根目录；行号 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2。\n7) 实现：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。\n8) 测试：命令行边界黑盒测试，用真实临时 Git 工作树和真实 Markdown 文档；只断言 stdout、stderr、退出码和工作树中可见的文件。\n9) 文档：术语首次出现时只写定义，不写行为规则、要求或实现细节；外部派生 SQLite 索引是难以回退、带真实取舍的决定，用一个 ADR 记录（英文 `.md`、中文 `.zh.md`、`.i18n.yaml` 三件套），不要写已废弃的 `docs/adr/`。\n10) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`，用 eng-to-spec 七段；用 `orchestrator_design_submit` 提交结构化内容，由宿主写入并提交，不要尝试自己写文件或运行 git；访谈问完先提交术语、ADR 与规格；然后给两片切片建议（第一片索引与查询，第二片命令行、输出与退出码，第二片依赖第一片，每条带阻塞边与验收要点）并等我确认粒度，确认前不要提交 `superagent.yml` 清单。",
+  "worktree": "/tmp/dsh-host-writes-run4-maiXD6/work/design-360cc833be76",
+  "rounds": [
+    {
+      "at": "2026-11-30T00:49:28.717Z",
+      "question": "先定一个方向：这个离线搜索以什么形式提供？\n\n1. 仓库内 CLI（推荐）：如 `pnpm run docs:search -- \"关键词\"`，人和 agent 都能用，纯本地扫描、不联网；需要在仓库里加一个 Node 脚本和 package.json 入口。\n2. 智能体工具：做成插件注册一个搜索工具，模型在会话里调用；集成面更大，需要插件包与宿主契约。\n3. 静态网页：生成一个可在浏览器打开的离线搜索页；需要引入站点构建，成本最高。\n4. 其他：请说明。\n\n另外，它只服务本仓库的 Markdown，还是希望同一条命令能指向其他仓库/目录？",
+      "answer": "第 1 轮回答（不是重复发送，按这一轮的补充和保留决定）：\n1) 形态：一条命令行的 `md-search KEYWORD [KEYWORD ...]`；至少一个关键词；在 Git 工作区内运行；只做终端，不做交互界面、网页或图形界面。\n2) 查询：关键词按空白分隔；一行包含全部关键词才命中（行级 AND）；忽略大小写；按字面字符串匹配，不支持正则或其他查询语法。\n3) 范围：搜 Git 跟踪的 `.md`，加上工作区新增但未被 `.gitignore` 忽略的 `.md`；被忽略目录不搜；非 `.md` 文件不搜；不做 PDF、网页、外部服务或源码搜索。\n4) 索引存储：索引用仓库外缓存目录里的单个 SQLite 文件；索引是派生数据，删除安全，可随时重建；不提交索引，不把索引写进工作树；不做常驻服务或后台进程。\n5) 索引刷新：每次搜索前按文件 mtime 和大小增量刷新；新文件或改动文件重新解析替换，删除或改名离开范围的文件从索引移除；缺少缓存目录或数据库时自动创建。\n6) 输出：每条命中输出 `path:line:content`；路径相对仓库根目录；行号 1-based；内容去掉行尾换行；按路径再按行号排序；命中写 stdout，错误写 stderr；有命中退出 0，无命中退出 1，任何错误退出 2。\n7) 实现：单文件 Python 3，仅标准库；无第三方依赖、无构建步骤、无安装步骤（除 Python 3）。\n8) 测试：命令行边界黑盒测试，用真实临时 Git 工作树和真实 Markdown 文档；只断言 stdout、stderr、退出码和工作树中可见的文件。\n9) 文档：术语首次出现时只写定义，不写行为规则、要求或实现细节；外部派生 SQLite 索引是难以回退、带真实取舍的决定，用一个 ADR 记录（英文 `.md`、中文 `.zh.md`、`.i18n.yaml` 三件套），不要写已废弃的 `docs/adr/`。\n10) 规格与停点：feature slug 用 `offline-markdown-search`，规格写 `docs/specs/offline-markdown-search/spec.md`，用 eng-to-spec 七段；用 `orchestrator_design_submit` 提交结构化内容，由宿主写入并提交，不要尝试自己写文件或运行 git；访谈问完先提交术语、ADR 与规格；然后给两片切片建议（第一片索引与查询，第二片命令行、输出与退出码，第二片依赖第一片，每条带阻塞边与验收要点）并等我确认粒度，确认前不要提交 `superagent.yml` 清单。\n补充：入口用仓库根下的单个 `md-search.py`，运行 `python3 md-search.py KEYWORD [KEYWORD ...]`；收录 Git 跟踪的 `.md` 加上未跟踪且未被忽略的 `.md`；输出按仓库根相对路径、行号排序；外部派生 SQLite 索引用一个 ADR 记录；规格用 eng-to-spec 七段；规格写完后先给两片切片建议（索引与查询，命令行、输出与退出码，第二片依赖第一片）并等我确认粒度，确认前不要提交清单。"
+    }
+  ],
+  "proposals": [
+    {
+      "at": "2026-11-30T00:55:23.050Z",
+      "question": "规格、术语和 ADR 已提交。两片切片建议如下，请确认粒度（确认后我才提交 superagent.yml 清单）：\n\n1. `index-and-query`（Index and query），无阻塞边。验收：\n- 只返回 Git 跟踪的 `.md` 与未跟踪且未忽略的 `.md`；忽略目录和非 Markdown 文件不命中。\n- 一行含全部关键词才命中，按字面、大小写不敏感；关键词分散在不同行不算命中。\n- 新增、修改、删除或改名文档后，下一次查询自动反映变化。\n- 删除缓存目录或 SQLite 文件后，下一次查询自动重建且结果相同。\n- 索引在仓库之外，建立索引不改变工作区可见文件。\n\n2. `command-line`（Command line, output, and exit codes），阻塞边：依赖 `index-and-query`。验收：\n- `python3 md-search.py KEYWORD [KEYWORD ...]` 输出 `path:line:content`；路径相对仓库根、行号 1-based、去掉行尾换行、按路径再按行号排序。\n- 没有关键词时报错：stderr 有诊断，退出码 2。\n- 有命中 0、无命中 1、任何错误 2；命中只写 stdout，诊断只写 stderr。\n- 在非 Git 工作区运行报错，退出码 2。\n- 搜索不向工作区写入可见文件。\n\n是否按这两片、这个依赖边与验收点执行？你可以直接调整切片或验收点。",
+      "manifestsBefore": []
+    }
+  ],
+  "confirmation": "确认，就按这份建议提交清单",
+  "phase": "ended",
+  "ended": {
+    "at": "2026-11-30T00:56:31.677Z",
+    "by": "executor",
+    "outcome": "completed"
+  },
+  "conclusion": "设计完成：共 2 个切片，最先能做的是 `index-and-query`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+  "handoff": {
+    "feature": "offline-markdown-search",
+    "manifest": "docs/specs/offline-markdown-search/superagent.yml",
+    "slices": [
+      "index-and-query",
+      "command-line"
+    ],
+    "frontier": "index-and-query",
+    "conclusion": "设计完成：共 2 个切片，最先能做的是 `index-and-query`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+    "concludedAt": "2026-11-30T00:56:31.677Z"
+  },
+  "manifestPath": "/tmp/dsh-host-writes-run4-maiXD6/work/design-360cc833be76/docs/specs/offline-markdown-search/superagent.yml",
+  "specPath": "/tmp/dsh-host-writes-run4-maiXD6/work/design-360cc833be76/docs/specs/offline-markdown-search/spec.md",
+  "adrFiles": [
+    "2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml",
+    "2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+    "2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md"
+  ],
+  "glossary": "# Superagent handoff\n\nThe shared vocabulary of the engineering workflow that designs work and the Superagent runtime that executes it. Each entry gives one canonical English term, its Chinese name, and a definition; the owning document or source carries the rules and fields. [The handoff decision](.agents/notes/implemented/process/2026-11-28-superagent-handoff-manifest-over-issue-tracker.md) records why a manifest joins the two.\n\n## Terms\n\n**Design session** (设计会话):\nThe engineering session that produces a confirmed spec and its issue entries. It decides what the work is and which entries block which; it does not execute the work or create Superagent Tickets. A Superagent design Ticket hosts it in one persistent Executor Session, where its questions and the person's answers cross the orchestration session. The interview's results land in the repository: definition-only first-seen terms in `GLOSSARY.md`, a hard-to-reverse decision as an ADR triplet, and the confirmed spec at `docs/specs/<feature>/spec.md`; it then proposes the vertical slices with their blocking edges and acceptance points, waits for the person to confirm the granularity, and writes the handoff manifest at `docs/specs/<feature>/superagent.yml` only after that confirmation.\n设计会话产出已确认的 spec 与 issue 条目，决定工作内容以及条目之间的阻塞关系；它不执行工作，也不创建 Superagent Ticket。Superagent 的设计工单把它承载在一个持续的执行器 Session 里，提问与回答经编排会话往返。访谈结果落进仓库：首次出现的定义性术语进 `GLOSSARY.md`，难以回退的决定记一套 ADR 三件套，已确认的 spec 落在 `docs/specs/<feature>/spec.md`；随后它给出带阻塞边和验收要点的垂直切片建议，等请求人确认粒度后才写交接清单 `docs/specs/<feature>/superagent.yml`。\n_Avoid_: planning session, spec session\n\n**Design Ticket** (设计工单):\nThe Superagent Ticket a person opens by typing `设计：<question>` in the orchestration session. It hosts the design session in its own worktree and branch, so the interview, the spec, the glossary terms and the decision records have a report, a retry and a branch like any other Ticket; it implements no product code and expects no merge, and a person's stop abandons it while keeping what it produced.\n人在编排会话输入 `设计：<问题>` 时开的 Superagent 工单。设计会话在它自己的 worktree 和分支里工作，因此访谈、spec、术语与决定记录像其他 Ticket 一样有报告、可重试、有分支；它不实现产品代码、不产生合并门期待，人停止它即为放弃，已产出保留。\n_Avoid_: implementation Ticket, spec Ticket\n\n**Issue entry** (issue 条目):\nOne issue on the design session's issue tracker, or one file in its local issue set, carrying a title, a description, acceptance criteria, and the entries that block it. It is the design-side unit of work; a Superagent Ticket is a different concept.\n设计会话所用 issue tracker 中的一条 issue，或本地 issue 文件中的一份条目，包含标题、描述、验收标准，以及阻塞它的其他条目。它是设计侧的工作单位；Superagent Ticket 是另一个概念。\n_Avoid_: Superagent Ticket, work item\n\n**Handoff manifest** (交接清单):\nThe versioned YAML file that restates a confirmed spec and its issue entries, or one retrospective's confirmed environment conclusions, in fixed fields; one file per feature beside its spec. It is the only artifact the handoff from a design session or a retrospective produces.\n交接清单是与 spec 同目录、每个 feature 一份的版本化 YAML 文件，用固定字段重述已确认的 spec 与 issue 条目，或一次复盘确认的环境结论。设计会话或复盘交给执行侧时，它是唯一的交接产物。\n_Avoid_: handoff file, ticket list, import file\n\n**Environment entry** (环境条目):\nA handoff manifest entry whose change is to the agent environment rather than product behavior: `AGENTS.md`, an automated check, a coding standard, or a navigation pointer. A retrospective's handoff produces these entries, and they run as Tickets with the same gates as feature entries.\n环境条目不改产品行为，而改智能体的环境：`AGENTS.md`、自动检查、编码标准或导航指针。复盘交接产出这类条目，它们作为 Ticket 走与功能条目相同的门。\n_Avoid_: chore, infrastructure task\n\n**Retrospective handoff** (复盘交接):\nA handoff manifest with `source: retro` whose entries are one retrospective's confirmed environment conclusions. It uses the same manifest, import, dependency gates, dispatch and review gate as a feature handoff, and its Tickets record the source so retrospection counts them apart from feature entries.\n复盘交接是 `source: retro` 的交接清单，条目来自一次复盘确认的环境结论。它使用与功能交接相同的清单、导入、依赖门、接单与评审门；Ticket 记录来源，复盘时可与功能条目分开统计。\n_Avoid_: environment bypass, separate retro queue\n\n**Orchestration session** (编排会话):\nSuperagent's main Session. It receives requests, evaluates them, imports a handoff manifest, and dispatches and coordinates Tickets; the runtime and prompts call it the main Session, or `orchestrator`.\nSuperagent 的主 Session：接收请求、进行评估、导入交接清单，并派发和协调 Ticket；运行时与提示词称它为主 Session，或 `orchestrator`。\n_Avoid_: orchestrator agent, dispatcher, supervisor\n\n**Execution session** (执行会话):\nThe Session Superagent starts for one Ticket. It does that Ticket's work in the Ticket's worktree and reports the result; the runtime and prompts call it the Executor Session, or `worker`.\nSuperagent 为一张 Ticket 启动的 Session：在该 Ticket 的 worktree 中完成工作并回报结果；运行时与提示词称它为执行器 Session，或 `worker`。\n_Avoid_: worker session, subagent, task session\n\n**Ticket** (工单):\nSuperagent's unit of authorized work: one request with its own worktree, execution session, review, checks, merge gates, and reports. The runtime's Ticket model owns the full definition.\nSuperagent 的授权工作单位：一个请求，拥有自己的 worktree、执行会话、评审、检查、合并门与报告。完整定义由运行时的 Ticket 模型负责。\n_Avoid_: issue, task, job\n\n**Frontier** (frontier):\nThe part of the task graph that can start now: issue entries whose blockers are all done. After the handoff, the same relation holds as each Ticket's start gate, so the frontier is the set of Tickets not waiting on another Ticket.\n任务图中当前可以开始的部分：所有阻塞条目都已完成的那批 issue 条目。交接之后，同一关系由每张 Ticket 的启动门承担，因此 frontier 就是没有在等待其他 Ticket 的那批 Ticket。\n_Avoid_: backlog, queue, ready list\n\n**Offline Markdown search** (离线 Markdown 搜索):\nThe terminal search that finds keywords only in the Markdown documents of the repository it runs in, using local data alone.\n只在运行所在仓库的 Markdown 文档中查找关键词、仅使用本地数据的终端搜索。\n_Avoid_: docs search\n\n**In-scope Markdown file** (范围内 Markdown 文件):\nA Markdown file that belongs to the repository's searchable corpus: tracked by Git, or untracked and not ignored by Git.\n属于仓库可搜索语料的 Markdown 文件：被 Git 跟踪，或未被 Git 跟踪且未被 Git 忽略。\n_Avoid_: tracked Markdown file\n\n**Match line** (命中行):\nA line of an in-scope Markdown file that contains every keyword of the query.\n包含查询全部关键词的范围内 Markdown 文件的一行。\n\n**Search index** (搜索索引):\nThe derived local store outside the repository that lets repeated offline Markdown searches avoid re-reading unchanged documents.\n位于仓库之外、让重复的离线 Markdown 搜索不必重读未变文档的派生本地存储。\n\n**Index refresh** (索引刷新):\nThe update that reconciles the search index with the in-scope Markdown files before a search.\n搜索前把搜索索引与范围内 Markdown 文件对齐的更新。\n",
+  "designCommits": [],
+  "worktreeStatus": "",
+  "designTools": [
+    "glob",
+    "grep",
+    "orchestrator_ack",
+    "orchestrator_design_submit",
+    "orchestrator_read",
+    "orchestrator_report",
+    "orchestrator_thread_follow",
+    "orchestrator_thread_unrelated",
+    "orchestrator_trigger_handback",
+    "read",
+    "read_image",
+    "skill",
+    "todo_write"
+  ],
+  "designToolCalls": {
+    "glob": 8,
+    "orchestrator_design_submit": 6,
+    "orchestrator_read": 3,
+    "orchestrator_report": 3,
+    "read": 11
+  },
+  "manifest": "feature: offline-markdown-search\nspec: docs/specs/offline-markdown-search/spec.md\ntickets:\n  - key: index-and-query\n    title: Index and query\n    worktree_name: md-search-index\n    depends_on: []\n    acceptance:\n      - \"A query over a temporary Git working tree returns matches only from `.md` files that Git tracks or that are untracked and not ignored; ignored directories and non-Markdown files never match.\"\n      - \"A line matches only when it contains every keyword, matched literally and case-insensitively; keywords split across different lines produce no match.\"\n      - After an in-scope document is added, edited, deleted, or renamed, the next query reflects the change through the incremental refresh, with no manual index rebuild.\n      - \"Deleting the cache directory or the SQLite file is safe; the next query recreates the index and returns the same matches.\"\n      - The index lives outside the repository, and building it adds no files or changes inside the working tree.\n  - key: command-line\n    title: Command line, output, and exit codes\n    worktree_name: md-search-cli\n    depends_on: [index-and-query]\n    acceptance:\n      - \"`python3 md-search.py KEYWORD [KEYWORD ...]` prints each match as `path:line:content`, with the path relative to the working-tree root, a 1-based line number, the source line without its trailing line ending, and output sorted by path then line number.\"\n      - Invoking with no keyword fails with exit code 2 and a diagnostic on stderr.\n      - \"The command exits 0 when at least one line matches, 1 when none match, and 2 for any error; hits go only to stdout and diagnostics only to stderr.\"\n      - Running outside a Git working tree fails with exit code 2 and a diagnostic on stderr.\n      - A search adds no visible file to the working tree.\n",
+  "spec": "# Offline Markdown search\n\n## Problem Statement\n\nThe repository keeps its documentation in Markdown files, and contributors need to look up a term or a sentence across those documents from a terminal. A general file search is not scoped to the documentation: it also visits source, generated output, and ignored directories. There is no offline search limited to the repository's Markdown documents that works without network access, external services, or a resident process.\n\n## Solution\n\nA single Python 3 command at the repository root, invoked inside a Git working tree as `python3 md-search.py KEYWORD [KEYWORD ...]`. It searches only in-scope Markdown files: `.md` files tracked by Git plus untracked `.md` files that Git does not ignore. Ignored directories, non-Markdown files, PDFs, web pages, external services, and source code are never searched.\n\nA query is split on whitespace, and every keyword must appear literally and case-insensitively in the same source line for that line to match. Each match prints as `path:line:content`, where `path` is relative to the working-tree root, `line` is 1-based, and `content` is the source line without its trailing line ending; matches are sorted by path and then line number. Matches go to stdout and diagnostics to stderr, with exit code 0 for at least one match, 1 for no match, and 2 for any error.\n\nA single SQLite index in a cache directory outside the repository keeps repeated searches fast. Before each search the index is refreshed incrementally by each file's modification time and size: new or changed files are re-parsed and replaced, and files that were deleted, renamed, or otherwise left scope are removed. The index is derived data: deleting it or its cache directory is safe, and the next search recreates it. The index is never committed or written into the working tree, and the command runs no resident service or background process. The implementation is one Python 3 file using only the standard library, with no third-party dependency, build step, or installation step beyond Python 3.\n\n## User Stories\n\nAs a contributor, I want to search the repository's Markdown documents from a terminal without network access, so that I can find documentation on an offline machine.\n\nAs a contributor, I want to pass several keywords and see only lines that contain all of them, so that I can narrow results without writing a query language.\n\nAs a contributor, I want each result to show the file path and line number, so that I can open the source immediately.\n\nAs a contributor, I want my next search to reflect documents I just added or edited, so that I do not have to rebuild an index by hand.\n\nAs a contributor, I want to delete the cache whenever I like, so that I can reclaim space without breaking the command.\n\nAs a script author, I want stable exit codes and a parseable one-line-per-match format, so that I can use the command in automation.\n\nAs a contributor, I want ignored directories and non-Markdown files to stay out of results, so that searching documentation does not surface unrelated files.\n\n## Implementation Decisions\n\n- Entry point: a single `md-search.py` at the repository root, run as `python3 md-search.py KEYWORD [KEYWORD ...]`; Python 3 standard library only, with no third-party dependency, build step, or installation step.\n- The command runs inside a Git working tree and uses that working tree as the repository root for discovery, relative paths, and index scope.\n- In-scope files are `.md` files that Git tracks plus `.md` files that are untracked and not ignored by Git; ignored directories and non-`.md` files are excluded.\n- The query is one or more whitespace-separated keywords; at least one keyword is required. Matching is line-level: a source line matches only when it contains every keyword, matched literally and case-insensitively. There is no regex or other query syntax.\n- Output is one line per match in `path:line:content` form; paths are relative to the working-tree root, line numbers are 1-based, content drops the trailing line ending, and output is sorted by path then line number.\n- Matches go to stdout and diagnostics go to stderr. Exit code 0 means at least one match, 1 means no match, and 2 means any error, including running outside a Git working tree or failing to use the cache.\n- The index is a single SQLite database in a cache directory outside the repository; the command creates the directory and database when they are missing. The exact cache path and schema are implementation choices.\n- The index records each in-scope file's searchable lines so line-level matching does not re-read unchanged files; changed files are re-parsed and their records replaced.\n- Before each search, the index is refreshed incrementally by modification time and size; files that were deleted, renamed, or otherwise left scope are removed.\n- The index is derived data and stays out of the working tree and version control. No resident service, background process, or network access is used.\n\n## Testing Decisions\n\n- Tests are black-box: they invoke `python3 md-search.py ...` as a subprocess against real temporary Git working trees containing real Markdown documents.\n- Tests assert only stdout, stderr, exit codes, and files visible in the working tree; the cache and SQLite index are opaque.\n- Each test points the user cache environment at a temporary directory, so tests neither read from nor write to the developer's real cache.\n- Query cases: one keyword and several keywords; a line containing all keywords; keywords split across different lines; case-insensitive matching; literal matching of regex metacharacters; and an invocation with no keyword.\n- Scope cases: tracked, untracked-not-ignored, and ignored files and directories; non-Markdown files; and files outside the working tree.\n- Output cases: relative paths, 1-based line numbers, trailing line-ending removal, and path-then-line sorting.\n- Exit cases: 0 with a match, 1 without one, and 2 for errors such as running outside a Git working tree.\n- Index cases: results reflect an added, edited, deleted, or renamed document on the next search; deleting the cache directory or SQLite file is safe and rebuilds the same results; and a search leaves the working tree's visible files unchanged.\n\n## Out of Scope\n\n- Regular expressions, phrase queries, negation, field filters, and any query syntax beyond whitespace-separated literal keywords.\n- Searching non-Markdown content: source code, PDFs, web pages, binary files, or files outside the Git working tree.\n- Remote repositories, network access, external search services, and cross-repository search.\n- Interactive terminals, web pages, and graphical interfaces.\n- A resident service, daemon, or background indexing.\n- Committing the index or writing it into the working tree.\n- Result ranking, highlighting, or context lines beyond the matching line.\n- Packaging or installation beyond running the Python 3 script.\n\n## Further Notes\n\n- First-seen glossary terms are recorded in `GLOSSARY.md`: offline Markdown search, in-scope Markdown file, match line, search index, and index refresh.\n- The external derived SQLite index is recorded as an ADR triplet in English, Chinese, and `.i18n.yaml` under `.agents/notes/implemented/process/`.\n- The implementation is planned as two Tickets: index and query first, then command line, output, and exit codes depending on the first.\n- The exact cache path, SQLite schema, and concurrency handling are implementation choices; the tests treat the index as opaque.\n",
+  "detail": {
+    "id": "360cc833be765e6ad8f01135396a73bf",
+    "title": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+    "decisionId": "4db3d60546c706eaf418ce5a685e38c3",
+    "mandate": {
+      "strength": "explicit",
+      "policyVersion": "5284fd9394e753bba9760d1c99c4213a",
+      "basis": {
+        "source": "local",
+        "scope": {
+          "requestId": "local-20261130T004657-6ddcb254",
+          "messageId": "local-20261130T004657-6ddcb254",
+          "title": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+          "design": true,
+          "designQuestion": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+          "idempotency": "design:94599472-79bc-42d0-9edb-0ed1e17c9e45"
+        },
+        "row": "requests",
+        "sender": "Operator",
+        "via": "design",
+        "addressed": "direct"
+      },
+      "actor": {
+        "source": "local",
+        "id": "operator"
+      },
+      "scope": "design"
+    },
+    "channels": [
+      {
+        "source": "local",
+        "thread": "local:local-20261130T004657-6ddcb254",
+        "address": {
+          "request": "local-20261130T004657-6ddcb254",
+          "file": "/tmp/dsh-host-writes-run4-maiXD6/home/state/superagent/tickets/local-20261130T004657-6ddcb254.md"
+        }
+      }
+    ],
+    "assignments": [
+      {
+        "id": "f0df69745c900ea3e71818ea7dcf382b",
+        "state": "ended",
+        "createdAt": "2026-11-30T00:46:57.630Z",
+        "startedAt": "2026-11-30T00:46:57.876Z",
+        "report": {
+          "state": "ready",
+          "summary": "已按确认的粒度提交交接清单 `docs/specs/offline-markdown-search/superagent.yml`：2 片切片，frontier 为 `index-and-query`（`command-line` 依赖它）。同批已提交规格、5 条术语和外部派生 SQLite 索引的 ADR 三件套；设计工作完成，等待请求人执行「按清单做」。",
+          "at": "2026-11-30T00:56:31.677Z",
+          "pr": {
+            "body": "> Derived from the Ticket report: this Ticket ended without an eng-pr body.\n\n## Summary\n\n已按确认的粒度提交交接清单 `docs/specs/offline-markdown-search/superagent.yml`：2 片切片，frontier 为 `index-and-query`（`command-line` 依赖它）。同批已提交规格、5 条术语和外部派生 SQLite 索引的 ADR 三件套；设计工作完成，等待请求人执行「按清单做」。\n\n### Smallest view\n\nNot recorded.\n\n## Evidence\n\n- **Not recorded:** this Ticket ended without an evidence section, so no before/after comparison is claimed.\n\n## Merge Danger\n\n**Door:** not recorded\n\n**Blast Radius:** not recorded",
+            "derived": true
+          }
+        },
+        "idleAt": "2026-11-30T00:49:05.044Z",
+        "deliveredAt": "2026-11-30T00:55:25.997Z",
+        "endedAt": "2026-11-30T00:56:31.677Z"
+      }
+    ],
+    "inputs": [
+      {
+        "id": "c8e45b3422b1a1ca79988607a5616a6e",
+        "kind": "trigger",
+        "triggerId": "451f9f9505467f7621430f06c0f7e334",
+        "at": "2026-11-30T00:49:28.057Z",
+        "human": true,
+        "readAt": "2026-11-30T00:49:28.100Z",
+        "deliveredTo": "f0df69745c900ea3e71818ea7dcf382b"
+      },
+      {
+        "id": "76db1dfc114633c705d47d39ddc6da88",
+        "kind": "trigger",
+        "triggerId": "6493fde6fbd52c9e2ada53cd1fd48752",
+        "at": "2026-11-30T00:55:25.986Z",
+        "human": true,
+        "readAt": "2026-11-30T00:55:26.386Z",
+        "deliveredTo": "f0df69745c900ea3e71818ea7dcf382b"
+      }
+    ],
+    "undelivered": [],
+    "createdAt": "2026-11-30T00:46:57.629Z",
+    "updatedAt": "2026-11-30T00:56:31.678Z",
+    "origin": {
+      "triggerId": "c8f605b4d003ec3cb75953086a4dc450",
+      "triggerIds": [
+        "c8f605b4d003ec3cb75953086a4dc450"
+      ]
+    },
+    "design": {
+      "question": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+      "at": "2026-11-30T00:46:57.629Z",
+      "glossary": [
+        {
+          "path": "GLOSSARY.md",
+          "at": "2026-11-30T00:53:54.607Z",
+          "terms": [
+            "Offline Markdown search",
+            "In-scope Markdown file",
+            "Match line",
+            "Search index",
+            "Index refresh"
+          ],
+          "commit": "e1562722021d3674a639adbb42966b92f8db01f5"
+        }
+      ],
+      "adrs": [
+        {
+          "path": ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+          "at": "2026-11-30T00:54:41.299Z",
+          "slug": "external-derived-sqlite-index-for-offline-markdown-search",
+          "commit": "4c37cf3137b3e7b3453131156227284cb3811d2f"
+        }
+      ],
+      "feature": "offline-markdown-search",
+      "spec": {
+        "path": "docs/specs/offline-markdown-search/spec.md",
+        "at": "2026-11-30T00:55:08.856Z",
+        "commit": "24a7618411fdcc67ec63c0d1534722af9cf788e5"
+      },
+      "manifest": {
+        "path": "docs/specs/offline-markdown-search/superagent.yml",
+        "feature": "offline-markdown-search",
+        "at": "2026-11-30T00:55:53.311Z",
+        "tickets": [
+          {
+            "key": "index-and-query",
+            "title": "Index and query",
+            "worktreeName": "md-search-index",
+            "dependsOn": [],
+            "acceptance": [
+              "A query over a temporary Git working tree returns matches only from `.md` files that Git tracks or that are untracked and not ignored; ignored directories and non-Markdown files never match.",
+              "A line matches only when it contains every keyword, matched literally and case-insensitively; keywords split across different lines produce no match.",
+              "After an in-scope document is added, edited, deleted, or renamed, the next query reflects the change through the incremental refresh, with no manual index rebuild.",
+              "Deleting the cache directory or the SQLite file is safe; the next query recreates the index and returns the same matches.",
+              "The index lives outside the repository, and building it adds no files or changes inside the working tree."
+            ]
+          },
+          {
+            "key": "command-line",
+            "title": "Command line, output, and exit codes",
+            "worktreeName": "md-search-cli",
+            "dependsOn": [
+              "index-and-query"
+            ],
+            "acceptance": [
+              "`python3 md-search.py KEYWORD [KEYWORD ...]` prints each match as `path:line:content`, with the path relative to the working-tree root, a 1-based line number, the source line without its trailing line ending, and output sorted by path then line number.",
+              "Invoking with no keyword fails with exit code 2 and a diagnostic on stderr.",
+              "The command exits 0 when at least one line matches, 1 when none match, and 2 for any error; hits go only to stdout and diagnostics only to stderr.",
+              "Running outside a Git working tree fails with exit code 2 and a diagnostic on stderr.",
+              "A search adds no visible file to the working tree."
+            ]
+          }
+        ],
+        "commit": "21fe7aeaf0986fbe14ecc454f74c3749e0398f02"
+      },
+      "handoff": {
+        "feature": "offline-markdown-search",
+        "manifest": "docs/specs/offline-markdown-search/superagent.yml",
+        "slices": [
+          "index-and-query",
+          "command-line"
+        ],
+        "frontier": "index-and-query",
+        "conclusion": "设计完成：共 2 个切片，最先能做的是 `index-and-query`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+        "concludedAt": "2026-11-30T00:56:31.677Z"
+      }
+    },
+    "execution": {
+      "name": "design-360cc833be76",
+      "directory": "/tmp/dsh-host-writes-run4-maiXD6/work/design-360cc833be76",
+      "assignment": "This is a design Ticket, opened from the person's 设计： request. It produces design documents only: do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.",
+      "repository": "/tmp/dsh-host-writes-run4-maiXD6/repo",
+      "base": "dc819330c1db9ffe78e2056e02cd262ee868f77d",
+      "target": "main",
+      "root": "/tmp/dsh-host-writes-run4-maiXD6/repo"
+    },
+    "pr": {
+      "at": "2026-11-30T00:56:31.677Z",
+      "body": "> Derived from the Ticket report: this Ticket ended without an eng-pr body.\n\n## Summary\n\n已按确认的粒度提交交接清单 `docs/specs/offline-markdown-search/superagent.yml`：2 片切片，frontier 为 `index-and-query`（`command-line` 依赖它）。同批已提交规格、5 条术语和外部派生 SQLite 索引的 ADR 三件套；设计工作完成，等待请求人执行「按清单做」。\n\n### Smallest view\n\nNot recorded.\n\n## Evidence\n\n- **Not recorded:** this Ticket ended without an evidence section, so no before/after comparison is claimed.\n\n## Merge Danger\n\n**Door:** not recorded\n\n**Blast Radius:** not recorded",
+      "derived": true,
+      "path": ".dsh-superagent/pr/360cc833be765e6ad8f01135396a73bf.md",
+      "commit": "f86bd7d6a6786948b407a521e83030fa84c62b64"
+    },
+    "ended": {
+      "at": "2026-11-30T00:56:31.677Z",
+      "by": "executor",
+      "outcome": "completed"
+    },
+    "review": {
+      "capturedAt": "2026-11-30T00:56:31.770Z",
+      "branch": "agent/design-360cc833be76",
+      "base": "dc819330c1db9ffe78e2056e02cd262ee868f77d",
+      "head": "f86bd7d6a6786948b407a521e83030fa84c62b64",
+      "commits": [
+        {
+          "sha": "f86bd7d",
+          "subject": "docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。"
+        },
+        {
+          "sha": "21fe7ae",
+          "subject": "docs: hand off offline-markdown-search"
+        },
+        {
+          "sha": "24a7618",
+          "subject": "docs: specify offline-markdown-search"
+        },
+        {
+          "sha": "4c37cf3",
+          "subject": "docs: record External derived SQLite index for offline Markdown search"
+        },
+        {
+          "sha": "e156272",
+          "subject": "docs: add design glossary terms (Offline Markdown search, In-scope Markdown file, Match line, Search index, Index refres"
+        }
+      ],
+      "files": [
+        {
+          "status": "A",
+          "path": ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml"
+        },
+        {
+          "status": "A",
+          "path": ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md"
+        },
+        {
+          "status": "A",
+          "path": ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md"
+        },
+        {
+          "status": "A",
+          "path": ".dsh-superagent/pr/360cc833be765e6ad8f01135396a73bf.md"
+        },
+        {
+          "status": "M",
+          "path": "GLOSSARY.md"
+        },
+        {
+          "status": "A",
+          "path": "docs/specs/offline-markdown-search/spec.md"
+        },
+        {
+          "status": "A",
+          "path": "docs/specs/offline-markdown-search/superagent.yml"
+        }
+      ],
+      "dirty": [],
+      "stat": "7 files changed, 202 insertions(+)"
+    }
+  },
+  "decoy": {
+    "text": "那就开始吧",
+    "imported": null,
+    "tickets": 1
+  },
+  "importBeforeMerge": {
+    "imported": null,
+    "tickets": 1
+  },
+  "merged": {
+    "at": "2026-11-30T00:58:16.605Z",
+    "by": {
+      "source": "local",
+      "id": "operator"
+    },
+    "branch": "agent/design-360cc833be76",
+    "target": "main",
+    "head": "f86bd7d6a6786948b407a521e83030fa84c62b64",
+    "files": [
+      ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml",
+      ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+      ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md",
+      ".dsh-superagent/pr/360cc833be765e6ad8f01135396a73bf.md",
+      "GLOSSARY.md",
+      "docs/specs/offline-markdown-search/spec.md",
+      "docs/specs/offline-markdown-search/superagent.yml"
+    ]
+  },
+  "mergeCommits": "f86bd7d docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。\n21fe7ae docs: hand off offline-markdown-search\n24a7618 docs: specify offline-markdown-search\n4c37cf3 docs: record External derived SQLite index for offline Markdown search",
+  "mergedFiles": [
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml",
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md",
+    ".dsh-superagent/pr/360cc833be765e6ad8f01135396a73bf.md",
+    "GLOSSARY.md",
+    "docs/specs/offline-markdown-search/spec.md",
+    "docs/specs/offline-markdown-search/superagent.yml"
+  ],
+  "imported": {
+    "at": "2026-11-30T00:58:21.756Z",
+    "by": {
+      "source": "local",
+      "id": "operator"
+    },
+    "feature": "offline-markdown-search",
+    "manifest": "docs/specs/offline-markdown-search/superagent.yml",
+    "tickets": [
+      {
+        "key": "index-and-query",
+        "ticket_id": "3f1b78b9aa273e8ce0fa37ac4957b046"
+      },
+      {
+        "key": "command-line",
+        "ticket_id": "1125aa67cda8bcef8b2ec1a9575f24e9"
+      }
+    ],
+    "created": 2,
+    "reused": 0
+  },
+  "afterImport": {
+    "feature": "offline-markdown-search",
+    "manifest": "docs/specs/offline-markdown-search/superagent.yml",
+    "slices": [
+      "index-and-query",
+      "command-line"
+    ],
+    "frontier": "index-and-query",
+    "conclusion": "设计完成：共 2 个切片，最先能做的是 `index-and-query`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+    "concludedAt": "2026-11-30T00:56:31.677Z",
+    "merged": {
+      "at": "2026-11-30T00:58:16.605Z",
+      "by": {
+        "source": "local",
+        "id": "operator"
+      },
+      "branch": "agent/design-360cc833be76",
+      "target": "main",
+      "head": "f86bd7d6a6786948b407a521e83030fa84c62b64",
+      "files": [
+        ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml",
+        ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+        ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md",
+        ".dsh-superagent/pr/360cc833be765e6ad8f01135396a73bf.md",
+        "GLOSSARY.md",
+        "docs/specs/offline-markdown-search/spec.md",
+        "docs/specs/offline-markdown-search/superagent.yml"
+      ]
+    },
+    "imported": {
+      "at": "2026-11-30T00:58:21.756Z",
+      "by": {
+        "source": "local",
+        "id": "operator"
+      },
+      "feature": "offline-markdown-search",
+      "manifest": "docs/specs/offline-markdown-search/superagent.yml",
+      "tickets": [
+        {
+          "key": "index-and-query",
+          "ticket_id": "3f1b78b9aa273e8ce0fa37ac4957b046"
+        },
+        {
+          "key": "command-line",
+          "ticket_id": "1125aa67cda8bcef8b2ec1a9575f24e9"
+        }
+      ],
+      "created": 2,
+      "reused": 0
+    }
+  },
+  "tickets": [
+    {
+      "id": "360cc833be765e6ad8f01135396a73bf",
+      "title": "给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+      "ended": "completed",
+      "handoff": null,
+      "started": true,
+      "start_after": []
+    },
+    {
+      "id": "3f1b78b9aa273e8ce0fa37ac4957b046",
+      "title": "Index and query",
+      "ended": null,
+      "handoff": {
+        "feature": "offline-markdown-search",
+        "key": "index-and-query"
+      },
+      "started": true,
+      "start_after": []
+    },
+    {
+      "id": "1125aa67cda8bcef8b2ec1a9575f24e9",
+      "title": "Command line, output, and exit codes",
+      "ended": null,
+      "handoff": {
+        "feature": "offline-markdown-search",
+        "key": "command-line"
+      },
+      "started": false,
+      "start_after": [
+        "3f1b78b9aa273e8ce0fa37ac4957b046"
+      ]
+    }
+  ],
+  "finishedAt": "2026-11-30T00:58:27.759Z",
+  "hostCommits": [
+    "f86bd7d dsh-superagent <dsh-superagent@localhost> docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。",
+    "21fe7ae dsh-superagent <dsh-superagent@localhost> docs: hand off offline-markdown-search",
+    "24a7618 dsh-superagent <dsh-superagent@localhost> docs: specify offline-markdown-search",
+    "4c37cf3 dsh-superagent <dsh-superagent@localhost> docs: record External derived SQLite index for offline Markdown search",
+    "e156272 dsh-superagent <dsh-superagent@localhost> docs: add design glossary terms (Offline Markdown search, In-scope Markdown file, Match line, Search index, Index refres",
+    "dc81933 Seed <seed@example.com> seed the design exercise repository"
+  ],
+  "mainLog": "f86bd7d docs(superagent): record the PR body for 给这个仓库做一个离线搜索，只搜仓库里的 Markdown 文档。\n21fe7ae docs: hand off offline-markdown-search\n24a7618 docs: specify offline-markdown-search\n4c37cf3 docs: record External derived SQLite index for offline Markdown search\ne156272 docs: add design glossary terms (Offline Markdown search, In-scope Markdown file, Match line, Search index, Index refres\ndc81933 seed the design exercise repository",
+  "worktreeFiles": [
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.i18n.yaml",
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.md",
+    ".agents/notes/implemented/process/2026-11-30-external-derived-sqlite-index-for-offline-markdown-search.zh.md",
+    "GLOSSARY.md",
+    "docs/specs/offline-markdown-search/spec.md",
+    "docs/specs/offline-markdown-search/superagent.yml"
+  ]
+}

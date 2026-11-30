@@ -67,6 +67,19 @@ declare module '@deepseek-ai/cordis' {
  */
 const WORK_TOOLS = ['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash', 'pwsh', 'job_output', 'job_list', 'job_kill', 'web_search',
   'web_fetch', 'skill', 'todo_write', 'subagent', 'list_subagent_models', 'send_message', 'list_agents', 'interrupt_agent']
+/**
+ * The DSH tools a design session reads with. It writes no file and runs no shell or git: its documents come from
+ * `orchestrator_design_submit`, which the host validates, writes at a fixed path and commits. A tool outside this list is
+ * not offered, and a call naming one is refused.
+ */
+const DESIGN_TOOLS = ['read', 'read_image', 'glob', 'grep', 'web_search', 'web_fetch', 'skill', 'todo_write']
+/**
+ * The read-only tools a design session keeps from those a profile offers. Shell, shell-job, file-editing and subagent tools
+ * are never in the result, so a design session cannot write a file or run git itself.
+ * @param available - The profile tool names the Session could inherit.
+ * @returns The read-only names present in `available`, in the design session's order.
+ */
+export const designToolNames = (available: readonly string[]): string[] => DESIGN_TOOLS.filter(name => available.includes(name))
 /** What the main Session is told when it would wait: what it waits for comes to it, and a waiting step holds back the next. */
 const NO_WAIT = 'Reports, follow_up notices, new candidates and a background job\'s end with its output arrive by themselves as messages; '
   + 'end the turn instead of waiting for them.'
@@ -372,7 +385,8 @@ export class Sessions {
         agent.ctx.tools.guard(execution => noWait(execution, () => this.routed(agent))))
     } else {
       // An Executor Session keeps the profile's work tools it has, which DSH requires to be known; its own tools are not masked.
-      binding.disposers.push(...this.workOnly(agent, ticket!.id))
+      // A design Ticket's session gets read-only tools instead, so its documents can only come through the host's writer.
+      binding.disposers.push(...ticket!.design ? this.designOnly(agent, ticket!.id) : this.workOnly(agent, ticket!.id))
     }
   }
   /**
@@ -398,6 +412,19 @@ export class Sessions {
     const store = this.host.store
     const parent = scopeParentOf(agent)
     const allow = WORK_TOOLS.filter(name => agent.ctx.tools.get(name, parent))
+    return [agent.ctx.tools.restrict({ allow }), agent.ctx.tools.guard(() => {
+      const current = store.tickets.get(ticketId)
+      return !current || !liveTicket(current) ? 'Ticket ended; new work needs a new authorized ticket' : undefined
+    })]
+  }
+  /**
+   * A design session's tools: only the profile's read-only tools, and none once its ticket ended. No shell, shell job,
+   * subagent or file-editing tool is kept, and the design submission tool is the only path to a written document.
+   */
+  private designOnly(agent: Agent, ticketId: string): (() => void)[] {
+    const store = this.host.store
+    const parent = scopeParentOf(agent)
+    const allow = designToolNames(WORK_TOOLS.filter(name => agent.ctx.tools.get(name, parent)))
     return [agent.ctx.tools.restrict({ allow }), agent.ctx.tools.guard(() => {
       const current = store.tickets.get(ticketId)
       return !current || !liveTicket(current) ? 'Ticket ended; new work needs a new authorized ticket' : undefined

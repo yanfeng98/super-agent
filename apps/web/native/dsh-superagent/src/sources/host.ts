@@ -1,5 +1,5 @@
 /** Host and context interfaces connecting Source plugins to the application; also imported by the web panel, so it must not import Node-only modules. */
-import type { ChannelRef, ReceiveResult, OutboundMessage, Thread, ThreadFact, ThreadRef, Ticket, Trigger } from '../core/index.ts'
+import type { ChannelRef, DesignHandoffAction, ReceiveResult, OutboundMessage, Thread, ThreadFact, ThreadRef, Ticket, Trigger } from '../core/index.ts'
 import type { Commands } from '../infra/commands.ts'
 import type { Deployment } from '../deployment.ts'
 import type { SourceRegistry } from './registry.ts'
@@ -67,6 +67,12 @@ export interface SourceContext {
     stopOnThread(trigger: Trigger): Promise<Ticket[] | undefined>
   }
   triggers: { get(id: string): Trigger | undefined; /** The newest Trigger on a Thread. */ latest(thread: string): Trigger | undefined }
+  /**
+   * Applies a person's exact design-handoff reply, `合并` or `按清单做`, to the design Ticket it names on this Thread.
+   * @returns The one-line answer to post on the same Thread, or `undefined` when the message is not the requester's
+   *   command for a handoff that waits, which leaves it ordinary.
+   */
+  designHandoff(trigger: Trigger, action: DesignHandoffAction): Promise<{ text: string } | undefined>
   notify(message: OutboundMessage): void
   /** Reports the state of one of this kind's declared health entries; throws for undeclared entry names. */
   report(entry: string, health: Health): void

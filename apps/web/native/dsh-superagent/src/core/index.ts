@@ -1,7 +1,7 @@
 /** Reusable proactive-agent core: model, ports, engine and in-memory repositories. */
 export * from './model.ts'
 export * from './ports.ts'
-export { designQuestion, designQuestionOf, designSessionPhase, designTitle, isDesignRequest, type DesignSessionPhase } from './design.ts'
+export { DESIGN_IMPORT_COMMAND, DESIGN_MERGE_COMMAND, designHandoffAction, designQuestion, designQuestionOf, designSessionPhase, designTitle, isDesignRequest, type DesignHandoffAction, type DesignSessionPhase } from './design.ts'
 export { Engine, type EngineForExecutor, type EngineForMainSession, type EngineForPeople, type EngineForSettings, type EngineForSources,
   type EngineOptions, type Outcome, type ReceiveResult, type Reply, type ReplyRequest, type WorkerReport } from './engine.ts'
 export { UserError, USER_ERRORS, type UserErrorCode } from './errors.ts'

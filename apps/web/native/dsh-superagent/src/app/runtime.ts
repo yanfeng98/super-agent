@@ -15,8 +15,8 @@ import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
-import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
-  type TicketCheck, type TicketCheckRun, type TicketNote, type TicketReview, type Trigger } from '../core/index.ts'
+import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type ActorRef, type DesignArtifactImport, type DesignArtifactMerge, type DesignHandoff, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
+  type TicketCheck, type TicketCheckRun, type DesignManifestTicket, type TicketNote, type TicketReview, type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
 import { Commands } from '../infra/commands.ts'
@@ -41,11 +41,14 @@ import { registerHttp, type HttpHost } from './http.ts'
 import { newestFirst, type LinkTarget } from './views/records.ts'
 import { candidateCard, repliedTo, sourceLink, type LinkHost } from './links.ts'
 import { mergeBlockedByCheck, parseChecks, workspaceChecks } from './check.ts'
-import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
+import { captureReview, committedChanges, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
+import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
+import { appendGlossary, adrSlug, commitDesignFiles, designFileExists, DesignSubmissionError, GLOSSARY_PATH, KEBAB, manifestPath, renderAdr,
+  renderManifest, renderSpec, specPath, type DesignSubmission } from './design-artifacts.ts'
 import { parseHandoffManifest } from './handoff.ts'
 import { commitPrBody, derivedPrBody, prBodyCommit, prBodyPath, removePrBody } from './pr.ts'
 import { HandoffImportError, handoffRequest, planHandoffImport, type HandoffImportView } from './handoff-import.ts'
@@ -295,13 +298,17 @@ export class Runtime extends Service implements SourceHost {
         })
       this.sourceDeps = { store, engine, outbox, commands, sources, get ready() { return runtime.ready },
         stopThreadWork: trigger => runtime.stopThreadWork(trigger),
+        designHandoff: (trigger, action) => runtime.designHandoffOnThread(trigger, action),
         get deployment() { return setup.deployment }, configured: () => setup.configured(),
         receive: trigger => passes.receive(trigger) }
       this.design = new DesignIntake({ context: ctx, masterId, closing: () => this.closing(), configured: () => setup.configured(),
         localRequest: (input, options) => this.localRequest(input, options), requestPass: () => { this.passes.request() },
-        notify: (name, value, summary) => this.sessions.notify(name, value, summary) })
+        notify: (name, value, summary) => this.sessions.notify(name, value, summary),
+        designHandoff: action => runtime.designHandoffFromMain(action) })
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources,
         localRequest: input => this.localRequest(input),
+        designSubmit: (id, input) => runtime.submitDesignArtifact(id, input),
+        designHandoff: id => runtime.designHandoff(id),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
         handbackTicket: (id, input, origin) => runtime.handbackTicket(id, input, origin),
         mergeTicket: (id, strategy, options) => runtime.mergeTicket(id, strategy, options, 'chat'),
@@ -479,7 +486,7 @@ export class Runtime extends Service implements SourceHost {
    * @throws HandoffManifestError when the manifest is malformed, HandoffImportError when it conflicts with what is imported
    * or its spec is missing, and UserError when a relative path has no configured repository or the file cannot be read.
    */
-  async importHandoff(input: { path?: string; manifest?: string }): Promise<HandoffImportView> {
+  async importHandoff(input: { path?: string; manifest?: string; actor?: ActorRef; design?: string }): Promise<HandoffImportView> {
     if ((input.path === undefined) === (input.manifest === undefined)) throw new Error('Give exactly one of path or manifest')
     const settings = this.store.settings()
     // The Ticket repository is the configured checkout, which may itself be one directory inside a git working tree.
@@ -503,6 +510,15 @@ export class Runtime extends Service implements SourceHost {
       source = input.manifest!
     }
     const plan = parseHandoffManifest(source)
+    // A design Ticket's manifest is imported only by its requester's exact `按清单做`, which records the import on the
+    // design Ticket. Any other import of it would create the Tickets without that record, or before the artifacts landed.
+    if (input.design === undefined) {
+      const owner = this.store.tickets.list().find(ticket => ticket.design?.handoff?.feature === plan.feature)
+      if (owner) {
+        throw new Error(`The handoff manifest of "${plan.feature}" belongs to design Ticket ${this.ticketLabel(owner)}; `
+          + 'its requester\'s exact 按清单做 imports it after 合并')
+      }
+    }
     const planned = planHandoffImport(plan, this.store.tickets.list(), { ...path ? { path } : {}, ...importRoot ? { repository: importRoot } : {} })
     if (planned.conflicts.length) throw new HandoffImportError(planned.conflicts)
     const ids = new Map(planned.order.map(item => [item.entry.key, item.ticketId]))
@@ -517,7 +533,7 @@ export class Runtime extends Service implements SourceHost {
       blockedBy: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
       startAfter: item.entry.dependsOn.map(dependency => ids.get(dependency)!),
     }))
-    const actor = { source: 'local', id: OPERATOR }
+    const actor = input.actor ?? { source: 'local', id: OPERATOR }
     const stored = this.store.atomic(() => {
       // The dispatch starts each entry after the frontier allows it, so this import only records the Tickets.
       const imported = this.engine.importHandoff({ actor, scope: `Handoff feature "${plan.feature}"`,
@@ -540,6 +556,359 @@ export class Runtime extends Service implements SourceHost {
           worktree_name: item.entry.worktreeName, depends_on: [...item.entry.dependsOn], existing: item.existing }
       }),
       created: planned.create.length, reused: planned.reuse.length, order_notes: planned.orderNotes }
+  }
+  /** Checks and normalises the kebab-case feature slug a design submission names. */
+  private designFeature(value: string): string {
+    const feature = value.trim()
+    if (!KEBAB.test(feature)) throw new DesignSubmissionError(`"${feature}" is not a kebab-case feature slug`)
+    return feature
+  }
+  /**
+   * Writes one structured design submission on the Ticket branch and records it on the Ticket. The design session supplies
+   * content only: the host validates the complete artifact, chooses its fixed path and commits exactly those files, so an
+   * incomplete or invalid submission writes nothing.
+   * @param id - The design Ticket, by id or display number.
+   * @param input - The structured content, by kind.
+   * @returns What the host wrote, its commit and the facts the record carries.
+   * @throws DesignSubmissionError when the content is incomplete or the Ticket already settled that artifact.
+   */
+  async submitDesignArtifact(id: string, input: DesignSubmission): Promise<Record<string, unknown>> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket) throw new Error('Unknown ticket')
+    if (!ticket.design) throw new Error('Design documents belong to a design Ticket')
+    if (!liveTicket(ticket)) throw new Error('Ticket ended; do not resume it')
+    if (ticket.design.manifest) {
+      throw new DesignSubmissionError('This design Ticket already submitted its handoff manifest; open a new design for more work')
+    }
+    const directory = ticket.execution?.directory
+    if (!directory) throw new DesignSubmissionError('The design Ticket has no workspace, so the host cannot write its documents')
+    const at = now()
+    if (input.kind === 'spec') {
+      const feature = this.designFeature(input.feature)
+      if (ticket.design.feature && ticket.design.feature !== feature) {
+        throw new DesignSubmissionError(`This design Ticket already settled feature "${ticket.design.feature}"; the spec cannot move to "${feature}"`)
+      }
+      const path = specPath(feature)
+      const files = [{ path, content: renderSpec(input.title, input.sections) }]
+      const message = ticket.design.spec ? `docs: update the ${feature} spec` : `docs: specify ${feature}`
+      const { commit } = await commitDesignFiles(this.ctx.subprocess, directory, files, message, this.stopped.signal)
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticketId)
+        if (!current?.design) return
+        current.design = { ...current.design, feature, spec: { path, at, ...(commit ? { commit } : {}) } }
+        this.store.tickets.save(current)
+      })
+      return { kind: 'spec', feature, files: [path], ...(commit ? { commit } : {}) }
+    }
+    if (input.kind === 'glossary') {
+      const existing = await readFile(join(directory, GLOSSARY_PATH), 'utf8').catch(() => {
+        throw new DesignSubmissionError(`${GLOSSARY_PATH} does not exist in this Ticket worktree, so there is no glossary to add terms to`)
+      })
+      const { content, terms } = appendGlossary(existing, input.entries)
+      const files = [{ path: GLOSSARY_PATH, content }]
+      const { commit } = await commitDesignFiles(this.ctx.subprocess, directory, files,
+        `docs: add design glossary terms (${terms.join(', ')})`, this.stopped.signal)
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticketId)
+        if (!current?.design) return
+        const record = { path: GLOSSARY_PATH, at, terms, ...(commit ? { commit } : {}) }
+        current.design = { ...current.design, glossary: [...(current.design.glossary ?? []), record] }
+        this.store.tickets.save(current)
+      })
+      return { kind: 'glossary', terms, files: [GLOSSARY_PATH], ...(commit ? { commit } : {}) }
+    }
+    if (input.kind === 'adr') {
+      const slug = adrSlug(input.adr.title)
+      if (!slug) throw new DesignSubmissionError('The ADR title has no letters or digits to name its file with')
+      const date = at.slice(0, 10)
+      if (await designFileExists(directory, `.agents/notes/implemented/process/${date}-${slug}.md`)) {
+        throw new DesignSubmissionError(`An Agent Note for "${input.adr.title}" already exists at .agents/notes/implemented/process/${date}-${slug}.md`)
+      }
+      const rendered = renderAdr(input.adr, slug, date)
+      const { commit } = await commitDesignFiles(this.ctx.subprocess, directory, rendered.files,
+        `docs: record ${input.adr.title.trim()}`, this.stopped.signal)
+      this.store.atomic(() => {
+        const current = this.store.tickets.get(ticketId)
+        if (!current?.design) return
+        const record = { path: rendered.source, at, slug, ...(commit ? { commit } : {}) }
+        current.design = { ...current.design, adrs: [...(current.design.adrs ?? []), record] }
+        this.store.tickets.save(current)
+      })
+      return { kind: 'adr', slug, files: rendered.files.map(file => file.path), ...(commit ? { commit } : {}) }
+    }
+    const feature = this.designFeature(input.feature)
+    if (!ticket.design.spec) throw new DesignSubmissionError('Submit the confirmed spec before the handoff manifest')
+    if (ticket.design.feature !== feature) {
+      throw new DesignSubmissionError(`The handoff manifest must carry the settled feature "${ticket.design.feature}", not "${feature}"`)
+    }
+    if (!input.tickets.length) throw new DesignSubmissionError('The handoff manifest must list at least one slice')
+    const source = renderManifest(feature, input.tickets)
+    // The same parser the import uses refuses a malformed entry, a duplicate key or worktree name, an unknown dependency or
+    // a cycle here, so the host never writes a manifest that cannot be imported.
+    const plan = parseHandoffManifest(source)
+    if (plan.feature !== feature || plan.spec !== specPath(feature)) {
+      throw new DesignSubmissionError('The handoff manifest must name this feature and its spec path')
+    }
+    const tickets: DesignManifestTicket[] = plan.tickets.map(entry => ({ key: entry.key, title: entry.title,
+      worktreeName: entry.worktreeName, dependsOn: [...entry.dependsOn], acceptance: [...entry.acceptance] }))
+    const path = manifestPath(feature)
+    const { commit } = await commitDesignFiles(this.ctx.subprocess, directory, [{ path, content: source }],
+      `docs: hand off ${feature}`, this.stopped.signal)
+    this.store.atomic(() => {
+      const current = this.store.tickets.get(ticketId)
+      if (!current?.design) return
+      current.design = { ...current.design, manifest: { path, feature, at, tickets, ...(commit ? { commit } : {}) } }
+      this.store.tickets.save(current)
+    })
+    return { kind: 'manifest', feature, tickets: tickets.map(entry => entry.key), files: [path], ...(commit ? { commit } : {}) }
+  }
+  /**
+   * Reads the handoff facts of the manifest the host wrote, which a ready design report must carry before the Ticket ends.
+   * @param id - The design Ticket, by id or display number.
+   * @returns The slice count, frontier and conclusion the person is given.
+   * @throws when the Ticket is not a design one or the host has written no confirmed manifest for it.
+   */
+  async designHandoff(id: string): Promise<DesignHandoff> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket?.design) throw new Error('A design handoff belongs to a design Ticket')
+    const manifest = ticket.design.manifest
+    if (!manifest) {
+      throw new DesignSubmissionError('A design Ticket completes only after the host wrote the confirmed handoff manifest; '
+        + 'submit it with orchestrator_design_submit kind=manifest')
+    }
+    return designHandoffFacts(manifest, ticket.design.question, now())
+  }
+  /** Whether two identities name the same person on the same Source. */
+  private sameActor(left: ActorRef, right: ActorRef): boolean {
+    return left.source === right.source && left.id === right.id
+  }
+  /**
+   * Merges a completed design Ticket's documents into the target branch on the requester's exact `合并`. The host wrote every
+   * file on the branch at a fixed path, so the merge needs no review gate and no artifact-scope check. The person and the
+   * files are recorded on the Ticket.
+   * @param id - The design Ticket.
+   * @param actor - The person whose reply asked for the merge; it must be the design request's requester.
+   * @param origin - The interface that asked.
+   * @returns The branch, the target, the commit the target holds, and the files merged.
+   * @throws when the Ticket is not a completed design Ticket with a handoff, its worktree has uncommitted changes, or git
+   *   refuses the merge.
+   */
+  async mergeDesignArtifacts(id: string, actor: ActorRef, origin: ActionOrigin = 'chat'):
+    Promise<{ branch: string; target: string; head?: string; files: string[] }> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket) throw new Error('Unknown ticket')
+    if (!ticket.design) {
+      throw new Error('A design-artifact merge is only for a design Ticket; an implementation Ticket needs an approved review of its changes')
+    }
+    // A main-Session turn may be trying the ordinary merge path on the same exact reply; that path refuses a design
+    // Ticket, but its short-lived guard can overlap this one. Wait for it instead of failing the person's command.
+    for (let attempts = 0; this.merging.has(ticketId); attempts += 1) {
+      if (attempts >= 150) throw new Error('A merge of this ticket is already running')
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    this.merging.add(ticketId)
+    try {
+      return await this.serialized(() => this.mergeDesignOnce(ticketId, actor, origin))
+    } catch (error) {
+      this.recordMergeError(ticketId, error instanceof Error ? error.message : String(error), origin)
+      throw error
+    } finally { this.merging.delete(ticketId) }
+  }
+  /** Merges the design artifacts with the per-ticket guard already held. */
+  private async mergeDesignOnce(id: string, actor: ActorRef, origin: ActionOrigin):
+    Promise<{ branch: string; target: string; head?: string; files: string[] }> {
+    // The ending's review and PR body may still be captured; the branch head is read after they settle.
+    await this.finishing.get(id)
+    const ticket = this.store.tickets.get(id)
+    if (!ticket) throw new Error('Unknown ticket')
+    if (!ticket.design) throw new Error('A design-artifact merge is only for a design Ticket')
+    if (!ticket.design.handoff) throw new Error('This design Ticket has no completed handoff manifest to merge')
+    if (ticket.design.abandoned || !ticket.ended || ticket.ended.outcome !== 'completed') {
+      throw new Error('Only a design Ticket that completed its design work can merge its artifacts')
+    }
+    if (!this.sameActor(ticket.mandate.actor, actor)) throw new Error('Only the person who asked for the design may merge its artifacts')
+    const existing = ticket.design.handoff.merged
+    if (existing) return { branch: existing.branch, target: existing.target, ...existing.head ? { head: existing.head } : {}, files: [...existing.files] }
+    if (ticket.merged) throw new Error('The design Ticket branch was already merged')
+    if (ticket.discarded || ticket.cleaned) throw new Error('The design Ticket workspace was removed')
+    const directory = ticket.execution?.directory
+    if (!directory) throw new Error('This design Ticket has no workspace')
+    let current = ticket
+    // A target branch that moved on gets the design documents rebased first, as an ordinary merge does.
+    if (await targetContained(this.ctx.subprocess, directory, this.stopped.signal) === false) {
+      await this.rebaseTicket(id, origin)
+      current = this.store.tickets.get(id) ?? current
+      if (!current.design?.handoff) throw new Error('This design Ticket has no completed handoff manifest to merge')
+      const merged = current.design.handoff.merged
+      if (merged) return { branch: merged.branch, target: merged.target, ...merged.head ? { head: merged.head } : {}, files: [...merged.files] }
+    }
+    const review = await captureReview(this.ctx.subprocess, current, this.stopped.signal)
+    const head = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
+    if (!review?.head || !head) throw new Error('The design Ticket branch head cannot be read, so its artifacts cannot be merged')
+    if (review.dirty.length) {
+      throw new Error(`The design workspace has uncommitted changes (${review.dirty.map(file => file.path).join(', ')}); `
+        + 'commit the design documents on the Ticket branch first')
+    }
+    // The record names every changed file; the host wrote them, so this list is a record, not a gate.
+    const base = current.execution?.base ?? review.base
+    const changes = base ? await committedChanges(this.ctx.subprocess, directory, base, review.head, this.stopped.signal) : []
+    const files = [...new Set(changes.flatMap(change => change.oldPath ? [change.oldPath, change.path] : [change.path]))].sort()
+    const handoff = current.design?.handoff
+    if (!handoff) throw new Error('This design Ticket has no completed handoff manifest to merge')
+    if (!files.includes(handoff.manifest)) {
+      throw new Error(`The design branch does not carry the handoff manifest ${handoff.manifest}`)
+    }
+    const target = current.execution?.target
+    const number = this.store.tickets.number(id)
+    const message = ['Design artifacts', `Ticket ${number ? `${number}` : id}`].filter(Boolean).join('\n\n').slice(0, 4_000)
+    const result = await mergeWorkspace(this.ctx.subprocess, directory, this.stopped.signal, 'ff', target, message, review.head)
+    const at = now()
+    const merged: DesignArtifactMerge = { at, by: actor, branch: result.branch, target: result.target,
+      ...result.head ? { head: result.head } : {}, files }
+    this.store.atomic(() => {
+      const latest = this.store.tickets.get(id)
+      if (!latest?.design?.handoff) return
+      latest.merged = { at, ...result, via: origin }
+      latest.review = review
+      latest.design = { ...latest.design, handoff: { ...latest.design.handoff, merged } }
+      delete latest.mergeError
+      this.store.tickets.save(latest)
+    })
+    const decided = this.store.tickets.get(id) ?? current
+    try { await recordMerge(decided, { at, ...result, via: origin }) }
+    catch (error) { this.ctx.logger.warn('dsh-superagent: recording a design merge in the archive failed: %s', String(error)) }
+    this.queueTicketSession(decided)
+    this.ticketNotice(decided, 'merged', `Merged the design artifacts of ${this.ticketLabel(decided)} into ${result.target}`
+      + `${result.head ? ` at ${result.head}` : ''}: ${files.length} file${files.length === 1 ? '' : 's'}`)
+    return { branch: result.branch, target: result.target, ...result.head ? { head: result.head } : {}, files }
+  }
+  /**
+   * Imports the handoff manifest of a completed design Ticket after its artifacts landed, which creates the Tickets and
+   * starts the frontier. Only the requester's exact `按清单做` reaches here; an artifact branch that is not merged is
+   * refused with the reply that lands it first.
+   * @param id - The design Ticket.
+   * @param actor - The person whose reply asked for the import; it must be the design request's requester.
+   * @returns The import view and the record kept on the Ticket.
+   * @throws when the artifacts are not merged, the landed manifest differs from the conclusion, or the import conflicts.
+   */
+  async importDesignHandoff(id: string, actor: ActorRef):
+    Promise<{ view: HandoffImportView; imported: DesignArtifactImport; already: boolean }> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket?.design?.handoff) throw new Error('This design Ticket has no completed handoff manifest to import')
+    if (!this.sameActor(ticket.mandate.actor, actor)) throw new Error('Only the person who asked for the design may import its manifest')
+    const handoff = ticket.design.handoff
+    if (!handoff.merged) {
+      throw new Error('The design artifacts are not in main yet; reply 合并 to merge them first, then 按清单做')
+    }
+    // The landed manifest must still be the one the person was told about, or the import would create different work.
+    const settings = this.store.settings()
+    const repository = settings.executor.repository.trim() || this.machine.repository
+    const root = repository ? await gitToplevel(this.ctx.subprocess, repository, this.stopped.signal) ?? repository : undefined
+    if (!root) throw new Error('No ticket repository is configured to read the landed handoff manifest')
+    const source = await readFile(join(root, handoff.manifest), 'utf8').catch((error: unknown) => {
+      throw new Error(`The landed handoff manifest ${handoff.manifest} cannot be read: ${error instanceof Error ? error.message : String(error)}`)
+    })
+    const plan = parseHandoffManifest(source)
+    const landed = designHandoffFacts({ path: handoff.manifest, feature: plan.feature, at: now(),
+      tickets: plan.tickets.map(entry => ({ key: entry.key, title: entry.title, worktreeName: entry.worktreeName,
+        dependsOn: [...entry.dependsOn], acceptance: [...entry.acceptance] })) }, ticket.design.question, now())
+    if (landed.feature !== handoff.feature || landed.slices.join() !== handoff.slices.join() || landed.frontier !== handoff.frontier) {
+      throw new Error('The landed handoff manifest differs from its conclusion; reopen the design so the person sees the facts of the manifest that will import')
+    }
+    if (handoff.imported) {
+      const view = await this.importHandoff({ path: handoff.manifest, actor, design: ticketId })
+      return { view, imported: handoff.imported, already: true }
+    }
+    const view = await this.importHandoff({ path: handoff.manifest, actor, design: ticketId })
+    const imported: DesignArtifactImport = { at: now(), by: actor, feature: view.feature, manifest: handoff.manifest,
+      tickets: view.tickets.map(entry => ({ key: entry.key, ticket_id: entry.ticket_id })), created: view.created, reused: view.reused }
+    this.store.atomic(() => {
+      const latest = this.store.tickets.get(ticketId)
+      if (!latest?.design?.handoff) return
+      latest.design = { ...latest.design, handoff: { ...latest.design.handoff, imported } }
+      this.store.tickets.save(latest)
+    })
+    return { view, imported, already: false }
+  }
+  /**
+   * Handles a person's exact design-handoff reply for the conversation it was written in: `合并` merges the design
+   * artifacts, and `按清单做` imports the landed manifest. It applies to the design Ticket the same person asked for, and
+   * only while that step waits; any other wording or person leaves the message ordinary.
+   * @param action - The step the exact reply asked for.
+   * @param actor - The person who wrote it.
+   * @param scope - The Feishu conversation and thread, when the reply came from one.
+   * @returns The Ticket and the one-line answer, or undefined when no design handoff waits for this person and step.
+   */
+  async designHandoffCommand(action: DesignHandoffAction, actor: ActorRef,
+    scope: { threadKey?: string; conversation?: string } = {}): Promise<DesignHandoffOutcome | undefined> {
+    const ticket = waitingDesignHandoffs(this.store.tickets.list(), action, scope)
+      .find(candidate => this.sameActor(candidate.mandate.actor, actor))
+    if (!ticket?.design?.handoff) return undefined
+    const zh = /[\u3400-\u9fff]/u.test(ticket.design.question)
+    try {
+      if (action === 'merge') {
+        const merged = await this.mergeDesignArtifacts(ticket.id, actor)
+        const text = zh
+          ? `已把设计产物并入 ${merged.target}（${merged.files.length} 个文件）；现在回复「按清单做」开始。`
+          : `Merged ${merged.files.length} design file${merged.files.length === 1 ? '' : 's'} into ${merged.target}; `
+            + 'reply "按清单做" to import the manifest.'
+        return { ticket_id: ticket.id, action, text, files: merged.files }
+      }
+      if (!ticket.design.handoff.merged) {
+        return { ticket_id: ticket.id, action, error: true, text: zh
+          ? '设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。'
+          : 'The design artifacts are not in main yet: say "合并" first, then "按清单做".' }
+      }
+      const result = await this.importDesignHandoff(ticket.id, actor)
+      const first = result.view.dispatch?.frontier[0]
+      const text = zh
+        ? `已按清单创建 ${result.view.created} 个工单、复用 ${result.view.reused} 个；现在能做的是 `
+          + `\`${first?.title ?? ticket.design.handoff.frontier}\`。`
+        : `Imported ${result.view.created} new Ticket${result.view.created === 1 ? '' : 's'}, reused ${result.view.reused}; `
+          + `start with "${first?.title ?? ticket.design.handoff.frontier}".`
+      return { ticket_id: ticket.id, action, text }
+    } catch (error) {
+      return { ticket_id: ticket.id, action, error: true, text: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  /**
+   * Handles the local orchestration session's exact design-handoff reply: applies it to the requester's newest design
+   * handoff and tells the main Session in one line what happened, so the person hears the outcome in the chat.
+   * @param action - The step the person asked for.
+   */
+  async designHandoffFromMain(action: DesignHandoffAction): Promise<void> {
+    const actor = { source: 'local', id: OPERATOR }
+    const outcome = await this.designHandoffCommand(action, actor)
+    if (!outcome) return
+    const ticket = this.store.tickets.get(outcome.ticket_id)
+    const channel = ticket?.channels.find(item => item.source === 'local')
+    // The archive keeps the Ticket's own record of the command; the main Session tells the person in the chat.
+    if (ticket && channel) {
+      try {
+        this.outbox.send({ id: key('design-handoff', ticket.id, action, now()), channel, text: outcome.text,
+          kind: 'reply', ticketId: ticket.id })
+      } catch (error) { this.ctx.logger.warn('dsh-superagent: recording a design handoff answer failed: %s', String(error)) }
+    }
+    this.sessions.notify(...receiptNotice({ design_handoff: { ticket_id: outcome.ticket_id, action,
+      ...outcome.error ? { error: true } : {}, message: outcome.text } },
+    `Design handoff ${action}: ${outcome.text}`))
+  }
+  /**
+   * Handles a Feishu message that is exactly a design-handoff reply. It applies only when the message's author asked for
+   * the design and that handoff waits for the step, so any other message stays ordinary.
+   * @param trigger - The person's Feishu message.
+   * @param action - The step its exact text asked for.
+   * @returns The one-line answer the Source posts on the same Thread, or undefined when it is not this Ticket's command.
+   */
+  async designHandoffOnThread(trigger: Trigger, action: DesignHandoffAction): Promise<{ text: string } | undefined> {
+    const scope = { ...trigger.threads[0] ? { threadKey: threadKey(trigger.threads[0]) } : {},
+      ...trigger.channel?.thread ? { conversation: trigger.channel.thread } : {} }
+    const outcome = await this.designHandoffCommand(action, trigger.actor, scope)
+    return outcome ? { text: outcome.text } : undefined
   }
   /** Tells the main Session why a handoff dispatch stopped and what the person must do to continue it. */
   private announceDispatchStop(feature: string, stop: DispatchStop): void {
@@ -744,12 +1113,19 @@ export class Runtime extends Service implements SourceHost {
     // The person and the main Session may name a ticket by its display number, such as T-0001.
     const ticketId = this.ticketReference(id) ?? id
     // One merge at a time for a ticket, so a person's request and a standing one cannot run git on its worktree at once.
-    if (this.merging.has(ticketId)) throw new Error('A merge of this ticket is already running')
+    // A design merge of the same reply may hold the guard; wait for it, then the design guard below refuses this path.
+    for (let attempts = 0; this.merging.has(ticketId); attempts += 1) {
+      if (attempts >= 150) throw new Error('A merge of this ticket is already running')
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
     this.merging.add(ticketId)
     try { return await this.serialized(() => this.mergeOnce(ticketId, strategy, options, origin)) }
     catch (error) {
-      // The report reaches whoever asked; the Ticket keeps it too, for the panel that is the record.
-      this.recordMergeError(ticketId, error instanceof Error ? error.message : String(error), origin)
+      // The report reaches whoever asked. A design Ticket keeps its design-artifact merge record instead: this path
+      // refuses it, and that refusal must not read as the design handoff's own failure.
+      if (!this.store.tickets.get(ticketId)?.design) {
+        this.recordMergeError(ticketId, error instanceof Error ? error.message : String(error), origin)
+      }
       throw error
     } finally { this.merging.delete(ticketId) }
   }
@@ -802,6 +1178,9 @@ export class Runtime extends Service implements SourceHost {
       pushError?: string; targetCheck?: TicketCheck }> {
     const ticket = this.store.tickets.get(id)
     if (!ticket) throw new Error('Unknown ticket')
+    // A design Ticket lands only on the requester's exact `合并`, through the host's design-artifact merge; the ordinary
+    // path would consult an implementation review that design work does not have.
+    if (ticket.design) throw new Error('A design Ticket merges only on the requester\'s exact 合并 reply')
     this.mergeEnding(ticket)
     if (ticket.discarded) throw new Error('The ticket worktree was discarded')
     if (ticket.merged) throw new Error('The ticket branch was already merged')

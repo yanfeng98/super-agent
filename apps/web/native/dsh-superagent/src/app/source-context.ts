@@ -1,5 +1,5 @@
 /** Scoped runtime context exposed to each Source kind, isolating Sources from direct Store or Engine access. */
-import type { EngineForSources, ReceiveResult, Ticket, Trigger } from '../core/index.ts'
+import type { DesignHandoffAction, EngineForSources, ReceiveResult, Ticket, Trigger } from '../core/index.ts'
 import type { Deployment } from '../deployment.ts'
 import type { Commands } from '../infra/commands.ts'
 import type { SourceContext } from '../sources/host.ts'
@@ -21,6 +21,8 @@ export interface SourceContextDeps {
   receive(trigger: Trigger): ReceiveResult | Promise<ReceiveResult>
   /** Stops the live tickets following a Trigger's Thread when the Policy admits that message there. */
   stopThreadWork(trigger: Trigger): Promise<Ticket[] | undefined>
+  /** Applies a person's exact design-handoff reply on a Feishu Thread, when that handoff waits for it. */
+  designHandoff(trigger: Trigger, action: DesignHandoffAction): Promise<{ text: string } | undefined>
 }
 
 /**
@@ -60,6 +62,7 @@ export function sourceContextOf(deps: SourceContextDeps, kind: { kind: string; h
       stopOnThread: trigger => deps.stopThreadWork(trigger),
     },
     triggers: { get: id => store.triggers.get(id), latest: thread => store.read.threadTriggers(thread, 1)[0] },
+    designHandoff: (trigger, action) => deps.designHandoff(trigger, action),
     notify: message => { deps.outbox.send(message) },
     report: (entry, value) => {
       if (!kind.health.includes(entry)) throw new Error(`The ${kind.kind} Source has no health entry ${entry}`)

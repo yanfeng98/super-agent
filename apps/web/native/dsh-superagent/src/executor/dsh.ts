@@ -31,14 +31,14 @@ export const ticketOfSession = (sessionId: string): string | undefined => sessio
 const PREPARE_TIMEOUT_MS = 10 * 60_000
 /**
  * The assignment text a design Ticket's worker receives first. It runs the design session, so it interviews the person and
- * writes design documents; implementation is not its work.
+ * submits structured design content the host writes; implementation is not its work.
  */
 const DESIGN_ASSIGNMENT = 'This is a design Ticket, opened from the person\'s 设计： request. It produces design documents only: '
-  + 'do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview in '
-  + 'this Ticket\'s worktree: ask the person the questions you need with orchestrator_report and its human_action, one focused '
-  + 'question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. Keep the confirmed '
-  + 'decisions and the documents they produce in the worktree and branch, and after the person confirms the slicing granularity, '
-  + 'write the handoff manifest beside the spec.'
+  + 'do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: '
+  + 'ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered '
+  + 'batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit '
+  + 'the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff '
+  + 'manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.'
 /** True when `directory` is a directory with no entries; false when it is absent or holds any. */
 const emptyDirectory = (directory: string): Promise<boolean> =>
   readdir(directory).then(entries => entries.length === 0, () => false)

@@ -23,17 +23,17 @@ const RULES: [rule: string, file: string, says: string[], gone?: string[]][] = [
       "the repository's pairing contract", 'the English `.md`, its `.zh.md` counterpart and the `.i18n.yaml` record',
       '`docs/specs/<feature>/spec.md`', '`## Problem Statement`', '`## Solution`', '`## User Stories`',
       '`## Implementation Decisions`', '`## Testing Decisions`', '`## Out of Scope`', '`## Further Notes`',
-      'Write only what the interview established', 'Write each artifact as soon as it is settled',
-      'so an abandoned interview keeps what it produced', 'the slicing granularity confirmation',
+      'Add only what the interview established', 'Submit each artifact as it settles',
+      'so an abandoned interview keeps what the host already wrote', 'the slicing granularity confirmation',
       'Keep each slice vertical and independently verifiable', '`depends_on` names only true blockers',
       'ask them to confirm the granularity', 'A question that confirms nothing is not a confirmation',
       'A question holds at most 1,000 characters', 'present it in labeled parts', 'each part ends by asking the person to continue', 'every point is shown',
       'An answer to a part never confirms the whole proposal', 'ask a separate final question', 'that round accepts only a confirmation or an adjustment', 'only a confirmation there authorizes the manifest', 'Never truncate or omit a point to fit',
       'The manifest follows the confirmed proposal, never an earlier one',
-      'write `docs/specs/<feature>/superagent.yml`', 'with exactly `feature`, `spec` and `tickets`',
+      'writes `docs/specs/<feature>/superagent.yml`', 'with exactly `feature`, `spec` and `tickets`',
       '`spec` its repository-relative path under `docs/specs/<feature>/`',
       'restated decision', 'the tickets go blockers first',
-      'If the person stops before confirming, keep the proposal you gave and write no manifest']],
+      'If the person stops before confirming, keep the proposal you gave and submit no manifest']],
   ['An Executor rechecks a proactive ticket itself, whatever the team sections say', 'work',
     ['acceptance by the orchestrator is not proof', 'A localized element or few CSS edits do not establish small visual impact',
       'A separately established spacing defect cannot authorize adjacent restyling']],
@@ -130,7 +130,8 @@ it('keeps each role\'s own instructions short', () => {
   expect(workerPrompt.length).toBeLessThan(1000)
   // The design session's role and work are sized with its own budget in tests/model-surface.spec.ts.
   expect(designPrompt.length).toBeLessThan(1000)
-  expect(designWorkPrompt.length).toBeLessThan(4500)
+  // The host-writer contract (validated kinds, fixed paths, committed artifacts and the importer's fields) is longer than the old direct-write text.
+  expect(designWorkPrompt.length).toBeLessThan(5400)
 })
 
 const trigger: Trigger = { id: 'request-1', source: 'feishu', threads: [{ source: 'feishu', id: 'oc_team:om_42' }], actor: { source: 'feishu', id: 'ou_alice' }, human: true,

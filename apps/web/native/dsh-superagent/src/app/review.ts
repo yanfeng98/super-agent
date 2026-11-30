@@ -46,6 +46,37 @@ const run = async (subprocess: SubprocessRuntime, directory: string, args: strin
 export const workspaceHead = (subprocess: SubprocessRuntime, directory: string, signal: AbortSignal): Promise<string | undefined> =>
   run(subprocess, directory, ['rev-parse', 'HEAD'], signal)
 
+/** One path a Ticket branch changed relative to its base, for the record of a design-artifact merge. */
+export interface CommittedChange {
+  /** The path after the change; the new path for a rename. */
+  path: string
+  /** The path before a rename or copy. */
+  oldPath?: string
+}
+
+/**
+ * Reads every path the commits between `base` and `head` changed, including both sides of a rename. It is the full change
+ * set, not the display diff, so a record does not depend on the diff's size limit.
+ * @param subprocess - The host's subprocess service.
+ * @param directory - The Ticket worktree.
+ * @param base - The commit the changes start after.
+ * @param head - The commit the changes end at.
+ * @param signal - Aborts the git read when the Ticket stops.
+ * @returns Each changed path, old side first for a rename.
+ * @throws when git cannot read the change set.
+ */
+export async function committedChanges(subprocess: SubprocessRuntime, directory: string, base: string, head: string,
+  signal: AbortSignal): Promise<CommittedChange[]> {
+  const output = await runAsWorker(subprocess, ['git', '-c', 'core.quotePath=false', 'diff', '--name-status', '-M', `${base}..${head}`],
+    directory, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]))
+  return output.split('\n').filter(Boolean).flatMap(line => {
+    const [status = '', first = '', second] = line.split('\t')
+    if (!first) return []
+    if (status.startsWith('R') || status.startsWith('C')) return second ? [{ path: second, oldPath: first }] : [{ path: first }]
+    return [{ path: first }]
+  })
+}
+
 /**
  * The root of the git working tree that contains `directory`, which is what a repository-relative path such as
  * `docs/specs/<feature>/superagent.yml` resolves against even when the ticket repository names one subdirectory of it.

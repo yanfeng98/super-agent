@@ -5,7 +5,7 @@ import type { FileAttachmentRef, ImageAttachmentRef, ImageMediaType } from '@dee
 import type {} from '@deepseek-ai/dsh-llm'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { designQuestion, key, threadKey, type OutboundMessage, type Trigger } from '../core/index.ts'
+import { designHandoffAction, designQuestion, key, threadKey, type DesignHandoffAction, type OutboundMessage, type Trigger } from '../core/index.ts'
 import { checkedImText } from '../infra/text.ts'
 import { admissionFileKeys, admissionImageKeys, feishuChatLink, SOURCE, withMentionNames } from './feishu-shared.ts'
 import { dshIm, dshImOf, setDshIm, type DshImBotDescription, type DshImEvent, type DshImHistory, type DshImMessage, type DshImService } from './dsh-im.ts'
@@ -81,13 +81,24 @@ const routeAddress = (event: DshImEvent): Record<string, string> => ({
  * @param event - The authenticated inbound or recovered message.
  * @returns The `design` and `designQuestion` fields to record on the Trigger, or nothing when the message is not a request.
  */
-function designMeta(event: DshImEvent): { design?: true; designQuestion?: string } {
-  if (event.actor.kind !== 'user') return {}
+function textAfterMentions(event: DshImEvent): string {
   const keys = event.mentions.flatMap(mention => mention.key ? [mention.key] : [])
   const escaped = keys.map(mention => mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-  const text = keys.length ? event.text.replace(new RegExp(`^\\s*(?:(?:${escaped})\\s+)*`), '') : event.text
-  const question = designQuestion(text)
+  return keys.length ? event.text.replace(new RegExp(`^\\s*(?:(?:${escaped})\\s+)*`), '') : event.text
+}
+function designMeta(event: DshImEvent): { design?: true; designQuestion?: string } {
+  if (event.actor.kind !== 'user') return {}
+  const question = designQuestion(textAfterMentions(event))
   return question ? { design: true, designQuestion: question } : {}
+}
+
+/**
+ * The design-handoff reply a Feishu message asks for, when the whole message is the exact command after its mentions.
+ * @param event - The authenticated inbound message.
+ * @returns The action, or undefined for every other message.
+ */
+export function designHandoffCommand(event: DshImEvent): DesignHandoffAction | undefined {
+  return event.actor.kind === 'user' ? designHandoffAction(textAfterMentions(event)) : undefined
 }
 
 /**
@@ -628,11 +639,19 @@ export async function watchFeishuIm(ctx: FeishuWatchContext, serviceOf: () => Ds
                     }
                     const trigger = imTrigger(event, grouped ?? event.reply.rootId)
                     try {
+                      // A person's exact design-handoff reply merges the design artifacts or imports the landed
+                      // manifest; the host answers it on this Thread and it never becomes assessment work. A message
+                      // that is not that requester's command for a waiting handoff stays ordinary.
+                      const command = full && event.actor.kind === 'user' ? designHandoffCommand(event) : undefined
+                      const handled = command && full ? await full.designHandoff(trigger, command) : undefined
                       // A person's `/stop` is a control message: it ends this Thread's work instead of becoming
                       // assessment work, and the Source answers it so the person sees what happened. A sender the Policy
                       // does not admit on this Thread falls through and is handled like any other message.
                       const stopped = full && isStopCommand(event) ? await full.tickets.stopOnThread(trigger) : undefined
-                      if (full && stopped) {
+                      if (full && handled) {
+                        if (trigger.channel)
+                          full.notify({ id: key('reply', trigger.id), channel: trigger.channel, text: handled.text, kind: 'reply' })
+                      } else if (full && stopped) {
                         if (trigger.channel)
                           full.notify({ id: key('reply', trigger.id), channel: trigger.channel, text: stoppedText(stopped), kind: 'reply' })
                       } else {

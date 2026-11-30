@@ -23,12 +23,25 @@ function cardState(ticket: Ticket): TicketCardState {
   if (stage.stage === 'person') return `person/${stage.action}`
   return stage.stage === 'idle' ? 'idle' : stage.stage === 'working' && stage.action ? 'working/queued' : 'working'
 }
+/** The design facts a card carries; `full` adds every merged file, which the agent resource needs for its audit. */
+function designCard(ticket: Ticket, full: boolean) {
+  const handoff = ticket.design?.handoff
+  return { opened_at: ticket.design!.at, phase: designSessionPhase(ticket),
+    ...(ticket.design!.abandoned ? { abandoned_at: ticket.design!.abandoned.at } : {}),
+    ...(handoff ? { handoff: { feature: handoff.feature, manifest: handoff.manifest, slices: handoff.slices.length,
+      frontier: handoff.frontier, concluded_at: handoff.concludedAt,
+      ...(handoff.merged ? { merged: { at: handoff.merged.at, by: `${handoff.merged.by.source}:${handoff.merged.by.id}`,
+        branch: handoff.merged.branch, target: handoff.merged.target, ...(handoff.merged.head ? { head: handoff.merged.head } : {}),
+        files: full ? handoff.merged.files : handoff.merged.files.length } } : {}),
+      ...(handoff.imported ? { imported: { at: handoff.imported.at, by: `${handoff.imported.by.source}:${handoff.imported.by.id}`,
+        feature: handoff.imported.feature, created: handoff.imported.created, reused: handoff.imported.reused,
+        tickets: handoff.imported.tickets } } : {}) } } : {}) }
+}
 export function ticketCard(ticket: Ticket) {
   const ended = ticket.ended && { at: ticket.ended.at, by: ticket.ended.by, reason: ticket.ended.reason ?? ticket.ended.outcome }
   const { attention } = ticket
   return { ticket_id: ticket.id, title: ticket.title, state: cardState(ticket), strength: ticket.mandate.strength,
-    ...(ticket.design ? { design: { opened_at: ticket.design.at, phase: designSessionPhase(ticket),
-      ...(ticket.design.abandoned ? { abandoned_at: ticket.design.abandoned.at } : {}) } } : {}),
+    ...(ticket.design ? { design: designCard(ticket, false) } : {}),
     ...(ended ? { ended } : {}),
     ...(attention ? { attention: { question: attention.question, ...attention.at ? { asked_at: attention.at } : {},
       ...attention.triggerId ? { trigger_id: attention.triggerId } : {} } } : {}),
@@ -68,7 +81,9 @@ export function ticketDetails(ticket: Ticket, threads: TicketThread[], batch: re
   const checks = ticket.checks && (!ticket.ended || ticket.checks.at >= ticket.ended.at) ? ticket.checks : undefined
   const notes = ticket.notes ?? []
   const shown = notes.slice(-10).reverse()
-  return { ...card, ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {}, ...batch.length ? { batch: batch.map(batchLine) } : {},
+  // The full design handoff carries every merged file and every imported Ticket for the audit an agent reads.
+  const design = ticket.design ? { design: designCard(ticket, true) } : {}
+  return { ...card, ...design, ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {}, ...batch.length ? { batch: batch.map(batchLine) } : {},
     ...worker || !ticket.decisionId ? {} : { decision_id: ticket.decisionId }, threads, directory: ticket.execution?.directory,
     scope: ticket.mandate.scope, requested_by: ticket.mandate.actor.id,
     ...ticket.handoff ? { handoff: { feature: ticket.handoff.feature, key: ticket.handoff.key,
