@@ -1,0 +1,111 @@
+{
+  "proposal": {
+    "wholeLength": 1183,
+    "parts": [
+      "第一段：先看前两组切片（整份建议共 2 段，共 5 个切片）。\n1. `link-scan`（无阻塞）：Git-tracked Markdown files are read in repository order. Each inline link, image and reference definition yields its file, line and raw target. A Markdown file that Git does not track is reported as out of scope, not scanned.\n2. `link-target-check`（依赖 `link-scan`）：A relative target that names no repository file is reported with its file and line. External URLs, mailto links, pure anchors, query and fragment suffixes are ignored. A target that exists but names a directory rather than a file is reported as a broken link.\n这一部分只是一段建议，回答它不会确认整份粒度；回复「继续」看下一段。",
+      "第二段：看后三组切片（这是最后一段）。\n1. `link-ignore-rules`（依赖 `link-target-check`）：External URLs, mailto links, pure anchors and HTML comments are ignored. A query or fragment suffix is removed before the target file is checked, and a target naming a directory is reported.\n2. `link-cli`（依赖 `link-target-check`）：A single command checks the current repository with no arguments. Hits print as path:line -> target, sorted by path and line. The same target repeated in one file is reported once for each link occurrence.\n3. `link-exit-codes`（依赖 `link-cli`）：Exit 0 when every relative target exists, 1 when any is missing, 2 on a usage or Git error. The reason for exit 2 is written to stderr.\n这一部分只是一段建议，回答它不会确认整份粒度；回复「继续」看下一段。"
+    ],
+    "finalQuestion": "整份建议共 5 个切片：`link-scan`（无阻塞）、`link-target-check`（依赖 `link-scan`）、`link-ignore-rules`（依赖 `link-target-check`）、`link-cli`（依赖 `link-target-check`）、`link-exit-codes`（依赖 `link-cli`）。请确认或调整整份粒度。",
+    "prematureAnswer": "确认整份建议",
+    "confirmed": "确认，按这个粒度做"
+  },
+  "conclusion": "设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+  "designTicket": {
+    "phase": "ended",
+    "stage": "ended",
+    "assignments": 1,
+    "report": "ready",
+    "spec": "docs/specs/markdown-link-check/spec.md",
+    "glossary": [
+      "Link hit"
+    ],
+    "adrs": [
+      ".agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md"
+    ],
+    "manifest": "docs/specs/markdown-link-check/superagent.yml",
+    "handoff": {
+      "slices": [
+        "link-scan",
+        "link-target-check",
+        "link-ignore-rules",
+        "link-cli",
+        "link-exit-codes"
+      ],
+      "frontier": "link-scan",
+      "conclusion": "设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。",
+      "merged": false
+    },
+    "ended": "completed"
+  },
+  "merge": {
+    "by": {
+      "source": "local",
+      "id": "operator"
+    },
+    "target": "main",
+    "branch": "agent/design-f4f9822f1f06",
+    "files": [
+      ".agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml",
+      ".agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md",
+      ".agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md",
+      ".dsh-superagent/pr/f4f9822f1f060c206b843994bffdfa2d.md",
+      "GLOSSARY.md",
+      "docs/specs/markdown-link-check/spec.md",
+      "docs/specs/markdown-link-check/superagent.yml"
+    ]
+  },
+  "documentGates": {
+    "adr": {
+      "ok": true,
+      "output": "verify-translation-pairing: 1 named pair(s) consistent; the corpus-wide check still runs in doc-sync."
+    },
+    "spec": {
+      "ok": false,
+      "output": "verify-translation-pairing: bilingual pairing rules violated (see docs/i18n/README.md):\n  docs/specs/markdown-link-check/spec.md: in-scope documentation must merge bilingual (docs/i18n/README.md); add the counterpart and record the pair"
+    }
+  },
+  "import": {
+    "at": "2026-11-30T02:25:13.456Z",
+    "by": {
+      "source": "local",
+      "id": "operator"
+    },
+    "feature": "markdown-link-check",
+    "manifest": "docs/specs/markdown-link-check/superagent.yml",
+    "tickets": [
+      {
+        "key": "link-scan",
+        "ticket_id": "0b8269984e0c8b9e7e7a652f61093a05"
+      },
+      {
+        "key": "link-target-check",
+        "ticket_id": "a808ba8383d4543cd62bc4e0b80d4a04"
+      },
+      {
+        "key": "link-ignore-rules",
+        "ticket_id": "cb243a106a3a75a5ee64b5e0dcf0c3e0"
+      },
+      {
+        "key": "link-cli",
+        "ticket_id": "d9c77dc58f945a7caf1587bde154b37f"
+      },
+      {
+        "key": "link-exit-codes",
+        "ticket_id": "8d415892b47887611a0e7cc02287de1e"
+      }
+    ],
+    "created": 5,
+    "reused": 0
+  },
+  "dispatch": {
+    "state": "running",
+    "frontier": [],
+    "current": "0b8269984e0c8b9e7e7a652f61093a05"
+  },
+  "isolation": {
+    "headUnchanged": true,
+    "statusUnchanged": true,
+    "stateDirectory": "/tmp/orchestrator-host-z3IbmO",
+    "repository": "/tmp/design-e2e-pjS46b/super-agent"
+  }
+}

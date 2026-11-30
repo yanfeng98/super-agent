@@ -525,6 +525,22 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `tests/model-surface.spec.ts` the prompt and tool surfaces. `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006`,
     `docs/007`, `GLOSSARY.md` and `evidence/design-host-writes-evidence.md` describe it.
 
+41. **Design chain end-to-end drill.** `tests/design-e2e.spec.ts` runs the whole design chain in a `git clone --shared`
+    copy of this checkout and a Host fixture state directory: the ordinary messages and prefixes that open no Ticket, a
+    `设计：` request opening a design Ticket without a candidate, two interview rounds forwarded through `orchestrator_answer`
+    into one persistent design Session, the read-only design tool surface (the fixture view and DSH's real registry),
+    refusals for an empty section, a path-shaped feature, a manifest before the spec, a one-language ADR and a glossary
+    entry missing a field, host-written and committed glossary, ADR triplet and spec, a proposal over the 1,000-character
+    question limit shown in two labeled parts and followed by a separate final question with no manifest at any
+    pre-confirmation checkpoint, the host-derived conclusion, the exact `合并` and `按清单做` replies with a decoy, another
+    person, an import before the merge, and the ordinary merge and import refusing the design Ticket and its manifest,
+    the design branch merged into the clone's `main` and five Tickets imported with the frontier started, and the
+    repository pairing gate run on the landed documents. `evidence/design-e2e/design-e2e.md` carries the run output,
+    state snapshots and git evidence; `state.json` beside it holds the machine-readable facts. The drill exposed one gap
+    it did not fix: a host-written spec is single-language while this repository's pairing gate requires a bilingual
+    `docs/**` pair; the design-spec contract and the documentation policy own that decision, and `docs/003` records the
+    constraint.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.
@@ -536,7 +552,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,523 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (1,524 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

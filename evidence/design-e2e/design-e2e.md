@@ -1,0 +1,267 @@
+# Design chain end-to-end drill
+
+Run at: 2026-11-30T02:25:08.845Z
+
+Isolated repository (a clone of this checkout): `/tmp/design-e2e-pjS46b/super-agent`
+Temporary state directory: `/tmp/orchestrator-host-z3IbmO`
+
+Every Ticket in this run had its own linked worktree under the temporary state directory. The design session's submissions and the orchestration Session's answers are scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, design-artifact merge and manifest import are the production code path. In a real deployment the interview answers, `合并` and `按清单做` are 待主会话执行 (carried out by the main Session); this drill calls that same Session's own tools and entry points. Nothing ran in the shared checkout, and this temporary repository and state directory are removed when the test ends.
+
+## 0. Isolation
+
+- The drill cloned this checkout into `/tmp/design-e2e-pjS46b/super-agent` and used `/tmp/orchestrator-host-z3IbmO` as its state directory.
+- The clone has its own refs and index; every Ticket worktree is a linked worktree under the temporary state directory.
+
+```text
+$ git clone --shared /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ /tmp/design-e2e-pjS46b/super-agent
+$ git -C /tmp/design-e2e-pjS46b/super-agent rev-parse --abbrev-ref HEAD  # main
+$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 切片 5（重做）：宿主写并提交设计产物
+$ git -C /tmp/design-e2e-pjS46b/super-agent status --porcelain           # (clean)
+```
+
+## 1. Intake: only the exact 设计： prefix opens a design Ticket
+
+- Four messages that are not a `设计：<question>` request opened no Ticket: a bug report, the prefix after other words, a `设计：` inside a sentence, and a prefix with no question after it.
+
+```text
+design tickets: 0
+tickets: 0
+```
+
+## 2. A 设计： request opens a design Ticket
+
+- The host opened design Ticket `f4f9822f1f060c206b843994bffdfa2d` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
+
+```text
+design.question: 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
+mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261130T022509-9b49702e","messageId":"local-20261130T022509-9b49702e","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
+design.phase: interviewing
+assignment brief: This is a design Ticket, opened from the person's 设计： request. It produces design documents only: do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.
+tools: orchestrator_read, orchestrator_design_submit, orchestrator_ack, orchestrator_thread_unrelated, orchestrator_thread_follow, orchestrator_trigger_handback, orchestrator_report
+```
+
+- The design session read the design prompt: it submits structured content, never files or git, and the slice proposal must be shown in parts with a separate final confirmation when it exceeds one question.
+## 3. Interview rounds forwarded through the orchestration Session
+
+- Two questions reached the orchestration Session as `worker_attention` relays, and the two answers were forwarded with `orchestrator_answer` into the same design Session. Each answer cleared the open question and continued the same Assignment, so the interview context stayed in one place.
+
+```text
+answers in order:
+  - 可以：只查仓库里的 Markdown 文件，跳过外部 URL、mailto 和纯锚点。
+  - 行：一条命令检查当前仓库，按 path:line -> target 输出。
+assignments: 1
+worker session exists: true
+attention: null
+```
+
+## 4. The design session cannot write a file or run git
+
+- The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not registered, and DSH's real tool registry drops each after `designToolNames` restricts the design view.
+
+```text
+write: Tool write is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+edit: Tool edit is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+bash: Tool bash is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+pwsh: Tool pwsh is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+subagent: Tool subagent is not registered for worker-f4f9822f1f060c206b843994bffdfa2d
+real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output
+orchestrator_design_submit is the only writer: true
+```
+
+## 5. Content incomplete or unsafe is refused and writes nothing
+
+- An empty spec section, a path-shaped feature slug, a manifest before the spec, a one-language ADR and a glossary entry missing a field were each refused, and the worktree held no file for them. The session supplies content only; the host owns every path.
+
+```text
+refusals:
+  spec.sections.further_notes must not be empty
+  "../escape" is not a kebab-case feature slug
+  Submit the confirmed spec before the handoff manifest
+  adr.title_zh must not be empty
+  glossary.definition_zh must not be empty
+spec file exists: false
+manifest file exists: false
+```
+
+## 6. The host writes and commits the interview artifacts
+
+- The host appended one definition-only glossary term to the repository glossary, wrote the complete ADR triplet under `.agents/notes/implemented/process/`, and wrote the seven-section spec at its fixed path. Each artifact is one commit on the design Ticket branch, authored by the host.
+
+```text
+$ git log --format='%s' main..HEAD
+  docs: specify markdown-link-check
+  docs: record Check relative targets literally
+  docs: add design glossary terms (Link hit)
+
+glossary: Link hit
+adr triplet: .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md, .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md, .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml
+spec: docs/specs/markdown-link-check/spec.md
+```
+
+## 7. Slice proposal in labeled parts, then one separate final confirmation
+
+- Checkpoint "after part 1 is shown": no manifest record and no manifest file on the branch.
+- Checkpoint "after part 2 is shown": no manifest record and no manifest file on the branch.
+- Checkpoint "after the last part was answered with 确认整份建议": no manifest record and no manifest file on the branch.
+- Checkpoint "after the separate final question is shown": no manifest record and no manifest file on the branch.
+- The five-slice proposal (1183 characters) arrived in two labeled parts (611 and 708 characters), then the person answered the last part with "确认整份建议" and still no manifest existed. The design session asked a separate whole-proposal question (188 characters); only its confirmation was followed by the `kind: manifest` submission, which the host validated with the importer, wrote and committed.
+
+```text
+whole proposal (1183 chars, too long for one 1,000-character question):
+`link-scan`（无阻塞）：Git-tracked Markdown files are read in repository order. Each inline link, image and reference definition yields its file, line and raw target. A Markdown file that Git does not track is reported as out of scope, not scanned.
+`link-target-check`（依赖 `link-scan`）：A relative target that names no repository file is reported with its file and line. External URLs, mailto links, pure anchors, query and fragment suffixes are ignored. A target that exists but names a directory rather than a file is reported as a broken link.
+`link-ignore-rules`（依赖 `link-target-check`）：External URLs, mailto links, pure anchors and HTML comments are ignored. A query or fragment suffix is removed before the target file is checked, and a target naming a directory is reported.
+`link-cli`（依赖 `link-target-check`）：A single command checks the current repository with no arguments. Hits print as path:line -> target, sorted by path and line. The same target repeated in one file is reported once for each link occurrence.
+`link-exit-codes`（依赖 `link-cli`）：Exit 0 when every relative target exists, 1 when any is missing, 2 on a usage or Git error. The reason for exit 2 is written to stderr.
+
+part 1 (611 chars):
+第一段：先看前两组切片（整份建议共 2 段，共 5 个切片）。
+1. `link-scan`（无阻塞）：Git-tracked Markdown files are read in repository order. Each inline link, image and reference definition yields its file, line and raw target. A Markdown file that Git does not track is reported as out of scope, not scanned.
+2. `link-target-check`（依赖 `link-scan`）：A relative target that names no repository file is reported with its file and line. External URLs, mailto links, pure anchors, query and fragment suffixes are ignored. A target that exists but names a directory rather than a file is reported as a broken link.
+这一部分只是一段建议，回答它不会确认整份粒度；回复「继续」看下一段。
+
+part 2 (708 chars):
+第二段：看后三组切片（这是最后一段）。
+1. `link-ignore-rules`（依赖 `link-target-check`）：External URLs, mailto links, pure anchors and HTML comments are ignored. A query or fragment suffix is removed before the target file is checked, and a target naming a directory is reported.
+2. `link-cli`（依赖 `link-target-check`）：A single command checks the current repository with no arguments. Hits print as path:line -> target, sorted by path and line. The same target repeated in one file is reported once for each link occurrence.
+3. `link-exit-codes`（依赖 `link-cli`）：Exit 0 when every relative target exists, 1 when any is missing, 2 on a usage or Git error. The reason for exit 2 is written to stderr.
+这一部分只是一段建议，回答它不会确认整份粒度；回复「继续」看下一段。
+
+final question (188 chars):
+整份建议共 5 个切片：`link-scan`（无阻塞）、`link-target-check`（依赖 `link-scan`）、`link-ignore-rules`（依赖 `link-target-check`）、`link-cli`（依赖 `link-target-check`）、`link-exit-codes`（依赖 `link-cli`）。请确认或调整整份粒度。
+
+manifest commit: docs: hand off markdown-link-check
+manifest:
+feature: markdown-link-check
+spec: docs/specs/markdown-link-check/spec.md
+tickets:
+  - key: link-scan
+    title: Scan Markdown files and collect link targets
+    worktree_name: link-scan
+    depends_on: []
+    acceptance:
+      - Git-tracked Markdown files are read in repository order.
+      - Each inline link, image and reference definition yields its file, line and raw target.
+      - A Markdown file that Git does not track is reported as out of scope, not scanned.
+  - key: link-target-check
+    title: Resolve targets and report missing files
+    worktree_name: link-target-check
+    depends_on: [link-scan]
+    acceptance:
+      - A relative target that names no repository file is reported with its file and line.
+      - External URLs, mailto links, pure anchors, query and fragment suffixes are ignored.
+      - A target that exists but names a directory rather than a file is reported as a broken link.
+  - key: link-ignore-rules
+    title: Apply the link ignore rules
+    worktree_name: link-ignore-rules
+    depends_on: [link-target-check]
+    acceptance:
+      - External URLs, mailto links, pure anchors and HTML comments are ignored.
+      - A query or fragment suffix is removed before the target file is checked, and a target naming a directory is reported.
+  - key: link-cli
+    title: Add the link-check command line
+    worktree_name: link-cli
+    depends_on: [link-target-check]
+    acceptance:
+      - A single command checks the current repository with no arguments.
+      - "Hits print as path:line -> target, sorted by path and line."
+      - The same target repeated in one file is reported once for each link occurrence.
+  - key: link-exit-codes
+    title: Report the result through exit codes
+    worktree_name: link-exit-codes
+    depends_on: [link-cli]
+    acceptance:
+      - Exit 0 when every relative target exists, 1 when any is missing, 2 on a usage or Git error.
+      - The reason for exit 2 is written to stderr.
+```
+
+## 8. One-line conclusion and a completed design Ticket
+
+- The host derived the conclusion from the manifest it wrote, not from the report text, and stated it in the orchestration Session. The design Ticket ended `completed` and is not on the ordinary merge worklist.
+
+```text
+conclusion: 设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。
+ended: {"at":"2026-11-30T02:25:12.576Z","by":"executor","outcome":"completed"}
+design.phase: ended
+slices: link-scan, link-target-check, link-ignore-rules, link-cli, link-exit-codes
+frontier: link-scan
+```
+
+## 9. The exact handoff replies, and everyone else
+
+- The ordinary merge tool refused the design Ticket even though it ended completed: only the requester's exact `合并` merges design artifacts. The ordinary import path also refuses the design manifest below.
+
+```text
+ordinary merge refusal: A design Ticket merges only on the requester's exact 合并 reply
+```
+
+- A decoy `开始吧` imported nothing, and `按清单做` before the merge created no Ticket and answered that `合并` comes first.
+
+```text
+decoy 开始吧: handoff.imported=null; tickets=1
+按清单做 before 合并: imported=null; tickets=1
+  answer: {"design_handoff":{"ticket_id":"f4f9822f1f060c206b843994bffdfa2d","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
+合并 from feishu:ou_bob: undefined; merged=false
+```
+
+- The same `合并` from another person (`feishu:ou_bob`) found no handoff to act on: only the design request's requester moves the artifacts.
+- The requester's exact `合并` fast-forwarded the design branch into `main` of the clone; every host-written file, including the committed PR body, is on `main`.
+
+```text
+$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s main
+docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
+
+merged.by: {"source":"local","id":"operator"}
+merged.target: main
+merged.branch: agent/design-f4f9822f1f06
+files:
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.i18n.yaml
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md
+  .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.zh.md
+  .dsh-superagent/pr/f4f9822f1f060c206b843994bffdfa2d.md
+  GLOSSARY.md
+  docs/specs/markdown-link-check/spec.md
+  docs/specs/markdown-link-check/superagent.yml
+```
+
+## 10. Repository checks on the landed documents
+
+- The landed ADR triplet passes the repository pairing gate. The single-language spec does not: the repository requires `docs/**` documents to merge as a bilingual pair, while a design submission carries one language. This is recorded as an unfixed item owned by the design-language contract and the documentation owner; the drill does not bypass the gate or invent a translation.
+
+```text
+$ pnpm run verify-translation-pairing .agents/notes/implemented/process/2026-11-30-check-relative-targets-literally.md
+verify-translation-pairing: 1 named pair(s) consistent; the corpus-wide check still runs in doc-sync.
+
+$ pnpm run verify-translation-pairing docs/specs/markdown-link-check/spec.md
+verify-translation-pairing: bilingual pairing rules violated (see docs/i18n/README.md):
+  docs/specs/markdown-link-check/spec.md: in-scope documentation must merge bilingual (docs/i18n/README.md); add the counterpart and record the pair
+```
+
+## 11. 按清单做 imports the landed manifest and starts the frontier
+
+- The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` created four Tickets from the landed manifest in dependency order and started the frontier `link-scan`. The next slice kept its `startAfter` edge, so it waits for the first to merge.
+
+```text
+ordinary import refusal: The handoff manifest of "markdown-link-check" belongs to design Ticket T-0001; its requester's exact 按清单做 imports it after 合并
+import: [{"key":"link-scan","ticket_id":"0b8269984e0c8b9e7e7a652f61093a05"},{"key":"link-target-check","ticket_id":"a808ba8383d4543cd62bc4e0b80d4a04"},{"key":"link-ignore-rules","ticket_id":"cb243a106a3a75a5ee64b5e0dcf0c3e0"},{"key":"link-cli","ticket_id":"d9c77dc58f945a7caf1587bde154b37f"},{"key":"link-exit-codes","ticket_id":"8d415892b47887611a0e7cc02287de1e"}]
+started: link-scan
+startAfter: link-scan -> []
+             link-target-check -> [0b8269984e0c8b9e7e7a652f61093a05]
+             link-ignore-rules -> [a808ba8383d4543cd62bc4e0b80d4a04]
+             link-cli -> [a808ba8383d4543cd62bc4e0b80d4a04]
+             link-exit-codes -> [d9c77dc58f945a7caf1587bde154b37f]
+dispatch: {"state":"running","current":"0b8269984e0c8b9e7e7a652f61093a05","frontier":0,"started":1}
+```
+
+## 12. Isolation and findings
+
+- The shared checkout stayed on the same HEAD and its working-tree status was byte-identical before and after, so the drill added no change there; all commits, merges, worktrees and state were in the clone and the temporary state directory, which the drill removes afterwards.
+
+```text
+$ git -C /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ rev-parse --abbrev-ref HEAD  # agent/design-e2e-636137b2e97f (before and after)
+$ git -C /home/luyanfeng/.dsh/state/superagent/work/design-e2e-636137b2e97f/ status --porcelain           # unchanged (the drill worker's own edits are present at both samples)
+$ git -C /tmp/design-e2e-pjS46b/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
+```
+
+- Findings: the design chain's mechanics ran as specified. The drill exposed one integration defect: the host-written spec is single-language, while this repository's pairing gate requires a bilingual pair for `docs/**`. It is not fixed here because making design specs bilingual changes the confirmed design-spec contract and excluding them changes the documentation pairing policy; the evidence records the gate output, and the item is owned by the design-language contract and the documentation owner. The ADR triplet already satisfies the gate.
+- Reproduce with `pnpm exec vitest run tests/design-e2e.spec.ts` from `apps/web/native/dsh-superagent`; set `DSH_DESIGN_E2E_OUT` to a repository-relative directory to write this record again.
