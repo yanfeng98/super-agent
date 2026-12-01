@@ -20,6 +20,10 @@ packages:
   - python/sdk-runtime
 
 overrides:
+  # The pi-ai and mdast patches are typed to these exact releases; keep every
+  # route and every Markdown parse on the patched version.
+  '@earendil-works/pi-ai': 1.6.0
+  mdast-util-gfm-autolink-literal: 2.0.1
   'extract-zip>yauzl': '3.4.0'
   # Keep every installed undici major on its newest security release: 8.12.4 and 7.30.2 match
   # the undici bundled in Node 26.13.1 and 24.22.3; 6.29.1 is the newest 6.x release.

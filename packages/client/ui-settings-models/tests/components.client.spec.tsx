@@ -2165,12 +2165,14 @@ describe('ModelsSection', () => {
   })
 
   it('seats the provider-card extension above the editor in the setup card and the add card', async () => {
-    const { view, controller, face } = await mountFirstRun()
+    const { view, controller, face, signIn } = await mountFirstRun()
     view.unmount()
     render(<ModelsSection
       controller={controller}
       useSnapshot={bindSnapshotSelector(controller.store)}
+      useAttempt={useIdleAttempt}
       operations={operationsWith(face)}
+      signIn={signIn}
       schema={settingsSchema}
       t={t}
       renderSlot={name => name === 'settings.models.provider-card' ? <span data-testid="provider-card-seat" /> : null}

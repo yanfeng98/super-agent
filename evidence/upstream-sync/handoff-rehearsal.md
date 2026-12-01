@@ -1,8 +1,8 @@
 # Handoff chain end-to-end rehearsal
 
-Run at: 2026-12-01T03:28:39.589Z
+Run at: 2026-12-01T03:31:56.069Z
 
-Isolated repository: `/tmp/handoff-rehearsal-KZ04eT/notes`
+Isolated repository: `/tmp/handoff-rehearsal-vhqvaO/notes`
 
 Every Ticket this run worked had its own linked worktree in that temporary repository. The design-session artifacts, the retrospective report and manifest, and each worker's change are rehearsal-authored stand-ins for the model sessions, so the run needs no API key; the import, dependency gates, dispatch, review and merge are the production code path. Approving a review and merging are 待主会话执行 (for the main Session to carry out) in a real deployment; this rehearsal calls the main Session's own tools as the stand-in, and nothing ran in the shared checkout. The temporary repository is removed when the test ends, so re-run the test to reproduce it.
 
@@ -13,7 +13,7 @@ Every Ticket this run worked had its own linked worktree in that temporary repos
 
 ```text
 $ git log -1 --format='%h %s'
-9896903 design: notes cli spec and handoff manifest
+cefa9b0 design: notes cli spec and handoff manifest
 
 $ cat docs/specs/notes-cli/spec.md
 # Notes CLI
@@ -122,11 +122,11 @@ frontier: (none while parser runs)
 ## 6. Independent review of each Ticket
 
 - Approving a review and asking for the merge are 待主会话执行 (for the main Session to carry out) in a real deployment; this rehearsal calls that main Session's own tools, in the temporary repository.
-- `parser` ended with a real workspace review: head `deca6d7d`, 2 commit(s), 3 changed file(s).
+- `parser` ended with a real workspace review: head `18f0468c`, 2 commit(s), 3 changed file(s).
 
 ```text
-commits: deca6d7 docs(superagent): record the PR body for Add the note parser
-         56d932e feat(notes): parse key-value note lines
+commits: 18f0468 docs(superagent): record the PR body for Add the note parser
+         a13f113 feat(notes): parse key-value note lines
 files: A .dsh-superagent/pr/ffd914e68b5812bdeacae66109ab5264.md, A src/parse.js, A test/parse.test.js
 ```
 
@@ -136,12 +136,12 @@ files: A .dsh-superagent/pr/ffd914e68b5812bdeacae66109ab5264.md, A src/parse.js,
 The changes have no review yet; review them and approve them before merging
 ```
 
-- `parser` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `deca6d7d`.
-- `formatter` ended with a real workspace review: head `1cdde0fc`, 2 commit(s), 3 changed file(s).
+- `parser` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `18f0468c`.
+- `formatter` ended with a real workspace review: head `948d65ae`, 2 commit(s), 3 changed file(s).
 
 ```text
-commits: 1cdde0f docs(superagent): record the PR body for Add the note formatter
-         70784ab feat(notes): format a note in sorted order
+commits: 948d65a docs(superagent): record the PR body for Add the note formatter
+         8986a45 feat(notes): format a note in sorted order
 files: A .dsh-superagent/pr/8fa7069028fcc93281429cc8c96f6c40.md, A src/format.js, A test/format.test.js
 ```
 
@@ -157,12 +157,12 @@ The changes have no review yet; review them and approve them before merging
 A review by operator requested changes: "Add a fixture first"; address them and approve the review before merging
 ```
 
-- `formatter` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `1cdde0fc`.
-- `cli` ended with a real workspace review: head `ae2572aa`, 2 commit(s), 3 changed file(s).
+- `formatter` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `948d65ae`.
+- `cli` ended with a real workspace review: head `04999864`, 2 commit(s), 3 changed file(s).
 
 ```text
-commits: ae2572a docs(superagent): record the PR body for Add the notes command
-         de5b83a feat(notes): add the notes command
+commits: 0499986 docs(superagent): record the PR body for Add the notes command
+         934305e feat(notes): add the notes command
 files: A .dsh-superagent/pr/79efaa3cd2776a183d74711f6a092f52.md, A bin/notes.js, A test/cli.test.js
 ```
 
@@ -172,25 +172,25 @@ files: A .dsh-superagent/pr/79efaa3cd2776a183d74711f6a092f52.md, A bin/notes.js,
 The changes have no review yet; review them and approve them before merging
 ```
 
-- `cli` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `ae2572aa`.
+- `cli` approved through `orchestrator_ticket_review`; the decision covers the reviewed head `04999864`.
 ## 7. Merge after the review; the merge advances the frontier
 
 - Each merge below is the main Session's `orchestrator_ticket_merge`, naming the Ticket by the display number a person reads in the panel.
-- `parser` merged into `main` (named T-0001) at `deca6d7d`: deca6d7 docs(superagent): record the PR body for Add the note parser.
+- `parser` merged into `main` (named T-0001) at `18f0468c`: 18f0468 docs(superagent): record the PR body for Add the note parser.
 
 ```text
 dispatch: state=running current=formatter frontier=(none) started=parser, formatter
 ```
 
 - The merge started the next frontier entry: `formatter`.
-- `formatter` merged into `main` (named T-0002) at `1cdde0fc`: 1cdde0f docs(superagent): record the PR body for Add the note formatter.
+- `formatter` merged into `main` (named T-0002) at `948d65ae`: 948d65a docs(superagent): record the PR body for Add the note formatter.
 
 ```text
 dispatch: state=running current=cli frontier=(none) started=parser, formatter, cli
 ```
 
 - The merge started the next frontier entry: `cli`.
-- `cli` merged into `main` (named T-0003) at `ae2572aa`: ae2572a docs(superagent): record the PR body for Add the notes command.
+- `cli` merged into `main` (named T-0003) at `04999864`: 0499986 docs(superagent): record the PR body for Add the notes command.
 
 ```text
 dispatch: state=completed current=(none) frontier=(none) started=parser, formatter, cli
@@ -200,14 +200,14 @@ dispatch: state=completed current=(none) frontier=(none) started=parser, formatt
 
 ```text
 $ git log --oneline
-ae2572a docs(superagent): record the PR body for Add the notes command
-de5b83a feat(notes): add the notes command
-1cdde0f docs(superagent): record the PR body for Add the note formatter
-70784ab feat(notes): format a note in sorted order
-deca6d7 docs(superagent): record the PR body for Add the note parser
-56d932e feat(notes): parse key-value note lines
-9896903 design: notes cli spec and handoff manifest
-ea4d514 base
+0499986 docs(superagent): record the PR body for Add the notes command
+934305e feat(notes): add the notes command
+948d65a docs(superagent): record the PR body for Add the note formatter
+8986a45 feat(notes): format a note in sorted order
+18f0468 docs(superagent): record the PR body for Add the note parser
+a13f113 feat(notes): parse key-value note lines
+cefa9b0 design: notes cli spec and handoff manifest
+cfa9a7c base
 ```
 
 ## 8. Retrospective environment entries
@@ -224,7 +224,7 @@ document-check -> 3c238775fff58d3f83bd350cac28f1a7 (source: retro, depends_on: [
 
 ```text
 $ git log --oneline -1
-1317bbd docs(superagent): record the PR body for Add the notes check
+41bae1d docs(superagent): record the PR body for Add the notes check
 ```
 
 ## Findings and fixes
