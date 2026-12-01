@@ -1403,6 +1403,9 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@deepseek-ai/dsh-tool-registry-native':
+        specifier: workspace:*
+        version: link:../../../../packages/core/tool-registry-native
       '@types/jsdom':
         specifier: 28.0.3
         version: 28.0.3

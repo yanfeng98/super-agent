@@ -13,6 +13,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { designHandoffAction, type Ticket } from '../src/core/index.ts'
 import { designToolNames } from '../src/app/sessions.ts'
 import type { DesignSubmission } from '../src/app/design-artifacts.ts'
@@ -142,6 +143,7 @@ describe('design handoff', () => {
     // Session projection service, which this focused check does not exercise.
     ctx.reflect.provide('systemPrompt', { tools: () => ({ definitions: [], knownNames: [] }) })
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     const define = (name: string): ToolDefinition => ({ name, description: name, parameters: { type: 'object', properties: {} },
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
       execute: async () => name })
