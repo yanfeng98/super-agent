@@ -1,0 +1,23 @@
+feature: main-session-directory
+spec: docs/specs/main-session-directory/spec.md
+tickets:
+  - key: main-directory-host
+    title: Main Session directory host endpoint and persistence
+    worktree_name: main-session-directory-host
+    depends_on: []
+    acceptance:
+      - The settings view reports environment.orchestrator.current from the live main Session and .default from the state directory.
+      - POST orchestrator/directory rejects a relative path, a missing path and a file path without moving anything, and accepts an existing absolute directory.
+      - An accepted path moves the live main agent through the working-directory service, records the choice, and Use default restores the state directory.
+      - A recorded choice is the creation directory of a recreated main Session, and a vanished recorded directory falls back to the state directory with a health fact.
+      - Unit tests cover the settings view, validation, the service call, persistence, creation and fallback.
+  - key: main-directory-panel
+    title: Main Session directory panel control
+    worktree_name: main-session-directory-panel
+    depends_on: [main-directory-host]
+    acceptance:
+      - Settings → Execution shows the current main Session directory read-only with Browse… and Use default, inside the Environment block before Directory root.
+      - Browse… applies the picked directory; cancelling makes no call and shows no error; a picker failure raises a toast and keeps the previous value.
+      - A deployment without a mounted picker offers an absolute-path input validated the same way on save.
+      - Every panel locale carries the new labels, and each applied change appears once in the configuration history.
+      - Client tests cover Browse…, cancel, picker failure and the manual input; the spec's manual verification passes.

@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/main-session-directory/spec.md
+/main-session-directory:
+  en: 5a9f32b1ec11b50c
+  zh: c6d943d4e27a5837
+/main-session-directory/problem-statement:
+  en: 97d9de733e9d88b6
+  zh: bf3d53dd3f79dfba
+/main-session-directory/solution:
+  en: 363473b314b5063d
+  zh: dab8c5a5630937c4
+/main-session-directory/user-stories:
+  en: 1cc1dd22d81a2b64
+  zh: 7b1306d1f7dfc34d
+/main-session-directory/implementation-decisions:
+  en: 113747da57027b84
+  zh: eadaa9de3a4f692c
+/main-session-directory/testing-decisions:
+  en: 51def74a5af09c9b
+  zh: b988dd4d76aee5b6
+/main-session-directory/out-of-scope:
+  en: 85a81469f870ad51
+  zh: 438ab9d0828fffcb
+/main-session-directory/further-notes:
+  en: a31115226bea92ba
+  zh: 9d13042339241350
