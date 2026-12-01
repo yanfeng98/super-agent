@@ -118,15 +118,18 @@ formatting exceptions. Neither the sync merge nor its follow-ups change a file u
 - item 29 wrote dsh-im's test directory as `tests/` — it is `test/`;
 - the checks line said 1,541 tests — the suite has 1,542.
 
-It also lacked any record of the sync's own adaptations to this package. New item 43 records the React 19
-devDependencies and vitest dedupe, the `dsh-client-ui-slots/client` import, the `dsh-tool-registry-native` mounts in
-the two design tests, and the design drill's `git status --porcelain -uall` change, so a future sync re-applies
-them. The "How it is mounted" paragraph now names the export the bundle guard checks, `./lib/feishu-watch.js`.
+It also lacked any record of the sync's own adaptations to this package. New item 43 records the sync round only:
+the React 19 devDependencies and types, the `dsh-client-ui-slots/client` import, and the `dsh-tool-registry-native`
+mounts in the two design tests. New item 44 records the design drill's `git status --porcelain -uall` sampling,
+which this audit added, so a future sync re-applies both. The pre-sync React dedupe in `vitest.config.ts` is not
+part of the sync round and the register no longer claims it. The "How it is mounted" paragraph now names the export
+the bundle guard checks, `./lib/feishu-watch.js`.
 
 `apps/web/native/dsh-im/NATIVE.md` was stale in two places and is updated: the declared DSH compatibility is
-`0.2.2-rc.5` while the tree is `0.2.3-alpha.3` (now recorded as a plugin-market-only declaration that the built-in
-copy does not enforce, with the React 18.3.1 devDependencies recorded as test-only because the client bundle
-externalizes React), and the final count said 3,545 instead of 3,554. A new note records that upstream now ships its
+`0.2.2-rc.5` while the tree is `0.2.3-alpha.3` (now recorded as a declaration nothing in this checkout enforces: the
+manifest type calls DSH compatibility declarative, and no code reads `dsh.compatibility` or `dshReleases`; the React
+18.3.1 devDependencies are recorded as test-only because the client bundle externalizes React), and the final count
+said 3,545 instead of 3,554. A new note records that upstream now ships its
 own IM subsystem (`vendor/im/*`, `packages/experimental/im` — package name `@deepseek-ai/dsh-im` —,
 `im-bundle`, `im-session-commands`, `packages/connector/*`) which the Web bundle does not mount beside
 `@xmanrui/dsh-im`.
