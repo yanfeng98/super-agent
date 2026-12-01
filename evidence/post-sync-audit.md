@@ -1,7 +1,9 @@
 # Post-sync integrity audit of the local Superagent features
 
-Audited revision: `main` at `ed08c8f70f` (the merge `48d4efbc36` that imported upstream deepseek-harness
-`0.2.3-alpha.3`, 1,150 commits, plus the two follow-ups `bc5f08c4fd`, `e311b7995a`, `f1d2f56c92`, `e397cdb851`).
+Audited revision: the tip of `main` that holds the sync merge recorded in
+[`227900272ea9d7dbd7ceb5e99d549a27.md`](../.dsh-superagent/pr/227900272ea9d7dbd7ceb5e99d549a27.md) — upstream
+deepseek-harness `0.2.3-alpha.3`, 1,150 commits — plus its follow-up commits (the dependency-graph fix, the
+recorded-session refresh, the sync review corrections and the pre-push hook fix).
 The audit ran in an independent worktree on branch `agent/audit-post-sync-b03a046e89ef`, with a fresh
 `pnpm install` and `pnpm run build:artifacts` from this tree, never in the shared checkout.
 
@@ -36,9 +38,10 @@ Verdict: **VERIFIED**, with one host-enforcement limit noted below (pre-existing
 
 The source diff of the sync across the vendored app is one import line (`src/client/text.ts`), so the chain code
 survived the merge. The evidence below is code plus tests plus a fresh end-to-end record:
-[`post-sync-audit/design-e2e.md`](post-sync-audit/design-e2e.md) and its
-[`state.json`](post-sync-audit/state.json), written by the drill after it cloned this checkout at `ed08c8f70f` into a
-temporary repository and used a temporary state directory.
+[`post-sync-audit/design-e2e/design-e2e.md`](post-sync-audit/design-e2e/design-e2e.md) and its
+[`state.json`](post-sync-audit/design-e2e/state.json), written by the drill after it cloned this checkout at the
+audited revision into a temporary repository and used a temporary state directory. The output directory did not
+exist before that run, so the record also demonstrates the fresh-directory isolation check.
 
 | Sub-item | Evidence |
 | --- | --- |
@@ -72,11 +75,13 @@ Verdict: **VERIFIED**. Every gate is enforced in production code and pinned thro
 Mutation probes against these gates (not committed): removing the old-head equality in `reviewApproved` turned
 `tests/review-gate.spec.ts` red (1 failed / 4 passed); making the open-note filter accept nothing turned the same
 file red; making the permission reply a substring match turned `tests/design-handoff.spec.ts` red (1 failed / 15
-passed). The dependency start gate has three redundant conditions (`frontierTicket`, `dispatchAllowsStart`,
-`startWaiting`): removing all three still left `tests/handoff-rehearsal.spec.ts` green, because the import starts
-only the frontier explicitly and the assertion samples the state before any later pass. That is defense in depth,
-but it means no single-site mutation can red that gate; the start-gate tests assert the end state through real
-`Assignment.startedAt`, so I record the observation instead of claiming the test caught the removal.
+passed); replacing the executor's `startBlocked` with `false` turned `tests/runtime.spec.ts` red (1 failed / 114
+passed). The dependency start gate's enforcement point is the executor: `DshExecutor.start` refuses a first
+Assignment whose `startAfter` dependency has not merged (`src/executor/dsh.ts:379-382`), and `launchQueued` re-checks
+it for a launch queued before the dependency was recorded (`:391`); `tests/runtime.spec.ts:1993,2019` pin both. The
+dispatch-layer checks (`frontierTicket`, `dispatchAllowsStart`, `startWaiting`) are redundant defenses: removing all
+three left `tests/handoff-rehearsal.spec.ts` green because the executor gate still refused, which is expected defense
+in depth, not a coverage hole.
 
 ## Item 3 — local UI surfaces
 
@@ -102,7 +107,7 @@ Verdict: four **CONSISTENT**, two **STALE** and fixed here.
 `native/craft-anything`, `native/rea`, `native/rust-anything` and `native/fast-anything` match their trees: the
 baseline versions/commits, the kept and deliberately left-out paths, the build scripts and staged executables, the
 MCP mounts and preset rows, the tool counts where source lists allow corroboration, and the documented fixture and
-formatting exceptions. The sync did not touch these trees at all (`git diff b438a19611..HEAD -- native` is empty).
+formatting exceptions. Neither the sync merge nor its follow-ups change a file under `native/`.
 
 `apps/web/native/dsh-superagent/NATIVE.md` was stale in five places and is updated:
 
@@ -132,12 +137,12 @@ Sync-added/renamed packages and scripts: no script the registers name was remove
 
 The one real failure found: `packages/bundle/web-app/tests/superagent-bundle.spec.ts:52` expected
 `./lib/feishu-im.js` while `apps/web/native/dsh-superagent/package.json` declares and tsdown emits
-`./lib/feishu-watch.js`. The mismatch dates from `a7cfd0096e` (pre-sync) and the guard failed on `main`. Fixed the
+`./lib/feishu-watch.js`. The mismatch dates from the pre-sync change that took Feishu intake from dsh-im, and the guard failed on `main`. Fixed the
 expectation; the test now passes 4/4. This is the regression check for that fix.
 
 ## Item 5 — test effectiveness
 
-Three deliberate breakages, each reverted immediately and never committed, turned the targeted test red:
+Five deliberate breakages, each reverted immediately and never committed, turned the targeted test red:
 
 | Mutation | Test | Result |
 | --- | --- | --- |
@@ -145,11 +150,10 @@ Three deliberate breakages, each reverted immediately and never committed, turne
 | `src/core/model.ts` `reviewApproved` drops the approval-head equality (an old-head approval would merge) | `tests/review-gate.spec.ts` | 1 failed / 4 passed |
 | `src/app/runtime.ts` open-note filter drops unresolved notes (a merge would ignore an open note) | `tests/review-gate.spec.ts` | 1 failed / 4 passed |
 | `src/app/runtime.ts` permission reply becomes a substring match (`不允许使用副本：…` would allow the copy) | `tests/design-handoff.spec.ts` | 1 failed / 15 passed |
+| `src/executor/dsh.ts` `startBlocked` returns `false` (a first Assignment would start before its dependency merges) | `tests/runtime.spec.ts` | 1 failed / 114 passed |
 
-The start-gate probe is described under Item 2: removing all three conditions did not red
-`tests/handoff-rehearsal.spec.ts`, so that file's "start gate" assertion is narrower than its wording. The gate is
-still enforced (three layers) and other tests cover the merge-side dependency gate; the observation is recorded,
-not treated as a pass.
+The start-gate probe targets the enforcement point. The dispatch-layer start checks are redundant with it; removing
+all three alone stays green (Item 2), so the executor probe is the one that proves the start gate is covered.
 
 ## Fixes on this branch
 
@@ -159,11 +163,11 @@ not treated as a pass.
    adaptation entry added.
 3. `apps/web/native/dsh-im/NATIVE.md` — compatibility/React/test-count facts corrected and the upstream IM
    subsystem note added.
-4. `apps/web/native/dsh-superagent/tests/design-e2e.spec.ts` (commit `3f9616aadb`) — the drill samples the shared
+4. `apps/web/native/dsh-superagent/tests/design-e2e.spec.ts` — the drill samples the shared
    checkout with `git status --porcelain -uall`, so a record directory that does not exist before the run is
    compared file by file instead of as one untracked path. Without this, the drill failed its isolation assertion
-   for a fresh output directory while nothing outside had changed. The drill now passes and produced the record
-   linked above.
+   for a fresh output directory while nothing outside had changed. The drill now passes, and the record linked above
+   was regenerated with an output directory the run itself created.
 
 ## Findings not fixed (pre-existing, outside the sync, owner noted)
 

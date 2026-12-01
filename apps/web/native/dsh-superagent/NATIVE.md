@@ -574,13 +574,14 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 
 43. **DSH 0.2.3-alpha.3 API adaptation.** The sync moved this package onto the repository's React 19 line and the
     native tool registry: `package.json` declares `react` and `react-dom` at `^19.3.1` with `@types/react` and
-    `@types/react-dom` at `~19.3.0`, and `vitest.config.ts` dedupes both React packages so client render tests share one
-    copy. `src/client/text.ts` imports `Translate` from `@deepseek-ai/dsh-client-ui-slots/client`, and
-    `tests/design-e2e.spec.ts` and `tests/design-handoff.spec.ts` mount `@deepseek-ai/dsh-tool-registry-native` beside
-    `ToolRuntime` because tool registration and restriction moved into that registry. `tests/design-e2e.spec.ts` samples the shared checkout with
-    `git status --porcelain -uall`, so a record directory that did not exist before the run is compared file by file.
-    `tests/design-e2e.spec.ts`, `tests/design-handoff.spec.ts`, `src/client/text.ts`, `package.json` and `vitest.config.ts`
-    carry the change.
+    `@types/react-dom` at `~19.3.0`; `src/client/text.ts` imports `Translate` from
+    `@deepseek-ai/dsh-client-ui-slots/client`; and `tests/design-e2e.spec.ts` and `tests/design-handoff.spec.ts` mount
+    `@deepseek-ai/dsh-tool-registry-native` beside `ToolRuntime` because tool registration and restriction moved into
+    that registry. `package.json`, `src/client/text.ts` and the two tests carry the change.
+
+44. **Design drill isolation sampling after the post-sync audit.** `tests/design-e2e.spec.ts` samples the shared
+    checkout with `git status --porcelain -uall`, so a record directory that did not exist before the run is compared
+    file by file instead of as one untracked path. The post-sync audit added this; a re-sync must keep it.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
