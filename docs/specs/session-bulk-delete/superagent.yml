@@ -1,0 +1,25 @@
+feature: session-bulk-delete
+spec: docs/specs/session-bulk-delete/spec.md
+tickets:
+  - key: session-selection-mode
+    title: Sidebar session management mode and selection
+    worktree_name: session-selection-mode
+    depends_on: []
+    acceptance:
+      - "The wide sidebar's Session section header offers a localized management entry; entering the mode replaces the section label with a toolbar containing select-all, the selected count and exit, and adds a checkbox to every listable Session row, with no delete action yet."
+      - "Clicking a row, clicking or changing its checkbox, or pressing Space or Enter on the row toggles its selection instead of opening the Session; row drag, hover quick actions, the row context menu and hover cards are inactive in the mode."
+      - Select-all covers every eligible Session matching the current search and archived filter, including rows hidden by the per-Workspace watermark, Sessions inside folded Workspace sections and the listed search results, and the control exposes checked, mixed and unchecked states.
+      - "Rows whose access denies deletion, or that report a running turn, a running direct subagent or a pending interaction, show a disabled checkbox with a localized reason and are skipped by select-all; the blank New Session row never shows a checkbox."
+      - The selected count and the selection survive search, archived-filter and grouping changes, and Escape, the exit action and collapsing the sidebar to the rail clear the selection.
+      - Every new string exists in every shipped workspace locale with no hardcoded copy, and focused client behavior tests cover entry and exit, click/Space/Enter toggling, select-all scope and mixed state, disabled rows with reasons, count persistence and clearing.
+  - key: batch-delete-selected-sessions
+    title: Batch delete selected sidebar sessions
+    worktree_name: batch-delete-sessions
+    depends_on: [session-selection-mode]
+    acceptance:
+      - "The management toolbar exposes a delete action enabled only when something is selected; it opens one confirmation stating the count, listing up to five titles plus an overflow line, warning that the Sessions and their history are permanently removed with no undo, and reporting how many selected Sessions are outside the current filter; cancel keeps the selection."
+      - Confirming deletes the selected Sessions one at a time in order through the existing single-Session deletion hop, shows i-of-N progress, reuses the existing in-use retry and main-area clearing, and blocks closing, the cancel action and Escape while the batch is running.
+      - "Successful deletions leave the list and the selection; refused Sessions stay selected and are listed with their title and the localized refusal reason already used for single deletion (active work, in use, not found, subagent conversation, other); with no failures the dialog closes, the selection clears and a localized toast reports the deleted count."
+      - "After any batch the management mode stays active; deleting the currently open Session clears the main area, and an active search result list reconciles removed Sessions without changing the query."
+      - Focused client behavior tests cover confirmation content and the off-filter count, sequential deletion calls, progress and dismissal lock, partial failure retention with reasons, success clearing and toast, staying in the mode, current-Session clearing and search reconciliation.
+      - A short recorded browser demonstration of the full manage, select, delete and result flow is attached to the implementing change for review.
