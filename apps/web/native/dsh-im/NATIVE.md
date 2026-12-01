@@ -19,9 +19,15 @@ Change records: [`logs/00027`](../../../../logs/00027-原生集成dsh-im.md) (in
 - `scripts/build.ts` runs the package's own esbuild build before the Web shell build, producing `lib/index.js` and `lib/client.js`.
 - No profile edit, plugin-market install, or `dsh plugin add` is needed. A fresh clone needs the usual `pnpm install && pnpm run build`, then `pnpm dsh web` (or Desktop).
 
+Upstream 0.2.3-alpha.3 also ships its own IM subsystem that this checkout does not mount: `vendor/im/*` adapters, the
+`packages/experimental/im` packages (whose package name is `@deepseek-ai/dsh-im`, distinct from this directory's
+`@xmanrui/dsh-im`), `im-bundle`, `im-session-commands`, and the `packages/connector/*` channels. The Web bundle mounts only
+`@xmanrui/dsh-im` (`packages/bundle/web-app/package.json`, `cordis.patch.yml`), so the two do not double-mount; keep the
+two names apart when reading a manifest or a sync diff.
+
 ## Local modifications from upstream
 
-1. `package.json`: private workspace package, DSH `0.2.2-rc.5` compatibility, updated `dsh.client.inject` package names, build/test scripts, Cordis through the repository's `workspace:~` link (the `ctx.root` fix below covers 4.1), and `pngjs` for its QR reload test.
+1. `package.json`: private workspace package, a DSH `0.2.2-rc.5` compatibility declaration, updated `dsh.client.inject` package names, build/test scripts, Cordis through the repository's `workspace:~` link (the `ctx.root` fix below covers 4.1), and `pngjs` for its QR reload test. The declaration is for the plugin market only: the built-in copy is mounted directly, so the 0.2.3-alpha.3 sync left this package untouched and the lag is not enforced. Its React 18.3.1 devDependencies are test-only (`react-test-renderer`); `plugin-src/client/build.mjs` externalizes `react` and `react-dom`, so the mounted client runs on the host's React 19.3.1.
 2. Client and Host entry points: the npm updater is hidden and not mounted when the manifest is private, so the built-in copy cannot be replaced by the upstream npm release.
 3. `plugin-src/host/host-scope.mjs`: resolve the Cordis root through `Symbol.for('cordis.root')`; Cordis 4.1 rejects reading the plain `ctx.root` property on contexts that do not inject a service named `root`.
 4. `/goal` and `/plan`: delegated from the shared `TextHarnessBridge` and from the Feishu, DingTalk, WeCom, and QQ bridges to the bound Session's Host command gateway. Help text, command catalogs, and the Feishu slash-command manifest include both commands. Upstream already supported them in Weixin only.
@@ -39,7 +45,7 @@ Change records: [`logs/00027`](../../../../logs/00027-原生集成dsh-im.md) (in
 
 14. Root-level third-party disclosure: the repository's generated [`THIRD_PARTY_NOTICES.md`](../../../../THIRD_PARTY_NOTICES.md) lists this plugin's runtime dependencies, and the generator treats the QQ connector's declared `UNLICENSED` terms as an identity-scoped owner authorization that stays visibly non-permissive. The barrier this plugin introduced was `MIT-0` on `nodemailer` (now on the permissive allowlist) and that one identity; the decision and its limits are in [`logs/00120`](../../../../logs/00120-第三方依赖声明恢复与QQ渠道许可决策.md) and [the notices note](../../../../.agents/notes/implemented/process/2026-07-30-generated-third-party-notices.md). The upstream copy's own `THIRD_PARTY_NOTICES.md` is unchanged.
 
-15. Exposed the handoff bot's owners so superagent needs no second allow list: `describeDeliveryAccount` and the local `inboundStatus` return `ownerOpenIds`, and the superagent Feishu Source takes each of them into its Policy's allowed senders once, at startup and on **Sync now** — a removed owner never rejoins automatically, an owner the bot gains later joins at the next sync — while a set sync chat keeps the list that chat's members together with the owners. `logs/00124` and `logs/00126` record the changes. The remaining test suite has 3,545 passing cases.
+15. Exposed the handoff bot's owners so superagent needs no second allow list: `describeDeliveryAccount` and the local `inboundStatus` return `ownerOpenIds`, and the superagent Feishu Source takes each of them into its Policy's allowed senders once, at startup and on **Sync now** — a removed owner never rejoins automatically, an owner the bot gains later joins at the next sync — while a set sync chat keeps the list that chat's members together with the owners. `logs/00124` and `logs/00126` record the changes. The remaining test suite has 3,554 passing cases.
 
 ## Syncing upstream
 

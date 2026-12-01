@@ -26,7 +26,7 @@ the Web sidebar opens its panel.
 - `packages/bundle/web-app/presets/superagent-worker.patch.yml` and `superagent-router.patch.yml` define the two agent presets
   its Sessions run under (`dsh-superagent-worker`, `dsh-superagent-router`); the Web bundle lists them in `dsh.bundle.patch`.
   Their sandbox rows use `superagent-` ids because a preset row id must not repeat a host row's.
-- `packages/bundle/web-app/tests/superagent-bundle.spec.ts` guards the dependency, the mounted rows and both presets.
+- `packages/bundle/web-app/tests/superagent-bundle.spec.ts` guards the dependency, the mounted rows, both presets and the `./lib/feishu-watch.js` export the package declares.
 - `scripts/build.ts` runs the package's own `tsdown` build before the Web shell build, producing `lib/index.js`,
   `lib/client.js`, `lib/feishu-watch.js` and `lib/local.js`.
 - No profile edit, plugin-market install, or `dsh plugin add` is needed. A fresh clone needs the usual
@@ -43,14 +43,14 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 
 1. **Workspace package.** `package.json` is private, declares the `@deepseek-ai/*` peer packages as `workspace:*`
    dependencies, pins the repository's `typescript`, `tsdown`, `vitest`, `react` and `jsdom` ranges, and drops the
-   `dsh.bundle` declaration (the Web bundle mounts the rows instead). The client `inject` list names the 0.2.2 client
+   `dsh.bundle` declaration (the Web bundle mounts the rows instead). The client `inject` list names the 0.2.3-alpha.3 client
    packages the panel needs.
 2. **Default state directory.** `src/deployment.ts` defaults `stateDir` to `<DSH_HOME>/state/superagent` through
    `defaultStateDir()`, so the plugin starts in a fresh profile without configuration; the absolute-path check accepts POSIX
    roots, Windows drive roots and UNC paths. `tests/deployment.spec.ts` covers the default.
-3. **DSH 0.2.1-alpha.2 → 0.2.2 API adaptation:**
-   - `tests/bundle-patch.spec.ts` reads the patched entry list from `applyEntryPatches(...).data`; Loader 1.0.0-rc.9
-     returns `{ data, index }`, and Include 1.2.0 parses the patch as YAML 1.2.
+3. **DSH API adaptation through 0.2.2:**
+   - `tests/bundle-patch.spec.ts` reads the patched entry list from `applyEntryPatches(...).data`; Loader 1.2.0-alpha.2
+     returns `{ data, index }`, and Include 1.2.0-alpha.2 parses the patch as YAML 1.2.
    - Session persistence gained `remove`, which the SQLite backend refuses; the plugin deletes nothing and needs no change.
    - The `working_directory` model tool and the `subagent` `cwd` parameter are gone; the preset rows already name neither,
      and `enter_worktree`/`exit_worktree` replace `create_worktree`.
@@ -71,9 +71,10 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    - `src/app/http.ts` tolerates a Web server whose `port` is not assigned yet, and follows the bound Web host
      (loopback aliases included) instead of refusing every address but `127.0.0.1`; DSH's Web authentication, the
      `x-orchestrator-request` header and the same-origin check still protect it.
-4. **Feishu consumer health.** `src/sources/feishu-loops.ts` no longer lets a `[event] ready` line overwrite an error that
-   the event pipe already reported: the two pipes are read independently, so a malformed event line can arrive first. The
-   error stays visible until the consumer reconnects.
+4. **Feishu consumer health (legacy lark-cli Source, removed by item 31).** The removed `src/sources/feishu-loops.ts`
+   kept a consumer error visible instead of letting a `[event] ready` line overwrite it, because the two pipes were read
+   independently. The dsh-im-backed Source that replaced it owns its own loop and health reporting in
+   `src/sources/feishu-im-loops.ts` (item 30); nothing here reads the deleted file.
 5. **Management API bind.** `src/app/http.ts` follows the Web server's bound host (loopback aliases included) instead of
    requiring `127.0.0.1`, so a container or LAN bind keeps its panel. DSH's Web authentication, the
    `x-orchestrator-request` header and the same-origin check still protect every route.
@@ -339,7 +340,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `lark-cli` identity are removed (item 31); the worker shim stays and fails, so no worker reaches Feishu outside the
     orchestrator tools.
     `tests/feishu-im.spec.ts` covers the mapping, scope, policy, replies, history, the `feishu-im/` resource and consumer registration; dsh-im's
-    `tests/bot-general-settings.test.mjs` and `tests/channels/feishu/multi-bot-controller.test.mjs` cover the switch.
+    `test/bot-general-settings.test.mjs` and `test/channels/feishu/multi-bot-controller.test.mjs` cover the switch.
 
 30. **Feishu recovery and content through dsh-im.** `src/sources/feishu-im-loops.ts` reads each configured chat and each
     known direct chat from a stored cursor every 60 seconds, recovering the replies of the Topics those chats show
@@ -571,6 +572,16 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `tests/design-handoff.spec.ts` the missing, shadowed, refusal, quoted-question and requester-answer paths,
     `tests/local.spec.ts` the unverified relay marker, and `tests/design-e2e.spec.ts` the whole chain with the shipped skill text. `docs/003`, `docs/004` and `docs/007` describe it.
 
+43. **DSH 0.2.3-alpha.3 API adaptation.** The sync moved this package onto the repository's React 19 line and the
+    native tool registry: `package.json` declares `react` and `react-dom` at `^19.3.1` with `@types/react` and
+    `@types/react-dom` at `~19.3.0`, and `vitest.config.ts` dedupes both React packages so client render tests share one
+    copy. `src/client/text.ts` imports `Translate` from `@deepseek-ai/dsh-client-ui-slots/client`, and
+    `tests/design-e2e.spec.ts` and `tests/design-handoff.spec.ts` mount `@deepseek-ai/dsh-tool-registry-native` beside
+    `ToolRuntime` because tool registration and restriction moved into that registry. `tests/design-e2e.spec.ts` samples the shared checkout with
+    `git status --porcelain -uall`, so a record directory that did not exist before the run is compared file by file.
+    `tests/design-e2e.spec.ts`, `tests/design-handoff.spec.ts`, `src/client/text.ts`, `package.json` and `vitest.config.ts`
+    carry the change.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.
@@ -582,7 +593,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,541 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,542 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a
