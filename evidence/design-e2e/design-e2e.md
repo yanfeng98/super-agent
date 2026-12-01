@@ -1,9 +1,9 @@
 # Design chain dogfood against docs/006-deployment.md
 
-Run at: 2026-12-01T00:04:13.088Z
+Run at: 2026-12-01T00:26:14.481Z
 
-Isolated repository (a clone of this checkout): `/tmp/design-e2e-ekDeBF/super-agent`
-Temporary state directory: `/tmp/orchestrator-host-bfBEbN`
+Isolated repository (a clone of this checkout): `/tmp/design-e2e-LjIBhX/super-agent`
+Temporary state directory: `/tmp/orchestrator-host-3nhlP5`
 
 This record walks the design flow described in `apps/web/native/dsh-superagent/docs/006-deployment.md` ("How to trigger work" and "Local tickets") in an isolated repository copy and a temporary state directory. Every started Ticket in this run had its own linked worktree under the temporary state directory. The design session's submissions are scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host writer, question forwarding, exact handoff replies, one-line conclusion, design-artifact merge and manifest import are the production code path. The interview answers use both forwarding paths the document names: the orchestration Session relay and the design Ticket's panel reply box. `合并` and `按清单做` are typed as whole messages into the orchestration Session chat, the conversation that asked for the design. Nothing ran in the shared checkout, and this temporary repository and state directory are removed when the test ends.
 
@@ -19,14 +19,14 @@ This record walks the design flow described in `apps/web/native/dsh-superagent/d
 
 ## 0. Isolation
 
-- The drill cloned this checkout into `/tmp/design-e2e-ekDeBF/super-agent` and used `/tmp/orchestrator-host-bfBEbN` as its state directory.
+- The drill cloned this checkout into `/tmp/design-e2e-LjIBhX/super-agent` and used `/tmp/orchestrator-host-3nhlP5` as its state directory.
 - The clone has its own refs and index; every started Ticket's worktree is a linked worktree under the temporary state directory.
 
 ```text
-$ git clone --quiet --shared --branch main --single-branch /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ /tmp/design-e2e-ekDeBF/super-agent
-$ git -C /tmp/design-e2e-ekDeBF/super-agent rev-parse --abbrev-ref HEAD  # main
-$ git -C /tmp/design-e2e-ekDeBF/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 全面核查当前实现一致性
-$ git -C /tmp/design-e2e-ekDeBF/super-agent status --porcelain           # (clean)
+$ git clone --quiet --shared --branch main --single-branch /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ /tmp/design-e2e-LjIBhX/super-agent
+$ git -C /tmp/design-e2e-LjIBhX/super-agent rev-parse --abbrev-ref HEAD  # main
+$ git -C /tmp/design-e2e-LjIBhX/super-agent log -1 --format=%s           # docs(superagent): record the PR body for 全面核查当前实现一致性
+$ git -C /tmp/design-e2e-LjIBhX/super-agent status --porcelain           # (clean)
 ```
 
 ## 1. Intake: only the exact 设计： prefix opens a design Ticket
@@ -40,11 +40,11 @@ tickets: 0
 
 ## 2. A 设计： request opens a design Ticket
 
-- The host opened design Ticket `aeaccf5c22f19c49132496b896029083` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
+- The host opened design Ticket `a366baf3b36ca16e949c3db3c30ca5cd` ("给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。") through the design intake, with no candidate card for the orchestration Session to assess, and launched its design session.
 
 ```text
 design.question: 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
-mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261201T000414-33aed447","messageId":"local-20261201T000414-33aed447","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
+mandate: {"strength":"explicit","policyVersion":"e4aab9d0d1fab1e76211345934b14133","basis":{"source":"local","scope":{"requestId":"local-20261201T002614-64f5eb1c","messageId":"local-20261201T002614-64f5eb1c","title":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","design":true,"designQuestion":"给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。","idempotency":"design:um_5"},"row":"requests","sender":"Operator","via":"design","addressed":"direct"},"actor":{"source":"local","id":"operator"},"scope":"design"}
 design.phase: interviewing
 assignment brief: This is a design Ticket, opened from the person's 设计： request. It produces design documents only: do not implement product code, edit product files, commit implementation changes, or merge. Conduct the design interview here: ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.
 tools: orchestrator_read, orchestrator_design_submit, orchestrator_design_skill, orchestrator_ack, orchestrator_thread_unrelated, orchestrator_thread_follow, orchestrator_trigger_handback, orchestrator_report
@@ -57,7 +57,7 @@ tools: orchestrator_read, orchestrator_design_submit, orchestrator_design_skill,
 
 ```text
 interview skills: eng-grilling (dsh-engineering, bundled), eng-domain-modeling (dsh-engineering, bundled)
-recorded loads: [{"phase":"interview","name":"eng-grilling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-12-01T00:04:15.962Z"},{"phase":"interview","name":"eng-domain-modeling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-12-01T00:04:15.962Z"}]
+recorded loads: [{"phase":"interview","name":"eng-grilling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-12-01T00:26:16.907Z"},{"phase":"interview","name":"eng-domain-modeling","provider":"dsh-engineering","source":"bundled","upstream":"mattpocock/skills","at":"2026-12-01T00:26:16.907Z"}]
 spec before its skill: Load the spec skill first: call orchestrator_design_skill with phase="spec" and read "eng-to-spec" before this step.
 ```
 
@@ -81,11 +81,11 @@ attention: null
 - The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not registered, and DSH's real tool registry drops each after `designToolNames` restricts the design view.
 
 ```text
-write: Tool write is not registered for worker-aeaccf5c22f19c49132496b896029083
-edit: Tool edit is not registered for worker-aeaccf5c22f19c49132496b896029083
-bash: Tool bash is not registered for worker-aeaccf5c22f19c49132496b896029083
-pwsh: Tool pwsh is not registered for worker-aeaccf5c22f19c49132496b896029083
-subagent: Tool subagent is not registered for worker-aeaccf5c22f19c49132496b896029083
+write: Tool write is not registered for worker-a366baf3b36ca16e949c3db3c30ca5cd
+edit: Tool edit is not registered for worker-a366baf3b36ca16e949c3db3c30ca5cd
+bash: Tool bash is not registered for worker-a366baf3b36ca16e949c3db3c30ca5cd
+pwsh: Tool pwsh is not registered for worker-a366baf3b36ca16e949c3db3c30ca5cd
+subagent: Tool subagent is not registered for worker-a366baf3b36ca16e949c3db3c30ca5cd
 real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output
 orchestrator_design_submit is the only writer: true
 ```
@@ -231,7 +231,7 @@ tickets:
 
 ```text
 conclusion: 设计完成：共 5 个切片，最先能做的是 `link-scan`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。
-ended: {"at":"2026-12-01T00:04:17.433Z","by":"executor","outcome":"completed"}
+ended: {"at":"2026-12-01T00:26:18.069Z","by":"executor","outcome":"completed"}
 design.phase: ended
 slices: link-scan, link-target-check, link-ignore-rules, link-cli, link-exit-codes
 frontier: link-scan
@@ -250,7 +250,7 @@ ordinary merge refusal: A design Ticket merges only on the requester's exact 合
 ```text
 decoys `开始吧`, `合入`, `开工吧`: imported=null; merged=false; tickets=1
 按清单做 before 合并: imported=null; tickets=1
-  answer: {"design_handoff":{"ticket_id":"aeaccf5c22f19c49132496b896029083","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
+  answer: {"design_handoff":{"ticket_id":"a366baf3b36ca16e949c3db3c30ca5cd","action":"import","error":true,"message":"设计产物还没进 main：先说「合并」把它们并进去，再说「按清单做」。"}}
 合并 from feishu:ou_bob: undefined; merged=false
 ```
 
@@ -258,26 +258,26 @@ decoys `开始吧`, `合入`, `开工吧`: imported=null; merged=false; tickets=
 - The requester's exact `合并` fast-forwarded the design branch into `main` of the clone; every host-written file, including the committed PR body, is on `main`. The local archive records the merge with its target, commit and the person who asked, so the landing is queryable after the run.
 
 ```text
-$ git -C /tmp/design-e2e-ekDeBF/super-agent log -1 --format=%s main
+$ git -C /tmp/design-e2e-LjIBhX/super-agent log -1 --format=%s main
 docs(superagent): record the PR body for 给这个仓库加一个本地 Markdown 链接检查命令，只检查仓库里的 Markdown 文件。
 
 merged.by: {"source":"local","id":"operator"}
 merged.target: main
-merged.branch: agent/design-aeaccf5c22f1
+merged.branch: agent/design-a366baf3b36c
 files:
   .agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.i18n.yaml
   .agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.md
   .agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.zh.md
-  .dsh-superagent/pr/aeaccf5c22f19c49132496b896029083.md
+  .dsh-superagent/pr/a366baf3b36ca16e949c3db3c30ca5cd.md
   GLOSSARY.md
   docs/specs/markdown-link-check/spec.md
   docs/specs/markdown-link-check/superagent.yml
 
 archive record:
 - status: merged
-- branch: agent/design-aeaccf5c22f1
+- branch: agent/design-a366baf3b36c
 - target: main
-- commit: 574647bb61c2bd09184c904afe4ab4d629273b74
+- commit: 33f62a8a7175c5fcb20661fa0e62fb080336607d
 - by: operator
 - via: chat
 ```
@@ -336,13 +336,21 @@ dispatch: {"parallel":1,"started":1,"frontier":1}
 
 ## 13. Isolation and findings
 
-- The shared checkout stayed on the same HEAD and its working-tree status was byte-identical before and after, so the drill added no change there; all commits, merges, worktrees and state were in the clone and the temporary state directory, which the drill removes afterwards.
+- The isolated run left the shared checkout on the same HEAD with its working-tree status byte-identical to the status sampled before the run. The record is then written into the checkout, so the check after the write names the record files as the only paths it adds; all commits, merges, worktrees and state stayed in the clone and the temporary state directory, which the drill removes afterwards.
 
 ```text
-$ git -C /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ rev-parse --abbrev-ref HEAD  # agent/dogfood-docs-7d687ce0240a (before and after)
-$ git -C /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ status --porcelain           # (clean) (before and after)
-$ git -C /tmp/design-e2e-ekDeBF/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个文件头检查。
+$ git -C /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ rev-parse --abbrev-ref HEAD  # agent/dogfood-docs-7d687ce0240a (before, after the run and after the record write)
+$ git -C /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ status --porcelain           # before the run and before the record write: (clean)
+$ git -C /tmp/design-e2e-LjIBhX/super-agent log -1 --format=%s main           # docs(superagent): record the PR body for 给这个仓库加一个文件头检查。
 ```
 
-- Findings: every step of the design flow ran as written and no implementation deviation was found. The dogfood found two documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did not say where the two exact replies are typed; the drill shows a local design waits for them in the orchestration Session chat, while the design Ticket's own reply box answers its design session, and 006 now says so and names the Feishu Thread for a Feishu design. Second, the host-written spec is single-language while this repository's pairing gate requires a bilingual pair for `docs/**`; `docs/003-execution.md` owns that content-only design-writer contract, and 006 now repeats the consequence for the person before the repository gate runs. The ADR triplet already satisfies the gate, and its gate output is kept below.
+- Findings: every step of the design flow ran as written and no implementation deviation was found. The dogfood found documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did not say where the two exact replies are typed; the drill shows a local design waits for them in the orchestration Session chat, while the design Ticket's own reply box answers its design session, and 006 now says so, names the Feishu Thread for a Feishu design, and narrows a panel reply to a verified answer rather than an authorization. Second, the host-written spec is single-language; `docs/003-execution.md` owns that content-only design-writer limit, so 006 links to it instead of restating it. The ADR triplet already satisfies the pairing gate, and its gate output is kept below.
 - Reproduce with `pnpm exec vitest run tests/design-e2e.spec.ts` from `apps/web/native/dsh-superagent`; set `DSH_DESIGN_E2E_OUT` to a repository-relative directory to write this record again.
+- After the record write, the shared checkout's status holds exactly the paths from before the run plus `evidence/design-e2e/design-e2e.md` and `evidence/design-e2e/state.json`; HEAD is unchanged.
+
+```text
+$ git -C /home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/ status --porcelain           # after the record write: M evidence/design-e2e/design-e2e.md
+ M evidence/design-e2e/state.json
+```
+
+- Record written to `/home/luyanfeng/.dsh/state/superagent/work/dogfood-docs-7d687ce0240a/evidence/design-e2e/design-e2e.md` after the isolation checks.

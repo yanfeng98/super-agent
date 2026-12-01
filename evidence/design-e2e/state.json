@@ -43,12 +43,12 @@
       "id": "operator"
     },
     "target": "main",
-    "branch": "agent/design-aeaccf5c22f1",
+    "branch": "agent/design-a366baf3b36c",
     "files": [
       ".agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.i18n.yaml",
       ".agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.md",
       ".agents/notes/implemented/process/2026-12-01-check-relative-targets-literally.zh.md",
-      ".dsh-superagent/pr/aeaccf5c22f19c49132496b896029083.md",
+      ".dsh-superagent/pr/a366baf3b36ca16e949c3db3c30ca5cd.md",
       "GLOSSARY.md",
       "docs/specs/markdown-link-check/spec.md",
       "docs/specs/markdown-link-check/superagent.yml"
@@ -65,7 +65,7 @@
     }
   },
   "import": {
-    "at": "2026-12-01T00:04:18.297Z",
+    "at": "2026-12-01T00:26:18.962Z",
     "by": {
       "source": "local",
       "id": "operator"
@@ -103,7 +103,7 @@
     "current": "0b8269984e0c8b9e7e7a652f61093a05"
   },
   "feishuHandoff": {
-    "ticket": "763812c5bb3e1df8474c6b1ce013d41f",
+    "ticket": "74b4cafd9580472672e5e1f611217a5a",
     "bobAction": "merge",
     "bobMoved": false,
     "aliceMergedBy": {
@@ -117,8 +117,13 @@
   },
   "isolation": {
     "headUnchanged": true,
-    "statusUnchanged": true,
-    "stateDirectory": "/tmp/orchestrator-host-bfBEbN",
-    "repository": "/tmp/design-e2e-ekDeBF/super-agent"
+    "statusBefore": "",
+    "statusAfter": "M evidence/design-e2e/design-e2e.md\n M evidence/design-e2e/state.json",
+    "outputPaths": [
+      "evidence/design-e2e/design-e2e.md",
+      "evidence/design-e2e/state.json"
+    ],
+    "stateDirectory": "/tmp/orchestrator-host-3nhlP5",
+    "repository": "/tmp/design-e2e-LjIBhX/super-agent"
   }
 }

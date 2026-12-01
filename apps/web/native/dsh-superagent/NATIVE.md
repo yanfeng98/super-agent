@@ -526,22 +526,23 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     `tests/model-surface.spec.ts` the prompt and tool surfaces. `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006`,
     `docs/007`, `GLOSSARY.md` and `evidence/design-host-writes-evidence.md` describe it.
 
-41. **Design chain end-to-end drill.** `tests/design-e2e.spec.ts` runs the whole design chain in a `git clone --shared`
-    copy of this checkout and a Host fixture state directory: the ordinary messages and prefixes that open no Ticket, a
-    `设计：` request opening a design Ticket without a candidate, two interview rounds forwarded through `orchestrator_answer`
-    into one persistent design Session, the read-only design tool surface (the fixture view and DSH's real registry),
-    refusals for an empty section, a path-shaped feature, a manifest before the spec, a one-language ADR and a glossary
-    entry missing a field, each asserting no file and no commit, host-written and committed glossary, ADR triplet and spec, a proposal over the 1,000-character
-    question limit shown in two labeled parts and followed by a separate final question with no manifest at any
-    pre-confirmation checkpoint, the host-derived conclusion, the exact `合并` and `按清单做` replies with a decoy, another
-    person's real Feishu event and action parsing, an import before the merge, and the ordinary merge and import refusing
-    the design Ticket and its manifest,
-    the design branch merged into the clone's `main` and five Tickets imported with the frontier started, and the
-    repository pairing gate run on the landed documents. `evidence/design-e2e/design-e2e.md` carries the run output,
-    state snapshots and git evidence; `state.json` beside it holds the machine-readable facts. The drill exposed one gap
-    it did not fix: a host-written spec is single-language while this repository's pairing gate requires a bilingual
-    `docs/**` pair; the design-spec contract and the documentation policy own that decision, and `docs/003` records the
-    constraint.
+41. **Design chain dogfood against `docs/006`.** `tests/design-e2e.spec.ts` walks the design flow described in
+    `docs/006-deployment.md` in a `git clone --shared` copy of this checkout and a temporary state directory, and writes
+    `evidence/design-e2e/design-e2e.md` with `state.json` beside it. It covers both colon widths, leading whitespace, a
+    Feishu mention without a space, and the panel form staying an implementation request (accepted as a Ticket by the
+    main Session's route); the read-only design tool surface in the fixture view and DSH's real registry; refusals for an
+    empty section, a path-shaped feature, a manifest before the spec, a one-language ADR and a glossary entry missing a
+    field, each asserting no file and no commit; the interview answered through both the `orchestrator_answer` relay and
+    the Ticket's panel reply box; host-written and committed glossary, ADR triplet and spec; a proposal over the
+    1,000-character question limit shown in two labeled parts with a separate final question and no manifest at any
+    pre-confirmation checkpoint; a manifest submission carrying only `feature` and `tickets`, with a session-chosen `spec`
+    refused and the host-derived YAML compared field by field with the importer; the host-derived conclusion; the exact
+    `合并` and `按清单做` replies with decoy wording, another person's real Feishu event, an import before the merge, and the
+    ordinary merge and import refusing the design Ticket and its manifest; two independent roots where the dispatch starts
+    exactly one; the design branch merged into the clone's `main` with its archive record and Tickets imported with both
+    dependency gates and the frontier started; and the repository pairing gate run on the landed documents. The record
+    samples the shared checkout before and after the isolated run and, after writing the record itself, proves its only
+    added paths are the record files. The host-written spec stays single-language; `docs/003` owns that limit.
 
 42. **Design phase skills and their recorded loads.** A design session no longer carries a second copy of the
     grill → spec → tickets contract. `orchestrator_design_skill` loads one phase's engineering workflow skill from the
@@ -581,7 +582,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,539 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,541 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

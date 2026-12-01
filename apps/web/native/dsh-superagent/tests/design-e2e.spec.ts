@@ -18,7 +18,7 @@
 import { execFileSync, spawn as spawnChild } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -797,27 +797,44 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     record.stage('13. Isolation and findings')
     const sharedHeadAfter = git(REPO_ROOT, 'rev-parse', 'HEAD')
     expect(sharedHeadAfter).toBe(sharedHead)
+    // Before the record is written, the isolated run has left the shared checkout exactly as it started.
     expect(git(REPO_ROOT, 'status', '--porcelain')).toBe(sharedStatusBefore)
-    record.step('The shared checkout stayed on the same HEAD and its working-tree status was byte-identical before and '
-      + 'after, so the drill added no change there; all commits, merges, worktrees and state were in the clone and the '
-      + 'temporary state directory, which the drill removes afterwards.')
-    record.code(`$ git -C ${REPO_ROOT} rev-parse --abbrev-ref HEAD  # ${git(REPO_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD')} (before and after)\n`
-      + `$ git -C ${REPO_ROOT} status --porcelain           # ${git(REPO_ROOT, 'status', '--porcelain') || '(clean)'} (before and after)\n`
+    record.step('The isolated run left the shared checkout on the same HEAD with its working-tree status byte-identical '
+      + 'to the status sampled before the run. The record is then written into the checkout, so the check after the write '
+      + 'names the record files as the only paths it adds; all commits, merges, worktrees and state stayed in the clone and '
+      + 'the temporary state directory, which the drill removes afterwards.')
+    record.code(`$ git -C ${REPO_ROOT} rev-parse --abbrev-ref HEAD  # ${git(REPO_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD')} (before, after the run and after the record write)\n`
+      + `$ git -C ${REPO_ROOT} status --porcelain           # before the run and before the record write: ${sharedStatusBefore || '(clean)'}\n`
       + `$ git -C ${repo} log -1 --format=%s main           # ${git(repo, 'log', '-1', '--format=%s', 'main')}`)
     record.step('Findings: every step of the design flow ran as written and no implementation deviation was found. The '
-      + 'dogfood found two documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did '
-      + 'not say where the two exact replies are typed; the drill shows a local design waits for them in the orchestration '
-      + 'Session chat, while the design Ticket\'s own reply box answers its design session, and 006 now says so and names '
-      + 'the Feishu Thread for a Feishu design. Second, the host-written spec is single-language while this repository\'s '
-      + 'pairing gate requires a bilingual pair for `docs/**`; `docs/003-execution.md` owns that content-only design-writer '
-      + 'contract, and 006 now repeats the consequence for the person before the repository gate runs. The ADR triplet '
-      + 'already satisfies the gate, and its gate output is kept below.')
+      + 'dogfood found documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did not say '
+      + 'where the two exact replies are typed; the drill shows a local design waits for them in the orchestration Session '
+      + 'chat, while the design Ticket\'s own reply box answers its design session, and 006 now says so, names the Feishu '
+      + 'Thread for a Feishu design, and narrows a panel reply to a verified answer rather than an authorization. Second, '
+      + 'the host-written spec is single-language; `docs/003-execution.md` owns that content-only design-writer limit, so '
+      + '006 links to it instead of restating it. The ADR triplet already satisfies the pairing gate, and its gate output '
+      + 'is kept below.')
     record.step('Reproduce with `pnpm exec vitest run tests/design-e2e.spec.ts` from `apps/web/native/dsh-superagent`; set '
       + '`DSH_DESIGN_E2E_OUT` to a repository-relative directory to write this record again.')
-    facts.isolation = { headUnchanged: sharedHeadAfter === sharedHead, statusUnchanged: git(REPO_ROOT, 'status', '--porcelain') === sharedStatusBefore,
-      stateDirectory: host.directory, repository: repo }
+    // Writing the record is the one deliberate write into the shared checkout. Sample status after it and prove that the
+    // post-write status is exactly the pre-run status plus this record's two files; nothing else changed.
     const file = record.write(facts)
-    if (file) record.step(`Record written to \`${file}\`.`)
+    const statusAfter = git(REPO_ROOT, 'status', '--porcelain')
+    const outputPaths = file
+      ? [relative(REPO_ROOT, file), relative(REPO_ROOT, join(dirname(file), 'state.json'))]
+        .filter(path => path !== '' && !path.startsWith('..'))
+      : []
+    // `git` trims its output, so the first status line loses its leading space; strip the status field instead.
+    const changedPaths = (status: string): string[] => [...new Set(status.split('\n').filter(Boolean)
+      .map(line => line.trim().replace(/^[!?A-Z]{1,2}\s+/u, '')))]
+    expect(changedPaths(statusAfter).sort()).toEqual([...new Set([...changedPaths(sharedStatusBefore), ...outputPaths])].sort())
+    record.step(`After the record write, the shared checkout\'s status holds exactly the paths from before the run plus `
+      + `${outputPaths.length ? outputPaths.map(path => `\`${path}\``).join(' and ') : 'none'}; HEAD is unchanged.`)
+    record.code(`$ git -C ${REPO_ROOT} status --porcelain           # after the record write: ${statusAfter || '(clean)'}`)
+    if (file) record.step(`Record written to \`${file}\` after the isolation checks.`)
+    facts.isolation = { headUnchanged: sharedHeadAfter === sharedHead, statusBefore: sharedStatusBefore, statusAfter,
+      outputPaths, stateDirectory: host.directory, repository: repo }
+    record.write(facts)
   }, 180_000)
 })
 
@@ -848,6 +865,13 @@ describe('design intake wording documented in docs/006-deployment.md', () => {
     const trigger = h.runtime.store.triggers.get(String((created.body as { trigger: string }).trigger))!
     expect(trigger.meta.design).toBeUndefined()
     expect(trigger.meta.designQuestion).toBeUndefined()
-    expect(h.runtime.store.tickets.list().filter(ticket => ticket.design !== undefined)).toHaveLength(0)
+    // The panel request is an ordinary implementation request: the main Session's own route accepts it as a Ticket,
+    // and that Ticket carries no design session even though the text opens with 设计：.
+    const routed = await h.route({ kind: 'accept', trigger_id: trigger.id, title: '设计：把搜索做成离线可用',
+      worktree_name: 'design-prefix-impl', acknowledgement: '收到。' })
+    const ticket = h.runtime.store.tickets.get((routed.ticket as { ticket_id: string }).ticket_id)!
+    expect(ticket.design).toBeUndefined()
+    expect(ticket.title).toBe('设计：把搜索做成离线可用')
+    expect(ticket.mandate.basis.via).not.toBe('design')
   }, 30_000)
 })
