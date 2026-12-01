@@ -193,7 +193,8 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
 
   beforeEach(async () => {
     sharedHeadBefore = git(REPO_ROOT, 'rev-parse', 'HEAD')
-    sharedStatusBefore = git(REPO_ROOT, 'status', '--porcelain')
+    // `-uall` names each file of a new record directory; the default reports that directory as one untracked path.
+    sharedStatusBefore = git(REPO_ROOT, 'status', '--porcelain', '-uall')
     root = mkdtempSync(join(tmpdir(), 'design-e2e-'))
     roots.push(root)
     repo = join(root, 'super-agent')
@@ -800,13 +801,13 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const sharedHeadAfter = git(REPO_ROOT, 'rev-parse', 'HEAD')
     expect(sharedHeadAfter).toBe(sharedHead)
     // Before the record is written, the isolated run has left the shared checkout exactly as it started.
-    expect(git(REPO_ROOT, 'status', '--porcelain')).toBe(sharedStatusBefore)
+    expect(git(REPO_ROOT, 'status', '--porcelain', '-uall')).toBe(sharedStatusBefore)
     record.step('The isolated run left the shared checkout on the same HEAD with its working-tree status byte-identical '
       + 'to the status sampled before the run. The record is then written into the checkout, so the check after the write '
       + 'names the record files as the only paths it adds; all commits, merges, worktrees and state stayed in the clone and '
       + 'the temporary state directory, which the drill removes afterwards.')
     record.code(`$ git -C ${REPO_ROOT} rev-parse --abbrev-ref HEAD  # ${git(REPO_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD')} (before, after the run and after the record write)\n`
-      + `$ git -C ${REPO_ROOT} status --porcelain           # before the run and before the record write: ${sharedStatusBefore || '(clean)'}\n`
+      + `$ git -C ${REPO_ROOT} status --porcelain -uall    # before the run and before the record write: ${sharedStatusBefore || '(clean)'}\n`
       + `$ git -C ${repo} log -1 --format=%s main           # ${git(repo, 'log', '-1', '--format=%s', 'main')}`)
     record.step('Findings: every step of the design flow ran as written and no implementation deviation was found. The '
       + 'dogfood found documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did not say '
@@ -821,7 +822,7 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     // Writing the record is the one deliberate write into the shared checkout. Sample status after it and prove that the
     // post-write status is exactly the pre-run status plus this record's two files; nothing else changed.
     const file = record.write(facts)
-    const statusAfter = git(REPO_ROOT, 'status', '--porcelain')
+    const statusAfter = git(REPO_ROOT, 'status', '--porcelain', '-uall')
     const outputPaths = file
       ? [relative(REPO_ROOT, file), relative(REPO_ROOT, join(dirname(file), 'state.json'))]
         .filter(path => path !== '' && !path.startsWith('..'))
@@ -832,7 +833,7 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     expect(changedPaths(statusAfter).sort()).toEqual([...new Set([...changedPaths(sharedStatusBefore), ...outputPaths])].sort())
     record.step(`After the record write, the shared checkout\'s status holds exactly the paths from before the run plus `
       + `${outputPaths.length ? outputPaths.map(path => `\`${path}\``).join(' and ') : 'none'}; HEAD is unchanged.`)
-    record.code(`$ git -C ${REPO_ROOT} status --porcelain           # after the record write: ${statusAfter || '(clean)'}`)
+    record.code(`$ git -C ${REPO_ROOT} status --porcelain -uall    # after the record write: ${statusAfter || '(clean)'}`)
     if (file) record.step(`Record written to \`${file}\` after the isolation checks.`)
     facts.isolation = { headUnchanged: sharedHeadAfter === sharedHead, statusBefore: sharedStatusBefore, statusAfter,
       outputPaths, stateDirectory: host.directory, repository: repo }
