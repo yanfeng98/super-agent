@@ -1,17 +1,19 @@
 /**
- * End-to-end drill of the design chain in an isolated copy of this repository and a temporary state directory:
- * `设计：<question>` → design Ticket → interview rounds forwarded through the orchestration Session → host-written
- * glossary, ADR triplet and spec → slice proposal shown in labeled parts with a separate final confirmation → handoff
- * manifest → the one-line conclusion → the requester's exact `合并` and `按清单做` → imported Tickets and a started
- * frontier. It also runs the chain's refusals: a message without the prefix, another person's identical reply, an
- * import before the merge, incomplete content, and a design session that tries to write or run git.
+ * Dogfood of the design flow documented in `docs/006-deployment.md` ("How to trigger work" and "Local tickets"), run in
+ * an isolated copy of this repository and a temporary state directory: `设计：<question>` → design Ticket → interview
+ * rounds forwarded through the orchestration Session and the Ticket's panel reply box → host-written glossary, ADR
+ * triplet and spec → slice proposal shown in labeled parts with a separate final confirmation → handoff manifest from
+ * `feature` and `tickets` → the one-line conclusion → the requester's exact `合并` and `按清单做` → imported Tickets,
+ * dependency gates and a started frontier. It also runs the chain's refusals: a message without the prefix, wording the
+ * document does not use, another person's identical reply, an import before the merge, incomplete content, and a design
+ * session that tries to write or run git.
  *
  * The repository copy is a real `git clone --shared` of this checkout, so the host writes into this repository's own
  * `GLOSSARY.md`, `.agents/notes/implemented/process/` and `docs/specs/` layout; the state directory is the Host
  * fixture's temporary one and every Ticket gets a linked worktree outside this checkout. The design session's
- * submissions and the orchestration Session's answers are scripted stand-ins for the model turns, so the run needs no
- * API key: the intake, prompt, tool surface, host writer, question forwarding, merge and import are production code.
- * Set `DSH_DESIGN_E2E_OUT` to a repository-relative directory to write the reviewable record.
+ * submissions are scripted stand-ins for the model turns, so the run needs no API key: the intake, prompt, tool surface,
+ * host writer, question forwarding, exact handoff replies, merge and import are production code. Set
+ * `DSH_DESIGN_E2E_OUT` to a repository-relative directory to write the reviewable record.
  */
 import { execFileSync, spawn as spawnChild } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -104,8 +106,12 @@ const FEISHU_SECTIONS = {
   out_of_scope: 'Editing files, other headers and non-source files.',
   further_notes: 'The command reports only.',
 }
-const FEISHU_MANIFEST_TICKETS: DesignManifestTicketInput[] = [{ key: 'header-scan', title: 'Scan the source headers',
-  worktree_name: 'header-scan', depends_on: [], acceptance: ['A file whose first line is not the header is reported.'] }]
+const FEISHU_MANIFEST_TICKETS: DesignManifestTicketInput[] = [
+  { key: 'header-scan', title: 'Scan the source headers', worktree_name: 'header-scan', depends_on: [],
+    acceptance: ['A file whose first line is not the header is reported.'] },
+  { key: 'header-report', title: 'Report the header findings', worktree_name: 'header-report', depends_on: [],
+    acceptance: ['The findings are printed with their file and line.'] },
+]
 
 /** Runs git in `cwd` with an explicit identity and the test environment, returning its trimmed stdout. */
 const git = (cwd: string, ...args: string[]): string => execFileSync('git',
@@ -130,16 +136,28 @@ class DrillRecord {
   private readonly sections = new Map<string, string[]>()
   private current: string[] = []
   constructor(readonly repo: string, readonly state: string) {
-    this.header = ['# Design chain end-to-end drill', '', `Run at: ${new Date().toISOString()}`, '',
+    this.header = ['# Design chain dogfood against docs/006-deployment.md', '', `Run at: ${new Date().toISOString()}`, '',
       `Isolated repository (a clone of this checkout): \`${repo}\``,
       `Temporary state directory: \`${state}\``, '',
-      'Every started Ticket in this run had its own linked worktree under the temporary state directory. The design session\'s '
-      + 'submissions and the orchestration Session\'s answers are scripted stand-ins for the model turns, so the run needs '
-      + 'no API key; the intake, design prompt and tool surface, host writer, question forwarding, one-line conclusion, '
-      + 'design-artifact merge and manifest import are the production code path. In a real deployment the interview '
-      + 'answers, `合并` and `按清单做` are 待主会话执行 (carried out by the main Session); this drill calls that same '
-      + 'Session\'s own tools and entry points. Nothing ran in the shared checkout, and this temporary repository and '
-      + 'state directory are removed when the test ends.', '']
+      'This record walks the design flow described in `apps/web/native/dsh-superagent/docs/006-deployment.md` ("How to trigger '
+      + 'work" and "Local tickets") in an isolated repository copy and a temporary state directory. Every started Ticket in '
+      + 'this run had its own linked worktree under the temporary state directory. The design session\'s submissions are '
+      + 'scripted stand-ins for the model turns, so the run needs no API key; the intake, design prompt and tool surface, host '
+      + 'writer, question forwarding, exact handoff replies, one-line conclusion, design-artifact merge and manifest import '
+      + 'are the production code path. The interview answers use both forwarding paths the document names: the orchestration '
+      + 'Session relay and the design Ticket\'s panel reply box. `合并` and `按清单做` are typed as whole messages into the '
+      + 'orchestration Session chat, the conversation that asked for the design. Nothing ran in the shared checkout, and this '
+      + 'temporary repository and state directory are removed when the test ends.', '',
+      '## Document 006 requirement map', '',
+      '- `设计：<question>` opens a design Ticket and not an implementation one — stages 1–2 and the prefix-variants test.',
+      '- The interview writes complete glossary, ADR and spec content — stages 3–6.',
+      '- A long slice proposal is shown in parts, and a separate final confirmation is required; no manifest exists before it — stage 7.',
+      '- The confirmed granularity produces `docs/specs/<feature>/superagent.yml` from `feature` and `tickets`, with the host '
+      + 'deriving `spec`, and every field accepted by the importer — stage 7.',
+      '- `合并` lands the host-written artifacts on `main` and records who merged them and which files — stages 8–9.',
+      '- `按清单做` imports the landed manifest, records each `depends_on` as a start gate and a merge gate, and starts only '
+      + 'the frontier, one entry at a time — stage 11 and the two-independent-roots case in stage 12.',
+      '- Wording the document does not use (`开始吧`, `合入`, `开工吧`), and `按清单做` before `合并`, change nothing — stage 9.', '']
   }
   stage(title: string): void {
     if (!this.sections.has(title)) { this.sections.set(title, []); this.order.push(title) }
@@ -339,15 +357,29 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     await answer(opened, '可以：只查仓库里的 Markdown 文件，跳过外部 URL、mailto 和纯锚点。')
     await ask(opened, '命令行只用一条命令、不带参数检查当前仓库，命中按 path:line -> target 输出，行不行？')
     await answer(opened, '行：一条命令检查当前仓库，按 path:line -> target 输出。')
+    // The document also names the design Ticket's panel reply box as a verified local answer: it is the operator's own
+    // authenticated message, so it arrives as a human follow-up rather than the main Session's unverified relay.
+    await ask(opened, '报告里每一行给出什么？')
+    const panelThread = ticket(opened.id).channels.find(channel => channel.source === 'local')!.thread
+    const panelReply = await host.api('POST', 'local/followups', { thread: panelThread, text: '每行给出 path:line -> target。' })
+    expect(panelReply.status).toBe(200)
+    await host.runtime.idle()
+    expect(ticket(opened.id).attention).toBeUndefined()
+    const panelInput = ticket(opened.id).inputs.at(-1)
+    expect(panelInput).toMatchObject({ kind: 'trigger', human: true })
+    expect(host.deliveries.mock.calls.some(([call]) => call.sessionId === worker
+      && call.text.includes('每行给出 path:line -> target。'))).toBe(true)
     const afterInterview = ticket(opened.id)
     expect(answerTexts(opened)).toEqual(['可以：只查仓库里的 Markdown 文件，跳过外部 URL、mailto 和纯锚点。',
-      '行：一条命令检查当前仓库，按 path:line -> target 输出。'])
+      '行：一条命令检查当前仓库，按 path:line -> target 输出。', '每行给出 path:line -> target。'])
     expect(afterInterview.assignments).toHaveLength(1)
     expect(host.agents.has(worker)).toBe(true)
-    record.step('Two questions reached the orchestration Session as `worker_attention` relays, and the two answers were '
-      + 'forwarded with `orchestrator_answer` into the same design Session. Each answer cleared the open question and '
-      + 'continued the same Assignment, so the interview context stayed in one place.')
+    record.step('Three questions reached the orchestration Session as `worker_attention` relays. Two answers were forwarded '
+      + 'with `orchestrator_answer` as the documented unverified local relay; the third was the operator\'s own panel reply, '
+      + 'received through `local/followups` as a `human` Input. Each answer cleared the open question and continued the same '
+      + 'Assignment, so the interview context stayed in one place.')
     record.code(`answers in order:\n${answerTexts(opened).map(text => `  - ${text}`).join('\n')}\n`
+      + `third answer route: panel reply (human=${String(panelInput && (panelInput as { human?: boolean }).human)})\n`
       + `assignments: ${afterInterview.assignments.length}\nworker session exists: ${host.agents.has(worker)}\n`
       + `attention: ${JSON.stringify(afterInterview.attention ?? null)}`)
 
@@ -493,16 +525,34 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     await ask(opened, finalQuestion)
     checkpoint('after the separate final question is shown')
     await answer(opened, '确认，按这个粒度做')
+    // The session supplies only the feature and the slices; a `spec` field of its own is not part of the submission. The
+    // tool schema refuses it, so the person reads the spec path the host derived rather than one the model chose.
+    const chosenSpec = await host.runTool(worker, 'orchestrator_design_submit', { kind: 'manifest', feature: FEATURE,
+      tickets: [...SLICES], spec: 'docs/specs/elsewhere/spec.md' })
+      .then(() => undefined, (error: unknown) => (error as Error).message)
+    expect(chosenSpec).toContain('spec')
+    expect(ticket(opened.id).design?.manifest).toBeUndefined()
+    expect(existsSync(join(directory, MANIFEST_PATH))).toBe(false)
     const manifest = await submit(opened, { kind: 'manifest', feature: FEATURE, tickets: [...SLICES] })
-    expect(manifest).toMatchObject({ kind: 'manifest', feature: FEATURE, tickets: SLICES.map(slice => slice.key) })
+    expect(manifest).toMatchObject({ kind: 'manifest', feature: FEATURE, tickets: SLICES.map(slice => slice.key),
+      files: [MANIFEST_PATH] })
     const committedManifest = readFileSync(join(directory, MANIFEST_PATH), 'utf8')
-    expect(parseHandoffManifest(committedManifest)).toMatchObject({ feature: FEATURE, spec: SPEC,
-      tickets: SLICES.map(slice => ({ key: slice.key, dependsOn: [...slice.depends_on] })) })
+    // The committed file is the importer's exact contract: every submitted field, and the spec path the host derived.
+    expect(parseHandoffManifest(committedManifest)).toEqual({
+      feature: FEATURE, spec: SPEC, source: 'spec',
+      tickets: SLICES.map(slice => ({ key: slice.key, title: slice.title, worktreeName: slice.worktree_name,
+        dependsOn: [...slice.depends_on], acceptance: [...slice.acceptance] })),
+    })
+    expect(committedManifest).toContain(`spec: ${SPEC}\n`)
     expect(ticket(opened.id).design?.manifest?.tickets.map(entry => entry.key)).toEqual(SLICES.map(slice => slice.key))
     record.step(`The five-slice proposal (${wholeProposal.length} characters) arrived in two labeled parts (${partOne.length} and ${partTwo.length} characters), `
       + `then the person answered the last part with "确认整份建议" and still no manifest existed. The design session asked a `
       + `separate whole-proposal question (${finalQuestion.length} characters); only its confirmation was followed by the `
-      + '`kind: manifest` submission, which the host validated with the importer, wrote and committed.')
+      + '`kind: manifest` submission. A submission that tried to choose its own `spec` path was refused before anything was '
+      + 'written. The accepted submission carried exactly `feature` and `tickets`; the host derived the `spec` path, parsed '
+      + 'the rendered YAML with the importer, wrote and committed it.')
+    record.code(`session-supplied spec refused: ${chosenSpec}\nderived manifest spec: ${SPEC}\n`
+      + `importer fields: feature, spec, source, tickets[key, title, worktree_name, depends_on, acceptance]\n`)
     record.code(`whole proposal (${wholeProposal.length} chars, too long for one 1,000-character question):\n${wholeProposal}\n\npart 1 (${partOne.length} chars):\n${partOne}\n\npart 2 (${partTwo.length} chars):\n${partTwo}\n\n`
       + `final question (${finalQuestion.length} chars):\n${finalQuestion}\n\n`
       + `manifest commit: ${git(directory, 'log', '--format=%s', '-1')}\nmanifest:\n${committedManifest}`)
@@ -538,10 +588,15 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     record.step('The ordinary merge tool refused the design Ticket even though it ended completed: only the requester\'s '
       + 'exact `合并` merges design artifacts. The ordinary import path also refuses the design manifest below.')
     record.code(`ordinary merge refusal: ${ordinaryMerge}`)
-    host.userMessage('开始吧')
-    await host.runtime.idle()
-    expect(ticket(opened.id).design!.handoff!.imported).toBeUndefined()
-    expect(host.runtime.store.tickets.list()).toHaveLength(1)
+    // Wording the document does not use is ordinary conversation: none of it merges, imports or opens a Ticket.
+    const decoys = ['开始吧', '合入', '开工吧']
+    for (const decoy of decoys) {
+      host.userMessage(decoy)
+      await host.runtime.idle()
+      expect(ticket(opened.id).design!.handoff!.imported).toBeUndefined()
+      expect(ticket(opened.id).design!.handoff!.merged).toBeUndefined()
+      expect(host.runtime.store.tickets.list()).toHaveLength(1)
+    }
     host.userMessage('按清单做')
     const mergeFirstAnswer = await waitFor(() => {
       const text = host.lastInjected(host.runtime.masterId)
@@ -549,13 +604,13 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     })
     expect(ticket(opened.id).design!.handoff!.imported).toBeUndefined()
     expect(host.runtime.store.tickets.list()).toHaveLength(1)
-    record.step('A decoy `开始吧` imported nothing, and `按清单做` before the merge created no Ticket and answered that '
-      + '`合并` comes first.')
+    record.step('Three decoys the document does not use — `开始吧`, `合入` and `开工吧` — merged nothing, imported nothing and '
+      + 'opened no Ticket. `按清单做` before the merge created no Ticket and answered that `合并` comes first.')
     // Another person's identical words do not act; the requester is the local operator here.
     const stranger = await host.runtime.designHandoffCommand('merge', { source: 'feishu', id: 'ou_bob' })
     expect(stranger).toBeUndefined()
     expect(ticket(opened.id).design!.handoff!.merged).toBeUndefined()
-    record.code(`decoy 开始吧: handoff.imported=${JSON.stringify(ticket(opened.id).design!.handoff!.imported ?? null)}; tickets=${host.runtime.store.tickets.list().length}\n`
+    record.code(`decoys ${decoys.map(decoy => `\`${decoy}\``).join(', ')}: imported=${JSON.stringify(ticket(opened.id).design!.handoff!.imported ?? null)}; merged=${String(!!ticket(opened.id).design!.handoff!.merged)}; tickets=${host.runtime.store.tickets.list().length}\n`
       + `按清单做 before 合并: imported=${JSON.stringify(ticket(opened.id).design!.handoff!.imported ?? null)}; tickets=${host.runtime.store.tickets.list().length}\n`
       + `  answer: ${mergeFirstAnswer}\n`
       + `合并 from feishu:ou_bob: ${String(stranger)}; merged=${String(!!ticket(opened.id).design!.handoff!.merged)}`)
@@ -571,11 +626,25 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
       expect(git(repo, 'cat-file', '-e', `main:${path}`)).toBe('')
     }
     expect(git(repo, 'show', `main:${MANIFEST_PATH}`)).toBe(committedManifest.trim())
+    // The merge is a readable record, not only in-memory state: the local archive receives the lifecycle section the
+    // panel reads, with the target branch, commit and person.
+    const archivePath = ticket(opened.id).channels.find(channel => channel.source === 'local')!.address.file!
+    // The merge record is written right after the Ticket's merge flag, so wait for the archive rather than race it.
+    const archive = await waitFor(() => {
+      const text = readFileSync(archivePath, 'utf8')
+      return text.includes('已合并 / Merged') ? text : undefined
+    })
+    expect(archive).toContain('已合并 / Merged')
+    expect(archive).toContain('- status: merged')
+    expect(archive).toContain('- target: main')
+    expect(archive).toContain('- by: operator')
     record.step('The requester\'s exact `合并` fast-forwarded the design branch into `main` of the clone; every '
-      + 'host-written file, including the committed PR body, is on `main`.')
+      + 'host-written file, including the committed PR body, is on `main`. The local archive records the merge with its '
+      + 'target, commit and the person who asked, so the landing is queryable after the run.')
     record.code(`$ git -C ${repo} log -1 --format=%s main\n${git(repo, 'log', '-1', '--format=%s', 'main')}\n\n`
       + `merged.by: ${JSON.stringify(merged.by)}\nmerged.target: ${merged.target}\nmerged.branch: ${merged.branch}\n`
-      + `files:\n${merged.files.map(file => `  ${file}`).join('\n')}`)
+      + `files:\n${merged.files.map(file => `  ${file}`).join('\n')}\n\n`
+      + `archive record:\n${archive.split('\n').filter(line => line.includes('Merged') || line.startsWith('- ')).slice(-6).join('\n')}`)
     facts.merge = { by: merged.by, target: merged.target, branch: merged.branch, files: merged.files }
 
     // Stage 10.5: repository checks on the landed documents.
@@ -622,8 +691,17 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     await waitFor(() => created[0]!.assignments.some(assignment => assignment.startedAt) || undefined)
     expect(ticket(created[0]!.id).handoff?.key).toBe('link-scan')
     expect(created[1]!.assignments.some(assignment => assignment.startedAt)).toBe(false)
-    expect(created[1]!.startAfter).toEqual([created[0]!.id])
+    // Every depends_on is both a start gate and a merge gate, and the dispatch starts one entry at a time.
+    const ids = new Map(created.map(item => [item.handoff!.key, item.id]))
+    for (const [index, slice] of SLICES.entries()) {
+      // An empty gate list is stored as absent, so the frontier has neither a start nor a merge gate.
+      const expected = slice.depends_on.length ? slice.depends_on.map(key => ids.get(key)) : undefined
+      expect(created[index]!.startAfter).toEqual(expected)
+      expect(created[index]!.blockedBy).toEqual(expected)
+    }
+    expect(created.filter(item => item.assignments.some(assignment => assignment.startedAt))).toHaveLength(1)
     const dispatch = host.runtime.handoffDispatches(FEATURE)[0] as HandoffDispatchView
+    expect(dispatch.parallel).toBe(1)
     expect(dispatch.current?.ticket_id).toBe(created[0]!.id)
     expect(dispatch.started.map(view => created.find(item => item.id === view.ticket_id)!.handoff!.key)).toContain('link-scan')
     // Only started Tickets hold a prepared worktree. An imported Ticket has an execution directory path at creation, so
@@ -635,13 +713,15 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const unstartedKeys = created.slice(1).map(item => item.handoff!.key)
     record.step('The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` '
       + `created ${imported.created} Tickets from the landed manifest in dependency order and started the frontier \`link-scan\`. The `
-      + 'next slice kept its `startAfter` edge, so it waits for the first to merge. Only the started design Ticket and '
-      + '`link-scan` had a prepared worktree; the other imported Tickets had none.')
+      + 'next slice kept both its `startAfter` start gate and its `blockedBy` merge gate, so it waits for the first to '
+      + 'merge; exactly one imported Ticket started. Only the started design Ticket and `link-scan` had a prepared worktree; '
+      + 'the other imported Tickets had none.')
     record.code(`worktrees: ${launchedKeys.join(', ')}\nnot started, no worktree: ${unstartedKeys.join(', ')}`)
     record.code(`ordinary import refusal: ${ordinaryImport}\nimport: ${JSON.stringify(imported.tickets)}\n`
       + `started: ${created.filter(item => item.assignments.some(assignment => assignment.startedAt)).map(item => item.handoff!.key).join(', ')}\n`
-      + `startAfter: ${created.map(item => `${item.handoff!.key} -> [${(item.startAfter ?? []).join(', ')}]`).join('\n             ')}\n`
-      + `dispatch: ${JSON.stringify({ state: dispatch.state, current: dispatch.current?.ticket_id,
+      + `start gates / merge gates: ${created.map(item => `${item.handoff!.key} -> start [${(item.startAfter ?? []).join(', ')}], merge [${(item.blockedBy ?? []).join(', ')}]`).join('\n                     ')}\n`
+      + `started count: ${created.filter(item => item.assignments.some(assignment => assignment.startedAt)).length}\n`
+      + `dispatch: ${JSON.stringify({ state: dispatch.state, parallel: dispatch.parallel, current: dispatch.current?.ticket_id,
         frontier: dispatch.frontier.length, started: dispatch.started.length })}`)
     facts.import = imported
     facts.dispatch = { state: dispatch.state, frontier: dispatch.frontier.map(view => view.ticket_id),
@@ -678,14 +758,40 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     expect(answered?.text).toContain('设计产物并入 main')
     const feishuMerged = await waitFor(() => ticket(feishuTicket.id).design!.handoff!.merged)
     expect(feishuMerged.by).toEqual({ source: 'feishu', id: 'ou_alice' })
+    // Two independent entries: the frontier has two starts available, but the dispatch starts exactly one at a time.
+    const aliceImportAction = designHandoffCommand(feishuEvent('953', '@_user_1 按清单做', { root_id: 'om_950' }))
+    expect(aliceImportAction).toBe('import')
+    const importAnswer = await host.runtime.designHandoffOnThread(
+      feishu('953', '@_user_1 按清单做', { root_id: 'om_950' }), aliceImportAction!)
+    expect(importAnswer?.text).toContain('已按清单创建')
+    const feishuImported = await waitFor(() => ticket(feishuTicket.id).design!.handoff!.imported)
+    await host.runtime.idle()
+    const feishuCreated = feishuImported.tickets.map(entry => ticket(entry.ticket_id))
+    await waitFor(() => feishuCreated.some(item => item.assignments.some(assignment => assignment.startedAt)) || undefined)
+    const feishuStarted = feishuCreated.filter(item => item.assignments.some(assignment => assignment.startedAt))
+    const feishuDispatch = host.runtime.handoffDispatches(FEISHU_FEATURE)[0] as HandoffDispatchView
+    expect(feishuImported.created).toBe(2)
+    expect(feishuCreated.map(item => item.handoff!.dependsOn)).toEqual([[], []])
+    expect(feishuStarted).toHaveLength(1)
+    expect(feishuDispatch.parallel).toBe(1)
+    expect(feishuDispatch.started).toHaveLength(1)
+    expect(feishuDispatch.frontier).toHaveLength(1)
     record.step('A Feishu design Ticket was completed in the same temporary clone, then Bob sent the exact `合并` in its '
       + 'Topic. The Source parsed the action from his real event and the host left the handoff untouched because he is '
-      + 'not the requester; Alice\'s identical message in the same Topic merged it.')
+      + 'not the requester; Alice\'s identical message in the same Topic merged it. Her `按清单做` then imported two '
+      + 'independent entries: both had an empty `depends_on`, the frontier offered both, and exactly one started because '
+      + 'the dispatch runs with `parallel` 1.')
     record.code(`Bob's event: 951, sender ou_bob, text "@_user_1 合并", designHandoffAction: merge, parsed action: ${bobAction}\n`
       + `  host outcome: ${String(bobOutcome)}; merged: false\n`
       + `Alice's event: 952, sender ou_alice, text "@_user_1 合并", designHandoffAction: merge, parsed action: ${aliceAction}\n`
-      + `  answer: ${answered?.text}\n  merged by: ${JSON.stringify(feishuMerged.by)}`)
-    facts.feishuHandoff = { ticket: feishuTicket.id, bobAction, bobMoved: !!bobOutcome, aliceMergedBy: feishuMerged.by }
+      + `  answer: ${answered?.text}\n  merged by: ${JSON.stringify(feishuMerged.by)}\n`
+      + `Alice's 按清单做: ${aliceImportAction}; answer: ${importAnswer?.text}\n`
+      + `independent entries: ${feishuCreated.map(item => `${item.handoff!.key} start [${(item.startAfter ?? []).join(', ')}]`).join(', ')}\n`
+      + `started: ${feishuStarted.map(item => item.handoff!.key).join(', ')}\n`
+      + `dispatch: ${JSON.stringify({ parallel: feishuDispatch.parallel, started: feishuDispatch.started.length,
+        frontier: feishuDispatch.frontier.length })}`)
+    facts.feishuHandoff = { ticket: feishuTicket.id, bobAction, bobMoved: !!bobOutcome, aliceMergedBy: feishuMerged.by,
+      independentStarted: feishuStarted.map(item => item.handoff!.key), dispatchParallel: feishuDispatch.parallel }
 
     // Stage 13: the drill stayed isolated, and the findings that remain have an owner.
     record.stage('13. Isolation and findings')
@@ -696,13 +802,16 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
       + 'after, so the drill added no change there; all commits, merges, worktrees and state were in the clone and the '
       + 'temporary state directory, which the drill removes afterwards.')
     record.code(`$ git -C ${REPO_ROOT} rev-parse --abbrev-ref HEAD  # ${git(REPO_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD')} (before and after)\n`
-      + `$ git -C ${REPO_ROOT} status --porcelain           # unchanged (the drill worker's own edits are present at both samples)\n`
+      + `$ git -C ${REPO_ROOT} status --porcelain           # ${git(REPO_ROOT, 'status', '--porcelain') || '(clean)'} (before and after)\n`
       + `$ git -C ${repo} log -1 --format=%s main           # ${git(repo, 'log', '-1', '--format=%s', 'main')}`)
-    record.step('Findings: the design chain\'s mechanics ran as specified. The drill exposed one integration defect: the '
-      + 'host-written spec is single-language, while this repository\'s pairing gate requires a bilingual pair for '
-      + '`docs/**`. It is not fixed here because making design specs bilingual changes the confirmed design-spec contract '
-      + 'and excluding them changes the documentation pairing policy; the evidence records the gate output, and the item '
-      + 'is owned by the design-language contract and the documentation owner. The ADR triplet already satisfies the gate.')
+    record.step('Findings: every step of the design flow ran as written and no implementation deviation was found. The '
+      + 'dogfood found two documentation gaps and closed them on the document side. First, `docs/006-deployment.md` did '
+      + 'not say where the two exact replies are typed; the drill shows a local design waits for them in the orchestration '
+      + 'Session chat, while the design Ticket\'s own reply box answers its design session, and 006 now says so and names '
+      + 'the Feishu Thread for a Feishu design. Second, the host-written spec is single-language while this repository\'s '
+      + 'pairing gate requires a bilingual pair for `docs/**`; `docs/003-execution.md` owns that content-only design-writer '
+      + 'contract, and 006 now repeats the consequence for the person before the repository gate runs. The ADR triplet '
+      + 'already satisfies the gate, and its gate output is kept below.')
     record.step('Reproduce with `pnpm exec vitest run tests/design-e2e.spec.ts` from `apps/web/native/dsh-superagent`; set '
       + '`DSH_DESIGN_E2E_OUT` to a repository-relative directory to write this record again.')
     facts.isolation = { headUnchanged: sharedHeadAfter === sharedHead, statusUnchanged: git(REPO_ROOT, 'status', '--porcelain') === sharedStatusBefore,
@@ -710,4 +819,35 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const file = record.write(facts)
     if (file) record.step(`Record written to \`${file}\`.`)
   }, 180_000)
+})
+
+describe('design intake wording documented in docs/006-deployment.md', () => {
+  let variants: Host | undefined
+  afterEach(async () => { await variants?.stop(); variants = undefined })
+
+  it('accepts both colon widths, leading whitespace, and a Feishu mention with no space', async () => {
+    variants = await startRuntime(undefined, { local: true })
+    const h = variants
+    const design = () => h.runtime.store.tickets.list().filter(ticket => ticket.design !== undefined)
+    h.userMessage('  设计: 半角冒号与前导空白')
+    const half = await waitFor(() => design().at(0))
+    expect(half.design?.question).toBe('半角冒号与前导空白')
+    h.userMessage('\t设计：全角冒号与前导制表符')
+    const full = await waitFor(() => design().find(ticket => ticket.id !== half.id))
+    expect(full.design?.question).toBe('全角冒号与前导制表符')
+    h.runtime.receive(feishu('970', '@_user_1设计：无空格提及', { mentions: [{ id: 'ou_bot', name: 'Some Bot' }] }))
+    const mentioned = await waitFor(() => design().find(ticket => ticket.id !== half.id && ticket.id !== full.id))
+    expect(mentioned.design?.question).toBe('无空格提及')
+  }, 30_000)
+
+  it('keeps a panel new-ticket request that begins with 设计： on the implementation path', async () => {
+    variants = await startRuntime(undefined, { local: true })
+    const h = variants
+    const created = await h.api('POST', 'local/requests', { title: '设计：把搜索做成离线可用', text: '设计：把搜索做成离线可用' })
+    expect(created.status).toBe(200)
+    const trigger = h.runtime.store.triggers.get(String((created.body as { trigger: string }).trigger))!
+    expect(trigger.meta.design).toBeUndefined()
+    expect(trigger.meta.designQuestion).toBeUndefined()
+    expect(h.runtime.store.tickets.list().filter(ticket => ticket.design !== undefined)).toHaveLength(0)
+  }, 30_000)
 })
