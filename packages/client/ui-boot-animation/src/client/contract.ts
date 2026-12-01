@@ -2,7 +2,7 @@
  * The browser face's contract: namespace, shared data, injected callbacks.
  * @module @deepseek-ai/dsh-client-ui-boot-animation/src/client/contract
  */
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ClipInfo, FitMode, PlayTiming, ScreenSettings, SequenceMode, SessionIntro, StartupStage } from '../types.ts'
 import { SCREEN_DEFAULTS, SEQUENCE_MODES, screenSettingsOf } from '../screen.ts'
@@ -12,7 +12,7 @@ import type { BootAnimationLocaleKey } from './locales.ts'
 /** Locale namespace owned by this package. */
 export const NS = 'bootAnimation'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Startup intro settings and overlay copy. */
     bootAnimation: BootAnimationLocaleKey

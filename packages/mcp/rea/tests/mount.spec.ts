@@ -24,7 +24,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ toolLoading: 'eager' }))
-    const names = ctx.tools.schemas().map(schema => schema.name)
+    const names = ctx.tools.getAll().map(tool => tool.name)
     // The upstream hot-cold advertisement at `6.10.1`; a new initial tool fails
     // here so the package README's tool count moves with the vendored release.
     expect([...names].sort()).toEqual([
@@ -43,7 +43,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({}))
-    expect(ctx.tools.schemas().map(schema => schema.name)).toEqual(['mcp__rea__load_tools'])
+    expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__rea__load_tools'])
     await ctx.fiber.dispose()
   })
 
@@ -53,7 +53,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ command: '/nonexistent/node' }))
-    expect(ctx.tools.schemas()).toEqual([])
+    expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
   })
 })

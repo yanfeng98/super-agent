@@ -41,7 +41,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ toolLoading: 'eager' }))
-    const names = ctx.tools.schemas().map(schema => schema.name)
+    const names = ctx.tools.getAll().map(tool => tool.name)
     // The vendored workspace's surface at `v0.6.1`; a new upstream initial tool
     // fails here so the package README's tool count and token estimate move with it.
     expect([...names].sort()).toEqual(INITIAL_TOOLS.map(tool => `mcp__craft-anything__${tool}`).sort())
@@ -54,7 +54,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ command: '/nonexistent/craft-anything-cli' }))
-    expect(ctx.tools.schemas()).toEqual([])
+    expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
   })
 
@@ -64,7 +64,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ toolLoading: 'on-demand' }))
-    expect(ctx.tools.schemas().map(schema => schema.name)).toEqual(['mcp__craft-anything__load_tools'])
+    expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__craft-anything__load_tools'])
     await ctx.fiber.dispose()
   })
 })

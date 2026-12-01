@@ -28,7 +28,7 @@ describe('rust-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ toolLoading: 'eager' }))
-    const names = ctx.tools.schemas().map(schema => schema.name)
+    const names = ctx.tools.getAll().map(tool => tool.name)
     // The vendored crate's surface at `v3.3.0`; a new upstream tool fails here so
     // the package README's schema count and token estimate move with it.
     const tools = [
@@ -46,7 +46,7 @@ describe('rust-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ command: '/nonexistent/rust-anything' }))
-    expect(ctx.tools.schemas()).toEqual([])
+    expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
   })
 
@@ -56,7 +56,7 @@ describe('rust-anything MCP server mount', () => {
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await apply(ctx, Config({ toolLoading: 'on-demand' }))
-    expect(ctx.tools.schemas().map(schema => schema.name)).toEqual(['mcp__rust-anything__load_tools'])
+    expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__rust-anything__load_tools'])
     await ctx.fiber.dispose()
   })
 })

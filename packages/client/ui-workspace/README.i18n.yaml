@@ -9,8 +9,8 @@
   en: b286adf3aca51710
   zh: 6122f6e7c8015197
 /deepseek-ai-dsh-client-ui-workspace/summary:
-  en: 0d8f08c1f11caa19
-  zh: eefa237cc7a43b05
+  en: 98e1e1010eb17eed
+  zh: e5b1fad9fbdc1c91
 /deepseek-ai-dsh-client-ui-workspace/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -18,8 +18,8 @@
   en: 98623ce889b50fce
   zh: 57d75ca690fa3cab
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/reordering-and-view-options:
-  en: b01bf0c0f13945c9
-  zh: 5ba81a3574c383af
+  en: 023d26e2bc0d5dc8
+  zh: 9c95074dd3c2b993
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/workspace-hierarchy:
   en: 72d0e88ff73b6027
   zh: 3a4dbdcb5c9810f8
@@ -33,11 +33,14 @@
   en: 27089341ac2cbcc4
   zh: 63d818a53a7c20e9
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/active-schedule-markers:
-  en: 8401244a1c697b8a
-  zh: f9f44113abc9f02c
+  en: bc9f7af97f3e7ade
+  zh: ab664f2878ebc5a0
+/deepseek-ai-dsh-client-ui-workspace/session-rows-share-their-existing-action-contributions-between-right-click-and-the-ellipsis-trigger-through-ui-context-menu-the-captured-session-stays-the-target-without-changing-selection-sidebar-workspaces-session-menu-item-remains-the-component-extension-position-the-shipped-groups-are-pin-rename-fork-copy-session-id-and-the-optional-native-directory-reveal-then-archive-and-last-the-danger-styled-delete-with-separators-before-copy-session-id-archive-and-delete-the-session-header-s-more-menu-also-offers-copy-session-id-after-the-export-actions-both-entries-copy-the-same-id-and-show-the-same-feedback:
+  en: 43adaba247d6df19
+  zh: 61b6e1a5e66981e4
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation:
-  en: 8f170900a4096408
-  zh: 85332e80adf39403
+  en: 18f6701195fef078
+  zh: d784134dcd21302b
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/the-directory-flow-hole:
   en: b4c44f1b6d96966d
   zh: 96e9c8c003e2341a
@@ -54,8 +57,8 @@
   en: ad4a333892f2fe92
   zh: 3a670fd401f4d7a7
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/view-state:
-  en: 786c8211cee099c1
-  zh: 3d787deaf25fd67d
+  en: 95ea05cf5a1c93fa
+  zh: 182f6b30fdbc7f0d
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/hover-cards:
   en: 0b5c637e28c4e077
   zh: 17663be926a099d2
@@ -69,8 +72,8 @@
   en: ca75c51c89c2c9b0
   zh: de54f3467ef3b9be
 /deepseek-ai-dsh-client-ui-workspace/known-limitations-and-deferred-work:
-  en: 8211860a1b10ac61
-  zh: ec5e38be71b63eab
+  en: 5644423a9d219d26
+  zh: fa5a9075c9d94d92
 /deepseek-ai-dsh-client-ui-workspace/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

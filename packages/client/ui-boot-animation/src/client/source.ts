@@ -7,7 +7,7 @@
  * what the renderer's selector cache requires.
  * @module @deepseek-ai/dsh-client-ui-boot-animation/src/client/source
  */
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** A readable value plus its writer, owned by the plugin body. */
 export interface Source<T> extends HostObservable<T> {

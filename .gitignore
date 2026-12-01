@@ -68,3 +68,7 @@ native/system/test/bin/
 /packages/experimental/cua-macos/cua-helper.json
 # Generated browser bundle for the Execution push-mark evidence fixture.
 /evidence/push-mark.fixture.js
+
+# Node heap snapshots and fatal-error reports that the source launchers write to the repository root.
+/Heap.*.heapsnapshot
+/report.*.json

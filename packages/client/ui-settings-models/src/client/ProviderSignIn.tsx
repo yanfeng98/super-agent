@@ -8,7 +8,7 @@
  */
 
 import { useState } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AuthorizationFlowView, AuthorizationPromptView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ProviderSignInState } from './sign-in.ts'
 import type { en } from './locales.ts'

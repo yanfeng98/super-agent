@@ -1,7 +1,7 @@
 /** Modal editor for one sent user message that will be resent in a new branch. */
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatViewSlotProps, EditUserMessageRequest } from '../contract/slots.ts'
 import css from './EditMessageDialog.module.css'
 
