@@ -459,6 +459,34 @@ it('reports a missing Ticket instead of rendering an empty page', async () => {
   expect(document.querySelector('.dt-hint')?.textContent).toBe(zh.ticketNotFound)
 })
 
+it('fills the ticket directory root and the repository from the host picker, and keeps them when it is dismissed', async () => {
+  useDirectoryPicker(async () => '/srv/picked')
+  await mount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  const directory = () => field<HTMLInputElement>(zh.executionDirectory)
+  const repository = () => field<HTMLInputElement>(zh.executionRepository)
+  const browseOf = (input: () => HTMLInputElement) =>
+    input().closest('.dt-field')!.querySelector<HTMLElement>('.dt-btn')!
+  expect(browseOf(directory).textContent).toBe(zh.browseDirectory)
+  expect(browseOf(repository).textContent).toBe(zh.browseDirectory)
+  await click(browseOf(directory))
+  expect(directory().value).toBe('/srv/picked')
+  await click(browseOf(repository))
+  expect(repository().value).toBe('/srv/picked')
+  // The picked paths are ordinary draft values: saving persists them in the executor block.
+  await click(zh.save)
+  expect(server.settings.executor).toMatchObject({ directory: '/srv/picked', repository: '/srv/picked' })
+  // A dismissed picker leaves what the person already typed.
+  useDirectoryPicker(async () => null)
+  await remount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  await type(directory(), '/srv/typed')
+  await click(browseOf(directory))
+  expect(directory().value).toBe('/srv/typed')
+})
+
 it('links a question to its Channel, folds consecutive automated messages among Inputs, and shows field explanations in a hover tooltip',
   async () => {
   const ci = (id: string, at: string, failed: number) => ({ id, kind: 'trigger' as const, triggerId: `c${id}`, at, delivered: true,

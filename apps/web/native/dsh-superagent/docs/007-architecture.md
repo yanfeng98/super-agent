@@ -389,7 +389,8 @@ Some generic modules still refer directly to Feishu:
 | `src/client/notify.ts` | The desktop notifications for a Ticket that starts waiting on a person or ends, and the choice to turn them on |
 | `src/client/diff.ts` | Reads a review patch into rows that carry the file line each one occupies, so a note can anchor on the line a person clicked |
 | `src/client/app.tsx` | The panel: header, search, glossary, tabs and the page of the current route |
-| `src/client/provider.tsx` | What every page reads from its host: copy, calls, navigation, notices, the state poll, and `restart`, which reads the state quickly while dsh-superagent restarts |
+| `src/client/provider.tsx` | What every page reads from its host: copy, calls, navigation, notices, the state poll, the directory picker a person browses with, and `restart`, which reads the state quickly while dsh-superagent restarts |
+| `src/client/picker.ts` | The host directory picker, read by its nested service name so a deployment that mounts none leaves the path fields to typing |
 | `src/client/api.ts` | Calls and polls of the management API, typed by `src/app/api.ts`, and the Decision filters of the Eval status |
 | `src/client/route.ts` | The tabs, the settings groups, the typed routes that `parseRoute` reads, and the route memory with the settings group opened last |
 | `src/client/overview.tsx` | The overview |
@@ -474,6 +475,7 @@ Some generic modules still refer directly to Feishu:
 | `tests/deployment.spec.ts`, `tests/installed.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration, the repository the installation sits in, the agent's process environment, the plugin entry |
 | `tests/service-script.spec.ts` | `scripts/dsh-superagent` against fake `ps`, `tmux` and `dsh` |
 | `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
+| `tests/picker.spec.ts` | The directory picker's namespace read without an injection, its dismissal and failure, and the deployment that mounts none |
 | `tests/panel-overview.spec.tsx`, `panel-source.spec.tsx`, `panel-trigger.spec.tsx`, `panel-eval.spec.tsx`, `panel-execution.spec.tsx` | Each page of the panel, against a fake management API answered by route; the Execution page also covers the file-by-file review diff with its viewed marks and line comments, the changed-since-review view, the merge queue's pause and retry, the push a merge or a revert offers, the merge's own push option, the per-check results, and a refusal worded by its code |
 | `tests/panel-settings.spec.tsx`, `panel-prompts.spec.tsx`, `panel-deployment.spec.tsx`, `panel-panel.spec.tsx` | The settings groups, drafts and history, the prompts, the Deployment page, and the panel's search, glossary and route memory |
 | `tests/diff-lines.spec.ts`, `tests/draft.spec.ts`, `tests/prompt-config.spec.ts`, `tests/markdown.spec.ts`, `tests/marks.spec.ts` | The patch rows a note anchors on; Draft states, merges and the save bar's line; the prompt configuration by section and the line diff; the Markdown subset and its links; the mark of every state the views classify |

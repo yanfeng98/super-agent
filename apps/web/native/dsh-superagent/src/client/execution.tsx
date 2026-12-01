@@ -289,6 +289,25 @@ function OrchestratorDirectory() {
   </Field>
 }
 
+/** A path input with a Browse… action that fills it from the host directory picker, so a person need not recall the path. */
+function BrowsablePath({ id, value, placeholder, pattern, onChange }: {
+  id?: string | undefined; value: string; placeholder: string; pattern?: string | undefined; onChange: (next: string) => void
+}) {
+  const { t, notify, pickDirectory } = usePanel()
+  const browse = async () => {
+    if (!pickDirectory) return
+    try {
+      const picked = await pickDirectory()
+      if (picked !== null) onChange(picked)
+    } catch (error) { notify(errorText(error)) }
+  }
+  return <div className="dt-actions">
+    <Input id={id} className="dt-mono" value={value} placeholder={placeholder} pattern={pattern} spellCheck={false}
+      onChange={event => onChange(event.target.value)} />
+    {pickDirectory !== undefined && <Button type="button" onClick={() => { void browse() }}>{t('browseDirectory')}</Button>}
+  </div>
+}
+
 export function ExecutionSettings() {
   const { t } = usePanel()
   const { blocks, environment, sources } = useSettings().settings
@@ -323,14 +342,14 @@ export function ExecutionSettings() {
           <OrchestratorDirectory />
           <Field label={t('executionDirectory')} hint={t('executionDirectoryHint')} note={value.directory ? undefined
             : t('executionDirectoryDefault', { root: environment.root })}>
-            <Input className="dt-mono" value={value.directory} placeholder={t('executionDirectoryEmpty')} spellCheck={false} pattern="/.*"
-              onChange={event => edit({ directory: event.target.value })} />
+            <BrowsablePath value={value.directory} placeholder={t('executionDirectoryEmpty')} pattern="/.*"
+              onChange={directory => edit({ directory })} />
           </Field>
           <Field label={t('executionRepository')} hint={t('executionRepositoryHint')} note={value.repository ? undefined
             : environment.repository ? t('executionRepositoryDefault', { repository: environment.repository })
               : t('executionRepositoryNone')}>
-            <Input className="dt-mono" value={value.repository} placeholder={t('executionRepositoryEmpty')} spellCheck={false}
-              onChange={event => edit({ repository: event.target.value })} />
+            <BrowsablePath value={value.repository} placeholder={t('executionRepositoryEmpty')}
+              onChange={repository => edit({ repository })} />
           </Field>
           <Field label={t('prepareCommand')} hint={t('prepareCommandHint')}>
             <textarea ref={prepare} className="dt-textarea dt-mono" rows={3} maxLength={LIMITS.prepareCommand} spellCheck={false}
