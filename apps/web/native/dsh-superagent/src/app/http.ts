@@ -51,6 +51,10 @@ export interface HttpHost {
   readonly health: Record<string, Health>
   readonly machine: Machine
   readonly masterId: string
+  /** The directory the main Session works in and its default, as the panel's Execution settings show them. */
+  orchestratorDirectory(): { current: string; default: string; fallback?: string }
+  /** Records and applies the main Session directory; an empty path restores the state directory. */
+  setOrchestratorDirectory(path: string): Promise<{ current: string }>
   /** Creates a ticket request made in the panel, archives it, and ingests its Trigger. */
   readonly localRequest: (input: LocalRequest) => Promise<LocalRequestResult>
   /** Adds a message to an existing local ticket's Thread. */
@@ -304,7 +308,12 @@ function routes(runtime: HttpHost): Routes {
     'GET search': ({ query }) => search(views(runtime), query.q ?? '', runtime.sourceLinks,
       Math.max(0, Math.trunc(Number(query.offset)) || 0)),
     'GET sources': () => sourcesStatus(views(runtime), runtime.health, setupState(runtime)),
-    'GET settings': () => settingsView(store, runtime.sources, runtime.health, setupState(runtime), runtime.machine.stateDir, runtime.machine.repository),
+    'GET settings': () => settingsView(store, runtime.sources, runtime.health, setupState(runtime), runtime.machine.stateDir, runtime.machine.repository,
+      runtime.orchestratorDirectory()),
+    'POST main-session/directory': async input => {
+      const request = z.object({ path: z.string().trim().max(2_000) }).strict().parse(await input.body())
+      return runtime.setOrchestratorDirectory(request.path)
+    },
     'POST sources/:id/labels': ({ params }) => runtime.settings.refreshLabels(params.id),
     'GET threads': ({ query }) => {
       const { filter, offset, limit } = ThreadsQuery.parse(query)

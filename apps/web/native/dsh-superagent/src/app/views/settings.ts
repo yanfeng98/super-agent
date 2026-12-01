@@ -21,13 +21,13 @@ function policyOf(sources: SourceRegistry, id: string, health: HealthMap) {
  * installation's git working tree that Tickets get worktrees of by default).
  */
 export function settingsView(store: Store, sources: SourceRegistry, health: HealthMap, setup: SetupState, stateDir: string,
-  repository?: string) {
+  repository: string | undefined, orchestrator: { current: string; default: string; fallback?: string }) {
   const settings = store.settings()
-  const block = <V>(name: 'policy' | 'eval' | 'executor', value: V) => ({ value, revision: store.blockRevision(name) })
+  const block = <V>(name: 'policy' | 'eval' | 'executor' | 'workspace', value: V) => ({ value, revision: store.blockRevision(name) })
   return {
     policyVersion: policyVersion(settings),
     blocks: { policy: block('policy', settings.policy), eval: block('eval', settings.eval), executor: block('executor',
-      settings.executor) },
+      settings.executor), workspace: block('workspace', settings.workspace) },
     sources: sources.instances(settings).map(instance => {
       const kind = sources.kind(instance.kind)
       const { id, title } = sourceHealth(sources, instance, health)
@@ -38,7 +38,8 @@ export function settingsView(store: Store, sources: SourceRegistry, health: Heal
         facts: kind?.facts?.({ deployment: setup.deployment, config: instance.config, labels }) ?? {},
         labels, ...policyOf(sources, instance.id, health) }
     }),
-    environment: { root: executionRoot(settings, stateDir), ...repository ? { repository } : {}, variables: declaredVariables(sources, settings) },
+    environment: { root: executionRoot(settings, stateDir), ...repository ? { repository } : {}, variables: declaredVariables(sources, settings),
+      orchestrator },
   }
 }
 export type SettingsView = ReturnType<typeof settingsView>

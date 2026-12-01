@@ -1,7 +1,7 @@
 /** DOM rendering and interaction helpers for panel tests. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { expect, vi } from 'vitest'
+import { beforeEach, expect, vi } from 'vitest'
 import { App } from '../../src/client/app.tsx'
 import { usePageForm } from '../../src/client/deployment.tsx'
 import { zh } from '../../src/client/locales.ts'
@@ -15,8 +15,13 @@ export const translator = (dictionary: Record<string, string>): T => ((key: stri
   const template = dictionary[key] ?? key
   return params ? template.replace(/\{(\w+)\}/g, (match, name: string) => name in params ? String(params[name]) : match) : template
 }) as T
+/** The host directory picker the mounted panel sees; undefined mounts none, as a deployment without one. */
+let pick: (() => Promise<string | null>) | undefined
+/** Sets the directory picker the next mount offers, simulating a deployment that mounts one. */
+export const useDirectoryPicker = (fn: (() => Promise<string | null>) | undefined) => { pick = fn }
 function Panel({ t }: { t: T }) {
-  return <App t={t} openSession={async id => { server.opened.push(id) }} deploymentForm={usePageForm(server.form)} />
+  return <App t={t} openSession={async id => { server.opened.push(id) }} deploymentForm={usePageForm(server.form)}
+    pickDirectory={pick} />
 }
 let root: Root | undefined
 let container: HTMLElement | undefined
@@ -25,7 +30,7 @@ function unmount() {
   root = undefined
   container?.remove()
 }
-export const usePanel = () => usePanelServer(unmount)
+export const usePanel = () => { usePanelServer(unmount); beforeEach(() => { pick = undefined }) }
 
 /** Flush pending fake-server responses and React state updates. */
 export async function settle() {

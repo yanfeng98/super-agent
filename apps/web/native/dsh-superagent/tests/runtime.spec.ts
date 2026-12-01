@@ -50,13 +50,19 @@ let guards: Map<string, Guard>
 let restricts: Map<string, unknown[]>
 type HttpHandler = (req: unknown, res: unknown) => Promise<void>
 let http: HttpHandler
-async function api(method: string, path: string): Promise<{ status: number; body: unknown }> {
+async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   let status = 0, text = ''
-  const req = { method, url: `/orchestrator/api/${path}`, headers: { host: '127.0.0.1:3082', 'x-orchestrator-request': '1' } }
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
+  const req = { method, url: `/orchestrator/api/${path}`, headers: { host: '127.0.0.1:3082', 'x-orchestrator-request': '1' },
+    async *[Symbol.asyncIterator]() { yield* chunks } }
   await http(req, { writeHead: (code: number) => { status = code }, end: (data: string) => { text = data } })
   return { status, body: JSON.parse(text) }
 }
 let agents: Map<string, { id: string; status: string; inbox: { nextTurn: UserMessage[]; nextStep: UserMessage[] }; cancel: ReturnType<typeof vi.fn>; inject: ReturnType<typeof vi.fn>; session: { append: ReturnType<typeof vi.fn> } }>
+/** The working-directory service the Runtime moves the main Session through: the last committed directory and the calls. */
+let workingDirectory: { current: string; get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> }
+/** The Workspace registry the Runtime creates a Session within, which records the directory each creation asked for. */
+let workspaces: { create: ReturnType<typeof vi.fn> }
 const runTool = async (sessionId: string, name: string, args: unknown) => {
   const tool = tools.get(sessionId)?.get(name)
   if (!tool) throw new Error(`Tool ${name} is not registered for ${sessionId}`)
@@ -246,7 +252,10 @@ beforeEach(async () => {
     inspect: vi.fn(async () => ({ events: [] })),
   }
   jobs = jobRegistry()
-  services = { agents, dshIm: im, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, sessionProjections: { summaryKeys: () => new Set(), snapshot: () => ({ asOfSeq: -1, values: { workspaceGroup: projectedWorkspaceGroup } }) }, workspaceRegistry: { create: async (cwd: string) => ({ id: cwd, path: cwd }) }, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
+  workingDirectory = { current: '', get: vi.fn((_session: Session) => workingDirectory.current),
+    set: vi.fn(async (_agent: unknown, path: string) => { workingDirectory.current = path; return path }) }
+  workspaces = { create: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })) }
+  services = { agents, dshIm: im, workingDirectory, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, sessionProjections: { summaryKeys: () => new Set(), snapshot: () => ({ asOfSeq: -1, values: { workspaceGroup: projectedWorkspaceGroup } }) }, workspaceRegistry: workspaces, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
   for (const [name, service] of Object.entries(services)) ctx.reflect.provide(name, service)
   const store = new Store(join(directory, 'orchestrator.sqlite')); seed(store); store.close()
   runtime = new Runtime(ctx, testMachine({ stateDir: directory }), restarts)
@@ -652,6 +661,51 @@ it('projects read models for the management page and removes thread subscription
   expect((await api('POST', `threads/${encodeURIComponent(threadKeyValue)}/unsubscribe`)).body).toMatchObject({ removed: true })
   expect(threadList(viewsOf(runtime), 'subscribed', 0, 20).items).toEqual([])
   expect(agents.get(runtime.masterId)!.inject).toHaveBeenCalled()
+})
+
+it('moves the main Session into a directory a person chooses, keeps the state directory as the default and records the change', async () => {
+  const chosen = mkdtempSync(join(tmpdir(), 'main-session-'))
+  try {
+    expect((await api('GET', 'settings')).body).toMatchObject({ environment: { orchestrator: { current: directory, default: directory } } })
+    expect(await api('POST', 'main-session/directory', { path: chosen })).toEqual({ status: 200, body: { current: chosen } })
+    // The choice is saved as its own block (so the configuration history has a revision) and applied to the live Session.
+    expect(runtime.store.settings().workspace.directory).toBe(chosen)
+    expect(workingDirectory.set).toHaveBeenCalledWith(agents.get(runtime.masterId), chosen)
+    expect((await api('GET', 'settings')).body).toMatchObject({ environment: { orchestrator: { current: chosen, default: directory } } })
+    const history = policyHistory(runtime.store, runtime.sources, policyVersion(runtime.store.settings()))
+    expect(history.items[0]?.changes).toEqual(expect.arrayContaining([{ code: 'sessionDirectory', from: '', to: chosen }]))
+    // Restoring the default moves the Session back and clears the record.
+    expect(await api('POST', 'main-session/directory', { path: '' })).toEqual({ status: 200, body: { current: directory } })
+    expect(runtime.store.settings().workspace.directory).toBe('')
+    expect(workingDirectory.set).toHaveBeenCalledWith(agents.get(runtime.masterId), directory)
+    // A relative or missing path is refused and changes nothing.
+    for (const path of ['relative/dir', join(chosen, 'missing')]) {
+      const refused = await api('POST', 'main-session/directory', { path })
+      expect(refused.status).toBe(400)
+      expect(refused.body).toMatchObject({ code: path.startsWith('/') ? 'sessionDirectoryMissing' : 'sessionDirectoryAbsolute',
+        values: path.startsWith('/') ? { path } : {} })
+    }
+    expect(runtime.store.settings().workspace.directory).toBe('')
+  } finally { rmSync(chosen, { recursive: true, force: true }) }
+})
+
+it('creates a recreated main Session in the recorded directory, and falls back to the state directory when it is gone', async () => {
+  const chosen = mkdtempSync(join(tmpdir(), 'main-session-'))
+  try {
+    expect(await api('POST', 'main-session/directory', { path: chosen })).toMatchObject({ status: 200 })
+    agents.delete(runtime.masterId)
+    workspaces.create.mockClear()
+    const next = await restart()
+    await next.ready
+    expect(workspaces.create).toHaveBeenCalledWith(chosen)
+    // A recorded directory that disappeared falls back instead of failing startup.
+    runtime.store.saveSettings({ ...runtime.store.settings(), workspace: { directory: join(chosen, 'gone') } })
+    agents.delete(runtime.masterId)
+    workspaces.create.mockClear()
+    const gone = await restart()
+    await gone.ready
+    expect(workspaces.create).toHaveBeenCalledWith(directory)
+  } finally { rmSync(chosen, { recursive: true, force: true }) }
 })
 
 it('lets an Executor drop only its own ticket from a thread it finds unrelated, but not the thread it started on or its own', async () => {

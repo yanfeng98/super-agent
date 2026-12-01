@@ -1,6 +1,7 @@
 /** Application composition root and lifecycle manager for dsh-superagent. */
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
 import type { SessionWorkspaceGroup } from '@deepseek-ai/dsh-api-session-controller'
@@ -11,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
@@ -87,6 +88,8 @@ const AUTO_MERGE_ATTEMPTS = 8
 const CHECK_REUSE_MS = 10 * 60_000
 /** Longest reviewer text a merge refusal quotes, so the reason stays one readable line on the page and in the chat. */
 const GATE_TEXT = 160
+/** Whether `path` names an existing directory, checked before a Host operation moves a Session there. */
+const isDirectory = (path: string): boolean => { try { return statSync(path).isDirectory() } catch { return false } }
 /** A quoted reviewer text, shortened to `GATE_TEXT` with an ellipsis when it does not fit. */
 const textPreview = (text: string): string => text.length > GATE_TEXT ? `${text.slice(0, GATE_TEXT - 1)}…` : text
 /** What keeps an ended Ticket from merging, as a standing request and the chat's status report read it. */
@@ -186,7 +189,14 @@ export class Runtime extends Service implements SourceHost {
       const resources: ResourceHost = { store, pages: new TextCache(4_000_000), prompts, commands, masterId, context: ctx,
         promptVersion: id => this.sessions.promptVersion(id), mayRead: (id, revision) => this.sessions.mayRead(id, revision),
         sourceLink: link, ticketDiff: id => this.ticketDiff(id) }
-      const master = this.master = { cwd: machine.stateDir, title: 'dsh-superagent orchestrator' }
+      // The main Session works in the directory a person recorded, as long as it still exists; the state directory owns
+      // the database and the lock, so a vanished choice falls back to it instead of failing startup.
+      const chosenDirectory = store.settings().workspace.directory
+      const masterDirectory = chosenDirectory !== '' && isDirectory(chosenDirectory) ? chosenDirectory : machine.stateDir
+      if (chosenDirectory !== '' && masterDirectory !== chosenDirectory) {
+        ctx.logger.warn('dsh-superagent: the recorded main Session directory %s is missing; the main Session uses %s', chosenDirectory, masterDirectory)
+      }
+      const master = this.master = { cwd: masterDirectory, title: 'dsh-superagent orchestrator' }
       const sessions = this.sessions = new Sessions({ context: ctx, store, prompts, effects, health: board.claim('models'), masterId, master,
         onMasterReady: () => this.queueOrchestratorGroup(), lifetime: this.lifetime,
         closing: () => this.closing(), environment,
@@ -355,6 +365,42 @@ export class Runtime extends Service implements SourceHost {
   get deployment(): Deployment { return this.setup.deployment }
   configured(): boolean { return this.setup.configured() }
   get setupProblem(): SetupProblem | undefined { return this.setup.problem }
+  /**
+   * The directory the main Session works in, as the panel shows it: the live Session's committed directory when that
+   * directory still exists, else the state directory. `fallback` names the directory that could not be used, so the panel
+   * can say the main Session fell back instead of quietly moving.
+   */
+  orchestratorDirectory(): { current: string; default: string; fallback?: string } {
+    const chosen = this.store.settings().workspace.directory
+    const agent = this.ctx.agents.get(this.masterId as SessionId)
+    // The live Session's committed directory is authoritative; without the service, or before the Session exists, the
+    // recorded choice stands in.
+    const recorded = (agent && this.ctx.workingDirectory?.get(agent.session)) || (chosen !== '' ? chosen : this.machine.stateDir)
+    const current = isDirectory(recorded) ? recorded : this.machine.stateDir
+    return { current, default: this.machine.stateDir, ...current === recorded ? {} : { fallback: recorded } }
+  }
+  /**
+   * Records the directory the main Session should work in and moves the live main Session into it, as the panel's
+   * Main Session directory control asks. An empty path, or the state directory itself, restores the default.
+   * @param path - Absolute directory to move the main Session into, or empty for the state directory.
+   * @returns the directory now in use.
+   * @throws UserError `sessionDirectoryAbsolute` for a relative path and `sessionDirectoryMissing` for a path that is not
+   * an existing directory; nothing is recorded or moved then.
+   */
+  async setOrchestratorDirectory(path: string): Promise<{ current: string }> {
+    const requested = path.trim()
+    const chosen = requested === '' || requested === this.machine.stateDir ? '' : requested
+    if (chosen !== '' && !isAbsolute(chosen)) throw new UserError('sessionDirectoryAbsolute')
+    if (chosen !== '' && !isDirectory(chosen)) throw new UserError('sessionDirectoryMissing', { path: chosen })
+    if (this.store.settings().workspace.directory !== chosen) {
+      await this.settings.save('workspace', { directory: chosen }, this.store.blockRevision('workspace'), 'panel')
+    }
+    const directory = chosen === '' ? this.machine.stateDir : chosen
+    this.master.cwd = directory
+    const agent = this.ctx.agents.get(this.masterId as SessionId)
+    if (agent !== undefined) await this.ctx.workingDirectory?.set(agent, directory)
+    return { current: directory }
+  }
   links(): LinkTarget {
     return channel => this.sources.link(channel)
   }
@@ -2784,6 +2830,8 @@ export class Runtime extends Service implements SourceHost {
       pauseMergeQueue: paused => runtime.pauseMergeQueue(paused),
       get deployment() { return setup.deployment },
       get setupProblem() { return setup.problem }, configured: () => setup.configured(), links: () => runtime.links(),
+      orchestratorDirectory: () => runtime.orchestratorDirectory(),
+      setOrchestratorDirectory: path => runtime.setOrchestratorDirectory(path),
       ticketEnvironment: ticket => runtime.ticketEnvironment(ticket),
       checkSetup: () => { setup.check() }, requestPass: () => { passes.request() }, models: () => this.ctx.sessionController.modelCatalog(),
       localRequest: input => createLocalRequest(runtime, input), localFollowup: input => createLocalFollowup(runtime, input),

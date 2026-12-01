@@ -69,6 +69,8 @@ export const USER_ERRORS = {
   handoffPath: ['refused', 'The handoff manifest path is relative and no repository is configured: set Execution → Repository or give an absolute path'],
   handoffUnreadable: ['refused', 'Reading the handoff manifest at {path} failed: {error}'],
   unknownHandoffDispatch: ['missing', 'No handoff dispatch authorization covers feature "{feature}"'],
+  sessionDirectoryAbsolute: ['refused', 'A main Session directory must be an absolute path'],
+  sessionDirectoryMissing: ['refused', '{path} is not an existing directory'],
 } as const satisfies Record<string, readonly ['missing' | 'refused', string]>
 export type UserErrorCode = keyof typeof USER_ERRORS
 

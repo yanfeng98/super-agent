@@ -1,5 +1,5 @@
 /** Execution status view (active Tickets and pause control) and Execution settings group (Executor capacity and workspace environment). */
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { TICKET_FILTERS, type TicketFilter } from '../app/api.ts'
 import { LIMITS } from '../limits.ts'
 import { usePoll, type SettingsView, type SourceView, type StateView } from './api.ts'
@@ -9,7 +9,7 @@ import { usePanel } from './provider.tsx'
 import { enableNotifications, notificationsEnabled, notificationsSupported } from './notify.ts'
 import { TicketLine } from './rows.tsx'
 import { ConfigHistory, Field, Fields, ModelField, numberOf, useBlockDraft, useSettings } from './settings-kit.tsx'
-import { localized } from './text.ts'
+import { errorText, localized } from './text.ts'
 import { ConfirmButton, Hint, LabelValue, LoadMore, LoadState, Section, StatusHead } from './widgets.tsx'
 
 /** Reads a picked file as base64, without the data-URL prefix. */
@@ -247,6 +247,48 @@ function EnvironmentVariables({ groups, sources,
     </div>
   </DisclosureRow>
 }
+/**
+ * The main Session directory control. It shows the directory the main Session works in and applies a new one through the
+ * Host operation that moves a Session, so a change takes effect without a restart. A deployment without a host directory
+ * picker offers a typed absolute path instead of the browse action.
+ */
+function OrchestratorDirectory() {
+  const { t, call, notify, pickDirectory } = usePanel()
+  const { settings, reload } = useSettings()
+  const { current, default: defaultDirectory, fallback } = settings.environment.orchestrator
+  const [draft, setDraft] = useState(current)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setDraft(current) }, [current])
+  const apply = async (path: string) => {
+    setBusy(true)
+    try {
+      await call('POST main-session/directory', { body: { path } })
+      notify(t('saved'))
+      await reload()
+    } catch (error) { notify(errorText(error)) } finally { setBusy(false) }
+  }
+  const browse = async () => {
+    if (!pickDirectory) return
+    setBusy(true)
+    try {
+      const picked = await pickDirectory()
+      if (picked !== null) await apply(picked)
+    } catch (error) { notify(errorText(error)) } finally { setBusy(false) }
+  }
+  const note = fallback !== undefined ? t('mainSessionDirectoryFallback', { path: fallback })
+    : draft === defaultDirectory ? t('mainSessionDirectoryDefault') : undefined
+  return <Field label={t('mainSessionDirectory')} hint={t('mainSessionDirectoryHint')} note={note}>
+    <div className="dt-actions">
+      <Input className="dt-mono" value={draft} readOnly={pickDirectory !== undefined} spellCheck={false} pattern="/.*"
+        aria-label={t('mainSessionDirectory')} onChange={event => setDraft(event.target.value)} />
+      {pickDirectory !== undefined
+        ? <Button type="button" disabled={busy} onClick={() => { void browse() }}>{t('browseDirectory')}</Button>
+        : <Button type="button" disabled={busy || draft === current} onClick={() => { void apply(draft) }}>{t('applyDirectory')}</Button>}
+      <Button type="button" disabled={busy || current === defaultDirectory} onClick={() => { void apply('') }}>{t('useDefaultDirectory')}</Button>
+    </div>
+  </Field>
+}
+
 export function ExecutionSettings() {
   const { t } = usePanel()
   const { blocks, environment, sources } = useSettings().settings
@@ -278,6 +320,7 @@ export function ExecutionSettings() {
         </div>
         <div className="dt-form dt-block">
           <h2 className="dt-block-title">{t('term.environment')}<InfoTip text={t('environmentIntro')} /></h2>
+          <OrchestratorDirectory />
           <Field label={t('executionDirectory')} hint={t('executionDirectoryHint')} note={value.directory ? undefined
             : t('executionDirectoryDefault', { root: environment.root })}>
             <Input className="dt-mono" value={value.directory} placeholder={t('executionDirectoryEmpty')} spellCheck={false} pattern="/.*"
@@ -308,6 +351,6 @@ export function ExecutionSettings() {
       </Fields>
       <SaveBar {...draft} onDiscard={draft.discard} />
     </form>
-    <ConfigHistory blocks={['executor', 'pause']} />
+    <ConfigHistory blocks={['executor', 'pause', 'workspace']} />
   </div>
 }

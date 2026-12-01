@@ -16,17 +16,17 @@ As the operator, I browse to a directory in Settings → Execution and the main 
 
 ## Implementation Decisions
 
-The Host reports the value as `settings.environment.orchestrator` with `current` and `default`, and accepts `POST orchestrator/directory` with a path. The endpoint validates that the path is absolute, exists and is a directory, moves the live main agent through `ctx.workingDirectory.set`, records the choice in the KV store and returns the committed directory; "Use default" is the same call with the state directory.
+The Host reports the value as `settings.environment.orchestrator` with `current`, `default` and, when the recorded directory could not be used, `fallback`, and accepts `POST orchestrator/directory` with a path. The endpoint validates that the path is absolute, exists and is a directory, moves the live main agent through `ctx.workingDirectory.set`, records the choice and returns the committed directory; "Use default" is the same call with the state directory.
 
-The recorded choice is the creation directory of the main Session: session creation uses it instead of `machine.stateDir`, so a deleted main Session returns to it. The state directory keeps owning the database, the lock, `worker-bin`, the worker git configuration and the default ticket root.
+The choice is saved as its own `workspace` settings block rather than in bare key-value state, so the configuration history holds a revision whose diff names the previous and the new directory, and the panel reads the effective directory from the live service. It is also the creation directory of the main Session: session creation uses it instead of `machine.stateDir`, so a deleted main Session returns to it. The state directory keeps owning the database, the lock, `worker-bin`, the worker git configuration and the default ticket root.
 
 The working-directory service persists the move as `workspace-root/change`, so the choice survives a reload and the next request receives the new directory context; the panel reads the live value through the service and uses the KV record only to seed creation.
 
 The client injects the `remote` service and calls its directory picker for Browse…; cancelling changes nothing and reports no error, while a picker failure raises a toast and keeps the previous value. Without a mounted picker the field degrades to a text input accepting an absolute path with the same save-time validation.
 
-The control is not part of the executor settings block, because applying it is a Host action on the live Session rather than a saved configuration revision; each applied change is recorded in the configuration history as an entry naming the previous and the new directory.
+The control is not part of the executor settings block: applying it is a Host action on the live Session, which the panel performs through its own route rather than by saving the block itself, and the block exists so a change has a revision in the configuration history.
 
-The sidebar keeps the existing orchestrator Workspace-group hint, which is independent of the directory, so the main Session row does not move between groups. The directory need not be a git repository: ticket repositories continue to come from the project row, the Execution repository setting, or the installation's own working tree. Labels read "Main Session directory" with zh, ja, es and fr translations in the panel dictionaries.
+The sidebar keeps the existing orchestrator Workspace-group hint, which is independent of the directory, so the main Session row does not move between groups. The directory need not be a git repository: ticket repositories continue to come from the project row, the Execution repository setting, or the installation's own working tree. Labels read "Main Session directory", with Chinese and English text in the panel dictionaries, which are the two languages the panel ships.
 
 ## Testing Decisions
 

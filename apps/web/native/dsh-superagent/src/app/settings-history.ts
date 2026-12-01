@@ -12,6 +12,7 @@ export type SettingsChangeCode = 'ruleAdded' | 'ruleRenamed' | 'ruleInstruction'
   | 'prepareCommand'
   | 'checkCommand'
   | 'blockedCommands'
+  | 'sessionDirectory'
 /** A single settings diff entry rendered by the panel using `change.<code>` and field labels from the Source listing. */
 export interface SettingsChange {
   code: SettingsChangeCode; items?: string[]; from?: string | number | boolean; to?: string | number | boolean; name?: string; source?: string
@@ -75,6 +76,7 @@ function settingsChanges(before: SettingsVersion['settings'], after: SettingsVer
   if (before.executor.prepare !== after.executor.prepare) changes.push({ code: 'prepareCommand' })
   if (before.executor.check !== after.executor.check) changes.push({ code: 'checkCommand' })
   if (!same(before.executor.blockedCommands, after.executor.blockedCommands)) changes.push({ code: 'blockedCommands', from: before.executor.blockedCommands.join(' '), to: after.executor.blockedCommands.join(' ') })
+  if (before.workspace.directory !== after.workspace.directory) changes.push({ code: 'sessionDirectory', from: before.workspace.directory, to: after.workspace.directory })
   for (const id of new Set([...Object.keys(before.sources), ...Object.keys(after.sources)])) changes.push(...sourceChanges(id, before.sources[id], after.sources[id], sources))
   return changes
 }

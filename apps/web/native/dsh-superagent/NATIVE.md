@@ -582,6 +582,13 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 44. **Design drill isolation sampling after the post-sync audit.** `tests/design-e2e.spec.ts` samples the shared
     checkout with `git status --porcelain -uall`, so a record directory that did not exist before the run is compared
     file by file instead of as one untracked path. The post-sync audit added this; a re-sync must keep it.
+45. **Main Session directory control.** The panel's **Execution → Main Session directory** moves the orchestrator Session
+    through DSH's working-directory service, which the model has no tool for. The choice is the `workspace` settings block
+    (`WorkspaceConfigSchema`), so the configuration history carries its revisions; `Runtime.orchestratorDirectory()` reports
+    the live value and a vanished choice as a fallback, `Runtime.setOrchestratorDirectory()` validates and applies it,
+    `POST orchestrator/directory` carries it to the panel, and a recreated main Session is created in the recorded
+    directory (`src/app/runtime.ts`, `src/client/execution.tsx`). The plugin injects `workingDirectory`; keep that row in
+    the base profile when re-syncing.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
@@ -594,7 +601,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,542 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (83 files, 1,547 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

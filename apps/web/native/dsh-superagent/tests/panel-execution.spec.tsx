@@ -4,7 +4,7 @@ import { act } from 'react'
 import { expect, it } from 'vitest'
 import type { TicketPageView } from '../src/client/api.ts'
 import { en, zh } from '../src/client/locales.ts'
-import { usePanel, mount, remount, all, find, tab, click, type, text, field, at } from './fixtures/panel.tsx'
+import { useDirectoryPicker, usePanel, mount, remount, all, find, tab, click, type, text, field, at } from './fixtures/panel.tsx'
 import { MEMBER, server, ticketSummary, threadSummary } from './fixtures/panel-server.ts'
 
 usePanel()
@@ -20,6 +20,65 @@ it('shows unread notifications in the header and opens their Ticket', async () =
   await click([...dialog.querySelectorAll('.dt-open')].find(item => item.textContent === '修复回归') as HTMLElement)
   expect(server.requests.some(request => request.path === 'notifications/n1/read' && request.method === 'POST')).toBe(true)
   expect(server.requests.some(request => request.path === 'tickets/t1')).toBe(true)
+})
+
+it('moves the main Session into a browsed directory, restores the default, and keeps the field when the picker is dismissed', async () => {
+  const picked = async () => '/srv/repo'
+  useDirectoryPicker(picked)
+  await mount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  const directory = () => field<HTMLInputElement>(zh.mainSessionDirectory)
+  expect(directory().value).toBe('/srv/dsh-superagent')
+  expect(directory().readOnly).toBe(true)
+  await click(zh.browseDirectory)
+  expect(server.requests).toContainEqual({ path: 'main-session/directory', method: 'POST', body: { path: '/srv/repo' } })
+  expect(server.settings.workspace.directory).toBe('/srv/repo')
+  expect(directory().value).toBe('/srv/repo')
+  // Dismissing the picker changes nothing and reports no error.
+  useDirectoryPicker(async () => null)
+  await remount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  const before = server.requests.filter(request => request.path === 'main-session/directory').length
+  await click(zh.browseDirectory)
+  expect(server.requests.filter(request => request.path === 'main-session/directory')).toHaveLength(before)
+  expect(directory().value).toBe('/srv/repo')
+  // A failing picker reports the failure and keeps the value it had.
+  useDirectoryPicker(async () => { throw new Error('picker offline') })
+  await remount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  await click(zh.browseDirectory)
+  expect(text()).toContain('picker offline')
+  expect(directory().value).toBe('/srv/repo')
+  // The default is one action, and it clears the recorded choice.
+  useDirectoryPicker(picked)
+  await remount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  await click(zh.useDefaultDirectory)
+  expect(server.settings.workspace.directory).toBe('')
+  expect(directory().value).toBe('/srv/dsh-superagent')
+})
+
+it('accepts a typed absolute path when the deployment mounts no directory picker, and says when the chosen directory fell back', async () => {
+  await mount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  const directory = () => field<HTMLInputElement>(zh.mainSessionDirectory)
+  expect(all('.dt-btn').some(button => button.textContent === zh.browseDirectory)).toBe(false)
+  expect(directory().readOnly).toBe(false)
+  await type(directory(), '/srv/typed')
+  await click(zh.applyDirectory)
+  expect(server.requests).toContainEqual({ path: 'main-session/directory', method: 'POST', body: { path: '/srv/typed' } })
+  expect(server.settings.workspace.directory).toBe('/srv/typed')
+  // A recorded directory the host could not use is shown as a fallback instead of passing for the choice.
+  server.orchestratorFallback = '/srv/typed'
+  await remount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  expect(directory().closest('.dt-field')!.querySelector('small')?.textContent).toBe(zh.mainSessionDirectoryFallback.replace('{path}', '/srv/typed'))
 })
 
 it('words a recorded ending and merge in the panel language, including records written before the fields existed', async () => {

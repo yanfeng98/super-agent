@@ -89,6 +89,7 @@ export interface Api {
   'POST handoff/dispatch': { body: { feature: string; action: 'revoke' | 'authorize' }; response: HandoffDispatchView }
   'POST local/followups': { body: { thread: string; text: string }; response: { trigger: string; thread: string } }
   'POST executor/pause': { body: { paused: boolean }; response: { paused: boolean } }
+  'POST main-session/directory': { body: { path: string }; response: { current: string } }
   'PUT settings/:block': { body: { value: unknown; revision: number }; response: { revision: number; restarting: boolean } }
   'GET policy/history': { response: HistoryView }
   'POST policy-sync/:id': { response: { policy: unknown } }

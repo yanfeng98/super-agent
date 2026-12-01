@@ -16,17 +16,17 @@ Settings → Execution 的 Environment 块里新增「主 Session 目录」控�
 
 ## 实现决定
 
-Host 通过 `settings.environment.orchestrator` 的 `current` 与 `default` 报告该值，并接受带路径的 `POST orchestrator/directory`。端点校验路径是绝对的、存在的、且是目录，通过 `ctx.workingDirectory.set` 移动活动的主 agent，把选择记进 KV，并返回已提交的目录；「恢复默认」就是用状态目录调用同一个端点。
+Host 通过 `settings.environment.orchestrator` 的 `current`、`default`，以及记录目录不可用时的 `fallback` 报告该值，并接受带路径的 `POST orchestrator/directory`。端点校验路径是绝对的、存在的、且是目录，通过 `ctx.workingDirectory.set` 移动活动的主 agent，记录选择并返回已提交的目录；「恢复默认」就是用状态目录调用同一个端点。
 
-记录下来的选择就是主 Session 的创建目录：会话创建时用它代替 `machine.stateDir`，因此被删除的主 Session 会回到它。状态目录继续拥有数据库、锁、`worker-bin`、worker git 配置和默认工单根目录。
+选择以独立的 `workspace` 设置块保存，而不是裸的 KV 状态，这样配置历史里会有一条写明原目录与新目录的版本记录，面板则从活动服务读取生效目录。它同时是主 Session 的创建目录：会话创建时用它代替 `machine.stateDir`，因此被删除的主 Session 会回到它。状态目录继续拥有数据库、锁、`worker-bin`、worker git 配置和默认工单根目录。
 
 工作目录服务把这次移动持久化为 `workspace-root/change`，所以选择能跨重载保留，下一次请求会收到新的目录上下文；面板通过该服务读取活动值，KV 记录只用来在创建时提供种子。
 
 客户端注入 `remote` 服务，用它的目录选择器实现「浏览…」；取消不产生任何改变也不报错，选择器失败则弹出 toast 并保留原值。没有挂载选择器时，字段退化为一个接受绝对路径的输入框，保存校验与浏览路径一致。
 
-该控件不属于 executor 配置块，因为应用它是对活动 Session 的 Host 操作，而不是一次配置版本提交；每次应用都会在配置历史里留一条记录，写明原目录和新目录。
+该控件不属于 executor 配置块：应用它是对活动 Session 的 Host 操作，面板通过自己的端点完成而不是直接保存该块，而这个块的存在是为了让变更在配置历史里有一条版本记录。
 
-侧边栏继续使用现有的编排者 Workspace 分组提示，它与目录无关，所以主 Session 行不会在组之间跳动。目录不要求是 git 仓库：工单仓库仍来自项目行、Execution 的仓库设置，或本次检出自身的 git 工作树。文案为「主 Session 目录」，并在面板字典里提供 zh、ja、es、fr 翻译。
+侧边栏继续使用现有的编排者 Workspace 分组提示，它与目录无关，所以主 Session 行不会在组之间跳动。目录不要求是 git 仓库：工单仓库仍来自项目行、Execution 的仓库设置，或本次检出自身的 git 工作树。文案为「主 Session 目录」，面板字典提供中文与英文两种文字，这也是面板目前支持的语言。
 
 ## 测试决定
 

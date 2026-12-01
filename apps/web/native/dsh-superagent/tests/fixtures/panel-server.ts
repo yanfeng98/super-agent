@@ -103,6 +103,8 @@ export interface PanelServer {
   searching?: (query: string) => Promise<void>
   setup: SetupView
   health: Record<string, Health>
+  /** The main Session directory the host could not use, when a test simulates a vanished choice. */
+  orchestratorFallback?: string
   /** When true, all API requests return an empty 404 to simulate the host plugin being stopped. */
   down: boolean
   /** Count of responses not yet consumed by the client. */
@@ -166,9 +168,12 @@ const settingsView = (): ApiResponse<'GET settings'> => ({
   policyVersion: 'abcdef1234567890',
   blocks: { policy: { value: server.settings.policy, revision: server.revisions.policy ?? 0 },
     eval: { value: server.settings.eval, revision: server.revisions.eval ?? 0 },
-    executor: { value: server.settings.executor, revision: server.revisions.executor ?? 0 } },
+    executor: { value: server.settings.executor, revision: server.revisions.executor ?? 0 },
+    workspace: { value: server.settings.workspace, revision: server.revisions.workspace ?? 0 } },
   sources: sourceSettings(),
-  environment: { root: '/srv/dsh-superagent/work', repository: '/srv/widgets', variables: [
+  environment: { root: '/srv/dsh-superagent/work', repository: '/srv/widgets',
+    orchestrator: { current: server.settings.workspace.directory || '/srv/dsh-superagent', default: '/srv/dsh-superagent',
+      ...server.orchestratorFallback ? { fallback: server.orchestratorFallback } : {} }, variables: [
     { owner: 'executor', enabled: true, variables: [{ key: 'DSH_SUPERAGENT_DIR', description: { zh: '工单的执行目录',
       en: 'The ticket directory' } },
       { key: 'DSH_SUPERAGENT_NAME', description: { zh: '工单短名', en: 'Short name' } }] },
@@ -533,6 +538,13 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
     }
     server.revisions[block] = (server.revisions[block] ?? 0) + 1
     return { restarting, revision: server.revisions[block] }
+  } },
+  'POST main-session/directory': { body: true, answer: ({ body }) => {
+    const path = String(body.path ?? '').trim()
+    if (path !== '' && !path.startsWith('/')) return refuse(400, 'A main Session directory must be an absolute path')
+    server.settings = { ...server.settings, workspace: { directory: path } }
+    server.revisions.workspace = (server.revisions.workspace ?? 0) + 1
+    return { current: path || '/srv/dsh-superagent' }
   } },
   'GET policy/history': { answer: () => server.history },
   'POST policy-sync/:id': { answer: ({ params }) => ({ policy: server.settings.policy.sources[params.id] }) },

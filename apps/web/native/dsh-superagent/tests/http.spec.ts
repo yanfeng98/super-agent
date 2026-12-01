@@ -27,6 +27,25 @@ function serve(runtime: Partial<Record<keyof HttpHost, unknown>>, host = '127.0.
   }
 }
 
+it('applies the main Session directory through its own route, refusing a body without a path', async () => {
+  const applied: unknown[] = []
+  const call = serve({
+    store: { tickets: { get: () => undefined }, blockRevision: () => 0 },
+    setOrchestratorDirectory: async (path: string) => {
+      applied.push(path)
+      if (path === '/nowhere') throw new UserError('sessionDirectoryMissing', { path })
+      return { current: path }
+    },
+  })
+  expect(await call('POST', 'main-session/directory', { path: '/srv/repo' })).toEqual({ status: 200, body: { current: '/srv/repo' } })
+  expect(await call('POST', 'main-session/directory', { path: '' })).toEqual({ status: 200, body: { current: '' } })
+  expect(await call('POST', 'main-session/directory', { path: '/nowhere' })).toMatchObject({ status: 400,
+    body: { code: 'sessionDirectoryMissing', values: { path: '/nowhere' } } })
+  expect(await call('POST', 'main-session/directory', { directory: '/srv/repo' })).toMatchObject({ status: 400 })
+  expect(await call('POST', 'main-session/directory', { path: `/srv/${'a'.repeat(2_001)}` })).toMatchObject({ status: 400 })
+  expect(applied).toEqual(['/srv/repo', '', '/nowhere'])
+})
+
 it('answers each kind of failure with its own status', async () => {
   const saves: unknown[] = []
   const call = serve({
