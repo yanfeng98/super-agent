@@ -32,9 +32,9 @@ function HammerIcon({ size }: SidebarPanelIconOwnerProps) {
 /** Mounted panel wrapper; cancels any pending Session navigation when a new one starts or the panel unmounts. */
 function Mounted({ ctx, t }: { ctx: ClientContext; t: T }) {
   const pending = useRef<AbortController>(undefined)
-  // The host directory picker, absent when the deployment composes none; the main Session directory field then accepts a
-  // typed absolute path instead of opening a browser.
-  const pickDirectory = useMemo(() => directoryPickerOf(ctx), [ctx])
+  // The host directory picker, absent when the deployment composes none; the path fields then accept a typed absolute path
+  // instead of opening a browser.
+  const directoryPicker = useMemo(() => directoryPickerOf(ctx), [ctx])
   useEffect(() => () => { pending.current?.abort() }, [])
   const openSession = useCallback(async (id: string) => {
     pending.current?.abort()
@@ -47,7 +47,7 @@ function Mounted({ ctx, t }: { ctx: ClientContext; t: T }) {
     }
   }, [ctx, t])
   const form = usePageForm(ctx.get('configForms')?.get<Record<string, unknown>>(ENTRY))
-  return <App t={t} openSession={openSession} deploymentForm={form} pickDirectory={pickDirectory} />
+  return <App t={t} openSession={openSession} deploymentForm={form} directoryPicker={directoryPicker} />
 }
 
 export const inject = ['slots', 'locale', 'sessions', 'uiWorkspace']

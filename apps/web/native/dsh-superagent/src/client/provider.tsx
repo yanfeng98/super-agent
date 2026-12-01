@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { caller, usePoll, type ApiMessages, type Call, type SetupView, type StateView } from './api.ts'
+import type { DirectoryPicker } from './picker.ts'
 import type { Route } from './route.ts'
 import STYLES from './client.css?raw'
 import { errorText, setupText, valueLabel, type T } from './text.ts'
@@ -15,8 +16,8 @@ export interface PanelContext {
   openSession: (sessionId: string) => Promise<void>
   notify: (text: string) => void
   restart: () => void
-  /** Opens the host directory picker; absent when this deployment mounts none, leaving the field to accept a typed path. */
-  pickDirectory?: (() => Promise<string | null>) | undefined
+  /** The host directory-picking namespace; absent when this deployment mounts none, leaving the field to a typed path. */
+  directoryPicker?: DirectoryPicker | undefined
 }
 export interface PanelData {
   state: StateView | undefined
@@ -74,10 +75,10 @@ function Toast({ text, onDone, holdMs = 3000 }: { text: string; onDone: () => vo
 const stay = () => {}
 const noSession = async () => {}
 export function PanelProvider({ t, interval = 5000, openSession = noSession, navigate = stay, back = stay, backLabel = '',
-  pickDirectory, children }: {
+  directoryPicker, children }: {
   t: T; interval?: number; openSession?: (sessionId: string) => Promise<void>; navigate?: PanelContext['navigate']; back?: () => void
   backLabel?: string
-  pickDirectory?: (() => Promise<string | null>) | undefined
+  directoryPicker?: DirectoryPicker | undefined
   children: ReactNode
 }) {
   // Read the current translator via ref so locale changes do not recreate `call` and restart polling.
@@ -100,8 +101,8 @@ export function PanelProvider({ t, interval = 5000, openSession = noSession, nav
     const timer = setTimeout(() => setRestarting(undefined), 30_000)
     return () => clearTimeout(timer)
   }, [restarting])
-  const context = useMemo(() => ({ t, call, navigate, back, backLabel, openSession, notify, restart, pickDirectory }), [t, call, navigate,
-    back, backLabel, openSession, notify, restart, pickDirectory])
+  const context = useMemo(() => ({ t, call, navigate, back, backLabel, openSession, notify, restart, directoryPicker }), [t, call, navigate,
+    back, backLabel, openSession, notify, restart, directoryPicker])
   const data = useMemo(() => ({ state, error, reload, setup: state?.setup, running: state?.load.running ?? 0, restarts }), [state, error,
     reload, restarts])
   return <Panel.Provider value={context}><PanelState.Provider value={data}>

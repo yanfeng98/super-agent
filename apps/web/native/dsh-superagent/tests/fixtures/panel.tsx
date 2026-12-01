@@ -5,6 +5,7 @@ import { beforeEach, expect, vi } from 'vitest'
 import { App } from '../../src/client/app.tsx'
 import { usePageForm } from '../../src/client/deployment.tsx'
 import { zh } from '../../src/client/locales.ts'
+import type { DirectoryPicker } from '../../src/client/picker.ts'
 import type { T } from '../../src/client/text.ts'
 import { server, usePanelServer } from './panel-server.ts'
 
@@ -15,13 +16,15 @@ export const translator = (dictionary: Record<string, string>): T => ((key: stri
   const template = dictionary[key] ?? key
   return params ? template.replace(/\{(\w+)\}/g, (match, name: string) => name in params ? String(params[name]) : match) : template
 }) as T
-/** The host directory picker the mounted panel sees; undefined mounts none, as a deployment without one. */
-let pick: (() => Promise<string | null>) | undefined
+/** The host directory-picking namespace the mounted panel sees; undefined mounts none, as a deployment without one. */
+let pick: DirectoryPicker | undefined
 /** Sets the directory picker the next mount offers, simulating a deployment that mounts one. */
-export const useDirectoryPicker = (fn: (() => Promise<string | null>) | undefined) => { pick = fn }
+export const useDirectoryPicker = (picker: DirectoryPicker | undefined) => { pick = picker }
+/** A picker namespace answering `pick` with one result, for the native OS chooser. */
+export const nativePicker = (result: unknown) => ({ pick: async () => result }) as unknown as DirectoryPicker
 function Panel({ t }: { t: T }) {
   return <App t={t} openSession={async id => { server.opened.push(id) }} deploymentForm={usePageForm(server.form)}
-    pickDirectory={pick} />
+    directoryPicker={pick} />
 }
 let root: Root | undefined
 let container: HTMLElement | undefined

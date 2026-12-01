@@ -4,7 +4,7 @@ import { act } from 'react'
 import { expect, it } from 'vitest'
 import type { TicketPageView } from '../src/client/api.ts'
 import { en, zh } from '../src/client/locales.ts'
-import { useDirectoryPicker, usePanel, mount, remount, all, find, tab, click, type, text, field, at } from './fixtures/panel.tsx'
+import { nativePicker, useDirectoryPicker, usePanel, mount, remount, all, find, tab, click, type, text, field, at } from './fixtures/panel.tsx'
 import { MEMBER, server, ticketSummary, threadSummary } from './fixtures/panel-server.ts'
 
 usePanel()
@@ -23,7 +23,7 @@ it('shows unread notifications in the header and opens their Ticket', async () =
 })
 
 it('moves the main Session into a browsed directory, restores the default, and keeps the field when the picker is dismissed', async () => {
-  const picked = async () => '/srv/repo'
+  const picked = nativePicker({ ok: true, value: '/srv/repo' })
   useDirectoryPicker(picked)
   await mount()
   await click(zh['tab.settings'])
@@ -36,7 +36,7 @@ it('moves the main Session into a browsed directory, restores the default, and k
   expect(server.settings.workspace.directory).toBe('/srv/repo')
   expect(directory().value).toBe('/srv/repo')
   // Dismissing the picker changes nothing and reports no error.
-  useDirectoryPicker(async () => null)
+  useDirectoryPicker(nativePicker({ ok: true, value: null }))
   await remount()
   await click(zh['tab.settings'])
   await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
@@ -45,7 +45,7 @@ it('moves the main Session into a browsed directory, restores the default, and k
   expect(server.requests.filter(request => request.path === 'main-session/directory')).toHaveLength(before)
   expect(directory().value).toBe('/srv/repo')
   // A failing picker reports the failure and keeps the value it had.
-  useDirectoryPicker(async () => { throw new Error('picker offline') })
+  useDirectoryPicker({ pick: async () => { throw new Error('picker offline') } } as never)
   await remount()
   await click(zh['tab.settings'])
   await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
@@ -60,6 +60,29 @@ it('moves the main Session into a browsed directory, restores the default, and k
   await click(zh.useDefaultDirectory)
   expect(server.settings.workspace.directory).toBe('')
   expect(directory().value).toBe('/srv/dsh-superagent')
+})
+
+it('browses levels in the panel when the composed picker serves the in-app browser instead of an OS chooser', async () => {
+  const listed: (string | undefined)[] = []
+  const level = (path: string) => ({ ok: true, value: { path, home: '/home/me', truncated: false,
+    crumbs: [{ name: '/', path: '/', hidden: false }, { name: path.split('/').at(-1), path, hidden: false }],
+    entries: path === '/home/me' ? [{ name: 'repo', path: '/home/me/repo', hidden: false }] : [] } })
+  useDirectoryPicker({
+    pick: async () => ({ ok: false, error: { code: 'directory-picker/unavailable', message: 'needs the native capability' } }),
+    list: async (path?: string) => { listed.push(path); return level(path ?? '/home/me') },
+  } as never)
+  await mount()
+  await click(zh['tab.settings'])
+  await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
+  await click(zh.browseDirectory)
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain(zh.browseTitle)
+  expect(listed).toEqual([undefined])
+  await click(find('repo/'))
+  expect(listed.at(-1)).toBe('/home/me/repo')
+  await click(zh.browseChoose)
+  expect(server.requests).toContainEqual({ path: 'main-session/directory', method: 'POST', body: { path: '/home/me/repo' } })
+  expect(server.settings.workspace.directory).toBe('/home/me/repo')
 })
 
 it('accepts a typed absolute path when the deployment mounts no directory picker, and says when the chosen directory fell back', async () => {
@@ -460,7 +483,7 @@ it('reports a missing Ticket instead of rendering an empty page', async () => {
 })
 
 it('fills the ticket directory root and the repository from the host picker, and keeps them when it is dismissed', async () => {
-  useDirectoryPicker(async () => '/srv/picked')
+  useDirectoryPicker(nativePicker({ ok: true, value: '/srv/picked' }))
   await mount()
   await click(zh['tab.settings'])
   await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))
@@ -478,7 +501,7 @@ it('fills the ticket directory root and the repository from the host picker, and
   await click(zh.save)
   expect(server.settings.executor).toMatchObject({ directory: '/srv/picked', repository: '/srv/picked' })
   // A dismissed picker leaves what the person already typed.
-  useDirectoryPicker(async () => null)
+  useDirectoryPicker(nativePicker({ ok: true, value: null }))
   await remount()
   await click(zh['tab.settings'])
   await click(find(zh['settingsGroup.execution'], '.dt-settings-link'))

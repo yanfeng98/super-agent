@@ -390,7 +390,8 @@ Some generic modules still refer directly to Feishu:
 | `src/client/diff.ts` | Reads a review patch into rows that carry the file line each one occupies, so a note can anchor on the line a person clicked |
 | `src/client/app.tsx` | The panel: header, search, glossary, tabs and the page of the current route |
 | `src/client/provider.tsx` | What every page reads from its host: copy, calls, navigation, notices, the state poll, the directory picker a person browses with, and `restart`, which reads the state quickly while dsh-superagent restarts |
-| `src/client/picker.ts` | The host directory picker, read by its nested service name so a deployment that mounts none leaves the path fields to typing |
+| `src/client/picker.ts` | The host directory picker, read by its nested service name so a deployment that mounts none leaves the path fields to typing, and which half of it the deployment composes |
+| `src/client/directory-browser.tsx` | The directory chooser the path fields use: the OS chooser when composed, else an in-panel dialog over the host's listing primitives |
 | `src/client/api.ts` | Calls and polls of the management API, typed by `src/app/api.ts`, and the Decision filters of the Eval status |
 | `src/client/route.ts` | The tabs, the settings groups, the typed routes that `parseRoute` reads, and the route memory with the settings group opened last |
 | `src/client/overview.tsx` | The overview |

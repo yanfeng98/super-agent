@@ -8,6 +8,7 @@ import { SaveBar } from './draft.tsx'
 import { usePanel } from './provider.tsx'
 import { enableNotifications, notificationsEnabled, notificationsSupported } from './notify.ts'
 import { TicketLine } from './rows.tsx'
+import { useDirectoryChooser } from './directory-browser.tsx'
 import { ConfigHistory, Field, Fields, ModelField, numberOf, useBlockDraft, useSettings } from './settings-kit.tsx'
 import { errorText, localized } from './text.ts'
 import { ConfirmButton, Hint, LabelValue, LoadMore, LoadState, Section, StatusHead } from './widgets.tsx'
@@ -252,8 +253,8 @@ function EnvironmentVariables({ groups, sources,
  * Host operation that moves a Session, so a change takes effect without a restart. A deployment without a host directory
  * picker offers a typed absolute path instead of the browse action.
  */
-function OrchestratorDirectory() {
-  const { t, call, notify, pickDirectory } = usePanel()
+function OrchestratorDirectory({ browse }: { browse?: (() => Promise<string | null>) | undefined }) {
+  const { t, call, notify } = usePanel()
   const { settings, reload } = useSettings()
   const { current, default: defaultDirectory, fallback } = settings.environment.orchestrator
   const [draft, setDraft] = useState(current)
@@ -267,11 +268,11 @@ function OrchestratorDirectory() {
       await reload()
     } catch (error) { notify(errorText(error)) } finally { setBusy(false) }
   }
-  const browse = async () => {
-    if (!pickDirectory) return
+  const choose = async () => {
+    if (!browse) return
     setBusy(true)
     try {
-      const picked = await pickDirectory()
+      const picked = await browse()
       if (picked !== null) await apply(picked)
     } catch (error) { notify(errorText(error)) } finally { setBusy(false) }
   }
@@ -279,10 +280,10 @@ function OrchestratorDirectory() {
     : draft === defaultDirectory ? t('mainSessionDirectoryDefault') : undefined
   return <Field label={t('mainSessionDirectory')} hint={t('mainSessionDirectoryHint')} note={note}>
     <div className="dt-actions">
-      <Input className="dt-mono" value={draft} readOnly={pickDirectory !== undefined} spellCheck={false} pattern="/.*"
+      <Input className="dt-mono" value={draft} readOnly={browse !== undefined} spellCheck={false} pattern="/.*"
         aria-label={t('mainSessionDirectory')} onChange={event => setDraft(event.target.value)} />
-      {pickDirectory !== undefined
-        ? <Button type="button" disabled={busy} onClick={() => { void browse() }}>{t('browseDirectory')}</Button>
+      {browse !== undefined
+        ? <Button type="button" disabled={busy} onClick={() => { void choose() }}>{t('browseDirectory')}</Button>
         : <Button type="button" disabled={busy || draft === current} onClick={() => { void apply(draft) }}>{t('applyDirectory')}</Button>}
       <Button type="button" disabled={busy || current === defaultDirectory} onClick={() => { void apply('') }}>{t('useDefaultDirectory')}</Button>
     </div>
@@ -290,26 +291,28 @@ function OrchestratorDirectory() {
 }
 
 /** A path input with a Browse… action that fills it from the host directory picker, so a person need not recall the path. */
-function BrowsablePath({ id, value, placeholder, pattern, onChange }: {
-  id?: string | undefined; value: string; placeholder: string; pattern?: string | undefined; onChange: (next: string) => void
+function BrowsablePath({ id, value, placeholder, pattern, browse, onChange }: {
+  id?: string | undefined; value: string; placeholder: string; pattern?: string | undefined
+  browse?: (() => Promise<string | null>) | undefined; onChange: (next: string) => void
 }) {
-  const { t, notify, pickDirectory } = usePanel()
-  const browse = async () => {
-    if (!pickDirectory) return
+  const { t, notify } = usePanel()
+  const choose = async () => {
+    if (!browse) return
     try {
-      const picked = await pickDirectory()
+      const picked = await browse()
       if (picked !== null) onChange(picked)
     } catch (error) { notify(errorText(error)) }
   }
   return <div className="dt-actions">
     <Input id={id} className="dt-mono" value={value} placeholder={placeholder} pattern={pattern} spellCheck={false}
       onChange={event => onChange(event.target.value)} />
-    {pickDirectory !== undefined && <Button type="button" onClick={() => { void browse() }}>{t('browseDirectory')}</Button>}
+    {browse !== undefined && <Button type="button" onClick={() => { void choose() }}>{t('browseDirectory')}</Button>}
   </div>
 }
 
 export function ExecutionSettings() {
-  const { t } = usePanel()
+  const { t, directoryPicker } = usePanel()
+  const chooser = useDirectoryChooser(directoryPicker)
   const { blocks, environment, sources } = useSettings().settings
   // Keep raw user text (such as separators between blocked commands) in the draft and parse only on save.
   const executor = blocks.executor.value
@@ -339,16 +342,16 @@ export function ExecutionSettings() {
         </div>
         <div className="dt-form dt-block">
           <h2 className="dt-block-title">{t('term.environment')}<InfoTip text={t('environmentIntro')} /></h2>
-          <OrchestratorDirectory />
+          <OrchestratorDirectory browse={chooser.browse} />
           <Field label={t('executionDirectory')} hint={t('executionDirectoryHint')} note={value.directory ? undefined
             : t('executionDirectoryDefault', { root: environment.root })}>
-            <BrowsablePath value={value.directory} placeholder={t('executionDirectoryEmpty')} pattern="/.*"
+            <BrowsablePath value={value.directory} placeholder={t('executionDirectoryEmpty')} pattern="/.*" browse={chooser.browse}
               onChange={directory => edit({ directory })} />
           </Field>
           <Field label={t('executionRepository')} hint={t('executionRepositoryHint')} note={value.repository ? undefined
             : environment.repository ? t('executionRepositoryDefault', { repository: environment.repository })
               : t('executionRepositoryNone')}>
-            <BrowsablePath value={value.repository} placeholder={t('executionRepositoryEmpty')}
+            <BrowsablePath value={value.repository} placeholder={t('executionRepositoryEmpty')} browse={chooser.browse}
               onChange={repository => edit({ repository })} />
           </Field>
           <Field label={t('prepareCommand')} hint={t('prepareCommandHint')}>
@@ -371,5 +374,6 @@ export function ExecutionSettings() {
       <SaveBar {...draft} onDiscard={draft.discard} />
     </form>
     <ConfigHistory blocks={['executor', 'pause', 'workspace']} />
+    {chooser.dialog}
   </div>
 }

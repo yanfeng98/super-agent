@@ -51,6 +51,9 @@
 .dt-textlink { padding: 0; border: 0; background: none; font: inherit; color: var(--dsw-alias-link); cursor: pointer; text-align: left; }
 .dt-textlink:hover { text-decoration: underline; }
 .dt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; line-height: 20px; }
+.dt-browse-list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }
+.dt-browse-list .dt-textlink { display: block; width: 100%; padding: 4px 6px; border-radius: 6px; text-align: left; }
+.dt-browse-list .dt-textlink:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dt-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; line-height: 20px; }
 .dt-kv dt { color: var(--dsw-alias-label-tertiary); }
 .dt-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
