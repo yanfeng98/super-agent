@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-使用**设置 → 通用**中版本号上方的**在使用官方模型 API 时上传 Session Log**开关控制随 DeepSeek API 请求上传会话日志。开关显示 Host 已接受的设置，并立即保存每次修改。仅当 Host 提供上传设置时显示该项；只读客户端无法修改。
+使用**设置 → 通用 → 数据管理**中的**在使用官方模型 API 时上传 Session Log**开关控制随 DeepSeek API 请求上传会话日志。开关显示 Host 已接受的设置，并立即保存每次修改。仅当 Host 提供上传设置时显示该项；只读客户端无法修改。
 
 ## 目录
 
@@ -35,7 +35,7 @@ Web bundle 挂载本配套插件。开关通过共享配置表单修改 Host 插
 <details>
 <summary>实现细节——点击展开</summary>
 
-Host 提供 `session-log-deepseek` 时，配套插件贡献一个 `settings.general.item` 行，并通过 `shell.overlay` 提示保存结果。共享表单负责持久化和重连同步；配套插件仅管理待完成写入状态和本地化提示。
+Host 提供 `session-log-deepseek` 时，配套插件贡献一个 `settings.general.group.data.item` 行，并通过 `shell.overlay` 提示保存结果。共享表单负责持久化和重连同步；配套插件仅管理待完成写入状态和本地化提示。
 
 </details>
 
