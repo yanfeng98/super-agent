@@ -49,7 +49,7 @@ describe('built-in Superagent', () => {
     }
     expect(native.private).toBe(true)
     expect(native.exports?.['.']).toEqual({ types: './lib/index.d.ts', default: './lib/index.js' })
-    expect(native.exports?.['./feishu-watch']).toBe('./lib/feishu-im.js')
+    expect(native.exports?.['./feishu-watch']).toBe('./lib/feishu-watch.js')
     expect(native.exports?.['./local']).toBe('./lib/local.js')
     expect(native.exports?.['./client']).toBe('./lib/client.js')
     expect(native.dsh?.client?.platform).toBe('web')
