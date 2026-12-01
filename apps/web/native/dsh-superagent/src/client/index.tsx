@@ -1,8 +1,6 @@
 /** Browser plugin entry point registering the sidebar icon, main management panel, and Plugin Manager config view. */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ClientRemote } from '@deepseek-ai/dsh-api-remotes/client'
-import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelIconOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -13,6 +11,7 @@ import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-ma
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { openKnownSession, SessionNavigationError } from '../navigation.ts'
+import { directoryPickerOf } from './picker.ts'
 import { App } from './app.tsx'
 import { PluginConfig, usePageForm } from './deployment.tsx'
 import { en, zh } from './locales.ts'
@@ -33,18 +32,9 @@ function HammerIcon({ size }: SidebarPanelIconOwnerProps) {
 /** Mounted panel wrapper; cancels any pending Session navigation when a new one starts or the panel unmounts. */
 function Mounted({ ctx, t }: { ctx: ClientContext; t: T }) {
   const pending = useRef<AbortController>(undefined)
-  // The host directory picker namespace, absent when the deployment composes no picker; the main Session directory field
-  // then accepts a typed absolute path instead of opening a browser.
-  const pickDirectory = useMemo(() => {
-    const remote = ctx.get('remote') as ClientRemote | undefined
-    const picker = remote?.directoryPicker
-    if (picker === undefined) return undefined
-    return async (): Promise<string | null> => {
-      const result = await picker.pick()
-      if (!result.ok) throw new Error(`Directory picker failed: ${result.error.message}`)
-      return result.value
-    }
-  }, [ctx])
+  // The host directory picker, absent when the deployment composes none; the main Session directory field then accepts a
+  // typed absolute path instead of opening a browser.
+  const pickDirectory = useMemo(() => directoryPickerOf(ctx), [ctx])
   useEffect(() => () => { pending.current?.abort() }, [])
   const openSession = useCallback(async (id: string) => {
     pending.current?.abort()
