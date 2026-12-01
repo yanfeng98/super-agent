@@ -134,7 +134,9 @@ export function resultRelay(ticket: Ticket, state: string, text: string, replyTo
 /**
  * Converts a worker report recorded on `ticket` into a main-Session relay: a question for a person produces a
  * `worker_attention` relay, and a result, blocker, end, or answer to a question produces a `worker_report` relay, while
- * routine `progress` reports without `answers` stay internal.
+ * routine `progress` reports without `answers` stay internal. A Ticket with no IM chat — a local Ticket or one imported
+ * from a handoff manifest — carries the question as display provenance, because the Web conversation is where its person
+ * is; a Ticket whose question was already posted to its IM chat keeps the relay model-facing only.
  * @param summary - The result summary to relay instead of the report's, such as a design Ticket's computed handoff line.
  * @returns The steering `Relay`, or `undefined` when the report is not relayed to the main Session.
  */
@@ -142,8 +144,10 @@ export function reportRelay(ticket: Ticket, report: Pick<WorkerReport, 'state' |
   summary = report.summary): Relay | undefined {
   const asked = report.question ? ticket.attention : undefined
   if (asked) {
+    const imChat = ticket.channels.some(channel => channel.source !== 'local')
     return { id: `attention:${ticket.id}:${asked.id}`,
-      text: JSON.stringify({ kind: 'worker_attention', ticket: brief(ticket), state: report.state, read: `ticket/${ticket.id}/result` }) }
+      text: JSON.stringify({ kind: 'worker_attention', ticket: brief(ticket), state: report.state, read: `ticket/${ticket.id}/result` }),
+      ...imChat ? {} : { display: { origin: 'local', summary: asked.question } } }
   }
   if (report.state === 'progress' && !report.answers) return undefined
   return resultRelay(ticket, report.state, summary, report.answers)

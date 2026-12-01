@@ -21,8 +21,11 @@ export interface RelayDisplay {
   readonly origin: string
   readonly summary: string
 }
-/** Bound for a relay's display text, matching the trigger text cap a producer relays. */
-const DISPLAY_MAX_CHARS = 600
+/**
+ * Bound for a relay's display text: the trigger text cap producers relay, and the 1,000-character worker question limit, so
+ * a question the chat shows is complete.
+ */
+const DISPLAY_MAX_CHARS = 1_000
 /** Ellipsizes a relay's display text to the bound committed to the durable log. */
 export const boundDisplay = (text: string): string =>
   text.length <= DISPLAY_MAX_CHARS ? text : `${text.slice(0, DISPLAY_MAX_CHARS - 1)}…`

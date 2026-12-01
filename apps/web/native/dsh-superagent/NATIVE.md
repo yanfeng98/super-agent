@@ -596,6 +596,14 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     **Repository**, which stay ordinary draft values saved with the executor block, and `src/client/directory-browser.tsx`
     supplies an in-panel browser for deployments whose composed picker serves the browse primitives rather than an OS chooser. The plugin injects `workingDirectory`;
     keep that row in the base profile when re-syncing.
+47. **A Ticket's question in the orchestration conversation.** A local or imported Ticket has no IM chat, so `reportRelay`
+    (src/app/notices.ts) now carries the worker's question as the relay's display provenance, and the Executor report
+    passes it through to `Sessions.relay` (src/app/tools/executor.ts): the Web chat shows the question as a message with
+    the Ticket's source instead of an opaque folded context row, while the model still reads the `worker_attention` JSON
+    and the panel keeps the archive copy. The display bound in `src/app/delivery.ts` rises to 1,000 characters, the
+    worker question limit, so a long question is not truncated in the chat. The Web client labels the `local` relay
+    origin (`packages/client/ui-chat/src/client/locale.ts`, `MessageItem.tsx`), which also names candidate cards from that
+    Source. A re-sync must keep this.
 
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the

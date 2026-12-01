@@ -136,6 +136,18 @@ describe('official user renderer origin seat', () => {
     expect(details.textContent).toContain('trigger_id')
   })
 
+  it('names a relayed local ticket message with its own source label', () => {
+    const relay: UserMessageNode = {
+      kind: 'user', seq: 9, time: 9_000,
+      content: [{ type: 'text', text: '窄屏用单列还是双列？' }] as never,
+      source: { kind: 'dsh-superagent', form: 'relay', origin: 'local', summary: '窄屏用单列还是双列？' },
+      ...{ origin: 'local', relayRaw: '{"kind":"worker_attention"}' },
+    }
+    const view = render(<UserMessageNodeView {...viewProps(relay)} {...userSlots} renderSlotChain={() => null} />)
+    expect(view.container.querySelector('[data-user-origin-badge]')?.textContent).toBe(zh['message.origin.local'])
+    expect(view.container.querySelector('[data-message-bubble]')?.textContent).toContain('窄屏用单列还是双列？')
+  })
+
   it('asks the chain only for the user row beside a steering row', () => {
     const renderSlotChain = vi.fn(() => <span data-test-origin="" />)
     const view = render(<>

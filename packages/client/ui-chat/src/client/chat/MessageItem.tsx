@@ -419,7 +419,8 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
             editUnavailable={editUnavailable}
             {...relay === undefined ? {} : { source: (
               <span data-user-origin={relay.origin} data-user-origin-badge>
-                {relay.origin === 'feishu' ? t('message.origin.feishu') : relay.origin}
+                {relay.origin === 'feishu' ? t('message.origin.feishu')
+                  : relay.origin === 'local' ? t('message.origin.local') : relay.origin}
               </span>
             ) }}
             t={t}

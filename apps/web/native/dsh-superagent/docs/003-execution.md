@@ -164,7 +164,7 @@ A Source whose Thread lifecycle determines whether work is done can make a Ticke
 
 "Awaiting review" therefore means a `ready` Report with local changes ready for review.
 
-When a worker asks a person a question, the host posts it in the conversation that raised it as soon as the question is raised, using the same outbox message an attention reply would use, so the person is asked without waiting for a main Session turn and the question never arrives twice. A question the IM text limit refuses stays for the main Session to deliver in its own words.
+When a worker asks a person a question, the host posts it in the conversation that raised it as soon as the question is raised, using the same outbox message an attention reply would use, so the person is asked without waiting for a main Session turn and the question never arrives twice. A local or imported Ticket has no IM chat, so the host also delivers the question into the orchestration conversation as a readable chat message carrying the Ticket's source; the main Session receives it as a `worker_attention` relay and does not repeat it, and the panel keeps its archive copy and reply box. A question the IM text limit refuses stays for the main Session to deliver in its own words.
 When a person's message reaches an open Ticket, its open question is cleared, unless the message reached it only for context; the worker reads the message and asks again if it did not answer the question. An ended Ticket withdraws a question whose message has not gone out, so a stopped Ticket asks nothing more.
 
 ### Follow-ups and context Threads

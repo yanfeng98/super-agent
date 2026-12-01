@@ -31,6 +31,12 @@ it('records a request from the main Session as a local ticket and carries the pe
     { state: 'progress', summary: 'Need a layout choice.', human_action: '窄屏用单列还是双列？' })
   await h.runtime.idle()
   expect(h.relays(h.runtime.masterId)).toContainEqual(expect.objectContaining({ kind: 'worker_attention' }))
+  // The main Session's chat renders the question itself: the local Ticket's person is in this Web conversation, so the
+  // relay carries the question as display text with the Ticket's source, not only the routing JSON the model reads.
+  const asked = h.agents.get(h.runtime.masterId)!.steer.mock.calls
+    .map(([message]) => (message as { source: { kind?: string; form?: string; origin?: string; summary?: string } }).source)
+    .filter(source => source.summary === '窄屏用单列还是双列？')
+  expect(asked).toEqual([expect.objectContaining({ kind: 'dsh-superagent', form: 'relay', origin: 'local', summary: '窄屏用单列还是双列？' })])
   const answered = await h.runTool(h.runtime.masterId, 'orchestrator_answer',
     { ticket_id: ticketId, text: '用单列布局。' }) as unknown as Answered
   expect(answered).toMatchObject({ thread: created.thread, ticket: { ticket_id: ticketId } })

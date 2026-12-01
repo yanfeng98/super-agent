@@ -974,10 +974,20 @@ describe('the Executor\'s parts', () => {
   })
   it('relays a worker\'s question, result or answer to the main Session, and keeps its progress internal', () => {
     const ticket = { id: 't1', title: 'Fix', updatedAt: '2026-09-01T00:00:00Z', attention: { id: 'a1', question: 'Which color?' }, assignments: [],
-      mandate: { strength: 'explicit' }, origin: { triggerId: 'tr1' } } as unknown as Ticket
+      mandate: { strength: 'explicit' }, origin: { triggerId: 'tr1' }, channels: [] } as unknown as Ticket
     expect(reportRelay(ticket, { state: 'progress', summary: 'halfway' })).toBeUndefined()
+    // A local Ticket's person is in the Web conversation, so the question itself travels as display text the chat renders.
+    expect(reportRelay({ ...ticket, channels: [{ source: 'local', thread: 'local:l1', address: {} }] } as unknown as Ticket,
+      { state: 'blocked', summary: 'need input', question: 'Which color?' }))
+      .toMatchObject({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"'),
+        display: { origin: 'local', summary: 'Which color?' } })
+    // A Ticket with no IM chat, such as one imported from a handoff manifest, also has only the Web conversation.
     expect(reportRelay(ticket, { state: 'blocked', summary: 'need input', question: 'Which color?' }))
-      .toMatchObject({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"') })
+      .toMatchObject({ id: 'attention:t1:a1', display: { origin: 'local', summary: 'Which color?' } })
+    // An IM Ticket's question was posted to its own chat, so the relay stays model-facing only.
+    expect(reportRelay({ ...ticket, channels: [{ source: 'feishu', thread: 'feishu:c', address: {} }] } as unknown as Ticket,
+      { state: 'blocked', summary: 'need input', question: 'Which color?' }))
+      .toEqual({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"') })
     const ready = reportRelay({ ...ticket, attention: undefined } as unknown as Ticket, { state: 'ready', summary: 'Done',
       answers: 'tr9' })!
     expect(ready.id).toMatch(/^report:/)

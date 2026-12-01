@@ -55,9 +55,10 @@ it.each(['queue', 'steer'] as const)('delivers %s as an orchestrator relay, dedu
   expect(restored.followup).not.toHaveBeenCalled()
 })
 
-it('bounds a relay display text committed to the source', async () => {
-  expect(boundDisplay('x'.repeat(700))).toHaveLength(600)
-  expect(boundDisplay('x'.repeat(700)).endsWith('…')).toBe(true)
+it('bounds a relay display text committed to the source, keeping a worker\'s longest question whole', async () => {
+  expect(boundDisplay('x'.repeat(1_200))).toHaveLength(1_000)
+  expect(boundDisplay('x'.repeat(1_200)).endsWith('…')).toBe(true)
+  expect(boundDisplay('x'.repeat(1_000))).toBe('x'.repeat(1_000))
   expect(boundDisplay('short')).toBe('short')
 })
 
