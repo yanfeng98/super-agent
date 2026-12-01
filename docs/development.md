@@ -145,7 +145,7 @@ lefthook is configured in `lefthook.yml` as a fast local checkpoint:
 
 - `pre-commit` verifies staged pairing records against the staged owner blobs, validates staged files with the project-free `.oxlintrc.staged.json` profile and applies Oxlint fixes with one bounded retry, checks the staged diff for whitespace errors, checks pi-ai provider metadata when its inputs or generated file are staged, and runs the vendor manifest guard.
 - `pre-merge-commit` performs the same index-backed pairing check before Git creates an automatic merge commit.
-- `pre-push` runs `pnpm run typecheck`, which generates Typert contracts without bundling before the Client TypeScript check and checks both aggregates.
+- `pre-push` runs `node scripts/pre-push-typecheck.mjs`, which runs `pnpm run typecheck`: Typert contract generation without bundling, the Client TypeScript check, and both aggregates. Before the check, the entry point reports missing or incomplete `node_modules`, a Node.js or pnpm version that does not match `engines`/`packageManager`, or dependencies the typecheck cannot resolve, naming the hook directory and the fix and exiting non-zero instead of leaving a module-resolution trace behind Git's `failed to push some refs`. A real typecheck failure keeps its full output and adds the first TypeScript error. A linked worktree does not share the implementation checkout's dependencies: run `pnpm install` in that checkout or push from the implementation checkout. The check is never skipped.
 
 The vendor manifest guard checks that changes under `vendor/*/src` are staged with the matching `vendor/README.md` manifest update, and changes under `vendor/im/*/src` with `vendor/im/README.md`. Read the owning README before editing vendored code.
 
