@@ -2,7 +2,7 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-working-directory'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
 import type { SessionWorkspaceGroup } from '@deepseek-ai/dsh-api-session-controller'
 import type {} from '@deepseek-ai/dsh-session-persistence'
@@ -317,9 +317,10 @@ export class Runtime extends Service implements SourceHost {
         designHandoff: (trigger, action) => runtime.designHandoffOnThread(trigger, action),
         get deployment() { return setup.deployment }, configured: () => setup.configured(),
         receive: trigger => passes.receive(trigger) }
-      this.design = new DesignIntake({ context: ctx, masterId, closing: () => this.closing(), configured: () => setup.configured(),
+      this.design = new DesignIntake({ context: ctx, orchestrates: session => runtime.orchestrates(session),
+        closing: () => this.closing(), configured: () => setup.configured(),
         localRequest: (input, options) => this.localRequest(input, options), requestPass: () => { this.passes.request() },
-        notify: (name, value, summary) => this.sessions.notify(name, value, summary),
+        deliver: (sessionId, name, value, summary) => { void this.sessions.injectInto(sessionId, name, value, summary) },
         designHandoff: action => runtime.designHandoffFromMain(action) })
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources,
         localRequest: input => this.localRequest(input),
@@ -370,6 +371,14 @@ export class Runtime extends Service implements SourceHost {
    * directory still exists, else the state directory. `fallback` names the directory that could not be used, so the panel
    * can say the main Session fell back instead of quietly moving.
    */
+  /**
+   * Whether a Session carries orchestration: the recorded main Session, or a conversation a person forked from it, which keeps
+   * the orchestrator hint. Design requests typed in either belong to the person who wrote them.
+   */
+  orchestrates(session: Session): boolean {
+    if (session.id === this.masterId) return true
+    return this.ctx.sessionController.workspaceGroupOf(session)?.role === 'orchestrator'
+  }
   orchestratorDirectory(): { current: string; default: string; fallback?: string } {
     const chosen = this.store.settings().workspace.directory
     const agent = this.ctx.agents.get(this.masterId as SessionId)

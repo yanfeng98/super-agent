@@ -285,6 +285,16 @@ export class Sessions {
     await this.host.effects.idle('notice')
     return this.host.effects.pending('notice', name) ? 'pending' : 'injected'
   }
+  /**
+   * Injects a notice into one Session — the main Session, or the orchestration conversation a person is writing in, such as
+   * a fork of the main Session — without waking it. A Session that is no longer loaded receives nothing.
+   */
+  async injectInto(sessionId: string, name: string, value: Record<string, unknown>, summary: string): Promise<void> {
+    const agent = this.ctx.agents.get(sessionId as SessionId)
+    if (agent === undefined) return
+    const text = JSON.stringify(value)
+    await this.agentDelivery.send(agent, `notice:${name}:${key(text)}`, text, { inject: summary }, this.host.lifetime)
+  }
   /** Injects a notice into the main Session without waking it. A removed main Session is recreated before delivery. */
   private async inject(name: string, value: Record<string, unknown>, summary: string): Promise<void> {
     const agent = await this.retriedMasterAgent()

@@ -317,6 +317,8 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   let http!: HttpHandler
   const resolveDefault = async (id: string) => agents.has(id) ? { agent: agents.get(id) } : { error: { code: 'session/not-found' } }
   const controller = {
+    // The sidebar group a Session carries: tests set it to simulate an orchestration fork, whose row shows the orchestrator.
+    workspaceGroupOf: vi.fn((_session: { id?: string }) => null as { path: string; role?: string } | null),
     create: vi.fn(async ({ sessionId }: { sessionId: string }) => {
       if (agents.has(sessionId)) return
       const agentCtx = new Context()

@@ -34,10 +34,41 @@ describe('design intake from the orchestration session', () => {
     expect(ticket.execution?.assignment).toContain('do not implement product code')
     // The host decided it from the prefix: no candidate card was sent for the orchestrator to assess.
     expect(host.candidates()).toHaveLength(0)
-    // The main Session was told what the host opened, so it neither records the request again nor implements it.
-    const notice = await waitFor(() => host!.lastInjected(host!.runtime.masterId), 3000)
-    expect(notice).toContain('design_ticket')
+    // The conversation was told what the host opened, so the model neither records the request again nor implements it.
+    const injected = (sessionId: string) => host!.agents.get(sessionId)!.inject.mock.calls
+      .map(([message]) => (message as { content: { type: string; text?: string }[] }).content
+        .flatMap(block => block.type === 'text' && block.text !== undefined ? [block.text] : []).join('\n'))
+    // The receipt names the recorded request; the Ticket itself is what the Eval made of it a moment later.
+    expect(await waitFor(() => injected(host!.runtime.masterId).find(text => text.includes('design_recorded')), 3000))
+      .toContain('trigger')
+    expect(injected(host!.runtime.masterId).some(text => text.includes('design_ticket'))).toBe(true)
   }, 20_000)
+
+  it('opens a design Ticket for a message typed in a conversation forked from the main Session, and answers it there', async () => {
+    host = await startRuntime(undefined, { local: true })
+    const masterId = host.runtime.masterId
+    // A fork of the main Session keeps the orchestrator hint the plugin recorded on it, so it is still an orchestration
+    // conversation to a person, even though its Session id is its own.
+    const forkId = 'session-forked-chat'
+    host.agents.set(forkId, host.agents.get(masterId)!)
+    host.controller.workspaceGroupOf.mockImplementation((session: { id?: string }) =>
+      (session as { id?: string }).id === forkId ? { path: '/projects/super-agent', role: 'orchestrator' } : null)
+    host.userMessage('设计：给面板加一个搜索快捷键', forkId)
+    const ticket = await waitFor(() => designTickets(host!).at(0))
+    expect(ticket.title).toBe('给面板加一个搜索快捷键')
+    expect(host.candidates()).toHaveLength(0)
+    // The receipt lands in the conversation the person wrote in, so they know a Ticket exists without watching the panel.
+    const receipt = await waitFor(() => host!.lastInjected(forkId), 3000)
+    expect(receipt).toContain('design_recorded')
+  }, 20_000)
+
+  it('ignores the prefix typed in a Session that carries no orchestration, such as a Ticket worker chat', async () => {
+    host = await startRuntime(undefined, { local: true })
+    host.controller.workspaceGroupOf.mockImplementation(() => ({ path: '/projects/super-agent', role: 'ticket' }))
+    host.userMessage('设计：不该从工单会话开工单', 'worker-unknown')
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(designTickets(host)).toHaveLength(0)
+  })
 
   it('leaves ordinary messages and bug reports alone', async () => {
     host = await startRuntime(undefined, { local: true })
