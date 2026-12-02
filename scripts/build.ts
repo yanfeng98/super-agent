@@ -119,7 +119,10 @@ export function buildGates(
     // The native proactive coding agent ships the same kind of pre-bundled Host
     // entry and browser client from its own package scripts.
     gates.push(pnpmGate('superagent', 'Superagent plugin', ['--filter', 'dsh-superagent', 'run', 'build'], [], env))
-    gates.push(pnpmGate('web', 'Web build', ['run', 'build:web'], ['client-bundle', 'dsh-im', 'superagent'], env))
+    // The native WorkBuddy connector ships the same kind of pre-bundled Host
+    // entry and module-loader client from its own package scripts.
+    gates.push(pnpmGate('workbuddy', 'WorkBuddy plugin', ['--filter', 'dsh-connect-workbuddy', 'run', 'build'], [], env))
+    gates.push(pnpmGate('web', 'Web build', ['run', 'build:web'], ['client-bundle', 'dsh-im', 'superagent', 'workbuddy'], env))
   }
   if (scope === 'typecheck') {
     for (const step of contractSteps(root, 'all')) gates.push(libraryGate(step, step.needs, env))

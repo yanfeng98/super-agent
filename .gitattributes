@@ -32,3 +32,8 @@ native/rea/** whitespace=-trailing-space,-space-before-tab
 # Vendored craft-anything keeps upstream bytes for source syncs: its font
 # licenses and one source file carry trailing spaces upstream.
 native/craft-anything/** whitespace=-trailing-space,-space-before-tab
+
+# Vendored WorkBuddy connector keeps upstream bytes for source syncs: a few
+# documents, tests and one client source carry trailing spaces or a final blank
+# line upstream.
+apps/web/native/dsh-connect-workbuddy/** whitespace=-trailing-space,-space-before-tab

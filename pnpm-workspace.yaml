@@ -12,6 +12,8 @@ packages:
   - apps/web/native/dsh-im
   # Native proactive coding agent (vendored dsh-superagent) loaded by the Web/Desktop bundle.
   - apps/web/native/dsh-superagent
+  # Native WorkBuddy connector (vendored dsh-connect-workbuddy) shipped by the Web/Desktop bundle.
+  - apps/web/native/dsh-connect-workbuddy
   # Private package owning repository-level benchmark dependencies.
   - benchmarks
   - website

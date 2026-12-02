@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, '..')
 
 const artifactGraph = {
   'native': [],
-  // Native CLI, rea server, IM panel, and proactive-agent builds precede the Web shell.
+  // Native CLI, rea server, IM panel, proactive-agent, and WorkBuddy builds precede the Web shell.
   'rust-anything': [],
   'rea': [],
   'fast-anything': [],
@@ -20,7 +20,8 @@ const artifactGraph = {
   'client-bundle': ['client-src'],
   'dsh-im': [],
   'superagent': [],
-  'web': ['client-bundle', 'dsh-im', 'superagent'],
+  'workbuddy': [],
+  'web': ['client-bundle', 'dsh-im', 'superagent', 'workbuddy'],
 }
 
 function graph(gates: ReturnType<typeof buildGates>): Record<string, string[] | undefined> {

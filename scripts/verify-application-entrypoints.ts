@@ -122,6 +122,10 @@ function executableSourceViolations(root: string): string[] {
   const failures: string[] = []
   for (const rawPath of globSync(SOURCE_PATTERNS, { cwd: root, exclude: SOURCE_EXCLUDES }).sort()) {
     const path = repositoryPath(rawPath)
+    // Vendored native plugins keep their upstream executable dev scripts, and
+    // their package bin is a diagnostic CLI run through `dsh plugin exec`, not an
+    // application launcher.
+    if (path.startsWith('apps/web/native/')) continue
     const source = readFileSync(resolve(root, path), 'utf8')
     if (!source.startsWith('#!')) continue
     if (!EXECUTABLE_SOURCE_ALLOWLIST.has(path)) {
