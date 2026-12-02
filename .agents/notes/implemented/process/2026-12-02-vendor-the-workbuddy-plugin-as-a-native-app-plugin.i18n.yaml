@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-02-vendor-the-workbuddy-plugin-as-a-native-app-plugin.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-02-vendor-the-workbuddy-plugin-as-a-native-app-plugin.md
+/agent-note-vendor-the-workbuddy-plugin-as-a-native-app-plugin:
+  en: 517881f17e1f8154
+  zh: bf7409d25114af01
+/agent-note-vendor-the-workbuddy-plugin-as-a-native-app-plugin/problem:
+  en: aeba5846824228f0
+  zh: dac623708db3472c
+/agent-note-vendor-the-workbuddy-plugin-as-a-native-app-plugin/decision:
+  en: 8ee326183f4724fd
+  zh: 3abe254d4d74ecc2
+/agent-note-vendor-the-workbuddy-plugin-as-a-native-app-plugin/alternatives-considered:
+  en: d46ee0a507e5a282
+  zh: 0c95bef7d4b38899
+/agent-note-vendor-the-workbuddy-plugin-as-a-native-app-plugin/consequences:
+  en: 6390c3d53ed3d9c3
+  zh: 45b871c5984edd74
