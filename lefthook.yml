@@ -1,6 +1,8 @@
 # Git hooks (lefthook). Keep these local checkpoints fast; CI owns the full
 # repository-wide gate matrix.
 # Install: `node scripts/install-lefthook.mjs` (runs automatically via postinstall).
+# Dependency-backed jobs run through scripts/pre-commit-check.mjs: a checkout without
+# node_modules, such as a linked Ticket worktree, reports the skipped check and continues.
 
 pre-commit:
   jobs:
@@ -9,18 +11,18 @@ pre-commit:
       exclude:
         - '.agents/notes/archived/**'
         - 'evidence/**'
-      run: node_modules/.bin/tsx scripts/verify-translation-pairing.ts --cached {staged_files}
+      run: node scripts/pre-commit-check.mjs "translation pairing (staged records)" scripts/verify-translation-pairing.ts --cached {staged_files}
 
     - name: archived agent notes
       glob: '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-archived-agent-notes.ts
+      run: node scripts/pre-commit-check.mjs "archived agent notes" scripts/verify-archived-agent-notes.ts
 
     - name: lint (staged)
       glob: '*.{ts,tsx,mts,cts,mjs}'
       exclude:
         - 'vendor/*/src/**'
         - 'vendor/im/*/src/**'
-      run: node_modules/.bin/tsx scripts/run-oxlint.ts --config .oxlintrc.staged.json --fix --no-error-on-unmatched-pattern {staged_files}
+      run: node scripts/pre-commit-check.mjs "lint (staged)" scripts/run-oxlint.ts --config .oxlintrc.staged.json --fix --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
     - name: whitespace (staged)
@@ -28,7 +30,7 @@ pre-commit:
 
     - name: pi-ai provider metadata
       glob: '{pnpm-lock.yaml,packages/llm/llm-pi-ai/package.json,packages/llm/llm-pi-ai/scripts/gen-provider-data.ts,packages/llm/llm-pi-ai/src/provider-data.generated.ts}'
-      run: node_modules/.bin/tsx packages/llm/llm-pi-ai/scripts/gen-provider-data.ts --check --cached
+      run: node scripts/pre-commit-check.mjs "pi-ai provider metadata" packages/llm/llm-pi-ai/scripts/gen-provider-data.ts --check --cached
 
     - name: vendor manifest guard
       run: scripts/check-vendor-manifest.sh
@@ -40,11 +42,11 @@ pre-merge-commit:
       exclude:
         - '.agents/notes/archived/**'
         - 'evidence/**'
-      run: node_modules/.bin/tsx scripts/verify-translation-pairing.ts --cached {staged_files}
+      run: node scripts/pre-commit-check.mjs "translation pairing (staged records)" scripts/verify-translation-pairing.ts --cached {staged_files}
 
     - name: archived agent notes
       glob: '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-archived-agent-notes.ts
+      run: node scripts/pre-commit-check.mjs "archived agent notes" scripts/verify-archived-agent-notes.ts
 
 pre-push:
   jobs:

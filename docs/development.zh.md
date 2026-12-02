@@ -148,15 +148,15 @@ DEEPSEEK_BASE_URL=https://... # optional
 
 lefthook 在 `lefthook.yml` 中配置，作为快速的本地检查点：
 
-- `pre-commit` 对照暂存的配对文档 blob 校验暂存的配对记录，使用不加载项目的 `.oxlintrc.staged.json` 配置验证暂存文件，并通过一次有界重试应用 Oxlint 修复，然后检查暂存 diff 中的空白错误，在 pi-ai 提供方元数据的输入或生成文件已暂存时校验元数据，并运行 vendor manifest（元数据清单）守卫；
-- `pre-merge-commit` 在 Git 创建自动合并提交前执行同样以索引为准的配对检查；
+- `pre-commit` 对照暂存的配对文档 blob 校验暂存的配对记录，使用不加载项目的 `.oxlintrc.staged.json` 配置验证暂存文件，并通过一次有界重试应用 Oxlint 修复，然后检查暂存 diff 中的空白错误，在 pi-ai 提供方元数据的输入或生成文件已暂存时校验元数据，并运行 vendor manifest（元数据清单）守卫。需要已安装依赖的检查通过 `node scripts/pre-commit-check.mjs` 运行：没有 `node_modules` 的检出（例如不与实现检出共享依赖的链接工单 worktree）会报告跳过的检查与 `pnpm install` 修复方式，并让提交继续；依赖完整时照常运行检查，依赖不完整时以该状态失败；
+- `pre-merge-commit` 在 Git 创建自动合并提交前执行同样以索引为准的配对检查与归档笔记检查；
 - `pre-push` 运行 `node scripts/pre-push-typecheck.mjs`，该入口再运行 `pnpm run typecheck`：不打包地生成 Typert 约定、运行 Client TypeScript 检查，并检查两个 aggregate。运行检查前，入口会报告 `node_modules` 缺失或不完整、Node.js 或 pnpm 版本与 `engines`/`packageManager` 不符，或 typecheck 无法解析依赖，并给出钩子运行目录与修复方式，以非零状态退出，而不是让模块解析堆栈被 Git 的 `failed to push some refs` 掩盖。真实 typecheck 失败时保留完整输出，并补充首条 TypeScript 错误。链接 worktree 不会共享实现检出的依赖：请在该检出运行 `pnpm install`，或从已安装依赖的实现检出推送。该检查不会被跳过。
 
 vendor manifest 守卫检查 `vendor/*/src` 下的改动是否连同对应的 `vendor/README.md` manifest 更新一起暂存，`vendor/im/*/src` 下的改动则对应 `vendor/im/README.md`。请在编辑 vendor 代码前先阅读负责该包的 README。
 
 pi-ai 检查会在内存中重新生成预期元数据。数据过期时，检查拒绝提交，不改写或暂存文件。修改 pi-ai 依赖或生成器后，请按包内的[提供方元数据更新步骤](../packages/llm/llm-pi-ai/README.zh.md#generated-provider-metadata)操作。
 
-除限定范围的配对和提供方元数据检查外，这些钩子有意不运行测试、快照、文档检查、构建或 `hygiene`。贡献者只运行一次[与改动行为相关的检查](../AGENTS.md#run-relevant-checks-locally)；CI 负责全量覆盖率门禁、构建产物冒烟测试，以及 Node 24.22.3、最新的 24 和 26 兼容性矩阵。本地钩子可以被跳过，也可能没有安装，因此 CI 的静态 lane 会重复空白检查：对拉取请求自它与基础分支的合并基点（merge base）以来的改动运行 `git diff --check`。
+除限定范围的配对和提供方元数据检查外，这些钩子有意不运行测试、快照、文档检查、构建或 `hygiene`。贡献者只运行一次[与改动行为相关的检查](../AGENTS.md#run-relevant-checks-locally)；CI 负责全量覆盖率门禁、构建产物冒烟测试，以及 Node 24.22.3、最新的 24 和 26 兼容性矩阵。本地钩子可能被跳过、没有安装，或因检出未安装依赖而无法运行，因此 CI 的静态 lane 会重复空白检查：对拉取请求自它与基础分支的合并基点（merge base）以来的改动运行 `git diff --check`。
 
 贡献者可以选择运行 `pnpm run check:all`，执行全面的本地门禁集。该命令独立于 Git 钩子，也不是对 agent 的指令。
 
