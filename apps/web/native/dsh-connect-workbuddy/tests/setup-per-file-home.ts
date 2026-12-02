@@ -27,3 +27,12 @@ import { join } from 'node:path'
  * as a failure somewhere else entirely.
  */
 process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-connect-workbuddy-file-'))
+
+/**
+ * Windows Terminal exports these into every WSL shell it starts.
+ * `atRestSpawnEnv` deliberately spreads the process environment, so the WSL
+ * tests that assert the plugin did NOT add `WSLENV` for a Linux-side executable
+ * would read the terminal's value instead of the plugin's decision. Delete
+ * rather than blank: those assertions are `toBeUndefined`.
+ */
+for (const name of ['WSLENV', 'WT_SESSION', 'WT_PROFILE_ID']) delete process.env[name]
