@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-02-ship-the-workbuddy-provider-on-by-default-in-the-web-composition.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-02-ship-the-workbuddy-provider-on-by-default-in-the-web-composition.md
+/agent-note-ship-the-workbuddy-provider-on-by-default-in-the-web-composition:
+  en: a7daf6045042353c
+  zh: d8d45e733197d744
+/agent-note-ship-the-workbuddy-provider-on-by-default-in-the-web-composition/problem:
+  en: 16cd9f8bd0ca89d3
+  zh: e9325e945e492305
+/agent-note-ship-the-workbuddy-provider-on-by-default-in-the-web-composition/decision:
+  en: 08ff99f751ccd2c6
+  zh: 2a1b913ce23da19b
+/agent-note-ship-the-workbuddy-provider-on-by-default-in-the-web-composition/alternatives-considered:
+  en: 9181fa3d4f72ba61
+  zh: 89bc6b6ce3594038
+/agent-note-ship-the-workbuddy-provider-on-by-default-in-the-web-composition/consequences:
+  en: bc2911ff7f326e40
+  zh: 507691a20131bd97
