@@ -38,7 +38,9 @@ const DESIGN_ASSIGNMENT = 'This is a design Ticket, opened from the person\'s шо
   + 'ask the person the questions you need with orchestrator_report and its human_action, one focused question or a short numbered '
   + 'batch, and wait for their answers, which arrive as follow-ups on this Ticket. You do not write files and never run git: submit '
   + 'the confirmed spec, first-seen glossary terms, ADR drafts and, after the person confirms the slicing granularity, the handoff '
-  + 'manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch.'
+  + 'manifest with orchestrator_design_submit; the host validates each complete artifact, writes it and commits it on this branch. '
+  + 'Read a repository the request links with web_fetch, through its raw file URLs (for GitHub, '
+  + 'https://raw.githubusercontent.com/<owner>/<repo>/HEAD/<path>); never ask the person to clone it for you.'
 /** True when `directory` is a directory with no entries; false when it is absent or holds any. */
 const emptyDirectory = (directory: string): Promise<boolean> =>
   readdir(directory).then(entries => entries.length === 0, () => false)

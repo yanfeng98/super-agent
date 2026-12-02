@@ -36,6 +36,8 @@ describe('built-in Superagent', () => {
     expect(worker).toMatch(/id: superagent-bash-sandbox[\s\S]*?timeoutMs: 5000\n\s+maxTimeoutMs: 5000/)
     expect(worker).toMatch(/id: superagent-pwsh-sandbox[\s\S]*?timeoutMs: 5000\n\s+maxTimeoutMs: 5000/)
     expect(worker).toMatch(/waitTimeoutMs: 5000\n\s+maxWaitTimeoutMs: 5000/)
+    // A design session shares the preset and has no shell, so web fetch must reach it to read a linked repository.
+    expect(worker).toMatch(/id: tool-web[\s\S]*?fetch: true\n/)
     const router = readFileSync(resolve(bundleRoot, 'presets/superagent-router.patch.yml'), 'utf8')
     expect(router).toMatch(/id: dsh-superagent-router\n/)
     expect(router).toMatch(/order: 91\n/)

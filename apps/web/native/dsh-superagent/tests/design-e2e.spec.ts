@@ -401,17 +401,24 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     const define = (name: string): ToolDefinition => ({ name, description: name, parameters: { type: 'object', properties: {} },
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
       execute: async () => name })
-    for (const name of ['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output']) ctx.tools.register(define(name))
+    for (const name of ['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output', 'web_search', 'web_fetch']) {
+      ctx.tools.register(define(name))
+    }
     let scope: ReturnType<typeof createScope> | undefined
     const key = { id: 'worker-design-drill' as SessionId } as Agent
     await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, key) }, { inject: ['tools', 'systemPrompt'] }))
-    scope!.ctx.tools.restrict({ allow: designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output']) })
+    scope!.ctx.tools.restrict({ allow: designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output',
+      'web_search', 'web_fetch']) })
     for (const removed of ['write', 'edit', 'bash', 'pwsh', 'subagent', 'job_output']) expect(ctx.tools.get(removed, key)).toBeUndefined()
     expect(ctx.tools.get('read', key)).toBeDefined()
+    // The design session has no shell, so the web tools are how it reads a repository the request links.
+    expect(ctx.tools.get('web_fetch', key)).toBeDefined()
+    expect(ctx.tools.get('web_search', key)).toBeDefined()
     await ctx.fiber.dispose()
     record.step('The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not '
       + 'registered, and DSH\'s real tool registry drops each after `designToolNames` restricts the design view.')
-    record.code(`${toolRefusals.join('\n')}\n` + `real registry keeps: read; drops: write, edit, bash, pwsh, subagent, job_output\n`
+    record.code(`${toolRefusals.join('\n')}\n` + `real registry keeps: read, web_search, web_fetch; `
+      + `drops: write, edit, bash, pwsh, subagent, job_output\n`
       + `orchestrator_design_submit is the only writer: ${toolNames.includes('orchestrator_design_submit')}`)
 
     // Stage 5: an incomplete or invalid submission is refused before anything reaches the branch.

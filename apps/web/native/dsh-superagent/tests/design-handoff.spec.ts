@@ -128,8 +128,11 @@ afterEach(async () => {
 
 describe('design handoff', () => {
   it('gives a design session only read-only tools, never a file or shell tool', () => {
-    const allowed = designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output', 'read_image', 'skill'])
-    expect(allowed).toEqual(['read', 'read_image', 'glob', 'grep', 'skill'])
+    // Web fetch stays on the read-only surface: a design session has no shell, so it reads a repository the request links
+    // through the network tools instead.
+    const allowed = designToolNames(['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'subagent', 'job_output', 'read_image', 'skill',
+      'web_search', 'web_fetch'])
+    expect(allowed).toEqual(['read', 'read_image', 'glob', 'grep', 'web_search', 'web_fetch', 'skill'])
     expect(allowed).not.toContain('write')
     expect(allowed).not.toContain('bash')
     expect(allowed).not.toContain('subagent')

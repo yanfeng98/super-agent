@@ -32,6 +32,9 @@ describe('design intake from the orchestration session', () => {
     expect(ticket.execution?.name).toMatch(/^design-/)
     expect(ticket.execution?.assignment).toContain('design Ticket')
     expect(ticket.execution?.assignment).toContain('do not implement product code')
+    // A linked repository is the design session's to read; the person must not have to clone it.
+    expect(ticket.execution?.assignment).toContain('Read a repository the request links with web_fetch')
+    expect(ticket.execution?.assignment).toContain('never ask the person to clone it for you')
     // The host decided it from the prefix: no candidate card was sent for the orchestrator to assess.
     expect(host.candidates()).toHaveLength(0)
     // The conversation was told what the host opened, so the model neither records the request again nor implements it.
