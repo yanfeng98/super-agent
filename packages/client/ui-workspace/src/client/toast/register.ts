@@ -47,6 +47,15 @@ export function registerToasts(
       }),
     }, ToastEntry<PropsRuntime<'workspace.toast', 'deleted'>>)
     yield ctx.slots.register({
+      name: 'workspace.toast', key: 'batchDeleted', locale: 'workspace',
+      inject: (): ToastDisplayInjected<'batchDeleted'> => ({
+        display: (notice, t) => ({
+          text: t(notice.count === 1 ? 'toast.batchDeleted.one' : 'toast.batchDeleted.other', { n: notice.count }),
+          tone: 'success',
+        }),
+      }),
+    }, ToastEntry<PropsRuntime<'workspace.toast', 'batchDeleted'>>)
+    yield ctx.slots.register({
       name: 'workspace.toast', key: 'pinFailed', locale: 'workspace',
       inject: (): ToastDisplayInjected<'pinFailed'> => ({
         display: (_notice, t) => ({ text: t('toast.pinFailed'), tone: 'warning' }),

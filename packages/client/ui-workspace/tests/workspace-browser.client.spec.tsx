@@ -153,6 +153,8 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     renameWorkspace: vi.fn(async () => {}),
     deleteWorkspace: vi.fn(async () => {}),
     unarchiveSession: vi.fn(async () => {}),
+    deleteSession: vi.fn(async () => {}),
+    notifySessionsDeleted: vi.fn(),
     insertWorkspaceBefore: vi.fn(async () => {}),
     createWorkspace: vi.fn(async () => workspace('created', [])),
     useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
@@ -2925,17 +2927,19 @@ describe('Worktree children', () => {
   })
 })
 
+/** Persist the expansion of the named groups before mounting the browser. */
+function persistExpandedGroups(groups: readonly string[]): void {
+  localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
+    groupBy: 'workspace',
+    orderBy: 'updated',
+    groupExpansion: Object.fromEntries(groups.map(key => [key, true])),
+    sessionOrderByAccount: {},
+    archivedFilter: 'default',
+  }))
+}
+
 describe('Session management mode', () => {
-  /** Persist the expansion of the named groups before mounting the browser. */
-  function expanded(groups: readonly string[]): void {
-    localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
-      groupBy: 'workspace',
-      orderBy: 'updated',
-      groupExpansion: Object.fromEntries(groups.map(key => [key, true])),
-      sessionOrderByAccount: {},
-      archivedFilter: 'default',
-    }))
-  }
+  const expanded = persistExpandedGroups
 
   const enterManagement = (): void => { fireEvent.click(screen.getByRole('button', { name: '管理会话' })) }
   const selectAll = (): HTMLInputElement => screen.getByRole<HTMLInputElement>('checkbox', { name: '全选会话' })
@@ -3271,5 +3275,282 @@ describe('Session management mode', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('Session batch deletion', () => {
+  const expanded = persistExpandedGroups
+
+  const enterManagement = (): void => { fireEvent.click(screen.getByRole('button', { name: '管理会话' })) }
+  const sessionRow = (title: string): HTMLElement => screen.getByText(title).closest<HTMLElement>('[role="treeitem"]')!
+  const expectCount = (count: number): void => { expect(screen.getByText(`已选择 ${count} 个`)).toBeTruthy() }
+  const openBatchDialog = (): void => { fireEvent.click(screen.getByRole('button', { name: '删除所选会话' })) }
+  const batchDialog = (): HTMLElement => screen.getByRole('dialog', { name: '删除所选会话？' })
+  const confirmBatch = (): void => {
+    fireEvent.click(within(batchDialog()).getByRole('button', { name: /^删除 \d+ 个会话$/ }))
+  }
+
+  function deferred(): { promise: Promise<void>; resolve: () => void } {
+    let resolve!: () => void
+    const promise = new Promise<void>((settle) => { resolve = settle })
+    return { promise, resolve }
+  }
+
+  /** A Host deletion refusal shaped like the Session Controller's error class. */
+  function deleteRefusalError(code: string, message = 'refused'): Error {
+    return Object.assign(new Error(message), {
+      name: 'SessionDeleteError',
+      rpcError: { code, message, details: {} },
+    })
+  }
+
+  it('enables the toolbar action only for a selection and confirms its count and titles', () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two'])])),
+    })
+    enterManagement()
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: '删除所选会话' })
+    expect(button.disabled).toBe(true)
+    fireEvent.click(sessionRow('one'))
+    expect(button.disabled).toBe(false)
+    fireEvent.click(sessionRow('two'))
+    fireEvent.click(button)
+    const dialog = batchDialog()
+    expect(within(dialog).getByText('将永久删除 2 个会话及其全部对话历史，无法恢复。')).toBeTruthy()
+    expect(within(dialog).getAllByRole('listitem').map(item => item.textContent)).toEqual(['one', 'two'])
+    expect(within(dialog).getByRole('button', { name: '删除 2 个会话' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: '取消' })).toBeTruthy()
+  })
+
+  it('cancels and dismisses the confirmation without deleting or dropping the selection', () => {
+    expanded(['alpha'])
+    const deleteSession = vi.fn(async () => {})
+    mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two'])])),
+      deleteSession,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    fireEvent.click(sessionRow('two'))
+    openBatchDialog()
+    fireEvent.click(within(batchDialog()).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expectCount(2)
+    openBatchDialog()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deleteSession).not.toHaveBeenCalled()
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
+    expectCount(2)
+  })
+
+  it('lists five titles with an overflow line and reports selections outside the filter', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([
+        summary('s-target', 7, { displayTitle: 'target' }),
+        summary('s-two', 6, { displayTitle: 'second' }),
+        summary('s-three', 5, { displayTitle: 'third' }),
+        summary('s-four', 4, { displayTitle: 'fourth' }),
+        summary('s-five', 3, { displayTitle: 'fifth' }),
+        summary('s-six', 2, { displayTitle: 'sixth' }),
+      ])),
+      useWorkspaces: hook(workspaceState([
+        workspace('alpha', ['s-target', 's-two', 's-three', 's-four', 's-five', 's-six']),
+      ])),
+    })
+    enterManagement()
+    fireEvent.click(screen.getByRole('button', { name: '展开其余 1 个会话' }))
+    fireEvent.click(screen.getByRole<HTMLInputElement>('checkbox', { name: '全选会话' }))
+    expectCount(6)
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'target' } })
+    await act(async () => { await Promise.resolve() })
+    openBatchDialog()
+    const dialog = batchDialog()
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(dialog).getByText('另有 1 个')).toBeTruthy()
+    expect(within(dialog).getByText('有 5 个所选会话不在当前筛选结果中。')).toBeTruthy()
+  })
+
+  it('names an untitled selection and reports a single off-filter Session', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([
+        summary('unnamed', 2, { displayTitle: '' }),
+        summary('other', 1, { displayTitle: 'other log' }),
+      ])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['unnamed', 'other'])])),
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('未命名'))
+    fireEvent.click(sessionRow('other log'))
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'other' } })
+    await act(async () => { await Promise.resolve() })
+    openBatchDialog()
+    const dialog = batchDialog()
+    expect(within(dialog).getByText('未命名')).toBeTruthy()
+    expect(within(dialog).getByText('有 1 个所选会话不在当前筛选结果中。')).toBeTruthy()
+    expect(within(dialog).queryByText(/^另有/)).toBeNull()
+  })
+
+  it('deletes one at a time in order with i-of-N progress and a locked dismissal', async () => {
+    expanded(['alpha'])
+    const first = deferred()
+    const second = deferred()
+    const deleteSession = vi.fn()
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise)
+    const notifySessionsDeleted = vi.fn()
+    mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1), summary('three', 3)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two', 'three'])])),
+      deleteSession, notifySessionsDeleted,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    fireEvent.click(sessionRow('two'))
+    openBatchDialog()
+    confirmBatch()
+    expect(screen.getByText('正在删除第 1/2 个…')).toBeTruthy()
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: '取消' }).disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: '删除 2 个会话' }).disabled).toBe(true)
+    // Escape, the close button and the backdrop are all inert while running.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
+    fireEvent.click(dialog.parentElement!.firstElementChild!)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(deleteSession).toHaveBeenCalledTimes(1)
+    act(() => { first.resolve() })
+    await waitFor(() => { expect(screen.getByText('正在删除第 2/2 个…')).toBeTruthy() })
+    expect(deleteSession).toHaveBeenCalledTimes(2)
+    expect(deleteSession.mock.calls).toEqual([[sid('one')], [sid('two')]])
+    act(() => { second.resolve() })
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(notifySessionsDeleted).toHaveBeenCalledExactlyOnceWith(2)
+    expectCount(0)
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
+  })
+
+  it('keeps refused Sessions selected and lists their titles and reasons', async () => {
+    expanded(['alpha'])
+    const deleteSession = vi.fn(async (sessionId: SessionId) => {
+      if (sessionId === sid('two')) throw deleteRefusalError('session/in-use', 'still attached')
+      if (sessionId === sid('three')) throw deleteRefusalError('session/active', 'still working')
+    })
+    const notifySessionsDeleted = vi.fn()
+    mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1), summary('three', 3)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two', 'three'])])),
+      deleteSession, notifySessionsDeleted,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    fireEvent.click(sessionRow('two'))
+    fireEvent.click(sessionRow('three'))
+    openBatchDialog()
+    confirmBatch()
+    await waitFor(() => { expect(screen.getByRole('dialog', { name: '未删除的会话' })).toBeTruthy() })
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('有 2 个会话未能删除。')).toBeTruthy()
+    const rows = within(dialog).getAllByRole('listitem').map(item => item.textContent)
+    expect(rows[0]).toContain('two')
+    expect(rows[0]).toContain('此会话仍被占用，可能另一个窗口或 DSH 实例正打开它。请关闭后再试。')
+    expect(rows[1]).toContain('three')
+    expect(rows[1]).toContain('此会话仍有工作在进行。请先停止或移除这些工作，然后再删除。')
+    expect(notifySessionsDeleted).not.toHaveBeenCalled()
+    expectCount(2)
+    fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0]!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
+    expectCount(2)
+  })
+
+  it('does not re-enter the mode when the sidebar collapses during the batch', async () => {
+    expanded(['alpha'])
+    const pending = deferred()
+    const deleteSession = vi.fn(() => pending.promise)
+    const notifySessionsDeleted = vi.fn()
+    const b = mount({
+      useSessions: hook(sessionState([summary('one', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one'])])),
+      deleteSession, notifySessionsDeleted,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    openBatchDialog()
+    confirmBatch()
+    rerender(b, { wide: false })
+    act(() => { pending.resolve() })
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    expect(notifySessionsDeleted).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  it('reports an unexpected rejection with its own message and keeps that Session', async () => {
+    expanded(['alpha'])
+    const deleteSession = vi.fn(async () => { throw new Error('transport lost') })
+    mount({
+      useSessions: hook(sessionState([summary('one', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one'])])),
+      deleteSession,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    openBatchDialog()
+    confirmBatch()
+    await waitFor(() => { expect(screen.getByRole('dialog', { name: '未删除的会话' })).toBeTruthy() })
+    expect(screen.getByText('transport lost')).toBeTruthy()
+    expectCount(1)
+  })
+
+  it('deletes the currently open Session and clears its list row', async () => {
+    expanded(['alpha'])
+    const deleteSession = vi.fn(async () => {})
+    const b = mount({
+      useSessions: hook(sessionState([summary('current', 2), summary('other', 1)], { main: sid('current') })),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['current', 'other'])])),
+      deleteSession,
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('current'))
+    openBatchDialog()
+    confirmBatch()
+    await waitFor(() => { expect(deleteSession).toHaveBeenCalledExactlyOnceWith(sid('current')) })
+    // The single-Session hop clears the main area; the row leaves the list.
+    rerender(b, { useSessions: hook(sessionState([summary('other', 1)])) })
+    expect(screen.queryByText('current')).toBeNull()
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
+  })
+
+  it('reconciles deleted Sessions from an active search result list without changing the query', async () => {
+    expanded(['alpha'])
+    const deleteSession = vi.fn(async () => {})
+    const b = mount({
+      useSessions: hook(sessionState([
+        summary('target', 2, { displayTitle: 'target log' }),
+        summary('other', 1, { displayTitle: 'other log' }),
+      ])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['target', 'other'])])),
+      deleteSession,
+    })
+    enterManagement()
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'target' } })
+    await act(async () => { await Promise.resolve() })
+    const tree = screen.getByRole('tree', { name: '搜索结果' })
+    fireEvent.click(within(tree).getByText('target log'))
+    openBatchDialog()
+    confirmBatch()
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    rerender(b, { useSessions: hook(sessionState([summary('other', 1, { displayTitle: 'other log' })])) })
+    expect(screen.queryByText('target log')).toBeNull()
+    expect(screen.getByPlaceholderText<HTMLInputElement>('搜索会话名称').value).toBe('target')
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
   })
 })

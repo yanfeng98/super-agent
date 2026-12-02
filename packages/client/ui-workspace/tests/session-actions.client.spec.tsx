@@ -552,6 +552,14 @@ describe('RowActionToast', () => {
     expect(screen.getByRole('alert').textContent).toBe(translate('toast.deleted'))
   })
 
+  it('reports a batch deletion count through the global toast', async () => {
+    const { notify } = await toastSurface()
+    notify({ kind: 'batchDeleted', count: 1 })
+    expect(screen.getByRole('alert').textContent).toBe(t('toast.batchDeleted.one', { n: 1 }))
+    notify({ kind: 'batchDeleted', count: 3 })
+    expect(screen.getByRole('alert').textContent).toBe(t('toast.batchDeleted.other', { n: 3 }))
+  })
+
   it.each([t, tEn])('reports clipboard success and failure through the global toast', async (translate) => {
     const { notify } = await toastSurface(undefined, translate)
     notify({ kind: 'sessionIdCopied' })

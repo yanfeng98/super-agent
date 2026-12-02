@@ -348,7 +348,7 @@ describe('ui-workspace apply', () => {
     expect(rowToastEntry.store).toBeUndefined()
     expect(b.slots.entries('workspace.toast').map(row => row.options.key)).toEqual([
       'readingFailed',
-      'sessionIdCopied', 'sessionIdCopyFailed', 'deleted', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
+      'sessionIdCopied', 'sessionIdCopyFailed', 'deleted', 'batchDeleted', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
       'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'archived', 'stoppedAndArchived',
     ])
     for (const registration of b.slots.entries('workspace.toast')) {
@@ -619,6 +619,21 @@ describe('ui-workspace apply', () => {
       expect(toast.hooks.toast.getSnapshot()).toEqual({ kind: 'deleted', seq: 1 })
     })
     expect(b.slots.entries('workspace.toast').some(registration => registration.options.key === 'deleted')).toBe(true)
+  })
+
+  it('deletes a batch member through the single-Session hop and announces the deleted count', async () => {
+    const b = await bench()
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+    const deleteSession = vi.spyOn(b.ctx.uiWorkspace, 'deleteSession').mockResolvedValue(undefined)
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+
+    await browser.deleteSession(sid('one'))
+    expect(deleteSession).toHaveBeenCalledExactlyOnceWith('one')
+    browser.notifySessionsDeleted(3)
+    expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'batchDeleted', count: 3 })
+    expect(b.slots.entries('workspace.toast').some(registration => registration.options.key === 'batchDeleted')).toBe(true)
   })
 
   it('turns the Host\'s running-work refusal into the stop-and-archive confirmation, which archives with stopActivity', async () => {

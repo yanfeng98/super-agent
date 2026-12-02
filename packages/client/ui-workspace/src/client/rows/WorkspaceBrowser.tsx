@@ -12,7 +12,9 @@
  * and `sidebar.workspaces.session.row.action` lists rendered through this
  * entry's `renderSlot`; the actions in them, this package's own included,
  * are slot entries with their own behavior, so this component threads no
- * action callbacks and hosts no action surface.
+ * row-action callbacks. It owns management mode: the transient selection and
+ * the batch-deletion confirmation whose run goes through the single-Session
+ * deletion hop.
  */
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
@@ -22,7 +24,7 @@ import {
   IconChecklistOutlineRegular, IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
   IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
-  IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
+  IconTrashOutlineRegular, IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   SessionListState, SessionSearchResultItem,
@@ -42,6 +44,9 @@ import {
 } from '../tree.ts'
 import { type SelectionCandidate, type SessionSelection, selectableScopeIds } from '../selection.ts'
 import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
+import type { BatchDeleteFailure, BatchDeleteRun, BatchDeleteTarget } from '../session-actions/BatchDelete.tsx'
+import { BatchDeleteDialog } from '../session-actions/BatchDelete.tsx'
+import { deleteRefusal } from '../session-actions/delete-refusal.ts'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
@@ -923,6 +928,8 @@ export function WorkspaceBrowser({
   deleteWorkspace,
   insertWorkspaceBefore,
   unarchiveSession,
+  deleteSession,
+  notifySessionsDeleted,
   createWorkspace,
   searchSessions,
   searchResultLimit,
@@ -1186,18 +1193,70 @@ export function WorkspaceBrowser({
     ? null
     : { selected: selection, denied: deleteDenied, toggle: toggleSessionSelection },
   [deleteDenied, selection, toggleSessionSelection])
-  // Escape leaves the mode unless a menu or dialog already consumed it; the
-  // search field keeps its own Escape while a query can be cleared.
+  // A batch captures its targets, titles and off-filter count when the
+  // confirmation opens, so a later filter change cannot retitle the batch.
+  const [batch, setBatch] = useState<BatchDeleteRun | null>(null)
+  const batchTitle = useCallback((sessionId: SessionId): string => {
+    const title = list.byId[sessionId]?.title?.trim() ?? ''
+    return title === '' ? t('session.untitled') : title
+  }, [list, t])
+  const requestBatchDelete = (): void => {
+    // The off-filter count answers for the search and archived filter only;
+    // folding and the watermark do not remove a Session from this scope.
+    const filterIds = new Set(
+      selectionScope.filter(candidate => !candidate.blank).map(candidate => candidate.id),
+    )
+    const targets: BatchDeleteTarget[] = [...selectedIds].map(sessionId => ({ sessionId, title: batchTitle(sessionId) }))
+    setBatch({
+      phase: 'confirm',
+      targets,
+      offFilter: targets.filter(target => !filterIds.has(target.sessionId)).length,
+    })
+  }
+  const confirmBatchDelete = async (
+    targets: readonly BatchDeleteTarget[],
+    offFilter: number,
+  ): Promise<void> => {
+    // One Host request at a time, in selection order: the existing
+    // single-Session hop owns the in-use retry and the main-area clearing.
+    let running: Extract<BatchDeleteRun, { phase: 'running' }> = { phase: 'running', targets, offFilter, index: 0 }
+    setBatch(running)
+    const failures: BatchDeleteFailure[] = []
+    for (const [index, target] of targets.entries()) {
+      running = { ...running, index }
+      setBatch(running)
+      try {
+        await deleteSession(target.sessionId)
+      } catch (reason: unknown) {
+        failures.push({ ...target, refusal: deleteRefusal(reason) })
+      }
+    }
+    const failed = new Set(failures.map(failure => failure.sessionId))
+    const succeeded = new Set(targets.filter(target => !failed.has(target.sessionId)).map(target => target.sessionId))
+    // A settled batch prunes only the deletions that committed: refused
+    // Sessions stay selected for the retry the failure report offers.
+    setSelection(current => current === null ? null : new Set([...current].filter(id => !succeeded.has(id))))
+    if (failures.length === 0) {
+      setBatch(null)
+      notifySessionsDeleted(targets.length)
+      return
+    }
+    setBatch({ phase: 'failed', failures })
+  }
+  // Escape leaves the mode unless the batch owns the foreground; the search
+  // field keeps its own Escape while a query can be cleared.
   useEffect(() => {
     if (!managing) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
+      // An open confirmation closes through its own dialog; a running batch ignores Escape.
+      if (batch !== null) return
       if (event.target === searchInput.current && normalizedQuery !== '') return
       setSelection(null)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('keydown', onKeyDown) }
-  }, [managing, normalizedQuery])
+  }, [batch, managing, normalizedQuery])
   // The list area is this section's own vertical scroller; the sidebar hands wheel
   // scrolling over its viewport to it once the navigation has moved away.
   const { bindScrollerRef } = useSectionScroller()
@@ -1332,6 +1391,18 @@ export function WorkspaceBrowser({
               <span className={css.manageCount}>
                 {t(selectedIds.size === 1 ? 'manage.count.one' : 'manage.count.other', { n: selectedIds.size })}
               </span>
+              <Tooltip label={t('manage.deleteSelected')} side="bottom" align="end" delayMs={500} portal>
+                <button
+                  type="button"
+                  className={css.manageDelete}
+                  aria-label={t('manage.deleteSelected')}
+                  title={t('manage.deleteSelected')}
+                  disabled={selectedIds.size === 0}
+                  onClick={requestBatchDelete}
+                >
+                  <IconTrashOutlineRegular size={14} />
+                </button>
+              </Tooltip>
               <button type="button" className={css.manageExit} onClick={exitManagement}>
                 {t('manage.exit')}
               </button>
@@ -1560,6 +1631,11 @@ export function WorkspaceBrowser({
       {workspaceActionRequest !== null && <WorkspaceDialogs key={`${workspaceActionRequest.action}/${workspaceActionRequest.workspaceId}`}
         request={workspaceActionRequest} workspaces={workspaces} renameWorkspace={renameWorkspace} deleteWorkspace={deleteWorkspace}
         settleWorkspaceAction={settleWorkspaceAction} t={t} />}
+      {batch !== null && <BatchDeleteDialog
+        run={batch}
+        onClose={() => { setBatch(null) }}
+        onConfirm={(targets, offFilter) => { void confirmBatchDelete(targets, offFilter) }}
+        t={t} />}
     </div>
   )
 }

@@ -380,6 +380,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       await workspaces.insertBefore(workspaceId, beforeWorkspaceId)
     },
     unarchiveSession: async (sessionId) => { await uiWorkspace.unarchiveSession(sessionId) },
+    deleteSession: async (sessionId) => { await uiWorkspace.deleteSession(sessionId) },
+    notifySessionsDeleted: (count) => { notify({ kind: 'batchDeleted', count }) },
     createWorkspace: input => workspaces.create(input),
     requestSearch: shortcutControls.search,
     requestAddWorkspace: shortcutControls.add,

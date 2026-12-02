@@ -147,6 +147,37 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.manageDelete {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--dsw-radius-xs);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.manageDelete:disabled {
+  color: var(--dsw-alias-label-dimmed);
+  cursor: default;
+}
+
+.manageDelete:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .manageDelete:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .manageExit {
   flex: none;
   height: 24px;
@@ -657,6 +688,41 @@
 }
 
 .deleteStatus {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* Batch confirmation: selected titles, the off-filter notice and per-Session refusals. */
+.deleteList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.deleteList li {
+  overflow-wrap: anywhere;
+}
+
+.deleteList li + li {
+  margin-top: 2px;
+}
+
+.deleteFailureTitle {
+  display: block;
+}
+
+.deleteFailureReason {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.deleteNotice {
+  margin: 8px 0 0;
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-label-secondary);

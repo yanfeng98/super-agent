@@ -340,6 +340,14 @@ export type WorkspaceBrowserInjected = {
   insertWorkspaceBefore: (workspaceId: WorkspaceId, beforeWorkspaceId?: WorkspaceId) => Promise<void>
   /** Remove a Session from the registry-global archived set (the search results' restore button). */
   unarchiveSession: (sessionId: SessionId) => Promise<void>
+  /**
+   * Permanently delete one Session through the same hop as single deletion:
+   * the in-use release and retry, and clearing the main area when it showed
+   * the deleted Session. The batch runs it once per selected Session.
+   */
+  deleteSession: (sessionId: SessionId) => Promise<void>
+  /** Raise the localized batch outcome notice naming how many Sessions were deleted. */
+  notifySessionsDeleted: (count: number) => void
   /** Adopt a picked host directory as a real Workspace before targeting a Session. */
   createWorkspace: (input: { path: string }) => Promise<WorkspaceView>
 }
@@ -363,6 +371,7 @@ export type SessionRowActionProps<Injected extends object = object> =
 export type RowToast =
   | { kind: 'archived'; sessionId: SessionId; message?: string; tone?: 'success' | 'warning' }
   | { kind: 'stoppedAndArchived'; sessionId: SessionId; message?: string; tone?: 'success' | 'warning' }
+  | { kind: 'batchDeleted'; count: number }
   | { kind: 'readingFailed' }
   | { kind: 'sessionIdCopied' }
   | { kind: 'sessionIdCopyFailed' }
