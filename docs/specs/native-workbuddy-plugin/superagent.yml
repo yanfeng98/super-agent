@@ -1,0 +1,77 @@
+feature: native-workbuddy-plugin
+spec: docs/specs/native-workbuddy-plugin/spec.md
+tickets:
+  - key: vendor-and-build
+    title: Vendor the upstream WorkBuddy tree and make it build
+    worktree_name: vendor-workbuddy
+    depends_on: []
+    acceptance:
+      - The upstream v5.36.1 tree is present at apps/web/native/dsh-connect-workbuddy as a private workspace package named dsh-connect-workbuddy, with its source, tests, docs, locale, icons and native worker preserved.
+      - The package builds both its host entry and its browser entry, and its TypeScript compiles against this fork's workspace types.
+      - The vendored baseline commit 45a5ba2e556ebecca8ee3cf5a695e21d8809b83f and the local delta document are recorded in the tree, and the native-build README note explains what this copy is.
+      - Workspace membership and the repository's package-manifest constraints pass.
+  - key: provider-core
+    title: Register both WorkBuddy providers and serve models
+    worktree_name: workbuddy-provider
+    depends_on: [vendor-and-build]
+    acceptance:
+      - The plugin registers the workbuddy and workbuddy-global providers and their model discovery against this fork's LLM seam, keeping the existing provider and model identities.
+      - "With fixture desktop credentials or a plugin vault the catalog lists models with their upstream multipliers; with no credentials no models are listed while the providers stay registered."
+      - "Streaming and tool-call requests reach a fake upstream and map errors without network access or a real WorkBuddy account; the credential store never writes the desktop application's authentication files."
+  - key: host-surfaces
+    title: Expose the plugin's host settings, routes and projections
+    worktree_name: workbuddy-host
+    depends_on: [provider-core]
+    acceptance:
+      - The WorkBuddy settings namespace, its section registration and the usage and status read routes answer from the plugin's state without exposing credential material.
+      - Model enablement, reasoning-tier, image-input, no-thinking and context-budget choices persist through the plugin's settings path and survive a restart.
+      - The session projections the browser surfaces read are registered and covered by tests.
+  - key: client-surfaces
+    title: Build the WorkBuddy browser surfaces against this fork's client runtime
+    worktree_name: workbuddy-client
+    depends_on: [provider-core, host-surfaces]
+    acceptance:
+      - The client entry builds as the module-loader bundle with the dsh-connect-workbuddy module id on the fork's React 19 runtime, and imports of retired client packages are gone.
+      - The settings page renders its account, model, capability and diagnostic views with the plugin's locale copy and icon, and the composer credit reading, model label, quota notice, optional sidebar panel and busy overlay register on their current slots.
+      - Component tests pass without browser network access or a real account.
+  - key: default-web-mount
+    title: Ship the plugin on by default in the Web composition
+    worktree_name: workbuddy-web-mount
+    depends_on: [provider-core, host-surfaces, client-surfaces]
+    acceptance:
+      - The shipped Web application bundle depends on the package and inserts its row with no configuration override, so a newly started Web profile and an existing Web profile both load it.
+      - "A composition test boots the real base and Web bundles and proves the row loads, both providers register and the client bundle is served under the plugin's module id; the row is visible on the Plugins page."
+      - Switching the row off unloads the plugin and its providers, and switching it on restores them.
+      - Headless, SDK, SDK-minimal and ACP profiles still do not select the plugin by default.
+  - key: accounts-and-pool
+    title: Complete account discovery, vault and pool behavior
+    worktree_name: workbuddy-accounts
+    depends_on: [default-web-mount]
+    acceptance:
+      - Account discovery, scan sign-in, import and export with a redacted preview, removal and the plugin vault work, and the desktop application's authentication files stay read-only.
+      - "Pool membership, batch test and check-in, the documented automatic account ordering and benefit claiming work; pool membership is empty and automatic check-in is off by default."
+      - Per-account credit readings and the composer credit panel reflect the session's region and are read-only, and no credential appears in the UI or logs.
+  - key: media-and-search
+    title: Add the optional media tools and WorkBuddy search provider
+    worktree_name: workbuddy-media
+    depends_on: [default-web-mount]
+    acceptance:
+      - "The image and video tools are not registered by default and register only after the per-region opt-in; their results state the real charge, and parameter validation and failure cooldowns are tested."
+      - The WorkBuddy search provider is off by default and, when enabled, is selectable as a standalone provider without changing another provider's settings.
+      - "Fake-upstream tests cover success, rejection and no-charge failure paths; no test contacts the real service."
+  - key: cli-bridge-diagnostics
+    title: Add the CodeBuddy CLI bridge and diagnostic commands
+    worktree_name: workbuddy-cli
+    depends_on: [default-web-mount]
+    acceptance:
+      - The CLI bridge and its slash command are off by default and, when enabled, run the local CodeBuddy CLI through the plugin's account context and return its result to the Session.
+      - The doctor, status and logout commands report sign-in, region, catalog and account state without exposing credentials, and run without the GUI.
+      - A missing or unauthenticated CLI is reported as an actionable diagnostic rather than a crash.
+  - key: sync-migration-verify
+    title: Document sync and migration and verify the integration end to end
+    worktree_name: workbuddy-sync
+    depends_on: [vendor-and-build, provider-core, host-surfaces, client-surfaces, default-web-mount, accounts-and-pool, media-and-search, cli-bridge-diagnostics]
+    acceptance:
+      - The delta document names every local adaptation from upstream, and the sync procedure describes re-vendoring a newer release, replaying the delta and running the gates.
+      - The migration note explains removing the previous external bundle, and an existing Web profile gets the native row on update and does not load the plugin after it is switched off.
+      - The plugin's full suite, the repository's build and type check and the composition test pass with no real network access, real WorkBuddy account or real desktop application.
