@@ -9,11 +9,11 @@
  * `sidebar.workspaces.session.row.action` list. Session and Workspace
  * hover cards are suppressed while their menu is open.
  */
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
 import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  HoverCard, IconArchiveOutlineRegular, MarqueeText,
+  Checkbox, HoverCard, IconArchiveOutlineRegular, MarqueeText,
   IconFolderCloseRegular, IconFolderOpenRegular,
   IconNewChatOutlineRegular, IconPinFillRegular,
   IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, relativeTime, StateDot, Tag, Tooltip, useHoverMarquee, useRowDragPreview,
@@ -23,6 +23,8 @@ import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client
 import { abbreviateHomePath } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionDragType, WorkspaceBrowserProps } from '../contract/slots.ts'
+import type { SessionSelection, SelectionBlock } from '../selection.ts'
+import { selectionBlock } from '../selection.ts'
 import type { GroupNode, SearchResultNode, SessionNode } from '../tree.ts'
 import css from './Rows.module.css'
 
@@ -74,6 +76,30 @@ function markerLabel(node: Pick<SessionNode, 'orchestrator' | 'ticket' | 'merged
   if (node.ticket) return t('session.ticket')
   if (node.orchestrator) return t('session.orchestrator')
   return undefined
+}
+
+/**
+ * Localized reason a row's checkbox refuses selection; the tooltip and the
+ * accessible description state the same cause.
+ * @param block - the blocking fact; blank rows never reach this helper.
+ * @param node - row facts supplying a running-subagent count.
+ * @param t - row locale seat.
+ * @returns the localized explanation.
+ */
+function selectionBlockReason(
+  block: SelectionBlock,
+  node: Pick<SessionNode, 'runningSubagentCount'>,
+  t: RowTranslate,
+): string {
+  switch (block) {
+    case 'denied': return t('manage.blocked.denied')
+    case 'pending': return t('manage.blocked.pending')
+    case 'running': return t('manage.blocked.running')
+    case 'subagents': return t(
+      node.runningSubagentCount === 1 ? 'manage.blocked.subagents.one' : 'manage.blocked.subagents.other',
+      { n: node.runningSubagentCount },
+    )
+  }
 }
 
 /** Localized compact relative time ("刚刚"/"5分钟" in zh, "now"/"5min" in en). */
@@ -455,37 +481,77 @@ function SessionHoverContent({ node, cwd, now, renderSlot, t }: {
  * @returns the result row.
  */
 export function SearchResultItem({
-  result, currentId, onOpen, onUnarchive, useSessionAccess, t,
+  result, currentId, onOpen, onUnarchive, selection, useSessionAccess, t,
 }: {
   result: SearchResultNode
   currentId: string | undefined
   onOpen: (id: SearchResultNode['id']) => void
   onUnarchive: (id: SearchResultNode['id']) => void
+  /** Present in management mode: the row toggles selection instead of opening. */
+  selection?: SessionSelection | undefined
   t: RowTranslate
 } & Pick<WorkspaceBrowserProps, 'useSessionAccess'>) {
   const selected = result.id === currentId
   const canUnarchive = useSessionAccess(result.id, 'workspace/unarchiveSession')
   const statuses = sessionStatuses(result, t)
   const primaryStatus = statuses[0]
+  const managing = selection !== undefined
+  const block = selection === undefined
+    ? undefined
+    : selectionBlock({ ...result, blank: false }, selection.denied.has(result.id))
+  const checked = managing && selection.selected.has(result.id)
+  const blockedReason = block === undefined
+    ? undefined
+    : selectionBlockReason(block, { runningSubagentCount: result.runningSubagentCount }, t)
+  const toggle = (): void => {
+    if (block === undefined) selection?.toggle(result.id)
+  }
   return (
     <div
-      className={clsx(css.searchResultRow, selected && css.selected, result.archived && css.archived)}
+      className={clsx(
+        css.searchResultRow,
+        selected && !managing && css.selected,
+        checked && css.picked,
+        result.archived && css.archived,
+      )}
       role="treeitem"
-      aria-selected={selected}
-      aria-description={result.archived ? t('toast.archivedNotOpenable') : undefined}
-      onClick={() => { onOpen(result.id) }}
+      aria-selected={managing ? checked : selected}
+      aria-description={blockedReason ?? (result.archived ? t('toast.archivedNotOpenable') : undefined)}
+      tabIndex={managing ? 0 : undefined}
+      onClick={() => { if (managing) toggle(); else onOpen(result.id) }}
+      onKeyDown={(event) => {
+        if (!managing || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        event.preventDefault()
+        toggle()
+      }}
     >
       <span className={css.searchResultHeading}>
         {/* Like session rows, the leading slot owns every row marker; on
             archived rows it stays blank — the grayed row carries the
-            archived look. */}
+            archived look. In management mode the same cell holds the
+            selection checkbox. */}
         <span className={css.slot}>
-          {!result.archived && primaryStatus.state !== 'idle' && (
-            <SessionStatusDots statuses={statuses} />
-          )}
+          {managing
+            ? (
+              <span className={css.selectionControl} onClick={(e) => { e.stopPropagation() }}>
+                <Checkbox
+                  checked={checked}
+                  disabled={block !== undefined}
+                  label={t('manage.selectSession', { title: result.title || t('session.untitled') })}
+                  title={blockedReason}
+                  description={blockedReason}
+                  hideLabel
+                  onChange={toggle}
+                />
+              </span>
+            )
+            : !result.archived && primaryStatus.state !== 'idle' && (
+              <SessionStatusDots statuses={statuses} />
+            )}
         </span>
         <span className={css.searchResultTitle}>{result.title || t('session.untitled')}</span>
-        {result.archived && canUnarchive && (
+        {!managing && result.archived && canUnarchive && (
           <span className={css.rowActions}>
             <Tooltip label={t('actions.unarchive')} side="bottom" align="end" delayMs={500} portal>
               <button
@@ -534,12 +600,14 @@ export function SearchResultItem({
  * @param props.home - host account home for POSIX hover-path abbreviation.
  * @param props.useSessionAccess - the browser root's Session access Hook; the title double-click
  * renames only while it allows `session/rename`.
+ * @param props.selection - management-mode selection; present, the row toggles membership
+ * instead of opening and suppresses its drag, menu, hover actions and hover card.
  * @param props.t - the browser root's locale seat.
  * @returns the session row.
  */
 export function SessionNodeItem({
   node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuOpener,
-  useContextMenu, onReveal, drag, home, useSessionAccess, t,
+  useContextMenu, onReveal, drag, home, selection, useSessionAccess, t,
 }: {
   useContextMenu: WorkspaceBrowserProps['useContextMenu']
   renderFactorySlot: WorkspaceBrowserProps['renderFactorySlot']
@@ -556,6 +624,8 @@ export function SessionNodeItem({
   drag?: RowDragProps | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
   home?: string | undefined
+  /** Present in management mode: the row toggles selection instead of opening. */
+  selection?: SessionSelection | undefined
   t: RowTranslate
 } & Pick<WorkspaceBrowserProps, 'useSessionAccess'> & PropsRenderSlots<
   | 'sidebar.workspaces.session.row.action'
@@ -570,6 +640,21 @@ export function SessionNodeItem({
   const statuses = sessionStatuses(node, t)
   const primaryStatus = statuses[0]
   const showStatus = primaryStatus.state !== 'idle'
+  const managing = selection !== undefined
+  const block = selection === undefined ? undefined : selectionBlock(node, selection.denied.has(node.id))
+  const checked = managing && selection.selected.has(node.id)
+  const blockedReason = block === undefined ? undefined : selectionBlockReason(block, node, t)
+  const toggle = (): void => {
+    // The provisional New Session row renders no checkbox and never joins a selection.
+    if (!row.blank && block === undefined) selection?.toggle(node.id)
+  }
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    if (managing) toggle()
+    else onOpen(node.id)
+  }
   // Archived rows hold their in-place grayed slot, so manual reorder cannot
   // move them. Pinned rows drag within the pinned block: the browser gates
   // their drop targets to fellow pinned rows.
@@ -577,7 +662,7 @@ export function SessionNodeItem({
   const reorderable = useSessionAccess(node.id, 'workspace/insertSessionBefore')
   // A hinted row is not a Workspace member: reordering would move another
   // Workspace's manual order, so its position inside this section is fixed.
-  const draggable = !row.blank && !row.archived && !row.groupedByHint
+  const draggable = !managing && !row.blank && !row.archived && !row.groupedByHint
   const reorderDraggable = draggable && drag !== undefined && reorderable
   // The row's gesture and its button share one opener id, so the conversation
   // title's menu for the same Session leaves this row unchanged.
@@ -602,22 +687,20 @@ export function SessionNodeItem({
       ref={rowRef}
       data-row-key={`session:${node.id}`}
       className={clsx(
-        css.sessionRow, selected && css.selected, menuOpen && css.menuOpen,
+        css.sessionRow,
+        selected && !managing && css.selected,
+        checked && css.picked,
+        menuOpen && css.menuOpen,
         row.archived && css.archived,
         drag?.marker === 'before' && css.dropBefore, drag?.marker === 'after' && css.dropAfter,
       )}
       role="treeitem"
-      aria-selected={selected}
-      aria-description={row.archived ? t('toast.archivedNotOpenable') : undefined}
+      aria-selected={managing ? checked : selected}
+      aria-description={blockedReason ?? (row.archived ? t('toast.archivedNotOpenable') : undefined)}
       tabIndex={0}
 
-      onClick={() => { onOpen(node.id) }}
-      {...getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } }, { onKeyDown: (event) => {
-        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-        event.preventDefault()
-        onOpen(node.id)
-      } }, menuOpener)}
+      onClick={() => { if (managing) toggle(); else onOpen(node.id) }}
+      {...getTriggerProps(managing || row.blank ? undefined : { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } }, { onKeyDown: handleKeyDown }, menuOpener)}
       onPointerEnter={marquee.onPointerEnter}
       onPointerLeave={marquee.onPointerLeave}
       draggable={draggable}
@@ -655,9 +738,23 @@ export function SessionNodeItem({
           blank — the grayed row carries the archived look — and their live
           status stays on the hover card only. */}
       <span className={css.slot}>
-        {!row.archived && !row.blank && (showStatus
-          ? <SessionStatusDots statuses={statuses} />
-          : renderSlot('sidebar.session.row.leading', { sessionId: node.id }))}
+        {managing && !row.blank
+          ? (
+            <span className={css.selectionControl} onClick={(e) => { e.stopPropagation() }}>
+              <Checkbox
+                checked={checked}
+                disabled={block !== undefined}
+                label={t('manage.selectSession', { title })}
+                title={blockedReason}
+                description={blockedReason}
+                hideLabel
+                onChange={toggle}
+              />
+            </span>
+          )
+          : !row.archived && !row.blank && (showStatus
+            ? <SessionStatusDots statuses={statuses} />
+            : renderSlot('sidebar.session.row.leading', { sessionId: node.id }))}
       </span>
       <MarqueeText
         ref={titleRef}
@@ -668,7 +765,7 @@ export function SessionNodeItem({
           // One shared function and options: repeated presses add one listener.
           window.addEventListener('blur', disarmRename, { once: true })
         }}
-        onDoubleClick={row.blank || !renamable
+        onDoubleClick={managing || row.blank || !renamable
           ? undefined
           : (e) => {
             e.stopPropagation()
@@ -700,8 +797,9 @@ export function SessionNodeItem({
       )}
       {/* The strip's clicks stay in the strip: the trigger and every
           row.action entry act without also opening the row, so an entry's
-          button needs no propagation handling of its own. */}
-      {!row.blank && (
+          button needs no propagation handling of its own. Management mode
+          hides the strip so a row gesture has one meaning. */}
+      {!row.blank && !managing && (
         <span className={css.rowActions} onClick={(e) => { e.stopPropagation() }}>
           {renderFactorySlot('contextMenu.button', {
             target: { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } },
@@ -716,6 +814,7 @@ export function SessionNodeItem({
       )}
     </div>
   )
+  if (managing) return ownRow
   return (
     <HoverCard
       anchor={ownRow}

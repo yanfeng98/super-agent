@@ -292,6 +292,12 @@ export type WorkspaceBrowserInjected = {
     hostInfo: HostObservable<RemoteHostFacts>
     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
     shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+    /**
+     * Listed Sessions the current Peer may not delete. Select-all must answer
+     * for Sessions no row renders (behind a watermark or inside a folded
+     * section), so ui-session publishes the aggregate per-Session access answer.
+     */
+    deleteDenied: HostObservable<ReadonlySet<SessionId>>
   }
   /** Open the browser search and focus its input. */
   requestSearch: () => void

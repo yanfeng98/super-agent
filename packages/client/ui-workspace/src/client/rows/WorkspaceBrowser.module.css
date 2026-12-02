@@ -118,6 +118,59 @@
   transition-delay: 0s, 0s, 0s, 0s, 180ms;
 }
 
+/* Management toolbar: replaces the section label inside the same 36px header
+   row, starting the select-all checkbox on the Session rows' checkbox axis.
+   It stays mounted while the search field is expanded; only its count
+   truncates when the header runs out of room. */
+.manageToolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* Keep the toolbar clear of the expanded search field. */
+  margin-right: 6px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.manageSelectAll {
+  flex: none;
+}
+
+.manageCount {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.manageExit {
+  flex: none;
+  height: 24px;
+  border: none;
+  border-radius: var(--dsw-radius-xs);
+  padding: 0 6px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.manageExit:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .manageExit:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .searchSlot {
   flex: 1;
   max-width: 28px;
@@ -142,7 +195,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 60px;
+  /* Three 28px actions: view options, management, add Workspace. */
+  max-width: 92px;
   opacity: 1;
   overflow: hidden;
   visibility: visible;

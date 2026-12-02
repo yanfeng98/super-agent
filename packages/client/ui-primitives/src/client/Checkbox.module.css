@@ -27,7 +27,8 @@
   cursor: inherit;
 }
 
-.checkbox input:checked {
+.checkbox input:checked,
+.checkbox input:indeterminate {
   border-color: var(--dsw-alias-button-primary-fill);
   background: var(--dsw-alias-button-primary-fill);
 }
@@ -44,8 +45,32 @@
   color: var(--dsw-alias-label-primary-foreground);
 }
 
-.checkbox input:checked + .mark {
+.checkbox input:checked + .check {
   visibility: visible;
+}
+
+.checkbox input:checked ~ .dash {
+  visibility: hidden;
+}
+
+.checkbox input:indeterminate + .check {
+  visibility: hidden;
+}
+
+.checkbox input:indeterminate ~ .dash {
+  visibility: visible;
+}
+
+/* Mixed state: a flat rule, since the artwork ancestors share the mark box. */
+.dash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 @media (forced-colors: active) {
@@ -53,7 +78,11 @@
     appearance: auto;
   }
 
-  .checkbox input:checked + .mark {
+  .checkbox input:checked + .check {
+    visibility: hidden;
+  }
+
+  .checkbox input:indeterminate ~ .dash {
     visibility: hidden;
   }
 }
@@ -66,4 +95,13 @@
 .checkbox:has(input:disabled) {
   cursor: default;
   opacity: 0.5;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

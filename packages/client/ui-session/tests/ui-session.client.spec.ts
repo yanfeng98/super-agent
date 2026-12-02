@@ -172,6 +172,7 @@ function createSessionsBench(ctx: Context): SessionsBench {
 
 function createUiSession(ctx: Context, bench: SessionsBench): UiSession {
   ctx.provide('slots', { bindStoreScope: vi.fn() } as never)
+  if (ctx.get('remoteAccess') === undefined) new StaticRemoteAccess(ctx)
   return new UiSession(ctx, bench.sessions)
 }
 
@@ -237,6 +238,7 @@ describe('UiSession bindings', () => {
     const bench = createSessionsBench(ctx)
     const bindStoreScope = vi.fn()
     ctx.provide('slots', { bindStoreScope } as never)
+    new StaticRemoteAccess(ctx)
     const service = new UiSession(ctx, bench.sessions)
     const binding = bench.binding(sessionId('s1'))
     const firstRef = bench.reference(binding)
@@ -362,6 +364,7 @@ describe('UiSession bindings', () => {
     bench.setMainView(binding.sessionId, 1)
     const bindStoreScope = vi.fn()
     ctx.provide('slots', { bindStoreScope } as never)
+    new StaticRemoteAccess(ctx)
     let service: UiSession | undefined
     const fiber = ctx.plugin({
       apply(scope: Context) { service = new UiSession(scope, bench.sessions) },

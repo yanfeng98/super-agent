@@ -155,6 +155,19 @@ export const zh = {
   'time.months': '{n}个月',
   'time.years': '{n}年',
   'time.ago': '{t}前',
+
+  'manage.enter': '管理会话',
+  'manage.toolbar': '会话管理',
+  'manage.selectAll': '全选会话',
+  'manage.selectSession': '选择“{title}”',
+  'manage.count.one': '已选择 1 个',
+  'manage.count.other': '已选择 {n} 个',
+  'manage.exit': '完成',
+  'manage.blocked.denied': '无法删除此会话',
+  'manage.blocked.pending': '此会话正在等待你的操作',
+  'manage.blocked.running': '此会话仍在运行',
+  'manage.blocked.subagents.one': '仍有 1 个子智能体在运行',
+  'manage.blocked.subagents.other': '仍有 {n} 个子智能体在运行',
 } satisfies Record<string, string>
 
 /** The workspace namespace key union. */
@@ -311,6 +324,19 @@ export const en = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': '{t} ago',
+
+  'manage.enter': 'Manage sessions',
+  'manage.toolbar': 'Session management',
+  'manage.selectAll': 'Select all sessions',
+  'manage.selectSession': 'Select “{title}”',
+  'manage.count.one': '1 selected',
+  'manage.count.other': '{n} selected',
+  'manage.exit': 'Done',
+  'manage.blocked.denied': 'You cannot delete this conversation.',
+  'manage.blocked.pending': 'This conversation is waiting for your response.',
+  'manage.blocked.running': 'This conversation is still running.',
+  'manage.blocked.subagents.one': 'A subagent is still running.',
+  'manage.blocked.subagents.other': '{n} subagents are still running.',
 } satisfies Record<WorkspaceKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -464,6 +490,19 @@ export const ja = {
   'time.months': '{n}か月',
   'time.years': '{n}年',
   'time.ago': '{t}前',
+
+  'manage.enter': 'セッションを管理',
+  'manage.toolbar': 'セッション管理',
+  'manage.selectAll': 'すべてのセッションを選択',
+  'manage.selectSession': '「{title}」を選択',
+  'manage.count.one': '1 件選択中',
+  'manage.count.other': '{n} 件選択中',
+  'manage.exit': '完了',
+  'manage.blocked.denied': 'このセッションは削除できません',
+  'manage.blocked.pending': 'このセッションは操作を待っています',
+  'manage.blocked.running': 'このセッションは実行中です',
+  'manage.blocked.subagents.one': 'サブエージェントが 1 件実行中です',
+  'manage.blocked.subagents.other': 'サブエージェントが {n} 件実行中です',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -617,6 +656,19 @@ export const es = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Hace {t}',
+
+  'manage.enter': 'Gestionar sesiones',
+  'manage.toolbar': 'Gestión de sesiones',
+  'manage.selectAll': 'Seleccionar todas las sesiones',
+  'manage.selectSession': 'Seleccionar «{title}»',
+  'manage.count.one': '1 seleccionada',
+  'manage.count.other': '{n} seleccionadas',
+  'manage.exit': 'Hecho',
+  'manage.blocked.denied': 'No puedes eliminar esta conversación.',
+  'manage.blocked.pending': 'Esta conversación está esperando tu respuesta.',
+  'manage.blocked.running': 'Esta conversación sigue en ejecución.',
+  'manage.blocked.subagents.one': 'Un subagente sigue en ejecución.',
+  'manage.blocked.subagents.other': '{n} subagentes siguen en ejecución.',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -770,6 +822,19 @@ export const fr = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Il y a {t}',
+
+  'manage.enter': 'Gérer les sessions',
+  'manage.toolbar': 'Gestion des sessions',
+  'manage.selectAll': 'Sélectionner toutes les sessions',
+  'manage.selectSession': 'Sélectionner « {title} »',
+  'manage.count.one': '1 sélectionnée',
+  'manage.count.other': '{n} sélectionnées',
+  'manage.exit': 'Terminé',
+  'manage.blocked.denied': 'Vous ne pouvez pas supprimer cette conversation.',
+  'manage.blocked.pending': 'Cette conversation attend votre réponse.',
+  'manage.blocked.running': 'Cette conversation est toujours en cours d’exécution.',
+  'manage.blocked.subagents.one': 'Un sous-agent est toujours en cours d’exécution.',
+  'manage.blocked.subagents.other': '{n} sous-agents sont toujours en cours d’exécution.',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -923,6 +988,19 @@ export const de = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Vor {t}',
+
+  'manage.enter': 'Sitzungen verwalten',
+  'manage.toolbar': 'Sitzungsverwaltung',
+  'manage.selectAll': 'Alle Sitzungen auswählen',
+  'manage.selectSession': '„{title}“ auswählen',
+  'manage.count.one': '1 ausgewählt',
+  'manage.count.other': '{n} ausgewählt',
+  'manage.exit': 'Fertig',
+  'manage.blocked.denied': 'Diese Unterhaltung kann nicht gelöscht werden.',
+  'manage.blocked.pending': 'Diese Unterhaltung wartet auf Ihre Antwort.',
+  'manage.blocked.running': 'Diese Unterhaltung läuft noch.',
+  'manage.blocked.subagents.one': 'Ein Subagent läuft noch.',
+  'manage.blocked.subagents.other': '{n} Subagenten laufen noch.',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -1076,6 +1154,19 @@ export const ru = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': '{t} назад',
+
+  'manage.enter': 'Управление сеансами',
+  'manage.toolbar': 'Панель управления сеансами',
+  'manage.selectAll': 'Выбрать все сеансы',
+  'manage.selectSession': 'Выбрать «{title}»',
+  'manage.count.one': 'Выбран 1',
+  'manage.count.other': 'Выбрано {n}',
+  'manage.exit': 'Готово',
+  'manage.blocked.denied': 'Этот сеанс нельзя удалить.',
+  'manage.blocked.pending': 'Этот сеанс ждёт вашего ответа.',
+  'manage.blocked.running': 'Этот сеанс всё ещё выполняется.',
+  'manage.blocked.subagents.one': 'Всё ещё выполняется 1 субагент.',
+  'manage.blocked.subagents.other': 'Всё ещё выполняются субагенты: {n}.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -1229,4 +1320,17 @@ export const pt = {
   'time.months': '{n} mês',
   'time.years': '{n}s',
   'time.ago': '{t} atrás',
+
+  'manage.enter': 'Gerenciar sessões',
+  'manage.toolbar': 'Gerenciamento de sessões',
+  'manage.selectAll': 'Selecionar todas as sessões',
+  'manage.selectSession': 'Selecionar “{title}”',
+  'manage.count.one': '1 selecionada',
+  'manage.count.other': '{n} selecionadas',
+  'manage.exit': 'Concluído',
+  'manage.blocked.denied': 'Você não pode excluir esta conversa.',
+  'manage.blocked.pending': 'Esta conversa está aguardando sua resposta.',
+  'manage.blocked.running': 'Esta conversa ainda está em execução.',
+  'manage.blocked.subagents.one': 'Um subagente ainda está em execução.',
+  'manage.blocked.subagents.other': '{n} subagentes ainda estão em execução.',
 } satisfies Record<keyof typeof en, string>

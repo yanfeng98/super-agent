@@ -26,6 +26,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only service merge for ctx.slots.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import { createDeleteDeniedSource } from './delete-denied.ts'
 import { renderSessionArea } from './session-provider.tsx'
 
 /** Selector hook over the Session Controller list and current selection. */
@@ -292,6 +293,14 @@ export class UiSession extends Service {
       return () => { this.pendingListeners.delete(listener) }
     },
   }
+  /**
+   * Listed Sessions the current Peer may not delete. List-wide actions decide
+   * for Sessions no row renders (behind a watermark or inside a folded
+   * section), so this aggregate follows every listed identity's
+   * `session/delete` answer; its snapshot keeps its reference until the
+   * denied membership changes.
+   */
+  readonly deleteDenied: HostObservable<ReadonlySet<SessionId>>
   /** Renderer-facing adapter for `session` and `session-maybe` scopes. */
   readonly adapter: SlotScopeAdapter
 
@@ -311,6 +320,12 @@ export class UiSession extends Service {
       bindingSource: target => this.bindingSource(target),
       renderArea: renderSessionArea,
     }
+    const access = ctx.get('remoteAccess')
+    /* v8 ignore next 2 -- this plugin injects remoteAccess, so the service is active while uiSession is reachable. */
+    if (access === undefined) throw new Error('ui-session: Session delete access requires the remoteAccess service')
+    const deleteDenied = createDeleteDeniedSource(sessions.list, access)
+    this.deleteDenied = deleteDenied
+    ctx.effect(() => () => { deleteDenied.dispose() }, 'ui-session: Session delete access')
 
     ctx.effect(() => {
       const disposeList = sessions.list.subscribe(() => { this.publishMain() })

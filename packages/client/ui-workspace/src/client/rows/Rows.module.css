@@ -370,6 +370,20 @@
   background-color: var(--dsw-alias-interactive-bg-hover);
 }
 
+/* Management mode: the leading cell holds the row's selection checkbox in
+   place of the status marker and leading seat. */
+.selectionControl {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* A row in the management selection keeps the stronger state fill, so a
+   picked row stays distinguishable from a hovered one. */
+.sessionRow.picked,
+.searchResultRow.picked {
+  background-color: var(--dsw-alias-interactive-bg-active);
+}
+
 /* Session drag insert marker: a leading chevron and 2px rule between rows,
    absolutely positioned so it neither resembles a row border nor changes layout. */
 .sessionRow.dropBefore,

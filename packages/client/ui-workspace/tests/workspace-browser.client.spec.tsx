@@ -134,6 +134,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     expandSidebar: vi.fn(),
     useSessions: hook(sessionState([])),
     useSessionStatus: hook(noPendingInteraction),
+    useDeleteDenied: hook(new Set<SessionId>()),
     useSessionRetainInfo: () => undefined,
     usePanelInfo,
     useContextMenu: contextMenuHook(),
@@ -2921,5 +2922,354 @@ describe('Worktree children', () => {
     expect(within(ticket).queryByText('worker')).toBeNull()
     fireEvent.click(within(ticket).getByText('Ticket title'))
     expect(within(ticket).getByText('worker')).toBeTruthy()
+  })
+})
+
+describe('Session management mode', () => {
+  /** Persist the expansion of the named groups before mounting the browser. */
+  function expanded(groups: readonly string[]): void {
+    localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
+      groupBy: 'workspace',
+      orderBy: 'updated',
+      groupExpansion: Object.fromEntries(groups.map(key => [key, true])),
+      sessionOrderByAccount: {},
+      archivedFilter: 'default',
+    }))
+  }
+
+  const enterManagement = (): void => { fireEvent.click(screen.getByRole('button', { name: '管理会话' })) }
+  const selectAll = (): HTMLInputElement => screen.getByRole<HTMLInputElement>('checkbox', { name: '全选会话' })
+  const sessionRow = (title: string): HTMLElement => screen.getByText(title).closest<HTMLElement>('[role="treeitem"]')!
+  const sessionBox = (title: string): HTMLInputElement => within(sessionRow(title)).getByRole<HTMLInputElement>('checkbox')
+  const expectCount = (count: number): void => { expect(screen.getByText(`已选择 ${count} 个`)).toBeTruthy() }
+
+  it('enters from the header and replaces the section label with the selection toolbar', () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two'])])),
+    })
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByText('工作区')).toBeTruthy()
+    enterManagement()
+    expect(screen.queryByText('工作区')).toBeNull()
+    expect(screen.getByRole('toolbar', { name: '会话管理' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '管理会话' })).toBeNull()
+    expect(selectAll().checked).toBe(false)
+    expect(selectAll().indeterminate).toBe(false)
+    expectCount(0)
+    expect(screen.getByRole('button', { name: '完成' })).toBeTruthy()
+    expect(sessionBox('one').checked).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByText('工作区')).toBeTruthy()
+  })
+
+  it('toggles selection instead of opening on a row click, Space and Enter', () => {
+    expanded(['alpha'])
+    const b = mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two'])])),
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    expect(b.props.open).not.toHaveBeenCalled()
+    expect(sessionBox('one').checked).toBe(true)
+    expectCount(1)
+    fireEvent.keyDown(sessionRow('one'), { key: ' ' })
+    expect(sessionBox('one').checked).toBe(false)
+    expectCount(0)
+    fireEvent.keyDown(sessionRow('one'), { key: 'Enter' })
+    expect(sessionBox('one').checked).toBe(true)
+    expectCount(1)
+    // The checkbox itself toggles exactly once: its strip keeps the click from the row.
+    fireEvent.click(sessionBox('one'))
+    expect(sessionBox('one').checked).toBe(false)
+    expectCount(0)
+    expect(b.props.open).not.toHaveBeenCalled()
+  })
+
+  it('disables rows that cannot be deleted with their localized reason and skips them in select-all', () => {
+    expanded(['alpha'])
+    const child = summary('child', 0, { origin: 'subagent', running: true })
+    const pairChildA = summary('pair-child-a', 0, { origin: 'subagent', running: true })
+    const pairChildB = summary('pair-child-b', 0, { origin: 'subagent', running: true })
+    const items = [
+      summary('allowed', 5), summary('denied', 4), summary('running', 3),
+      summary('waiting', 2), summary('parent', 1), summary('parent2', 6),
+      child, pairChildA, pairChildB,
+    ]
+    mount({
+      useSessions: hook(sessionState(items, {
+        projectionsBySession: {
+          [sid('parent')]: {
+            state: 'ready', error: null,
+            values: { subagentCatalog: [{ id: child.id, mode: 'continuable', label: 'child', createdAt: 1 }] },
+          },
+          [sid('parent2')]: {
+            state: 'ready', error: null,
+            values: {
+              subagentCatalog: [
+                { id: pairChildA.id, mode: 'continuable', label: 'pair-child-a', createdAt: 1 },
+                { id: pairChildB.id, mode: 'continuable', label: 'pair-child-b', createdAt: 1 },
+              ],
+            },
+          },
+        },
+      })),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['allowed', 'denied', 'running', 'waiting', 'parent', 'parent2'])])),
+      useSessionStatus: hook<SessionStatusSnapshot>(new Map([
+        [sid('running'), {
+          running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+        }],
+        [sid('waiting'), {
+          running: false, completionUnread: false, completionFailed: false,
+          pendingInteraction: { key: 'question:1', kind: 'question', sessionId: sid('waiting') } as SessionPendingInteraction,
+        }],
+        [sid('child'), {
+          running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+        }],
+        [sid('pair-child-a'), {
+          running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+        }],
+        [sid('pair-child-b'), {
+          running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+        }],
+      ])),
+      useDeleteDenied: hook(new Set([sid('denied')])),
+    })
+    enterManagement()
+    expect(sessionBox('allowed').disabled).toBe(false)
+    const reason = (title: string) => sessionBox(title).closest('label')?.title
+    expect(sessionBox('denied').disabled).toBe(true)
+    expect(reason('denied')).toBe('无法删除此会话')
+    expect(reason('running')).toBe('此会话仍在运行')
+    expect(reason('waiting')).toBe('此会话正在等待你的操作')
+    expect(reason('parent')).toBe('仍有 1 个子智能体在运行')
+    expect(reason('parent2')).toBe('仍有 2 个子智能体在运行')
+    // The accessible description states the same reason beside the input.
+    expect(within(sessionRow('denied')).getByText('无法删除此会话')).toBeTruthy()
+    fireEvent.click(selectAll())
+    expectCount(1)
+    expect(sessionBox('allowed').checked).toBe(true)
+    expect(sessionBox('denied').checked).toBe(false)
+    expect(sessionBox('running').checked).toBe(false)
+  })
+
+  it('never offers a checkbox on the blank New Session row', () => {
+    expanded(['alpha'])
+    const blank = summary('blank', 3, { blank: true })
+    const b = mount({
+      useSessions: hook(sessionState([blank, summary('one', 2)], { main: sid('blank') })),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['blank', 'one'])])),
+    })
+    enterManagement()
+    const blankRow = sessionRow('新会话')
+    expect(within(blankRow).queryByRole('checkbox')).toBeNull()
+    fireEvent.click(blankRow)
+    expectCount(0)
+    expect(b.props.open).not.toHaveBeenCalled()
+    fireEvent.click(selectAll())
+    expectCount(1)
+    expect(sessionBox('one').checked).toBe(true)
+  })
+
+  it('selects every eligible Session in scope across the watermark and folded groups, cycling mixed and checked', () => {
+    expanded(['alpha'])
+    const alpha = Array.from({ length: 7 }, (_, index) => `alpha-${index + 1}`)
+    const beta = ['beta-1', 'beta-2']
+    mount({
+      useSessions: hook(sessionState([...alpha, ...beta].map((id, index) => summary(id, 100 - index)))),
+      useWorkspaces: hook(workspaceState([workspace('alpha', alpha), workspace('beta', beta)])),
+    })
+    // Five rows fit under the watermark; beta stays folded.
+    expect(screen.queryByText('alpha-6')).toBeNull()
+    expect(screen.queryByText('beta-1')).toBeNull()
+    enterManagement()
+    fireEvent.click(selectAll())
+    expect(selectAll().checked).toBe(true)
+    expect(selectAll().indeterminate).toBe(false)
+    expectCount(9)
+    fireEvent.click(screen.getByRole('button', { name: '展开其余 2 个会话' }))
+    expect(sessionBox('alpha-6').checked).toBe(true)
+    fireEvent.click(sessionBox('alpha-1'))
+    expect(selectAll().checked).toBe(false)
+    expect(selectAll().indeterminate).toBe(true)
+    expectCount(8)
+    fireEvent.click(selectAll())
+    expect(selectAll().checked).toBe(true)
+    expect(selectAll().indeterminate).toBe(false)
+    expectCount(9)
+    // Checked clears the whole selection, including Sessions outside the filter.
+    fireEvent.click(selectAll())
+    expect(selectAll().checked).toBe(false)
+    expectCount(0)
+  })
+
+  it('keeps the selection and its count across grouping, archived filter and search changes', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([
+        summary('s1', 3, { displayTitle: 'First report' }),
+        summary('s2', 2, { displayTitle: 'Second report' }),
+        summary('s3', 1, { displayTitle: 'Third report' }),
+      ])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['s1', 's2', 's3'])], [sid('s3')])),
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('Second report'))
+    expectCount(1)
+    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '单列表' }))
+    expect(sessionRow('Second report').getAttribute('aria-selected')).toBe('true')
+    expectCount(1)
+    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '全部对话（显示已归档）' }))
+    expect(screen.getByText('Third report')).toBeTruthy()
+    expectCount(1)
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'First' } })
+    await act(async () => { await Promise.resolve() })
+    const tree = screen.getByRole('tree', { name: '搜索结果' })
+    expect(within(tree).getByText('First report')).toBeTruthy()
+    expect(within(tree).getByRole('checkbox')).toBeTruthy()
+    expectCount(1)
+    // The off-filter "Second report" keeps its membership, but the scope is
+    // only "First report", so the control is unchecked rather than mixed.
+    expect(selectAll().checked).toBe(false)
+    expect(selectAll().indeterminate).toBe(false)
+    fireEvent.click(selectAll())
+    expectCount(2)
+    expect(selectAll().checked).toBe(true)
+    // Every listed result is selected, so the checked control clears all of them.
+    fireEvent.click(selectAll())
+    expectCount(0)
+  })
+
+  it('toggles listed search results through the row, its checkbox and the keyboard', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([
+        summary('s1', 2, { displayTitle: 'First report' }),
+        summary('s2', 1, { displayTitle: 'Second report' }),
+      ])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['s1', 's2'])])),
+    })
+    enterManagement()
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'First' } })
+    await act(async () => { await Promise.resolve() })
+    const tree = screen.getByRole('tree', { name: '搜索结果' })
+    const row = within(tree).getByText('First report').closest<HTMLElement>('[role="treeitem"]')!
+    fireEvent.click(row)
+    expectCount(1)
+    expect(within(row).getByRole<HTMLInputElement>('checkbox').checked).toBe(true)
+    fireEvent.keyDown(row, { key: ' ' })
+    expectCount(0)
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expectCount(1)
+    fireEvent.click(within(row).getByRole('checkbox'))
+    expectCount(0)
+    // Modified keys, other keys and a child target leave the selection alone.
+    fireEvent.keyDown(row, { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(row, { key: 'a' })
+    fireEvent.keyDown(within(row).getByText('First report'), { key: ' ' })
+    expectCount(0)
+  })
+
+  it('disables a live search result with its reason and skips it in select-all', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([
+        summary('s1', 2, { displayTitle: 'First report' }),
+        summary('s2', 1, { displayTitle: 'Second report' }),
+      ])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['s1', 's2'])])),
+      useSessionStatus: hook<SessionStatusSnapshot>(new Map([[sid('s1'), {
+        running: true, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+      }]])),
+    })
+    enterManagement()
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'First' } })
+    await act(async () => { await Promise.resolve() })
+    const tree = screen.getByRole('tree', { name: '搜索结果' })
+    const row = within(tree).getByText('First report').closest<HTMLElement>('[role="treeitem"]')!
+    expect(within(row).getByRole<HTMLInputElement>('checkbox').disabled).toBe(true)
+    expect(within(row).getByRole('checkbox').closest('label')?.title).toBe('此会话仍在运行')
+    fireEvent.click(row)
+    fireEvent.keyDown(row, { key: ' ' })
+    expectCount(0)
+    // The only listed result is ineligible, so select-all has nothing to add.
+    expect(selectAll().disabled).toBe(true)
+  })
+
+  it('names an untitled search result checkbox with the unnamed label', async () => {
+    expanded(['alpha'])
+    mount({
+      useSessions: hook(sessionState([summary('untitled-s', 1, { displayTitle: '' })])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['untitled-s'])])),
+    })
+    enterManagement()
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    fireEvent.change(screen.getByPlaceholderText('搜索会话名称'), { target: { value: 'untitled' } })
+    await act(async () => { await Promise.resolve() })
+    const tree = screen.getByRole('tree', { name: '搜索结果' })
+    const box = within(tree).getByRole<HTMLInputElement>('checkbox', { name: '选择“未命名”' })
+    expect(box.disabled).toBe(false)
+    fireEvent.click(box)
+    expectCount(1)
+  })
+
+  it('drops the mode and selection on Escape and when the sidebar collapses to the rail', () => {
+    expanded(['alpha'])
+    const b = mount({
+      useSessions: hook(sessionState([summary('one', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one'])])),
+    })
+    enterManagement()
+    fireEvent.click(sessionRow('one'))
+    expectCount(1)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    enterManagement()
+    expectCount(0)
+    fireEvent.click(sessionRow('one'))
+    expectCount(1)
+    rerender(b, { wide: false })
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    rerender(b, { wide: true })
+    enterManagement()
+    expectCount(0)
+  })
+
+  it('suppresses drag, the row menu, quick actions and hover cards in the mode', () => {
+    vi.useFakeTimers()
+    try {
+      expanded(['alpha'])
+      const renderSlot: WorkspaceBrowserProps['renderSlot'] = name => (
+        name === 'sidebar.workspaces.session.row.action' ? <button type="button">quick action</button> : null
+      )
+      const renderFactorySlot = vi.fn(renderMenuButton)
+      mount({
+        useSessions: hook(sessionState([summary('one', 1, { cwd: '/home/u/project' })])),
+        useWorkspaces: hook(workspaceState([workspace('alpha', ['one'])])),
+        useHostInfo: selector => selector({ home: '/home/u', isLoopback: true }),
+        renderSlot,
+        renderFactorySlot,
+      })
+      enterManagement()
+      renderFactorySlot.mockClear()
+      const row = sessionRow('one')
+      expect(row.getAttribute('draggable')).toBe('false')
+      expect(within(row).queryByRole('button')).toBeNull()
+      expect(renderFactorySlot).not.toHaveBeenCalledWith('contextMenu.button', expect.anything())
+      fireEvent.pointerEnter(row)
+      act(() => { vi.advanceTimersByTime(800) })
+      expect(screen.queryByText('~/project')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

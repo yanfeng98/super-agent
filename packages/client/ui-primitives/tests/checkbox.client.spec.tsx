@@ -42,3 +42,26 @@ it('preserves caller hover text', () => {
   fireEvent.click(input)
   expect(onChange).toHaveBeenLastCalledWith(true)
 })
+
+it('exposes the mixed state through the native indeterminate property', () => {
+  const onChange = vi.fn()
+  const { rerender } = render(<Checkbox label="All sessions" checked={false} onChange={onChange} hideLabel />)
+  const input = screen.getByRole<HTMLInputElement>('checkbox', { name: 'All sessions' })
+  expect(input.indeterminate).toBe(false)
+  rerender(<Checkbox label="All sessions" checked={false} onChange={onChange} hideLabel indeterminate />)
+  expect(input.indeterminate).toBe(true)
+  expect(input.checked).toBe(false)
+  rerender(<Checkbox label="All sessions" checked onChange={onChange} hideLabel />)
+  expect(input.indeterminate).toBe(false)
+  fireEvent.click(input)
+  expect(onChange).toHaveBeenLastCalledWith(false)
+})
+
+it('keeps a hidden label as the accessible name and references a description', () => {
+  render(<Checkbox label="Select session" checked={false} onChange={() => {}} hideLabel description="Still running" />)
+  const input = screen.getByRole('checkbox', { name: 'Select session' })
+  expect(screen.getByText('Select session')).toBeTruthy()
+  const describedBy = input.getAttribute('aria-describedby')
+  expect(describedBy).not.toBeNull()
+  expect(document.getElementById(describedBy as string)?.textContent).toBe('Still running')
+})

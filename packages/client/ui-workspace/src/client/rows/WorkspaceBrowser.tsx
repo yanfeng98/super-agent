@@ -18,8 +18,8 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
-  AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
-  IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
+  AnimatedRows, Checkbox, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
+  IconChecklistOutlineRegular, IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
   IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
   IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
@@ -32,12 +32,15 @@ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspaceBrowserProps } from '../contract/slots.ts'
-import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
+import type {
+  ArchivedFilter, GroupNode, SearchResultSet, SessionNode, SessionOrderBy, SessionRowState,
+} from '../tree.ts'
 import {
   currentRowSessionId, deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, sessionSearchIndex,
   owningParentFolder, displayGroupKey, foldedWorkspaces, displayedWorkspaceId,
   pinCurrentBlank, reconcileManualOrder, sessionMemberIds, UNGROUPED_KEY,
 } from '../tree.ts'
+import { type SelectionCandidate, type SessionSelection, selectableScopeIds } from '../selection.ts'
 import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
@@ -293,6 +296,8 @@ type SessionTreeProps = Pick<
   revealSessionId?: SessionId | undefined
   /** Acknowledge that the chosen Session row has been revealed. */
   onSessionRevealed: (sessionId: SessionId) => void
+  /** Management-mode selection; present, rows toggle membership and row drag is inactive. */
+  selection: SessionSelection | null
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -321,7 +326,7 @@ function SessionTree({
   insertWorkspaceBefore,
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
-  revealSessionId, onSessionRevealed, shortcuts,
+  revealSessionId, onSessionRevealed, selection, shortcuts,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -645,7 +650,8 @@ function SessionTree({
               onReveal={node.id === revealSessionId && group.key === revealGroup
                 ? () => { onSessionRevealed(node.id) }
                 : undefined}
-              drag={dragProps}
+              drag={selection === null ? dragProps : undefined}
+              selection={selection ?? undefined}
               home={home}
               useSessionAccess={useSessionAccess}
               t={t}
@@ -704,7 +710,7 @@ function SessionTree({
 function FlatList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
-  revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
+  revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, selection, home, t,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
@@ -721,6 +727,7 @@ function FlatList({
   | 'onSessionRevealed'
   | 'rowState'
   | 'onLeaveArchivedOnly'
+  | 'selection'
   | 'home'
   | 't'
 > & {
@@ -778,28 +785,31 @@ function FlatList({
               onReveal={node.id === revealSessionId
                 ? () => { onSessionRevealed(node.id) }
                 : undefined}
+              selection={selection ?? undefined}
               useSessionAccess={useSessionAccess}
-              drag={{
-                start: () => {
-                  dropCommitted.current = false
-                  setDrag({ accountKey: FLAT_SESSION_ORDER_KEY, sessionId: node.id, pinned: node.pinned, over: null })
-                },
-                active,
-                marker: active && drag.over?.id === node.id ? drag.over.half : null,
-                hover: (half) => {
-                  setDrag(current => current === null ? current : {
-                    ...current, over: { id: node.id, half: normalizeHalf(half) },
-                  })
-                },
-                drop: (half) => {
-                  if (drag !== null) commitDrag(drag, { id: node.id, half: normalizeHalf(half) })
-                },
-                end: (claimed) => {
-                  if (!claimed && drag?.over !== null && drag?.over !== undefined) commitDrag(drag, drag.over)
-                  else setDrag(null)
-                  dropCommitted.current = false
-                },
-              }}
+              drag={selection === null
+                ? {
+                  start: () => {
+                    dropCommitted.current = false
+                    setDrag({ accountKey: FLAT_SESSION_ORDER_KEY, sessionId: node.id, pinned: node.pinned, over: null })
+                  },
+                  active,
+                  marker: active && drag.over?.id === node.id ? drag.over.half : null,
+                  hover: (half) => {
+                    setDrag(current => current === null ? current : {
+                      ...current, over: { id: node.id, half: normalizeHalf(half) },
+                    })
+                  },
+                  drop: (half) => {
+                    if (drag !== null) commitDrag(drag, { id: node.id, half: normalizeHalf(half) })
+                  },
+                  end: (claimed) => {
+                    if (!claimed && drag?.over !== null && drag?.over !== undefined) commitDrag(drag, drag.over)
+                    else setDrag(null)
+                    dropCommitted.current = false
+                  },
+                }
+                : undefined}
               home={home}
               t={t}
             />
@@ -817,69 +827,31 @@ interface RemoteSearchState {
   hasMore: boolean
 }
 
-/** Flat search body: local metadata matches plus the current Host result page. */
-function SearchResults({
-  useSessions,
-  useSessionStatus,
-  open,
-  onUnarchive,
-  workspaces,
-  archivedSessionIds,
-  archivedFilter,
-  query,
-  remote,
-  resultLimit,
-  usePanelInfo,
-  useSessionAccess,
-  t,
-}: Pick<WorkspaceBrowserProps, 'useSessions' | 'useSessionStatus' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'> & {
+/** Search index plus the list inputs it was prepared from; rebuilt only while a query is active. */
+interface SearchIndexCache {
+  list: SessionListState
   workspaces: readonly WorkspaceView[]
-  archivedSessionIds: readonly SessionNode['id'][]
-  /** Search matches follow the archived filter selected for the list. */
+  archivedSessionIds: readonly SessionId[]
   archivedFilter: ArchivedFilter
+  index: ReturnType<typeof sessionSearchIndex>
+}
+
+/** Shared empty selection for the non-managing render, whose identity stays stable. */
+const EMPTY_SELECTION: ReadonlySet<SessionId> = new Set()
+
+/** Flat search body: the current search result page and its pending skeleton. */
+function SearchResults({
+  results, pending, currentId, open, onUnarchive, selection, resultLimit, useSessionAccess, t,
+}: Pick<WorkspaceBrowserProps, 'open' | 't' | 'useSessionAccess'> & {
+  results: SearchResultSet
+  pending: boolean
+  currentId: SessionId | undefined
   /** Unarchive an archived result row in place. */
   onUnarchive: (id: SessionNode['id']) => void
-  query: string
-  remote: RemoteSearchState
+  /** Present in management mode: result rows toggle selection instead of opening. */
+  selection: SessionSelection | null
   resultLimit: number
 }) {
-  const panelActive = usePanelInfo(info => info.activePanelId !== null)
-  const list = useSessions(s => s)
-  const statuses = useSessionStatus(s => s)
-  const currentRemote = remote.query === query
-    ? remote
-    : { query, status: 'loading' as const, items: [], hasMore: false }
-  // The Session list republishes while replies run; each republish updates the
-  // previous index so unchanged titles, labels, and ids keep their preparation.
-  const [built, setBuilt] = useState(() => ({
-    list, workspaces, archivedSessionIds, archivedFilter,
-    index: sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter),
-  }))
-  let index = built.index
-  if (built.list !== list || built.workspaces !== workspaces
-    || built.archivedSessionIds !== archivedSessionIds || built.archivedFilter !== archivedFilter) {
-    index = sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter, built.index)
-    setBuilt({ list, workspaces, archivedSessionIds, archivedFilter, index })
-  }
-  const results = useMemo(
-    () => deriveSearchResults(
-      list,
-      workspaces,
-      query,
-      archivedSessionIds,
-      archivedFilter,
-      statuses,
-      currentRemote,
-      resultLimit,
-      index,
-    ),
-    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, index],
-  )
-  const pending = currentRemote.status === 'loading'
-  const currentId = panelActive
-    ? undefined
-    : currentRowSessionId(list)
-
   return (
     <div className={clsx(css.treeBody, css.wide)}>
       <div className={css.list}>
@@ -891,6 +863,7 @@ function SearchResults({
               currentId={currentId}
               onOpen={open}
               onUnarchive={onUnarchive}
+              selection={selection ?? undefined}
               useSessionAccess={useSessionAccess}
               t={t}
             />
@@ -937,6 +910,7 @@ export function WorkspaceBrowser({
   useSessions,
   useSessionStatus,
   useSessionAccess,
+  useDeleteDenied,
   useWorkspaceAccess,
   useWorkspaces,
   useStore,
@@ -1136,6 +1110,94 @@ export function WorkspaceBrowser({
   })
   const searchRoot = useRef<HTMLDivElement | null>(null)
   const searchInput = useRef<HTMLInputElement | null>(null)
+  // Management mode holds a transient browser-local selection: entering starts
+  // empty, and collapsing the sidebar to the rail abandons the mode with it.
+  const [selection, setSelection] = useState<ReadonlySet<SessionId> | null>(null)
+  const managing = selection !== null
+  const selectedIds = selection ?? EMPTY_SELECTION
+  const deleteDenied = useDeleteDenied(set => set)
+  const statuses = useSessionStatus(snapshot => snapshot)
+  if (!wide && selection !== null) setSelection(null)
+  // The Session list republishes while replies run; each republish updates the
+  // previous index so unchanged titles, labels, and ids keep their preparation.
+  const [searchIndexCache, setSearchIndexCache] = useState<SearchIndexCache | null>(null)
+  let searchIndex = searchIndexCache?.index
+  if (normalizedQuery !== '' && (searchIndexCache === null
+    || searchIndexCache.list !== list || searchIndexCache.workspaces !== workspaces
+    || searchIndexCache.archivedSessionIds !== archivedSessionIds
+    || searchIndexCache.archivedFilter !== archivedFilter)) {
+    searchIndex = sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter, searchIndexCache?.index)
+    setSearchIndexCache({ list, workspaces, archivedSessionIds, archivedFilter, index: searchIndex })
+  }
+  const currentRemote = remoteSearch.query === normalizedQuery
+    ? remoteSearch
+    : { query: normalizedQuery, status: 'loading' as const, items: [], hasMore: false }
+  const searchResults = useMemo<SearchResultSet>(() => {
+    if (normalizedQuery === '' || searchIndex === undefined) return { items: [], hasMore: false }
+    return deriveSearchResults(
+      list, workspaces, normalizedQuery, archivedSessionIds, archivedFilter, statuses,
+      currentRemote, searchResultLimit, searchIndex,
+    )
+  }, [
+    archivedFilter, archivedSessionIds, currentRemote, list, normalizedQuery, searchIndex,
+    searchResultLimit, statuses, workspaces,
+  ])
+  const panelActive = usePanelInfo(info => info.activePanelId !== null)
+  const searchCurrentId = panelActive ? undefined : currentRowSessionId(list)
+  // Select-all scope: every Session the current search and archived filter
+  // list, with folded groups expanded and watermarks ignored, so it spans rows
+  // no render shows.
+  const selectionScope = useMemo<readonly SelectionCandidate[]>(() => {
+    if (!managing) return []
+    if (normalizedQuery !== '') return searchResults.items.map(item => ({ ...item, blank: false }))
+    if (groupBy === 'flat') return deriveFlat(list, orderedFlatSessionIds, rowState, statuses)
+    return deriveGroups(list, orderedWorkspaces, rowState, statuses, {
+      expandedGroups: [...workspaces.map(workspace => workspace.workspaceId), UNGROUPED_KEY],
+      ungroupedOrder: orderedUngroupedSessionIds,
+    }).flatMap(group => group.sessions)
+  }, [
+    groupBy, list, managing, normalizedQuery, orderedFlatSessionIds, orderedUngroupedSessionIds,
+    orderedWorkspaces, rowState, searchResults, statuses, workspaces,
+  ])
+  const scopeIds = useMemo(() => selectableScopeIds(selectionScope, deleteDenied), [deleteDenied, selectionScope])
+  const allSelected = scopeIds.length > 0 && scopeIds.every(id => selectedIds.has(id))
+  const mixedSelection = !allSelected && scopeIds.some(id => selectedIds.has(id))
+  const toggleSessionSelection = useCallback((sessionId: SessionId): void => {
+    setSelection((current) => {
+      if (current === null) return current
+      const next = new Set(current)
+      if (next.has(sessionId)) next.delete(sessionId)
+      else next.add(sessionId)
+      return next
+    })
+  }, [])
+  // Checked clears the whole selection, including Sessions outside the filter;
+  // otherwise every eligible Session in scope joins it.
+  const changeSelectAll = (next: boolean): void => {
+    setSelection((current) => {
+      if (current === null) return current
+      if (!next) return new Set()
+      return new Set([...current, ...scopeIds])
+    })
+  }
+  const enterManagement = (): void => { setSelection(new Set()) }
+  const exitManagement = (): void => { setSelection(null) }
+  const sessionSelection = useMemo<SessionSelection | null>(() => selection === null
+    ? null
+    : { selected: selection, denied: deleteDenied, toggle: toggleSessionSelection },
+  [deleteDenied, selection, toggleSessionSelection])
+  // Escape leaves the mode unless a menu or dialog already consumed it; the
+  // search field keeps its own Escape while a query can be cleared.
+  useEffect(() => {
+    if (!managing) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.target === searchInput.current && normalizedQuery !== '') return
+      setSelection(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown) }
+  }, [managing, normalizedQuery])
   // The list area is this section's own vertical scroller; the sidebar hands wheel
   // scrolling over its viewport to it once the navigation has moved away.
   const { bindScrollerRef } = useSectionScroller()
@@ -1254,11 +1316,32 @@ export function WorkspaceBrowser({
   return (
     <div className={clsx(css.root, !wide && css.rail)}>
       <div className={clsx(css.sectionHeader, wide && searchSpacingMotionEnabled && css.searchSpacingMotion)} data-sidebar-workspace-header="">
-        {wide && (
-          <span className={clsx(css.sectionLabel, css.wide, searchExpanded && css.sectionLabelHidden)}>
-            {groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
-          </span>
-        )}
+        {wide && (managing
+          ? (
+            <div className={css.manageToolbar} role="toolbar" aria-label={t('manage.toolbar')}>
+              <Checkbox
+                className={css.manageSelectAll}
+                checked={allSelected}
+                indeterminate={mixedSelection}
+                disabled={scopeIds.length === 0}
+                label={t('manage.selectAll')}
+                title={t('manage.selectAll')}
+                hideLabel
+                onChange={changeSelectAll}
+              />
+              <span className={css.manageCount}>
+                {t(selectedIds.size === 1 ? 'manage.count.one' : 'manage.count.other', { n: selectedIds.size })}
+              </span>
+              <button type="button" className={css.manageExit} onClick={exitManagement}>
+                {t('manage.exit')}
+              </button>
+            </div>
+          )
+          : (
+            <span className={clsx(css.sectionLabel, css.wide, searchExpanded && css.sectionLabelHidden)}>
+              {groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
+            </span>
+          ))}
         {wide && (
           <div className={clsx(css.searchSlot, searchExpanded && css.searchSlotExpanded)}>
             <div
@@ -1328,10 +1411,23 @@ export function WorkspaceBrowser({
               t={t}
             />
           )}
+          {wide && !managing && (
+            <Tooltip label={t('manage.enter')} side="bottom" delayMs={500} portal>
+              <button
+                type="button"
+                className={clsx(css.iconButton, css.wide)}
+                aria-label={t('manage.enter')}
+                onClick={enterManagement}
+              >
+                <IconChecklistOutlineRegular />
+              </button>
+            </Tooltip>
+          )}
           {/* Adding is the button's one action, so a composition with no
               picking affordance has nothing to offer here: the region hides the
-              button rather than leaving a dead one in the header. */}
-          {directoryFlowAvailable && (
+              button rather than leaving a dead one in the header. Management
+              mode hides it too, leaving the list controls in charge. */}
+          {directoryFlowAvailable && !managing && (
             <Tooltip label={t('workspace.add')} shortcutKeys={addShortcut?.keys} side="bottom" delayMs={500} portal>
               <button
                 ref={wsPlusRef}
@@ -1391,18 +1487,14 @@ export function WorkspaceBrowser({
         {wide && (normalizedQuery !== ''
           ? (
             <SearchResults
-              usePanelInfo={usePanelInfo}
-              useSessionAccess={useSessionAccess}
-              useSessions={useSessions}
-              useSessionStatus={useSessionStatus}
+              results={searchResults}
+              pending={currentRemote.status === 'loading'}
+              currentId={searchCurrentId}
               open={openSearchResult}
               onUnarchive={onSessionUnarchive}
-              workspaces={workspaces}
-              archivedSessionIds={archivedSessionIds}
-              archivedFilter={archivedFilter}
-              query={normalizedQuery}
-              remote={remoteSearch}
+              selection={sessionSelection}
               resultLimit={searchResultLimit}
+              useSessionAccess={useSessionAccess}
               t={t}
             />
           )
@@ -1426,6 +1518,7 @@ export function WorkspaceBrowser({
                 setSessionOrder={saveSessionOrder}
                 revealSessionId={revealSessionId}
                 onSessionRevealed={acknowledgeSessionReveal}
+                selection={sessionSelection}
                 home={home}
                 t={t}
               />
@@ -1457,6 +1550,7 @@ export function WorkspaceBrowser({
                 insertWorkspaceBefore={insertWorkspaceBefore}
                 revealSessionId={revealSessionId}
                 onSessionRevealed={acknowledgeSessionReveal}
+                selection={sessionSelection}
                 home={home}
                 t={t}
               />
