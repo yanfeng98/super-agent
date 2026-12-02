@@ -32,14 +32,15 @@ describe('design intake from the orchestration session', () => {
     expect(ticket.execution?.name).toMatch(/^design-/)
     expect(ticket.execution?.assignment).toContain('design Ticket')
     expect(ticket.execution?.assignment).toContain('do not implement product code')
-    // A linked repository is the design session's to read; the person must not have to clone it.
-    expect(ticket.execution?.assignment).toContain('Read a repository the request links with web_fetch')
-    expect(ticket.execution?.assignment).toContain('never ask the person to clone it for you')
+    // A linked repository is the design session's to read; the host clones it read-only, and the person must not have to.
+    expect(ticket.execution?.assignment).toContain('clone it with orchestrator_design_clone')
+    expect(ticket.execution?.assignment).toContain('Never ask')
+    expect(ticket.execution?.assignment).toContain('the person to clone it for you')
     // The host decided it from the prefix: no candidate card was sent for the orchestrator to assess.
     expect(host.candidates()).toHaveLength(0)
     // The conversation was told what the host opened, so the model neither records the request again nor implements it.
     const injected = (sessionId: string) => host!.agents.get(sessionId)!.inject.mock.calls
-      .map(([message]) => (message as { content: { type: string; text?: string }[] }).content
+      .map(([message]) => (message as { content: readonly { type: string; text?: string }[] }).content
         .flatMap(block => block.type === 'text' && block.text !== undefined ? [block.text] : []).join('\n'))
     // The receipt names the recorded request; the Ticket itself is what the Eval made of it a moment later.
     expect(await waitFor(() => injected(host!.runtime.masterId).find(text => text.includes('design_recorded')), 3000))

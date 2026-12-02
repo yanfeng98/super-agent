@@ -314,15 +314,17 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     expect(prompt).toContain('An answer to a part never confirms the whole proposal')
     expect(prompt).toContain('ask a separate final question')
     const toolNames = [...(host.tools.get(worker)?.keys() ?? [])]
-    expect(toolNames).toEqual(expect.arrayContaining(['orchestrator_design_submit', 'orchestrator_report', 'orchestrator_read']))
+    expect(toolNames).toEqual(expect.arrayContaining(['orchestrator_design_clone', 'orchestrator_design_submit',
+      'orchestrator_report', 'orchestrator_read']))
     for (const absent of ['write', 'edit', 'bash', 'pwsh', 'subagent', 'job_output']) expect(toolNames).not.toContain(absent)
     record.step(`The host opened design Ticket \`${opened.id}\` ("${started.title}") through the design intake, with no `
       + 'candidate card for the orchestration Session to assess, and launched its design session.')
     record.code(`design.question: ${started.design!.question}\nmandate: ${JSON.stringify(started.mandate)}\n`
       + `design.phase: ${designSessionPhase(started)}\nassignment brief: ${started.execution?.assignment}\n`
       + `tools: ${toolNames.join(', ')}`)
-    record.step('The design session read the design prompt: it submits structured content, never files or git, and the '
-      + 'slice proposal must be shown in parts with a separate final confirmation when it exceeds one question.')
+    record.step('The design session read the design prompt: it submits structured content, writes no file and runs no git '
+      + 'command itself, the host may clone a linked repository read-only for it, and the slice proposal must be shown in parts '
+      + 'with a separate final confirmation when it exceeds one question.')
 
     // Stage 2b: the design session loads the engineering skills by phase, from the shipped catalog.
     record.stage('2b. The design session loads each phase\'s engineering skills')
@@ -411,15 +413,17 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
       'web_search', 'web_fetch']) })
     for (const removed of ['write', 'edit', 'bash', 'pwsh', 'subagent', 'job_output']) expect(ctx.tools.get(removed, key)).toBeUndefined()
     expect(ctx.tools.get('read', key)).toBeDefined()
-    // The design session has no shell, so the web tools are how it reads a repository the request links.
+    // The design session has no shell; web_fetch stays for a single public file, and the host's clone tool is its git path.
     expect(ctx.tools.get('web_fetch', key)).toBeDefined()
     expect(ctx.tools.get('web_search', key)).toBeDefined()
     await ctx.fiber.dispose()
     record.step('The design Session had no `write`, `edit`, `bash`, `pwsh` or subagent tool: calling one is refused as not '
-      + 'registered, and DSH\'s real tool registry drops each after `designToolNames` restricts the design view.')
+      + 'registered, and DSH\'s real tool registry drops each after `designToolNames` restricts the design view. Its only '
+      + 'git access is the host\'s `orchestrator_design_clone`, which runs the read-only clone itself.')
     record.code(`${toolRefusals.join('\n')}\n` + `real registry keeps: read, web_search, web_fetch; `
       + `drops: write, edit, bash, pwsh, subagent, job_output\n`
-      + `orchestrator_design_submit is the only writer: ${toolNames.includes('orchestrator_design_submit')}`)
+      + `orchestrator_design_submit is the only writer: ${toolNames.includes('orchestrator_design_submit')}\n`
+      + `host clone tool: ${toolNames.includes('orchestrator_design_clone')}`)
 
     // Stage 5: an incomplete or invalid submission is refused before anything reaches the branch.
     record.stage('5. Content incomplete or unsafe is refused and writes nothing')

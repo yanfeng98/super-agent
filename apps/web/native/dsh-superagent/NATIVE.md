@@ -605,6 +605,16 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     origin (`packages/client/ui-chat/src/client/locale.ts`, `MessageItem.tsx`), which also names candidate cards from that
     Source. A re-sync must keep this.
 
+48. **Read-only repository clone for a design session.** `orchestrator_design_clone` (`src/app/design-repos.ts`, wired through
+    `src/app/tools/executor.ts` and `src/app/runtime.ts`) lets a design session read a repository the request links,
+    including a private or large one, without a shell: the host runs one depth-1 single-branch `git clone` without tags or
+    submodules into `<stateDir>/design-repos/<ticket id>/`, reuses that checkout per repository and ref until `refresh`,
+    and returns the absolute path for `read`, `glob` and `grep`. The clone uses the operator's global git configuration and
+    SSH agent, not the workers' empty helper; a URL with an embedded credential is refused and only `https`, `http`, `ssh`,
+    `file` and `git@host:path` are allowed. `docs/001`, `docs/002`, `docs/003`, `docs/004`, `docs/006` and `docs/007`
+    describe it; `tests/design-repos.spec.ts` covers the clone, reuse, refresh and refusals, and the design tests cover the
+    tool surface and prompt budget. A re-sync must keep this.
+
 `cordis.patch.yml` in this directory is the upstream bundle layer, kept as the package's own definition and covered by
 `tests/bundle-patch.spec.ts`. The Web bundle's rows and preset files are what the built-in copy actually mounts; keep the
 two in step when changing a preset.
@@ -616,7 +626,7 @@ rewriting its test idioms.
 ## Checks
 
 - `pnpm --filter dsh-superagent run build` builds the Host entries and the browser client.
-- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (84 files, 1,554 tests).
+- `pnpm --filter dsh-superagent exec vitest run` runs the vendored suite (85 files, 1,558 tests).
 - `pnpm run typecheck`, `pnpm run build:check`, `pnpm run lint` and `pnpm run test:docs` cover the repository gates; the
   vendored directory is excluded from the inventory and lint corpora, as `vendor/` is.
 - `pnpm dsh web` boots the Web profile: the sidebar shows **Superagent**, `GET /orchestrator/api/state` answers without a

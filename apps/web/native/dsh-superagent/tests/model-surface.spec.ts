@@ -37,12 +37,14 @@ interface Skill { name: string; description: string; content: string }
  * Maximum combined character count of system prompt and tool definitions per role (~5% above baseline).
  * Lower this limit when shrinking model-facing text; raise it only intentionally and explain why in the commit message.
  * The handoff dispatch tool (status, revocation and re-authorization of one authorized feature) raised the
- * orchestrator's limit from 62,500 to 63,500.
+ * orchestrator's limit from 62,500 to 63,500. The design session's read-only repository clone tool and its use
+ * instructions raised that session's limit from 32,200 to 34,500.
  */
 // The worker budget includes the PR body contract: the report field and the report instructions it adds.
 const BUDGET: Record<Role, number> = { orchestrator: 63_500, worker: 32_200 }
-// A design Ticket's Executor Session reads the design role and work with only the read-only tools plus the host's design writer.
-const DESIGN_BUDGET = 32_200
+// A design Ticket's Executor Session reads the design role and work with only the read-only tools plus the host's design
+// writer and read-only repository clone.
+const DESIGN_BUDGET = 34_500
 const PROMPTS = 'prompts/, skills/', TOOLS = 'src/app/tools/', SESSIONS = 'src/app/sessions.ts'
 const NOTICES = 'src/app/notices.ts', LINKS = 'src/app/links.ts', ASSESSMENT = 'src/app/assessment.ts'
 const EXECUTOR = 'src/executor/dsh.ts', ERRORS = 'src/core/errors.ts'

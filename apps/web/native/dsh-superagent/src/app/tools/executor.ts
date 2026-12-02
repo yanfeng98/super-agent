@@ -4,6 +4,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { liveTicket, type DesignHandoff, type DesignSkillPhase, type EngineForExecutor, type Ticket } from '../../core/index.ts'
 import { IM_WORDS } from '../../infra/text.ts'
 import { readResource, type ResourceHost } from '../resources.ts'
+import type { DesignRepoCheckout, DesignRepoRequest } from '../design-repos.ts'
 import type { DesignSubmission } from '../design-artifacts.ts'
 import { requireDesignSkills } from '../design-skills.ts'
 import type { Store } from '../store.ts'
@@ -21,6 +22,8 @@ export interface ExecutorToolsHost {
   designSubmit(ticketId: string, input: DesignSubmission): Promise<Record<string, unknown>>
   /** Loads one design phase's engineering skills from the Session's catalog and records what resolved. */
   designSkill(ticketId: string, phase: DesignSkillPhase, agent: Agent, signal: AbortSignal): Promise<Record<string, unknown>>
+  /** Clones a repository read-only into the host's cache and returns the checkout the session may read. */
+  designClone(ticketId: string, input: DesignRepoRequest, signal: AbortSignal): Promise<DesignRepoCheckout>
   /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
   designHandoff(ticketId: string): Promise<DesignHandoff>
   sendReplies(): Promise<void>
@@ -87,6 +90,25 @@ function designSubmitTool(host: ExecutorToolsHost, ticketId: string): Tool {
   })
 }
 
+/** The read-only repository clone: the host runs one shallow git clone and the session reads the returned checkout. */
+function designCloneTool(host: ExecutorToolsHost, ticketId: string): Tool {
+  return tool({
+    name: 'orchestrator_design_clone',
+    description: 'Clone a repository read-only for this design session and return the absolute checkout path; read that path with '
+      + 'read, glob and grep. The host runs the clone, so you still run no git command. It clones the remote HEAD or ref at depth 1 '
+      + 'on one branch and reuses the cached checkout of the same repository and ref unless refresh is true. A private repository '
+      + 'works through the operator\'s git credentials; never put a token in the URL. The checkout is a copy, not this Ticket\'s '
+      + 'repository, and the session cannot modify it.',
+    schema: z.object({
+      repository: z.string().trim().min(1)
+        .describe('The repository: an https://, http://, ssh:// or file:// URL, git@host:path, or an absolute local path; no embedded credentials.'),
+      ref: z.string().trim().min(1).optional().describe('The branch or tag to clone; the remote HEAD by default.'),
+      refresh: z.boolean().optional().describe('Clone again instead of reusing the cached checkout of this repository and ref.'),
+    }).strict(),
+    execute: async (args, signal) => await host.designClone(ticketId, args, signal),
+  })
+}
+
 /** The tool that loads one design phase's engineering workflow skills, the session's authority for how to work that phase. */
 function designSkillTool(host: ExecutorToolsHost, ticketId: string, agent: Agent): Tool {
   return tool({
@@ -109,7 +131,7 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
   return [
     readTool('Read one page of a resource of this ticket that the resource parameter lists. Follow next_offset, and next_resource where a page names one.',
       true, (resource, offset, limit, signal) => readResource(host.resources, resource, offset, limit, ticketId, signal)),
-    ...ticket.design ? [designSubmitTool(host, ticketId), designSkillTool(host, ticketId, agent)] : [],
+    ...ticket.design ? [designCloneTool(host, ticketId), designSubmitTool(host, ticketId), designSkillTool(host, ticketId, agent)] : [],
     tool({
       name: 'orchestrator_ack',
       description: 'Acknowledge one original human request before substantial work, as the replies section says; it posts as a reply to that message.',

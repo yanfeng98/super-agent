@@ -48,6 +48,7 @@ import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
+import { cloneDesignRepository, operatorGitConfig } from './design-repos.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
 import { DESIGN_PHASES, designSkillPhrase, designSkillRecords, designSkillReply, loadDesignSkills, requireDesignSkills, submissionPhases,
   DesignSkillError, type DesignSkillCatalog, type DesignSkillOrigin, type LoadedDesignSkill } from './design-skills.ts'
@@ -326,6 +327,8 @@ export class Runtime extends Service implements SourceHost {
         localRequest: input => this.localRequest(input),
         designSubmit: (id, input) => runtime.submitDesignArtifact(id, input),
         designSkill: (id, phase, agent, signal) => runtime.loadDesignSkill(id, phase, agent, signal),
+        designClone: (id, input, signal) => cloneDesignRepository({ stateDir: machine.stateDir, subprocess: ctx.subprocess,
+          path: setup.commandEnvironment.PATH ?? '', gitConfig: operatorGitConfig() }, id, input, signal),
         designHandoff: id => runtime.designHandoff(id),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
         handbackTicket: (id, input, origin) => runtime.handbackTicket(id, input, origin),
