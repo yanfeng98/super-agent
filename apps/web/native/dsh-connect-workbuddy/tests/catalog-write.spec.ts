@@ -179,6 +179,59 @@ describe('writeRegionCatalog: mutates path ["regions"] with the field it built',
     })
   })
 
+  it('retries at the new revision instead of overwriting a concurrent save', async () => {
+    // The save lands between this repair's read and its write. The Host's
+    // revision check refuses the stale write; the retry must re-read and merge
+    // the catalog over the SAVED state, so the selection survives.
+    const writes: { revision: number | undefined, value: unknown }[] = []
+    let reads = 0
+    const service: HostSettingsService = {
+      describe: () => {
+        reads += 1
+        return reads === 1
+          ? [{ ns: 'workbuddy', revision: 4, value: sectionOf({ cn: { enabled: true, enabledModelIds: [], lastCatalog: [] } }) }]
+          : [{ ns: 'workbuddy', revision: 5, value: sectionOf({ cn: { enabled: true, enabledModelIds: ['hy3'], lastCatalog: [] } }) }]
+      },
+      mutate: async (_ns, ops, revision) => {
+        writes.push({ revision, value: ops[0]?.value })
+        if (writes.length === 1) {
+          throw Object.assign(new Error('settings revision conflict'), { code: 'SETTINGS_CONFLICT', name: 'SettingsConflictError' })
+        }
+      },
+    }
+    await expect(writeRegionCatalog(service, 'workbuddy', 'cn', repair)).resolves.toBe(true)
+    expect(writes.map(write => write.revision)).toEqual([4, 5])
+    expect(writes[1]?.value).toEqual({
+      cn: { enabled: true, enabledModelIds: ['hy3'], lastCatalog: repair },
+    })
+  })
+
+  it('gives up after a bounded number of conflicts instead of looping', async () => {
+    let writes = 0
+    const service: HostSettingsService = {
+      describe: () => [{ ns: 'workbuddy', revision: 1, value: {} }],
+      mutate: async () => {
+        writes += 1
+        throw Object.assign(new Error('still conflicting'), { code: 'SETTINGS_CONFLICT' })
+      },
+    }
+    await expect(writeRegionCatalog(service, 'workbuddy', 'cn', repair)).rejects.toThrow('still conflicting')
+    expect(writes).toBe(3)
+  })
+
+  it('does not retry an ordinary write failure', async () => {
+    let writes = 0
+    const service: HostSettingsService = {
+      describe: () => [{ ns: 'workbuddy', revision: 1, value: {} }],
+      mutate: async () => {
+        writes += 1
+        throw new Error('disk full')
+      },
+    }
+    await expect(writeRegionCatalog(service, 'workbuddy', 'cn', repair)).rejects.toThrow('disk full')
+    expect(writes).toBe(1)
+  })
+
   it('is a no-op without a settings service or without the namespace', async () => {
     await expect(writeRegionCatalog(undefined, 'workbuddy', 'cn', repair)).resolves.toBe(false)
     const service: HostSettingsService = {

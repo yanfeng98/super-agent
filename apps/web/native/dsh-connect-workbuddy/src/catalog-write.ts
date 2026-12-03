@@ -57,8 +57,24 @@ import type { WorkBuddyRegion } from './upstream.ts'
  * makes for the card's save.
  */
 export interface HostSettingsService {
-  describe(): readonly { ns: string; value?: unknown }[]
+  describe(): readonly { ns: string; revision?: number; value?: unknown }[]
   mutate(ns: string, ops: readonly { op: 'set'; path: readonly string[]; value: unknown }[], expectedRevision?: number): Promise<void>
+}
+
+/** How many times a repair retries when a concurrent save moved the namespace. */
+const REGION_WRITE_ATTEMPTS = 3
+
+/**
+ * Whether the Host refused a write because the namespace moved since the read.
+ *
+ * The settings service's conflict is the only failure this module retries: it
+ * means the value the caller merged from is now stale, which a fresh read
+ * answers. `code` is the stable machine field on that error
+ * (`SETTINGS_CONFLICT`); the class lives in the optional settings package, so
+ * matching the code keeps this module from importing it.
+ */
+function isSettingsConflict(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 'SETTINGS_CONFLICT'
 }
 
 /**
@@ -93,6 +109,21 @@ export function mergeRegionCatalog(
 /**
  * Write one region's repaired directory.
  *
+ * THE WRITE IS A COMPARE-AND-SET, because a user save can land between this
+ * repair's read and its write. Both writers replace the whole `regions` field,
+ * and the repair's read is the model directory that was on disk when the
+ * catalog arrived — a snapshot that does not contain a selection saved a
+ * moment later. Writing that snapshot unconditionally deletes the selection:
+ * with the card saving and the boot-time catalog repair both in flight, the
+ * profile patch ended up holding `lastCatalog` and empty `enabledModelIds`,
+ * and the card's docked readout dropped back to the pre-save state with no
+ * error anywhere. Passing the revision the describe answered makes the Host
+ * refuse that stale write, and the retry merges the catalog into the state
+ * the save left behind instead of over it.
+ *
+ * A host line whose descriptor carries no revision keeps the previous
+ * unconditional behavior, which is all that line supports.
+ *
  * @param service The Host's settings service.
  * @param ns The namespace the Host serves this plugin under.
  * @param region The region whose slot is repaired.
@@ -106,12 +137,20 @@ export async function writeRegionCatalog(
   catalog: readonly WorkBuddyModelInfo[],
 ): Promise<boolean> {
   if (service === undefined) return false
-  const row = service.describe().find(entry => entry.ns === ns)
-  if (row === undefined) return false
-  const current = unwrapVolatileDeep(row.value ?? {}) as Record<string, unknown>
-  const next = mergeRegionCatalog(current, region, catalog)
-  await service.mutate(ns, [{ op: 'set', path: ['regions'], value: next }], undefined)
-  return true
+  for (let attempt = 0; attempt < REGION_WRITE_ATTEMPTS; attempt += 1) {
+    const row = service.describe().find(entry => entry.ns === ns)
+    if (row === undefined) return false
+    const current = unwrapVolatileDeep(row.value ?? {}) as Record<string, unknown>
+    const next = mergeRegionCatalog(current, region, catalog)
+    try {
+      await service.mutate(ns, [{ op: 'set', path: ['regions'], value: next }], row.revision)
+      return true
+    } catch (error: unknown) {
+      if (!isSettingsConflict(error) || attempt === REGION_WRITE_ATTEMPTS - 1) throw error
+    }
+  }
+  // Unreachable: every iteration returns or throws.
+  return false
 }
 
 /**

@@ -29,7 +29,7 @@ import type { JSX } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 // The `slots` service declaration moved host lines: `dsh-client-runtime/client`
 // owned it up to 0.1.1-rc.2, and `dsh-client-ui-renderer/client` owns it from
 // the 0.1.5 line (that package stopped being published). Both are type-only
@@ -66,7 +66,7 @@ export type WorkBuddyClientContext = Context & {
   locale: Context['locale']
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** WorkBuddy plugin card copy. */
     'settings.workbuddy': WorkBuddySettingsKey

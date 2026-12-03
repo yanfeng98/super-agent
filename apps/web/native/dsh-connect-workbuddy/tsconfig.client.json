@@ -13,6 +13,10 @@
       "dom"
     ],
     "jsx": "react-jsx",
+    "paths": {
+      "@deepseek-ai/dsh-client-ui-renderer/src/client/index.ts": ["../../../../packages/client/ui-renderer/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-locale/src/client/index.ts": ["../../../../packages/client/locale/lib/types/client/index.d.ts"]
+    },
     "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "noEmit": true,
@@ -84,6 +88,7 @@
     "tests/optin-policy.spec.tsx",
     "tests/issue261-gate-hint.spec.tsx",
     "tests/card-panels.spec.tsx",
-    "tests/card-catalog-degraded.spec.tsx"
+    "tests/card-catalog-degraded.spec.tsx",
+    "tests/client-surfaces.spec.ts"
   ]
 }

@@ -247,6 +247,31 @@ async function usageDocument(booted: Booted): Promise<Record<string, unknown>> {
   return document
 }
 
+/**
+ * Wait until the usage document reports the saved region choices.
+ *
+ * `usageDocument` only waits for the sign-in status, while the saved fields
+ * appear once the Loader has committed the volatile config update — a step
+ * after the save response. Asserting them on the first signed-in read pinned
+ * that scheduling order. A boot-time catalog repair that read the profile
+ * before the save could also overwrite it outright; that lost update is fixed
+ * in `writeRegionCatalog` with a revision check. Persistence is the claim this
+ * case makes, so it polls the fields and gives a fully loaded runner room to
+ * reach them.
+ */
+async function expectUsageChoices(booted: Booted): Promise<void> {
+  await expect.poll(async () => {
+    const document = await usageDocument(booted)
+    return {
+      enabledModelIds: document['enabledModelIds'],
+      imageModelIds: document['imageModelIds'],
+      offModelIds: document['offModelIds'],
+      contextBudgets: document['contextBudgets'],
+      defaultThinkingEfforts: document['defaultThinkingEfforts'],
+    }
+  }, { timeout: 25_000 }).toEqual(CHOICES)
+}
+
 const CREDENTIAL_PATTERN = /(?:accessToken|refreshToken|access_token|refresh_token|token-host|refresh-host)/u
 
 describe('settings namespace through the real settings service', () => {
@@ -340,12 +365,7 @@ describe('model choices persist and survive a restart', () => {
 
     // The choice is the plugin's own settings path: the save endpoint merges
     // the posted slot and writes it through the HOST settings service.
-    const after = await usageDocument(first)
-    expect(after['enabledModelIds']).toEqual(CHOICES.enabledModelIds)
-    expect(after['imageModelIds']).toEqual(CHOICES.imageModelIds)
-    expect(after['offModelIds']).toEqual(CHOICES.offModelIds)
-    expect(after['contextBudgets']).toEqual(CHOICES.contextBudgets)
-    expect(after['defaultThinkingEfforts']).toEqual(CHOICES.defaultThinkingEfforts)
+    await expectUsageChoices(first)
     // The choices reach the plugin's behavior, not only its readout: the
     // enabled filter leaves one model, whose promoted budget and image opt-in
     // are what the picker and the adapter will use.
@@ -367,21 +387,16 @@ describe('model choices persist and survive a restart', () => {
     await close(first)
 
     const second = await bootProfile({ authFile, webServer: 'capture' })
-    const restarted = await usageDocument(second)
     const runtimeAfter = second.ctx.get('llm')!
     await expect.poll(async () => (await runtimeAfter.listModels('workbuddy')).map(model => model.id), { timeout: 10_000 })
       .toEqual(['kimi-k3'])
     const restored = await runtimeAfter.resolveModelInfo('workbuddy', 'kimi-k3')
     expect(restored.context?.contextWindow).toBe(200_000)
     expect(restored.inputModalities).toEqual(['text', 'image'])
-    expect(restarted['enabledModelIds']).toEqual(CHOICES.enabledModelIds)
-    expect(restarted['imageModelIds']).toEqual(CHOICES.imageModelIds)
-    expect(restarted['offModelIds']).toEqual(CHOICES.offModelIds)
-    expect(restarted['contextBudgets']).toEqual(CHOICES.contextBudgets)
-    expect(restarted['defaultThinkingEfforts']).toEqual(CHOICES.defaultThinkingEfforts)
+    await expectUsageChoices(second)
     // And the settings service describes the same five choices after the boot.
     const settings = second.ctx.get('settings') as { describe(): { ns: string, value: Record<string, unknown> }[] }
     const descriptor = settings.describe().find(row => row.ns === ENTRY_ID)
     expect(descriptor?.value['regions']).toMatchObject({ cn: CHOICES })
-  }, 30_000)
+  }, 60_000)
 })

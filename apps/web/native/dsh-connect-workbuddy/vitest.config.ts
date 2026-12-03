@@ -1,7 +1,25 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+
+/**
+ * Client packages resolve to their SOURCE entries in this suite.
+ *
+ * `@deepseek-ai/dsh-client-<package>/client` builds to a module-loader bundle: its
+ * first statement is `window.__ModuleLoader__.load(...)`, so importing the
+ * built file under Node throws before the module can be evaluated. The
+ * repository's own client lane runs on source for exactly this reason.
+ *
+ * `tests/client-surfaces.spec.ts` mounts this plugin on the real
+ * `SlotRegistry` and `LocaleRuntime`, which live in those client entries, so
+ * the subpaths it reaches map to the package sources. Nothing else in the
+ * suite imports them at runtime; the plugin's own code takes the type-only
+ * face.
+ */
+const clientSource = (dir: string): string =>
+  fileURLToPath(new URL(`../../../../packages/client/${dir}`, import.meta.url))
 
 /**
  * Tests must never touch the real DSH home: the plugin writes a heartbeat and
@@ -76,6 +94,18 @@ const isolatedEnv = {
  * file" branch instead of the platform-default scanning branch.
  */
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: '@deepseek-ai/dsh-client-ui-renderer/client', replacement: clientSource('ui-renderer/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-locale/client', replacement: clientSource('locale/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-ui-slots/client', replacement: clientSource('ui-slots/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-ui-primitives/client', replacement: clientSource('ui-primitives/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-ui-primitives', replacement: clientSource('ui-primitives/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-modules/client', replacement: clientSource('modules/src/client/index.ts') },
+      { find: '@deepseek-ai/dsh-client-store', replacement: clientSource('store/src/index.ts') },
+      { find: '@deepseek-ai/dsh-client-ui-settings/client', replacement: clientSource('ui-settings/src/client/index.ts') },
+    ],
+  },
   test: {
     setupFiles: ['./tests/setup-per-file-home.ts'],
     // `.tsx` entries are component tests that mount the real AccountPool card
