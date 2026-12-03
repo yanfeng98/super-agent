@@ -190,6 +190,7 @@ export function ticketDetail(host: ViewHost, id: string) {
     ...ticket.checkRuns?.length ? { checkRuns: ticket.checkRuns } : {},
     review: ticket.review,
     merged: ticket.merged, reverted, discarded: ticket.discarded, cleaned: ticket.cleaned,
+    ...ticket.merged?.kept ? { kept: ticket.merged.kept } : {},
     ...queuePosition !== undefined ? { queuePosition } : {},
     ...ticket.targetCheck ? { targetCheck: ticket.targetCheck } : {},
     ...ticket.mergeError ? { mergeError: ticket.mergeError } : {},

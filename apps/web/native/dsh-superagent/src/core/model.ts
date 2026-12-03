@@ -706,6 +706,11 @@ export interface TicketMerge {
   base?: string
   /** The push that followed the merge, when one was asked for; a failed push leaves the merge recorded. */
   push?: { at: string; ok: boolean; error?: string; via?: ActionOrigin }
+  /**
+   * Why the merged worktree was left in place, when removing it would have discarded work or git refused; absent when the
+   * merge removed the checkout, kept it at a person's request, or was recorded before cleanup followed a merge.
+   */
+  kept?: string
   /** The repository the merge moved, so a revert needs no worktree that cleanup may have removed. */
   root?: string
 }

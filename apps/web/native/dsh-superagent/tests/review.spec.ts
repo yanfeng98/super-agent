@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SubprocessRuntime } from '@deepseek-ai/dsh-subprocess'
 import type { Ticket } from '../src/core/index.ts'
-import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, parseDiff, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, remapNoteAnchors, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceHead } from '../src/app/review.ts'
+import { captureReview, discardWorkspace, gitToplevel, mergeWorkspace, parseDiff, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, remapNoteAnchors, revertWorkspace, targetContained, uncommittedPaths, workingBase, workspaceDiff, workspaceHead } from '../src/app/review.ts'
 
 let dir: string
 let repo: string
@@ -430,6 +430,37 @@ describe('merge and discard', () => {
     gitAt(worktree, 'add', 'b.txt'); gitAt(worktree, 'commit', '-q', '-m', 'not merged')
     await expect(discardWorkspace(subprocess(), worktree, signal, { merged: true })).rejects.toThrow(/does not contain/)
     expect(existsSync(join(worktree, 'b.txt'))).toBe(true)
+  })
+  it('names the uncommitted work that keeps a merged worktree with its files', async () => {
+    base()
+    const worktree = join(dir, 'worktree-dirty')
+    git('worktree', 'add', '-q', '-b', 'agent/dirty', worktree)
+    writeFileSync(join(worktree, 'b.txt'), 'merged\n')
+    gitAt(worktree, 'add', 'b.txt'); gitAt(worktree, 'commit', '-q', '-m', 'merged work')
+    await mergeWorkspace(subprocess(), worktree, signal)
+    // Work the merge did not cover is what a removal would destroy, so the guard names it before any git removal runs.
+    writeFileSync(join(worktree, 'scratch.md'), 'not committed\n')
+    expect(await uncommittedPaths(subprocess(), worktree, signal)).toEqual(['scratch.md'])
+    writeFileSync(join(worktree, 'scratch.md'), '')
+    expect(await uncommittedPaths(subprocess(), worktree, signal)).toEqual(['scratch.md'])
+    gitAt(worktree, 'add', 'scratch.md'); gitAt(worktree, 'commit', '-q', '-m', 'scratch')
+    expect(await uncommittedPaths(subprocess(), worktree, signal)).toEqual([])
+  })
+  it('reads a merged Ticket\'s changes from the repository after its worktree is removed', async () => {
+    base()
+    const worktree = join(dir, 'worktree-after-clean')
+    git('worktree', 'add', '-q', '-b', 'agent/after', worktree)
+    writeFileSync(join(worktree, 'b.txt'), 'merged\n')
+    gitAt(worktree, 'add', 'b.txt'); gitAt(worktree, 'commit', '-q', '-m', 'merged work')
+    const before = await captureReview(subprocess(), { execution: { name: 't', directory: worktree, assignment: '',
+      base: git('rev-parse', 'HEAD') } } as Ticket, signal)
+    const merged = await mergeWorkspace(subprocess(), worktree, signal, 'ff', undefined, undefined, before!.head)
+    await discardWorkspace(subprocess(), worktree, signal, { merged: true })
+    expect(existsSync(worktree)).toBe(false)
+    // The recorded range reads the same file list the ending's review captured, from the repository the merge moved.
+    const fromRepository = await workspaceDiff(subprocess(), merged.root, before!.base!, signal, merged.head!)
+    expect(fromRepository.files.map(file => file.path)).toEqual(['b.txt'])
+    expect(fromRepository.files[0]!.additions).toBe(1)
   })
   it('pushes the repository branch to its upstream, and says when it has none', async () => {
     const remote = join(dir, 'origin.git')

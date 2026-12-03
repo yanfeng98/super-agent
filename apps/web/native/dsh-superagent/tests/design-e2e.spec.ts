@@ -722,14 +722,16 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     // the check looks for the linked checkout itself, not the path.
     const prepared = host.runtime.store.tickets.list().filter(item => item.execution?.directory
       && existsSync(join(item.execution.directory, '.git')))
-    expect(prepared.map(item => item.id).sort()).toEqual([opened.id, created[0]!.id].sort())
+    // The design Ticket's exact `合并` removed its checkout with the merge, so the frontier is the one worktree left.
+    expect(prepared.map(item => item.id)).toEqual([created[0]!.id])
+    expect(ticket(opened.id).cleaned).toBeDefined()
     const launchedKeys = prepared.map(item => item.design ? 'design Ticket' : item.handoff?.key ?? item.id)
     const unstartedKeys = created.slice(1).map(item => item.handoff!.key)
     record.step('The ordinary import refused the design manifest with the design-Ticket reason; the exact `按清单做` '
       + `created ${imported.created} Tickets from the landed manifest in dependency order and started the frontier \`link-scan\`. The `
       + 'next slice kept both its `startAfter` start gate and its `blockedBy` merge gate, so it waits for the first to '
-      + 'merge; exactly one imported Ticket started. Only the started design Ticket and `link-scan` had a prepared worktree; '
-      + 'the other imported Tickets had none.')
+      + 'merge; exactly one imported Ticket started. The design Ticket\'s merge removed its own checkout, so `link-scan` had '
+      + 'the only prepared worktree and the unstarted Tickets had none.')
     record.code(`worktrees: ${launchedKeys.join(', ')}\nnot started, no worktree: ${unstartedKeys.join(', ')}`)
     record.code(`ordinary import refusal: ${ordinaryImport}\nimport: ${JSON.stringify(imported.tickets)}\n`
       + `started: ${created.filter(item => item.assignments.some(assignment => assignment.startedAt)).map(item => item.handoff!.key).join(', ')}\n`

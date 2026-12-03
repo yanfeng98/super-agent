@@ -213,6 +213,7 @@ export function TicketPage({ id }: { id: string }) {
   const [abandonReason, setAbandonReason] = useState('')
   const [mergeStrategy, setMergeStrategy] = useState<'ff' | 'squash' | 'merge'>('ff')
   const [mergePush, setMergePush] = useState(false)
+  const [mergeKeep, setMergeKeep] = useState(false)
   const [replyNoteId, setReplyNoteId] = useState<string>()
   const [replyDraft, setReplyDraft] = useState('')
   const [replyBusy, setReplyBusy] = useState(false)
@@ -312,9 +313,11 @@ export function TicketPage({ id }: { id: string }) {
   const channel = data.channels[0]
   const review = data.review
   const directory = data.workspace?.directory ?? data.directory ?? t('empty')
-  // A removed worktree leaves its captured review readable, but no diff to load; a failed capture has neither.
+  // A removed worktree leaves its captured review readable; a merged Ticket's diff still reads from the repository its
+  // merge recorded, while a discarded one has no branch left, and a failed capture has neither.
   const workspaceGone = !!data.cleaned || !!data.discarded || data.workspace?.exists === false
-  const reviewUnavailable = !!review?.error || workspaceGone
+  const diffReadable = !!data.merged?.root && !!data.merged.base && !data.discarded
+  const reviewUnavailable = !!review?.error || (workspaceGone && !diffReadable)
   const workspaceNote = review?.error || workspaceGone
     ? data.cleaned ? t('reviewWorkspaceCleaned', { target: data.merged?.target ?? t('empty'), directory })
       : data.discarded ? t('reviewWorkspaceDiscarded', { directory })
@@ -535,6 +538,7 @@ export function TicketPage({ id }: { id: string }) {
           {t('reviewViewDiff')}</Button>}
         {!reviewUnavailable && showDelta && <Button variant="outline" size="sm" onClick={() => loadDiff(reviewedHead)} disabled={diffBusy}>
           {t('reviewDiffSince', { commit: reviewedHead!.slice(0, 8) })}</Button>}
+        {workspaceGone && diffReadable && <span className="dt-hint">{t('reviewDiffFromRepository')}</span>}
       </div>
       {diffSince && diff && !diff.error && <Hint>{t('reviewDiffSinceHint', { commit: diffSince.slice(0, 8) })}</Hint>}
       {diff?.error && <Hint>{workspaceNote ? `${workspaceNote} ${diff.error}` : diff.error}</Hint>}
@@ -625,10 +629,12 @@ export function TicketPage({ id }: { id: string }) {
             </select></label>
           <label className="dt-field-inline"><input type="checkbox" checked={mergePush} aria-label={t('mergePush')}
             onChange={event => setMergePush(event.target.checked)} /><span className="dt-hint">{t('mergePush')}</span></label>
+          <label className="dt-field-inline"><input type="checkbox" checked={mergeKeep} aria-label={t('mergeKeep')}
+            onChange={event => setMergeKeep(event.target.checked)} /><span className="dt-hint">{t('mergeKeep')}</span></label>
           <ConfirmButton variant="outline" icon="decision" label={t('ticketMerge')} title={t('mergeTitle')}
             message={t('mergeConfirm', { title: data.title })}
             onConfirm={() => after(call('POST tickets/:id/merge', { id, query: { strategy: mergeStrategy },
-              body: { push: mergePush } }))} />
+              body: { push: mergePush, keep: mergeKeep } }))} />
         </>}
         {data.actions.discard && <ConfirmButton variant="outline" icon="trash" label={t('ticketDiscard')} title={t('discardTitle')}
           message={t('discardConfirm', { title: data.title })} onConfirm={() => after(call('POST tickets/:id/discard', { id }))} />}
@@ -665,6 +671,7 @@ export function TicketPage({ id }: { id: string }) {
     </Section>}
     {data.mergeError && <Hint>{t('mergeErrorHint', { error: data.mergeError.error })}</Hint>}
     {data.merged && <Hint>{t('mergedHint', { branch: data.merged.branch, target: data.merged.target })}</Hint>}
+    {data.kept && <Hint>{t('mergeKeptHint', { reason: data.kept })}</Hint>}
     {data.merged?.head && <Hint>{t('mergedCommit', { commit: data.merged.head.slice(0, 8) })}</Hint>}
     {data.merged?.push && <Hint>{data.merged.push.ok ? t('pushOk') : t('pushFailed', { error: data.merged.push.error ?? '' })}</Hint>}
     {data.actions.push && <div className="dt-row-actions">

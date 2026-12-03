@@ -399,18 +399,18 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     }),
     tool({
       name: 'orchestrator_ticket_merge',
-      description: 'Merge one ended Ticket\'s branch into the checked-out branch on the person\'s explicit request, with the panel\'s gates: it rebases when the repository moved, runs the configured check when it has not passed, and hands a conflict to its worker. Several Tickets go through orchestrator_merge_queue.',
+      description: 'Merge one ended Ticket\'s branch into the checked-out branch on the person\'s explicit request, with the panel\'s gates: it rebases when the repository moved, runs the configured check when it has not passed, hands a conflict to its worker, and removes the merged worktree and branch. Several Tickets go through orchestrator_merge_queue.',
       schema: z.object({
         ticket_id: z.string().min(1).describe('The ended Ticket, by id or T-0007.'),
         strategy: z.enum(['ff', 'squash', 'merge']).default('ff').describe('Fast-forward by default; squash or merge commit on request.'),
-        cleanup: z.boolean().optional().describe('Remove the worktree and branch after merging.'),
+        cleanup: z.boolean().default(true).describe('Remove the merged worktree and branch; false keeps them.'),
         push: z.boolean().optional().describe('Push the merged branch to its upstream, when the person asked.'),
       }).strict(),
       execute: async args => {
         // Resolve a display number once, so the answer names the same Ticket the merge moved.
         const id = host.ticketId(args.ticket_id)
         const result = await host.mergeTicket(id, args.strategy,
-          { ...(args.cleanup === undefined ? {} : { cleanup: args.cleanup }), ...(args.push === undefined ? {} : { push: args.push }) })
+          { cleanup: args.cleanup, ...(args.push === undefined ? {} : { push: args.push }) })
         const ticket = host.store.tickets.get(id)
         return { ...result, ...(ticket ? { ticket: ticketCard(ticket) } : {}) }
       },
@@ -421,15 +421,14 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       schema: z.object({
         ticket_ids: z.array(z.string().min(1)).max(20).optional().describe('The ended Tickets, in merge order; omit for the status.'),
         strategy: z.enum(['ff', 'squash', 'merge']).default('ff').describe('Fast-forward by default; squash or merge commit on request.'),
-        cleanup: z.boolean().optional().describe('Remove each worktree and branch after merging.'),
+        cleanup: z.boolean().default(true).describe('Remove each merged worktree and branch; false keeps them.'),
         push: z.boolean().optional().describe('Push each merged branch to its upstream, when the person asked.'),
         cancel: z.boolean().default(false).describe('Take these Tickets out of the queue.'),
         retry: z.boolean().default(false).describe('Clear these queued Tickets\' recorded failure.'),
         paused: z.boolean().optional().describe('Hold the queue, or release it; it keeps its order either way.'),
       }).strict(),
       execute: async args => {
-        const options = { ...(args.cleanup === undefined ? {} : { cleanup: args.cleanup }),
-          ...(args.push === undefined ? {} : { push: args.push }) }
+        const options = { cleanup: args.cleanup, ...(args.push === undefined ? {} : { push: args.push }) }
         const ids = args.ticket_ids ?? []
         if (args.paused !== undefined) {
           if (ids.length || args.cancel || args.retry) throw new Error('paused cannot be combined with Tickets, cancel or retry')
@@ -479,7 +478,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
       schema: z.object({
         ticket_id: z.string().min(1).describe('The ended Ticket whose merge is requested.'),
         strategy: z.enum(['ff', 'squash', 'merge']).default('ff').describe('Fast-forward by default; squash or merge commit on request.'),
-        cleanup: z.boolean().optional().describe('Remove the worktree and branch after merging.'),
+        cleanup: z.boolean().default(true).describe('Remove the merged worktree and branch; false keeps them.'),
         push: z.boolean().optional().describe('Push the merged branch to its upstream, when the person asked.'),
         cancel: z.boolean().default(false).describe('Clear the standing request.'),
       }).strict(),
@@ -487,7 +486,7 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
         const ticket = args.cancel
           ? host.cancelAutoMerge(args.ticket_id)
           : host.autoMergeTicket(args.ticket_id, { ...args.strategy === 'ff' ? {} : { strategy: args.strategy },
-            ...args.cleanup === undefined ? {} : { cleanup: args.cleanup }, ...args.push === undefined ? {} : { push: args.push } })
+            cleanup: args.cleanup, ...args.push === undefined ? {} : { push: args.push } })
         return { ticket: ticketCard(ticket), auto_merge: !!ticket.autoMerge }
       },
     }),

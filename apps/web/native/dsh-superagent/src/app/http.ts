@@ -67,9 +67,9 @@ export interface HttpHost {
   configured(): boolean
   /** Reads a ticket workspace's committed diff since its base, for the panel's Changes section. */
   ticketDiff(id: string, since?: string): Promise<{ diff: string; truncated: boolean; files: DiffFile[]; base?: string; error?: string }>
-  /** Merges an ended ticket's branch into the repository and records the merge, pushing it when asked. */
-  mergeTicket(id: string, strategy?: 'ff' | 'squash' | 'merge', options?: { push?: boolean }):
-    Promise<{ branch: string; target: string; pushed?: true; pushError?: string }>
+  /** Merges an ended ticket's branch into the repository and records the merge, then removes the merged checkout. */
+  mergeTicket(id: string, strategy?: 'ff' | 'squash' | 'merge', options?: { cleanup?: boolean; push?: boolean }):
+    Promise<{ branch: string; target: string; cleaned?: true; kept?: string; pushed?: true; pushError?: string }>
   /** Removes an ended ticket's linked worktree and branch. */
   discardTicket(id: string): Promise<void>
   /** Deletes an idle Thread with its messages and Decisions, refusing one that has Tickets or work waiting. */
@@ -365,8 +365,10 @@ function routes(runtime: HttpHost): Routes {
     'POST tickets/:id/merge': async ({ params, query, body }) => {
       const id = ticket(params.id)
       const strategy = z.enum(['ff', 'squash', 'merge']).default('ff').parse(query.strategy)
-      const { push } = z.object({ push: z.boolean().default(false) }).strict().parse(await body() ?? {})
-      try { return { merged: true as const, ...await runtime.mergeTicket(id, strategy, push ? { push } : {}) } }
+      const { push, keep } = z.object({ push: z.boolean().default(false), keep: z.boolean().default(false) }).strict()
+        .parse(await body() ?? {})
+      // A merged Ticket removes its checkout unless the person keeps it, so the panel sends `keep` only to opt out.
+      try { return { merged: true as const, ...await runtime.mergeTicket(id, strategy, { ...push ? { push } : {}, ...keep ? { cleanup: false } : {} }) } }
       catch (error) { throw new RouteError(400, error instanceof Error ? error.message : String(error)) }
     },
     'POST tickets/:id/title': async ({ params, body }) => {

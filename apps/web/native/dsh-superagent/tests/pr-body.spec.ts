@@ -203,7 +203,10 @@ describe('PR body artifact', () => {
     const merged = await h.runtime.mergeTicket(id)
     expect(merged.rebased).toBe(true)
     expect(git(repo, 'show', `main:${prBodyPath(id)}`)).toBe(pr.body)
-    expect(git(directory, 'rev-parse', 'HEAD')).toBe(merged.head)
+    // The rebased commit the approved review covered is what the target holds, and the merge removed the worktree.
+    expect(git(repo, 'rev-parse', 'main')).toBe(merged.head)
+    expect(merged.cleaned).toBe(true)
+    expect(existsSync(directory)).toBe(false)
   })
 
   it('clears an approval when a commit landed after it, then merges after a fresh approval', async () => {

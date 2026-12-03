@@ -466,8 +466,16 @@ it('shows the review captured when a ticket ended and lets a person reopen it', 
   await click(field<HTMLInputElement>(zh.mergePush))
   await click(zh.ticketMerge)
   await click(zh.confirm)
+  // A merge removes the merged worktree and branch by default, so the page sends no opt-out with it.
   expect(server.requests.find(request => request.path.startsWith('tickets/t5/merge') && request.method === 'POST'
-    && request.path.includes('strategy=ff'))).toMatchObject({ body: { push: true } })
+    && request.path.includes('strategy=ff'))).toMatchObject({ body: { push: true, keep: false } })
+  // **Keep the worktree** is the person's way to keep the checkout and branch for a later look.
+  await click(field<HTMLInputElement>(zh.mergeKeep))
+  await click(zh.ticketMerge)
+  await click(zh.confirm)
+  expect(server.requests.filter(request => request.path.startsWith('tickets/t5/merge')
+    && request.method === 'POST').at(-1)).toMatchObject({ body: { push: true, keep: true } })
+  await click(field<HTMLInputElement>(zh.mergeKeep))
   await click(zh.ticketDiscard)
   await click(zh.confirm)
   expect(server.requests.some(request => request.path === 'tickets/t5/discard' && request.method === 'POST')).toBe(true)
@@ -702,6 +710,29 @@ it('marks a merge ahead of the completed outcome, and explains the worktree a cl
   expect(text()).toContain('src/a.ts')
   expect(text()).not.toContain('The workspace is not a git repository')
   expect(text()).not.toContain(zh.reviewViewDiff)
+})
+
+it('reads a cleaned merged Ticket\'s diff from the repository the merge recorded', async () => {
+  const endedAt = '2026-09-21T00:00:00Z'
+  const fields = { id: 't10', title: '清理后仍可看改动', state: 'ended' as const, actions: { retry: false, stop: false },
+    ended: { at: endedAt, by: 'executor' as const, outcome: 'completed' as const }, mergeRequested: true }
+  server.tickets.ended = [ticketSummary(fields, { stage: 'ended' }), ...server.tickets.ended]
+  server.ticketDetails.t10 = { ...server.ticketDetails.t1!, ...fields, stage: 'ended',
+    actions: { ...fields.actions, reopen: false, approve: false, merge: false, discard: false, rebase: false, cleanup: false,
+      check: false, reviewDecision: false, revert: true, push: false, dequeue: false },
+    // The merge recorded the repository it moved and its commit range, which is what makes the diff readable afterwards.
+    merged: { at: endedAt, branch: 'agent/t10', target: 'main', root: '/repo', base: 'a'.repeat(40), head: 'b'.repeat(40) },
+    cleaned: { at: '2026-09-22T00:00:00Z' }, workspace: { directory: '/w/t10', exists: false },
+    review: { capturedAt: endedAt, branch: 'agent/t10', base: 'a'.repeat(40), head: 'b'.repeat(40),
+      commits: [{ sha: 'b'.repeat(7), subject: '修复窄屏' }], files: [{ status: 'M', path: 'src/a.ts' }], dirty: [] } }
+  await mount()
+  await click(zh['tab.execution'])
+  await click(zh['ticket.ended'])
+  await click('清理后仍可看改动')
+  expect(text()).toContain(zh.reviewWorkspaceCleaned.replace('{target}', 'main').replace('{directory}', '/w/t10'))
+  expect(text()).toContain(zh.reviewDiffFromRepository)
+  await click(zh.reviewViewDiff)
+  expect(server.requests.some(request => request.path === 'tickets/t10/diff')).toBe(true)
 })
 
 it('explains an unreadable worktree in the Changes section instead of showing the git error', async () => {

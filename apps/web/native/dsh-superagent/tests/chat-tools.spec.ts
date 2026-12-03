@@ -232,22 +232,25 @@ it('merges an ended ticket through the main Session with the panel gates', async
   const result = await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge',
     { ticket_id: ticket.id, strategy: 'squash' }) as unknown as { branch: string; target: string; ticket: { ticket_id: string } }
   // The tool records that a person asked from the main Session, which the ticket's record and archive keep.
-  expect(merge).toHaveBeenCalledWith(ticket.id, 'squash', {}, 'chat')
+  expect(merge).toHaveBeenCalledWith(ticket.id, 'squash', { cleanup: true }, 'chat')
   expect(result).toMatchObject({ branch: 'agent/t', target: 'main', ticket: { ticket_id: ticket.id } })
   // The main Session may name the Ticket by its display number, and the answer still names the Ticket the merge moved.
   const byNumber = await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge',
     { ticket_id: 'T-0001' }) as unknown as { ticket: { ticket_id: string } }
-  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', {}, 'chat')
+  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { cleanup: true }, 'chat')
   expect(byNumber.ticket).toMatchObject({ ticket_id: ticket.id })
   // The schema defaults to a fast-forward, and a gate error reaches the model unchanged.
   await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id })
-  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', {}, 'chat')
-  // A person who also asks for the worktree to go gets the panel's cleanup in the same call.
-  await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id, cleanup: true })
   expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { cleanup: true }, 'chat')
+  // A merge removes the merged worktree and branch by default, since the commits are on the target branch.
+  await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id })
+  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { cleanup: true }, 'chat')
+  // A person who wants the worktree kept says so, and the tool passes the opt-out through.
+  await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id, cleanup: false })
+  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { cleanup: false }, 'chat')
   // A person who asks to push as well gets both steps in one call.
   await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id, push: true })
-  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { push: true }, 'chat')
+  expect(merge).toHaveBeenLastCalledWith(ticket.id, 'ff', { cleanup: true, push: true }, 'chat')
   merge.mockRejectedValueOnce(new Error('Review approval is required before merging'))
   await expect(h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: ticket.id }))
     .rejects.toThrow('Review approval is required before merging')
@@ -259,8 +262,11 @@ it('queues several tickets from one instruction, and cancels them', async () => 
   const lines = [{ ticket_id: 'T-0001', position: 1 }, { ticket_id: 'T-0002', position: 2 }]
   const queue = vi.spyOn(h.runtime, 'queueMerges').mockReturnValue({ queued: lines, queue: lines })
   const queued = await h.runTool(h.runtime.masterId, 'orchestrator_merge_queue',
-    { ticket_ids: [first.id, second.id], cleanup: true }) as unknown as { cancelled: boolean; queued: { position: number }[] }
+    { ticket_ids: [first.id, second.id] }) as unknown as { cancelled: boolean; queued: { position: number }[] }
+  // A queued merge cleans up by default too, so the batch leaves nothing behind unless a person says otherwise.
   expect(queue).toHaveBeenCalledWith([first.id, second.id], { cleanup: true })
+  await h.runTool(h.runtime.masterId, 'orchestrator_merge_queue', { ticket_ids: [first.id], cleanup: false })
+  expect(queue).toHaveBeenLastCalledWith([first.id], { cleanup: false })
   expect(queued).toMatchObject({ cancelled: false, queued: [{ position: 1 }, { position: 2 }] })
   // A failed entry is retried through the same tool.
   const retry = vi.spyOn(h.runtime, 'retryMerges').mockReturnValue({ retried: 1, queue: [] })
@@ -277,7 +283,7 @@ it('queues several tickets from one instruction, and cancels them', async () => 
   // One Ticket still merges through the merge tool itself, and that tool no longer takes a list.
   const merge = vi.spyOn(h.runtime, 'mergeTicket').mockResolvedValue({ branch: 'agent/a', target: 'main' })
   await h.runTool(h.runtime.masterId, 'orchestrator_ticket_merge', { ticket_id: first.id })
-  expect(merge).toHaveBeenCalledWith(first.id, 'ff', {}, 'chat')
+  expect(merge).toHaveBeenCalledWith(first.id, 'ff', { cleanup: true }, 'chat')
 })
 
 it('reports the merge queue and the tickets waiting for a merge or a review', async () => {
@@ -340,7 +346,8 @@ it('records a standing merge request from the main Session, and cancels it', asy
   const auto = vi.spyOn(h.runtime, 'autoMergeTicket').mockReturnValue({ ...ticket, autoMerge: { ...request } })
   const recorded = await h.runTool(h.runtime.masterId, 'orchestrator_ticket_automerge',
     { ticket_id: ticket.id, strategy: 'squash', push: true }) as unknown as { auto_merge: boolean; ticket: { ticket_id: string } }
-  expect(auto).toHaveBeenCalledWith(ticket.id, { strategy: 'squash', push: true })
+  // A standing merge request cleans up when it runs too, so the Ticket leaves no worktree behind.
+  expect(auto).toHaveBeenCalledWith(ticket.id, { strategy: 'squash', cleanup: true, push: true })
   expect(recorded).toMatchObject({ auto_merge: true, ticket: { ticket_id: ticket.id } })
   const cancel = vi.spyOn(h.runtime, 'cancelAutoMerge').mockReturnValue({ ...ticket })
   const cancelled = await h.runTool(h.runtime.masterId, 'orchestrator_ticket_automerge',

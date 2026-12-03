@@ -100,16 +100,28 @@ export async function workingBase(subprocess: SubprocessRuntime, ticket: Ticket,
 
 /**
  * Reads the committed diff of a ticket workspace since `base`, for the panel's on-demand view.
+ * @param head - The commit the range ends at; `HEAD` reads the checked-out branch, and a merged Ticket names the commit
+ * its merge left so the diff is still readable from the repository after its worktree was removed.
  * @returns The diff, truncated when it exceeds the panel limit.
  * @throws when git fails, such as in a workspace that is not a repository.
  */
-export async function workspaceDiff(subprocess: SubprocessRuntime, directory: string, base: string, signal: AbortSignal):
-  Promise<{ diff: string; truncated: boolean; files: DiffFile[] }> {
-  const output = await runAsWorker(subprocess, ['git', '-c', 'core.quotePath=false', 'diff', '--no-color', '--unified=3', `${base}..HEAD`], directory,
+export async function workspaceDiff(subprocess: SubprocessRuntime, directory: string, base: string, signal: AbortSignal,
+  head = 'HEAD'): Promise<{ diff: string; truncated: boolean; files: DiffFile[] }> {
+  const output = await runAsWorker(subprocess, ['git', '-c', 'core.quotePath=false', 'diff', '--no-color', '--unified=3', `${base}..${head}`], directory,
     AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]))
   const truncated = output.length > DIFF_LIMIT
   const diff = truncated ? output.slice(0, DIFF_LIMIT) : output
   return { diff, truncated, files: parseDiff(diff) }
+}
+/**
+ * The paths a ticket workspace holds uncommitted, including untracked files: the work that removing the checkout would
+ * destroy. A workspace git cannot read reports none, leaving removal to its own refusal.
+ * @param directory - The ticket workspace.
+ * @returns The paths `git status --porcelain` lists, empty when the workspace is clean or unreadable.
+ */
+export async function uncommittedPaths(subprocess: SubprocessRuntime, directory: string, signal: AbortSignal): Promise<string[]> {
+  const status = await run(subprocess, directory, ['status', '--porcelain'], signal).catch(() => '')
+  return (status ?? '').split('\n').filter(Boolean).map(line => line.slice(3))
 }
 /**
  * Splits a unified diff into one entry per file, which the panel lists and expands one at a time.

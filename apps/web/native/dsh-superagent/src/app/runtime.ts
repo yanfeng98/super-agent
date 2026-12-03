@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
-import { mkdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
@@ -43,7 +43,7 @@ import { registerHttp, type HttpHost } from './http.ts'
 import { newestFirst, type LinkTarget } from './views/records.ts'
 import { candidateCard, repliedTo, sourceLink, type LinkHost } from './links.ts'
 import { mergeBlockedByCheck, parseChecks, workspaceChecks } from './check.ts'
-import { captureReview, committedChanges, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
+import { captureReview, committedChanges, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, uncommittedPaths, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
 import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
@@ -436,6 +436,15 @@ export class Runtime extends Service implements SourceHost {
     Promise<{ diff: string; truncated: boolean; files: DiffFile[]; base?: string; error?: string }> {
     const ticket = this.store.tickets.get(id)
     const directory = ticket?.execution?.directory
+    const gone = !!ticket?.cleaned || !directory || !existsSync(directory)
+    // A merge that removed the checkout recorded the repository it moved and the commit range it landed there, which holds
+    // exactly this Ticket's changes for every strategy, so the Changes section still reads from the repository.
+    const landed = ticket?.merged
+    if (gone && landed?.root && landed.base && !ticket?.discarded) {
+      const head = landed.head ?? landed.base
+      try { return { ...await workspaceDiff(this.ctx.subprocess, landed.root, landed.base, this.stopped.signal, head), base: landed.base } }
+      catch (error) { return { diff: '', truncated: false, files: [], base: landed.base, error: String(error) } }
+    }
     const base = since ?? ticket?.execution?.base
     if (!directory) return { diff: '', truncated: false, files: [], error: 'This ticket has no workspace' }
     if (!base) return { diff: '', truncated: false, files: [], error: 'No base commit was recorded for this ticket' }
@@ -882,7 +891,7 @@ export class Runtime extends Service implements SourceHost {
    *   refuses the merge.
    */
   async mergeDesignArtifacts(id: string, actor: ActorRef, origin: ActionOrigin = 'chat'):
-    Promise<{ branch: string; target: string; head?: string; files: string[] }> {
+    Promise<{ branch: string; target: string; head?: string; files: string[]; cleaned?: true; kept?: string }> {
     const ticketId = this.ticketReference(id) ?? id
     const ticket = this.store.tickets.get(ticketId)
     if (!ticket) throw new Error('Unknown ticket')
@@ -905,7 +914,7 @@ export class Runtime extends Service implements SourceHost {
   }
   /** Merges the design artifacts with the per-ticket guard already held. */
   private async mergeDesignOnce(id: string, actor: ActorRef, origin: ActionOrigin):
-    Promise<{ branch: string; target: string; head?: string; files: string[] }> {
+    Promise<{ branch: string; target: string; head?: string; files: string[]; cleaned?: true; kept?: string }> {
     // The ending's review and PR body may still be captured; the branch head is read after they settle.
     await this.finishing.get(id)
     const ticket = this.store.tickets.get(id)
@@ -969,7 +978,11 @@ export class Runtime extends Service implements SourceHost {
     this.queueTicketSession(decided)
     this.ticketNotice(decided, 'merged', `Merged the design artifacts of ${this.ticketLabel(decided)} into ${result.target}`
       + `${result.head ? ` at ${result.head}` : ''}: ${files.length} file${files.length === 1 ? '' : 's'}`)
-    return { branch: result.branch, target: result.target, ...result.head ? { head: result.head } : {}, files }
+    // The documents are on the target branch, so the design Ticket's checkout goes with its merge as an implementation
+    // Ticket's does; a checkout still holding uncommitted documents stays and says why.
+    const removal = await this.cleanupAfterMerge(id, origin)
+    return { branch: result.branch, target: result.target, ...result.head ? { head: result.head } : {}, files,
+      ...removal.cleaned ? { cleaned: true as const } : {}, ...removal.kept ? { kept: removal.kept } : {} }
   }
   /**
    * Imports the handoff manifest of a completed design Ticket after its artifacts landed, which creates the Tickets and
@@ -1285,8 +1298,10 @@ export class Runtime extends Service implements SourceHost {
    * Merges an ended ticket's branch into the repository's checked-out branch, fast-forwarding, squashing, or making a merge
    * commit, then records the merge on the ticket and in its local archive. A branch the repository moved past is rebased
    * first, and a configured check that has not passed since the ending runs again, so a person who asked to merge needs no
-   * other step. With `cleanup`, the merged worktree and branch are removed afterwards; with `push`, the merged branch goes to
-   * the upstream its repository names. A branch that gained commits after its review was captured is captured again and its
+   * other step. The merged worktree and its branch are then removed, which leaves the commits on the target branch, so a
+   * merged Ticket leaves no checkout behind; `cleanup: false` keeps them, and a workspace whose removal would discard
+   * uncommitted work or a checked-out branch is kept and reported instead. With `push`, the merged branch first goes to the
+   * upstream its repository names. A branch that gained commits after its review was captured is captured again and its
    * approval cleared, and the merge refuses until a person approves the new changes.
    * @throws when the ticket is unknown or open, has no workspace, was discarded, has no approved review of its ending's
    * changes, an open review note remains, the configured check fails, a rebase conflicts and the worker cannot take it, or
@@ -1294,7 +1309,7 @@ export class Runtime extends Service implements SourceHost {
    */
   async mergeTicket(id: string, strategy: MergeStrategy = 'ff', options: { cleanup?: boolean; push?: boolean } = {},
     origin: ActionOrigin = 'panel'):
-    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; pushed?: true;
+    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; kept?: string; pushed?: true;
       pushError?: string; targetCheck?: TicketCheck }> {
     // The person and the main Session may name a ticket by its display number, such as T-0001.
     const ticketId = this.ticketReference(id) ?? id
@@ -1360,7 +1375,7 @@ export class Runtime extends Service implements SourceHost {
   }
   /** Merges with the per-ticket guard already held; `mergeTicket` is the public entry point. */
   private async mergeOnce(id: string, strategy: MergeStrategy, options: { cleanup?: boolean; push?: boolean }, origin: ActionOrigin):
-    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; pushed?: true;
+    Promise<{ branch: string; target: string; head?: string; rebased?: true; cleaned?: true; kept?: string; pushed?: true;
       pushError?: string; targetCheck?: TicketCheck }> {
     const ticket = this.store.tickets.get(id)
     if (!ticket) throw new Error('Unknown ticket')
@@ -1550,18 +1565,22 @@ export class Runtime extends Service implements SourceHost {
     // dispatch starts the next entry whose dependencies have now all landed.
     this.startWaiting()
     this.advanceDispatches()
-    let cleaned: true | undefined
-    if (options.cleanup) {
-      try {
-        await this.cleanupTicket(id, origin)
-        cleaned = true
-      } catch (error) {
-        // The merge already moved the branch, so the report says so rather than presenting this as a failed merge.
-        throw new Error(`Merged ${result.branch} into ${result.target}, but removing its worktree failed: ${error instanceof Error ? error.message : String(error)}`)
-      }
+    // The worktree's commits are on the target branch now, so the checkout and its branch go with the merge; a checkout that
+    // still holds work the merge did not cover keeps its files instead, and says so.
+    const removal = options.cleanup === false ? {} : await this.cleanupAfterMerge(id, origin)
+    if (removal.kept) {
+      // The record says why the checkout stayed, so the page and the conversation keep saying it after the merge report.
+      this.store.atomic(() => {
+        const latest = this.store.tickets.get(id)
+        if (!latest?.merged) return
+        latest.merged = { ...latest.merged, kept: removal.kept }
+        this.store.tickets.save(latest)
+      })
+      this.ticketNotice(decided, 'merged', `Kept the worktree of ${this.ticketLabel(decided)}, which was merged into `
+        + `${result.target}: ${removal.kept}`, { merge: { target: result.target, ...result.head ? { head: result.head } : {} } })
     }
     return { branch: result.branch, target: result.target, ...result.head ? { head: result.head } : {},
-      ...rebased ? { rebased } : {}, ...cleaned ? { cleaned } : {},
+      ...rebased ? { rebased } : {}, ...removal,
       ...pushed ? { pushed } : {}, ...pushError ? { pushError } : {}, ...targetCheck ? { targetCheck } : {} }
   }
   /**
@@ -1771,8 +1790,9 @@ export class Runtime extends Service implements SourceHost {
       return
     }
     try {
+      // A queued entry keeps the worktree only when the person asked for that entry, so the merge cleans up by default.
       const result = await this.mergeTicket(entry.ticketId, entry.strategy ?? 'ff',
-        { ...entry.cleanup === undefined ? {} : { cleanup: entry.cleanup }, ...entry.push === undefined ? {} : { push: entry.push } }, 'auto')
+        { ...entry.cleanup === false ? { cleanup: false } : {}, ...entry.push === undefined ? {} : { push: entry.push } }, 'auto')
       dequeueMerges(this.store, [entry.ticketId])
       const left = rest()
       this.sessions.notify(...receiptNotice({ merge_queue: { ticket_id: entry.ticketId, ...result, remaining: left } },
@@ -2041,7 +2061,7 @@ export class Runtime extends Service implements SourceHost {
     }
     try {
       const result = await this.mergeTicket(ticket.id, request.strategy ?? 'ff',
-        { ...request.cleanup === undefined ? {} : { cleanup: request.cleanup }, ...request.push === undefined ? {} : { push: request.push } },
+        { ...request.cleanup === false ? { cleanup: false } : {}, ...request.push === undefined ? {} : { push: request.push } },
         'auto')
       this.engine.autoMergeDone(ticket.id)
       const merged = this.store.tickets.get(ticket.id)
@@ -2395,6 +2415,31 @@ export class Runtime extends Service implements SourceHost {
     if (!this.engine.resumeWithNote(ticket.id, note)) return error
     return new Error(`Rebasing onto ${error.target} conflicts in ${files}; the worker was told and is resolving it. `
       + 'Ask to merge again once it reports ready.')
+  }
+  /**
+   * Removes the checkout a merge landed, keeping it when removal would destroy work the merge did not cover: files the
+   * worktree still holds uncommitted or untracked, or a branch git refuses to delete. The merge already moved the branch,
+   * so a removal that cannot run leaves the checkout and reports why; it never fails the merge.
+   * @param id - The Ticket whose branch just merged.
+   * @param origin - The interface that asked for the merge, recorded on the cleanup.
+   * @returns `cleaned` when the worktree and branch were removed, or `kept` saying why they were left in place.
+   */
+  private async cleanupAfterMerge(id: string, origin: ActionOrigin): Promise<{ cleaned?: true; kept?: string }> {
+    const ticket = this.store.tickets.get(id)
+    const directory = ticket?.execution?.directory
+    if (!ticket || !directory || ticket.discarded || ticket.cleaned) return {}
+    const left = await uncommittedPaths(this.ctx.subprocess, directory, this.stopped.signal)
+    // The merge committed the branch's own work; whatever git still lists is work a removal would destroy.
+    if (left.length) {
+      return { kept: `its worktree still holds uncommitted changes (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', …' : ''})` }
+    }
+    try { await this.cleanupTicket(id, origin) }
+    catch (error) {
+      const why = `removing it failed: ${error instanceof Error ? error.message : String(error)}`
+      this.ctx.logger.warn('dsh-superagent: merged ticket %s left its worktree because %s', id, why)
+      return { kept: why }
+    }
+    return { cleaned: true }
   }
   /**
    * Removes a merged ticket's worktree and deletes its branch; a squash merge's branch is force-deleted because its

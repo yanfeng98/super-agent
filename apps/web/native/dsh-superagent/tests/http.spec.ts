@@ -193,7 +193,8 @@ it('serves a ticket workspace diff on demand, and refuses an unknown ticket', as
 it('merges or discards a ticket workspace, and reports a git refusal as a bad request', async () => {
   const calls: string[] = []
   const call = serve({ store: { tickets: { get: (id: string) => id === 't1' ? { id } : undefined } },
-    mergeTicket: async (id: string) => { calls.push(`merge:${id}`); return { branch: 'agent/t', target: 'main' } },
+    mergeTicket: async (id: string, strategy: string, options: { cleanup?: boolean }) => {
+      calls.push(`merge:${id}:${strategy}:${options.cleanup}`); return { branch: 'agent/t', target: 'main' } },
     discardTicket: async (id: string) => { calls.push(`discard:${id}`) },
     rebaseTicket: async (id: string) => { calls.push(`rebase:${id}`); return { branch: 'agent/t', target: 'main' } },
     checkTicket: async (id: string) => { calls.push(`check:${id}`); return { command: 'pnpm test', ok: true, exitCode: 0, at: '',
@@ -214,6 +215,9 @@ it('merges or discards a ticket workspace, and reports a git refusal as a bad re
       request: { text, at: '2026-11-18T00:00:00Z' } } as Ticket },
     setTags: (id: string, tags: string[]) => { calls.push(`tags:${id}:${tags.join(',')}`); return { id, tags } as Ticket } })
   expect(await call('POST', 'tickets/t1/merge')).toEqual({ status: 200, body: { merged: true, branch: 'agent/t', target: 'main' } })
+  // A panel merge removes the checkout by default, so it names no cleanup; `keep` opts out.
+  expect(await call('POST', 'tickets/t1/merge', { keep: true }))
+    .toEqual({ status: 200, body: { merged: true, branch: 'agent/t', target: 'main' } })
   expect(await call('POST', 'tickets/t1/discard')).toEqual({ status: 200, body: { discarded: true } })
   expect(await call('POST', 'tickets/t1/rebase')).toEqual({ status: 200, body: { rebased: true, branch: 'agent/t', target: 'main' } })
   expect(await call('POST', 'tickets/t1/check')).toEqual({ status: 200, body: { checks: { command: 'pnpm test', ok: true, exitCode: 0,
@@ -231,7 +235,7 @@ it('merges or discards a ticket workspace, and reports a git refusal as a bad re
     body: { reviewed: true, decision: 'approved', at: '2026-11-18T00:00:00Z' } })
   expect(await call('POST', 'tickets/t1/request', { text: '新的正文' })).toEqual({ status: 200,
     body: { request: { text: '新的正文', at: '2026-11-18T00:00:00Z' } } })
-  expect(calls).toEqual(['merge:t1', 'discard:t1', 'rebase:t1', 'check:t1', 'cleanup:t1', 'link:t1:T-0002:true',
+  expect(calls).toEqual(['merge:t1:ff:undefined', 'merge:t1:ff:false', 'discard:t1', 'rebase:t1', 'check:t1', 'cleanup:t1', 'link:t1:T-0002:true',
     'block:t1:T-0002:true', 'note:t1:src/a.ts:9', 'unnote:t1:n1', 'resolve:t1:n1:true', 'reply:t1:n1:已处理', 'tags:t1:前端,p1',
     'review:t1:approved', 'request:t1:新的正文'])
   expect(await call('POST', 'tickets/t9/merge')).toMatchObject({ status: 404, body: { error: 'Ticket not found' } })

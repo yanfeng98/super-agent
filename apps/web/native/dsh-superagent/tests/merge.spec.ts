@@ -1,6 +1,6 @@
 /** Merging from the main Session: one request rebases a branch the repository moved past and runs the check it needs. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { captureReview, discardWorkspace, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, revertWorkspace, targetContained, workspaceDiff, workspaceFacts, workspaceHead } from '../src/app/review.ts'
+import { captureReview, discardWorkspace, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, RevertConflictError, revertWorkspace, targetContained, uncommittedPaths, workspaceDiff, workspaceFacts, workspaceHead } from '../src/app/review.ts'
 import { workspaceCheck, workspaceChecks } from '../src/app/check.ts'
 import { queuedMerges } from '../src/app/merge-queue.ts'
 import { feishu, startRuntime, type Host } from './fixtures/host.ts'
@@ -13,7 +13,7 @@ vi.mock('../src/app/review.ts', async importOriginal => {
   const actual = await importOriginal<typeof import('../src/app/review.ts')>()
   return { ...actual, mergeWorkspace: vi.fn(), targetContained: vi.fn(), workspaceHead: vi.fn(), captureReview: vi.fn(),
     rebaseWorkspace: vi.fn(), discardWorkspace: vi.fn(), pushLanded: vi.fn(), pushWorkspace: vi.fn(), revertWorkspace: vi.fn(), patchFingerprint: vi.fn(),
-    workspaceDiff: vi.fn(), workspaceFacts: vi.fn() }
+    workspaceDiff: vi.fn(), workspaceFacts: vi.fn(), uncommittedPaths: vi.fn() }
 })
 
 let h: Host
@@ -33,6 +33,8 @@ beforeEach(async () => {
   vi.mocked(patchFingerprint).mockReset().mockResolvedValue('same-changes')
   vi.mocked(workspaceDiff).mockReset().mockResolvedValue({ diff: '', truncated: false, files: [] })
   vi.mocked(workspaceFacts).mockReset().mockResolvedValue(undefined)
+  // A merged Ticket's checkout normally holds nothing after the merge, so its removal proceeds in these tests.
+  vi.mocked(uncommittedPaths).mockReset().mockResolvedValue([])
 })
 afterEach(async () => { await h.stop() })
 /** A passing run of the configured checks, as the runtime records them. */
@@ -205,7 +207,7 @@ it('pushes the merged branch when the person asked for a push, and reports a pus
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   expect(await h.runtime.mergeTicket(ticket.id, 'ff', { push: true }))
-    .toEqual({ branch: 'agent/t', target: 'main', pushed: true })
+    .toEqual({ branch: 'agent/t', target: 'main', cleaned: true, pushed: true })
   expect(pushWorkspace).toHaveBeenCalled()
   const { ticket: other } = await h.acceptedTicket(feishu('2', '@bot 再修一个'))
   ended(other.id)
@@ -228,21 +230,44 @@ it('clears an approval the merge rebase changed and refuses until the new change
   expect(mergeWorkspace).not.toHaveBeenCalled()
 })
 
-it('removes the worktree when the merge was asked for with cleanup', async () => {
+it('removes the merged worktree and branch without being asked, leaving nothing behind', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   const cleanup = vi.spyOn(h.runtime, 'cleanupTicket').mockResolvedValue()
-  expect(await h.runtime.mergeTicket(ticket.id, 'ff', { cleanup: true }))
+  expect(await h.runtime.mergeTicket(ticket.id))
     .toEqual({ branch: 'agent/t', target: 'main', cleaned: true })
   expect(cleanup).toHaveBeenCalledWith(ticket.id, 'panel')
 })
 
-it('reports a cleanup failure after the merge already moved the branch', async () => {
+it('keeps the merged worktree when the person asked to keep it', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  const cleanup = vi.spyOn(h.runtime, 'cleanupTicket').mockResolvedValue()
+  expect(await h.runtime.mergeTicket(ticket.id, 'ff', { cleanup: false }))
+    .toEqual({ branch: 'agent/t', target: 'main' })
+  expect(cleanup).not.toHaveBeenCalled()
+})
+
+it('keeps a merged worktree that still holds uncommitted work, naming it', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  ended(ticket.id)
+  vi.mocked(uncommittedPaths).mockResolvedValue(['src/app.ts', 'notes.md'])
+  const cleanup = vi.spyOn(h.runtime, 'cleanupTicket').mockResolvedValue()
+  const result = await h.runtime.mergeTicket(ticket.id)
+  expect(result.kept).toMatch(/still holds uncommitted changes \(src\/app\.ts, notes\.md\)/)
+  expect(cleanup).not.toHaveBeenCalled()
+  // The merge stands, and the page states why its checkout stayed after the chat has scrolled away.
+  const merged = h.runtime.store.tickets.get(ticket.id)!
+  expect(merged.merged).toBeDefined()
+  expect(merged.merged?.kept).toBe(result.kept)
+})
+
+it('reports a cleanup git refused after the merge already moved the branch', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   vi.spyOn(h.runtime, 'cleanupTicket').mockRejectedValue(new Error('git cannot remove it'))
-  await expect(h.runtime.mergeTicket(ticket.id, 'ff', { cleanup: true }))
-    .rejects.toThrow(/Merged agent\/t into main, but removing its worktree failed: git cannot remove it/)
+  const result = await h.runtime.mergeTicket(ticket.id)
+  expect(result.kept).toBe('removing it failed: git cannot remove it')
   expect(h.runtime.store.tickets.get(ticket.id)?.merged).toBeDefined()
 })
 
@@ -301,7 +326,7 @@ it('waits for a ticket it is blocked by to merge first', async () => {
     current.merged = { at: '2026-11-19T00:05:00.000Z', branch: 'agent/b', target: 'main' }
     h.runtime.store.tickets.save(current)
   })
-  expect(await h.runtime.mergeTicket(blocked.id)).toEqual({ branch: 'agent/t', target: 'main' })
+  expect(await h.runtime.mergeTicket(blocked.id)).toEqual({ branch: 'agent/t', target: 'main', cleaned: true })
 })
 
 it('names a discarded blocker as a dependency to remove rather than merge', async () => {
@@ -345,7 +370,7 @@ it('merges a branch the repository already contains without rebasing or checking
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   ended(ticket.id)
   const rebase = vi.spyOn(h.runtime, 'rebaseTicket')
-  expect(await h.runtime.mergeTicket(ticket.id)).toEqual({ branch: 'agent/t', target: 'main' })
+  expect(await h.runtime.mergeTicket(ticket.id)).toEqual({ branch: 'agent/t', target: 'main', cleaned: true })
   expect(rebase).not.toHaveBeenCalled()
 })
 

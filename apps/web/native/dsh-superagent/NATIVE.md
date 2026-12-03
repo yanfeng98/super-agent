@@ -99,9 +99,10 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    Ticket's latest result, its replies and its labels, and accepts `is:`, `tag:`, `label:`, `author:`, `created:` and
    `updated:` qualifiers (a date or timestamp, with an optional comparison); matching Tickets page fifty at a time
    (`src/app/views/threads.ts`, `src/app/store.ts`). An ended Ticket whose workspace is a linked worktree offers
-   **Merge** (fast-forward, squash or merge commit into the repository's checked-out branch), **Rebase** (rewrite the Ticket branch onto a moved
-   target, move the recorded base and clear the check) and **Discard** (remove the worktree and branch), plus
-   **Clean up worktree** after a merge; `POST tickets/:id/merge`, `/rebase`, `/cleanup` and `/discard` run through
+   **Merge** (fast-forward, squash or merge commit into the repository's checked-out branch, removing the merged worktree
+   and branch unless **Keep the worktree** is checked), **Rebase** (rewrite the Ticket branch onto a moved target, move the
+   recorded base and clear the check) and **Discard** (remove the worktree and branch), plus **Clean up worktree** for a
+   merged Ticket whose worktree is still there; `POST tickets/:id/merge`, `/rebase`, `/cleanup` and `/discard` run through
    `workspaceRepo`, `mergeWorkspace`, `rebaseWorkspace` and `discardWorkspace` (`src/app/review.ts`), record the
    corresponding Ticket fields (`src/app/runtime.ts`) and append matching archive sections (`src/sources/local.ts`).
    `src/app/check.ts` runs `executor.check` at each ending and `Runtime.mergeTicket` refuses a merge without a passing run
@@ -149,7 +150,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     and refuses a disabled Source or an empty list; the answer tool only accepts a ticket with a local Channel, marks its
     Trigger `unverified` rather than `human`, and records `mainSession`, so the main Session is not notified of its own
     follow-up (`src/sources/local.ts`, `src/app/notices.ts`). `prompts/orchestrator.md` limits both to the person's own messages. `tests/chat-tools.spec.ts`
-    covers creating, answering, resuming, and the refusals. The same session merges an ended Ticket with `orchestrator_ticket_merge`, which runs the panel's gates locally, rebases a branch the repository moved past, runs a configured check that has not passed, and removes the worktree afterwards when asked with `cleanup`. The Executor records the main working tree's branch at launch (`Execution.target`) and a merge or rebase refuses a repository that moved to another branch (`src/app/review.ts`); `tests/merge.spec.ts` covers the sequencing.
+    covers creating, answering, resuming, and the refusals. The same session merges an ended Ticket with `orchestrator_ticket_merge`, which runs the panel's gates locally, rebases a branch the repository moved past, runs a configured check that has not passed, and then removes the merged worktree and branch unless `cleanup: false` keeps them. The Executor records the main working tree's branch at launch (`Execution.target`) and a merge or rebase refuses a repository that moved to another branch (`src/app/review.ts`); `tests/merge.spec.ts` covers the sequencing.
 
 13. **Ticket dependencies and review visibility.** A Ticket records the Tickets whose merge comes first (`Ticket.blockedBy`
     in `src/core/model.ts`, set through `Tickets.block` and `Engine.blockTicket`), refusing a dependency that would close a
