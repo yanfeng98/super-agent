@@ -235,9 +235,22 @@ function settingsOf(ctx: Context): SettingsFace {
 /** Write one settings value the way the card's save route does. */
 async function save(ctx: Context, ns: string, path: string[], value: unknown): Promise<void> {
   const settings = settingsOf(ctx)
-  const descriptor = settings.describe().find(row => row.ns === ns)
-  if (descriptor === undefined) throw new Error(`settings namespace missing: ${ns}`)
-  await settings.mutate(ns, [{ op: 'set', path, value }], descriptor.revision)
+  // The plugin's boot-time catalog repair writes the same namespace. A test
+  // that reads the revision and then writes can lose that race and receive
+  // SETTINGS_CONFLICT; retry from a fresh read instead of treating a
+  // background write as a save failure. The card's own route is unversioned,
+  // so this strict ordering is the test's choice, not a product contract.
+  for (let attempt = 0; ; attempt += 1) {
+    const descriptor = settings.describe().find(row => row.ns === ns)
+    if (descriptor === undefined) throw new Error(`settings namespace missing: ${ns}`)
+    try {
+      await settings.mutate(ns, [{ op: 'set', path, value }], descriptor.revision)
+      return
+    } catch (error) {
+      const conflict = typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 'SETTINGS_CONFLICT'
+      if (!conflict || attempt >= 4) throw error
+    }
+  }
 }
 
 /** The web entry's saved user value, or undefined before any write. */

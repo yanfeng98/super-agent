@@ -88,7 +88,7 @@ afterEach(async () => {
   for (const ctx of open.splice(0)) await ctx.fiber.dispose()
   if (realFetch !== undefined) globalThis.fetch = realFetch
   realFetch = undefined
-  if (home !== undefined) await rm(home, { recursive: true, force: true })
+  if (home !== undefined) await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   if (previousHome === undefined) delete process.env['DSH_HOME']
   else process.env['DSH_HOME'] = previousHome
   if (previousAuthFile === undefined) delete process.env[WORKBUDDY_AUTH_FILE_ENV]

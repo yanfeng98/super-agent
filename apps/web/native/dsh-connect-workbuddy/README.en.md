@@ -238,6 +238,8 @@ One class of state in the pool **does not go through a draft**: probe results, c
 
 ## Install
 
+> **This fork's Web and Desktop builds already include the connector**, so the installation commands below apply only to other DSH installations. If this profile previously had the npm package, remove it first — see [Migrating from the npm package](#migrating-from-the-npm-package).
+
 > ⚠️ **Version requirement: DSH 0.1.7-rc.1 or newer (current window: `0.1.7-rc.1` – `0.2.x` GA).** Since v2.1.0 this plugin only supports hosts on DSH 0.1.7-rc.1 and above (older hosts cannot resolve the dependencies to install this version); hosts on 0.1.5 and earlier should stay on v2.0.15. Since v2.1.2 the upper bound is **`<0.3.0-0`**; the 0.3.0 line is explicitly refused. See [Supported host range](#supported-host-range) below.
 
 > ⚠️ **For the CN 「channel verification」 400 (`code 11128`), make sure the plugin is ≥ 5.14.1.** From 5.13.1 the plugin rewrites the known fixed fingerprints **before the request is sent**, and 5.14.0 adds the Web-GUI paragraph's SECOND sentence (#167, the branch still reproducing on 5.13.1); 5.12.x and earlier only had the neutral-head + zero-width ladder, which measured **400 on every rung** for the same body (matrix in [#164](https://github.com/dingminhua/dsh-connect-workbuddy/issues/164)). Anyone left on an older build keeps hitting a 400 that is already fixed, and it looks like "fails every single time, restarting does nothing".
@@ -338,6 +340,26 @@ The plugin also runs under **Web** and **TUI**; pick the command matching your p
 dsh plugin --profile web add dsh-connect-workbuddy     # Web
 dsh plugin --profile dsh-tui add dsh-connect-workbuddy # TUI
 ```
+
+## Migrating from the npm package
+
+This fork's Web and Desktop builds ship the connector as a built-in row, under the same `dsh-connect-workbuddy` row identity. A profile that still depends on the npm package composes that bundle's patch after the Web application bundle and inserts the same row identity, so the two copies shadow or duplicate each other. Remove the npm package before relying on the built-in copy; this fork does not uninstall it for you.
+
+The built-in row arrives with `@deepseek-ai/dsh-web-app`, not from the profile's own bundle list: an existing Web profile gets it on the next start after updating, with no profile edit. Turning the row off through plugin management unloads the plugin and both providers, and turning it on restores them with the saved settings, accounts and catalog choices.
+
+1. Stop the DSH process for that profile.
+2. Remove the package from the profile. The Web application and any other named profile use the command below (replace `web` with the actual profile name). Desktop's `desktop` profile is owned exclusively by the Electron application and the source launcher refuses `--profile desktop`, so uninstall the bundle through the Desktop application's plugin management instead:
+
+   ```sh
+   dsh plugin --profile web remove dsh-connect-workbuddy
+   ```
+
+   The command forwards to pnpm in the profile directory and reconciles `dsh.profile.bundles`, so the removed bundle stops being a layer.
+3. Confirm the profile no longer selects it: `<DSH Home>/profiles/web/package.json` has no `dsh-connect-workbuddy` in `dependencies`, and its `dsh.profile.bundles` does not list it. A stale `node_modules` entry is harmless once the dependency is gone.
+4. If `<DSH Home>/profiles/web/cordis.patch.yml` still carries a row for `dsh-connect-workbuddy` (for example the `disabled: true` switch written when the row was turned off), delete that item. The built-in row and the plugin-management switch share the row id, so the leftover switch would keep the built-in copy off after the update.
+5. Start DSH again. Settings → WorkBuddy now comes from the built-in copy. Provider ids (`workbuddy`, `workbuddy-global`), the shared model identity, the `workbuddy` settings namespace and the plugin vault (`$DSH_HOME/workbuddy-vault` plus its `.workbuddy-auth.<region>.json` copies) are unchanged, so existing accounts, model choices and saved settings carry over without signing in again.
+
+Reinstalling the npm package into a profile after this migration is not a supported configuration.
 
 ## Update
 

@@ -39,6 +39,8 @@
 
 ## 快速开始
 
+本分叉的 Web/Desktop 构建已内置该连接器，**不需要执行下面的安装命令**；它们只适用于没有内置它的其他 DSH 安装。如果当前 profile 之前装过 npm 版，先按[从 npm 版迁移](#从-npm-版迁移)移除。
+
 前置：已安装并登录 WorkBuddy 桌面 App；DSH 版本需 `0.1.7-rc.1` 及以上（详见[安装与版本要求](docs/README/07-安装.md)）。
 
 ```sh
@@ -57,6 +59,26 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # 第一行确�
 本插件要求 DSH `0.1.7-rc.1` 及以上，上界为 `<0.3.0-0`（`0.3.0` 线明确拒绝）。
 随包门禁逐条核对 `dsh-*` peer 范围，任一条不满足就会跳过整个组合包。
 完整版本判定表与预发布说明见[安装 · 受支持的宿主范围](docs/README/07-安装.md)。
+
+## 从 npm 版迁移
+
+本分叉的 Web/Desktop 构建把该连接器作为内置行提供，行标识同样是 `dsh-connect-workbuddy`。某个 profile 如果还依赖 npm 版，它的 bundle patch 会在 Web 应用 bundle 之后插入同一个行标识，两份副本互相遮蔽或重复，所以升级前要先移除 npm 版。本分叉不会自动卸载它。
+
+内置行随 `@deepseek-ai/dsh-web-app` 一起加载，不写在 profile 自己的 bundle 列表里：既有 Web profile 升级后下次启动就会带上它，不需要改 profile。之后在插件管理里关掉该行会卸载插件和两个供应商，重新打开时沿用原来的设置、账号和模型选择。
+
+1. 停掉该 profile 对应的 DSH 进程。
+2. 从 profile 移除这个包。Web 应用和其他具名 profile 用下面的命令（把 `web` 换成实际的 profile 名）；桌面端的 `desktop` profile 由 Electron 应用独占，源启动器会拒绝 `--profile desktop`，请在桌面应用的插件管理里卸载这个 bundle：
+
+   ```sh
+   dsh plugin --profile web remove dsh-connect-workbuddy
+   ```
+
+   该命令在 profile 目录里转发给 pnpm，并同步更新 `dsh.profile.bundles`，移除后它不再作为 bundle 层加载。
+3. 确认 profile 已不再选择它：`<DSH Home>/profiles/web/package.json` 的 `dependencies` 里没有 `dsh-connect-workbuddy`，`dsh.profile.bundles` 也不再列出它。`node_modules` 里的残留目录只要不再是依赖就无影响。
+4. 如果 `<DSH Home>/profiles/web/cordis.patch.yml` 还留着这个行标识的条目（例如之前把该行关掉时写入的 `disabled: true`），删掉那一条。内置行与插件管理里的开关共用同一个行标识，残留的开关会让升级后的内置副本默认处于关闭状态。
+5. 重新启动 DSH。设置左侧的「WorkBuddy」由内置副本提供；供应商 id（`workbuddy`、`workbuddy-global`）、共享模型身份、`workbuddy` 设置命名空间，以及插件自己的凭据库（`$DSH_HOME/workbuddy-vault` 和 `.workbuddy-auth.<region>.json` 副本）都没有变化，原有账号、模型选择和已保存设置会直接沿用，无需重新登录。
+
+迁移之后再把 npm 包装回 profile 不属于受支持的配置。
 
 ## 功能一览
 

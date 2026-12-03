@@ -87,7 +87,7 @@ afterEach(async () => {
   for (const booted of open.splice(0)) await booted.dispose()
   if (realFetch !== undefined) globalThis.fetch = realFetch
   realFetch = undefined
-  if (home !== undefined) await rm(home, { recursive: true, force: true })
+  if (home !== undefined) await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   if (previousHome === undefined) delete process.env['DSH_HOME']
   else process.env['DSH_HOME'] = previousHome
 })
