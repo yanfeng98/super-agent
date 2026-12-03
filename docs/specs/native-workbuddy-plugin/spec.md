@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-This fork of DeepSeek Harness ships its Web and Desktop surfaces with native plugins built from the repository itself, but the WorkBuddy connection is still an external npm bundle that each profile has to install by hand. The person uses WorkBuddy's domestic and international models daily and relies on the plugin's model catalog, credit readings, account pool, settings page and diagnostic commands. They want that connection to be part of this build like the other native plugins: present in the repository, compiled with the Web application, mounted by default in the Web composition, visible and switchable on the Plugins page, and kept current as upstream improves. They also need it to keep working across this fork's DSH upgrades and to preserve every existing feature, because the plugin is the only way they reach these models.
+This fork of DeepSeek Harness ships its Web and Desktop surfaces with native plugins built from the repository itself, but the WorkBuddy connection is still an external npm bundle that each profile has to install by hand. The person uses WorkBuddy's domestic and international models daily and relies on the plugin's model catalog, credit readings, account pool, settings page and diagnostic commands. They want that connection to be part of this build like the other native plugins: present in the repository, compiled with the Web application, mounted by default in the Web composition, visible in Settings and switchable through plugin management, and kept current as upstream improves. They also need it to keep working across this fork's DSH upgrades and to preserve every existing feature, because the plugin is the only way they reach these models.
 
 The plugin talks to WorkBuddy through the desktop application's sign-in and unofficial endpoints, so the integration carries the same account and terms-of-service risk the external bundle already documents. The request is explicitly to ship it by default, not merely to make it installable.
 
@@ -10,7 +10,7 @@ The plugin talks to WorkBuddy through the desktop application's sign-in and unof
 
 Vendor the upstream repository at its v5.36.1 release (commit 45a5ba2e556ebecca8ee3cf5a695e21d8809b83f) into the fork as a private native plugin under apps/web/native/dsh-connect-workbuddy, keeping the upstream source layout, tests, documentation and visual identity so periodic re-vendoring stays a reviewable diff. Adapt only the packaging, build and host-binding seams that this fork's current DSH packages require.
 
-The vendored plugin is mounted by the shipped Web application bundle as an always-present row, so existing and new Web profiles (Desktop runs the same composition) get it after updating without reinstalling anything. It appears on the Plugins page as part of that bundle and can be switched off and on there. All upstream features are preserved with their upstream defaults: both providers, the model catalog and management, account handling, credit readings, account pool and check-in, promotional and busy indicators, the optional image and video tools, the optional WorkBuddy web search provider, the optional CodeBuddy CLI bridge, and the diagnostic CLI. Chargeable and privileged capabilities stay off until the user enables them, exactly as upstream ships them.
+The vendored plugin is mounted by the shipped Web application bundle as an always-present row, so existing and new Web profiles (Desktop runs the same composition) get it after updating without reinstalling anything. Its visible entry is the Settings WorkBuddy section, and its composition row can be switched off and on through plugin management. All upstream features are preserved with their upstream defaults: both providers, the model catalog and management, account handling, credit readings, account pool and check-in, promotional and busy indicators, the optional image and video tools, the optional WorkBuddy web search provider, the optional CodeBuddy CLI bridge, and the diagnostic CLI. Chargeable and privileged capabilities stay off until the user enables them, exactly as upstream ships them.
 
 The upstream repository remains the development home. The fork records the vendored baseline and every local adaptation, and re-syncs by copying a newer upstream release and replaying the small delta. The previous external installation is removed from any profile that has it, because its bundle patch would otherwise insert the same row identity and shadow or duplicate the native copy.
 
@@ -31,7 +31,7 @@ The upstream repository remains the development home. The fork records the vendo
 13. As a user, I want the CodeBuddy CLI bridge and its slash command only after I enable them, so that the default tool set stays unchanged.
 14. As a user, I want the plugin's diagnostic commands to report sign-in, region, catalog and account state without opening the browser.
 15. As a user, I want a dedicated Settings page with the account, model, capability and diagnostic views, and an optional sidebar panel that I can leave off.
-16. As a user, I want the plugin listed on the Plugins page with its own title, description and icon, and a switch that turns the whole integration off and back on.
+16. As a user, I want the plugin listed in Settings with its own title, description and icon, and its composition row switchable off and back on through plugin management.
 17. As a user, I want switching the plugin off to stop its background activity and requests, and switching it on again to restore the same settings, accounts and catalog choices.
 18. As a user, I want the plugin's risk, privacy and disclaimer notices kept in the build, because the integration is unofficial.
 19. As a Windows user, I want the same behavior as on macOS and Linux, including credential file protection and path handling.
@@ -66,7 +66,7 @@ The upstream repository remains the development home. The fork records the vendo
 
 - The package becomes a dependency of the shipped Web application bundle, and that bundle's patch inserts the plugin row under the row identity dsh-connect-workbuddy with no configuration override. The plugin's own defaults apply.
 - Because the row belongs to the Web application bundle, every Web profile gets it on its next start, including profiles created before this change, and Desktop runs the same composition. No profile template change and no migration step are needed for default-on.
-- The row appears on the Plugins page under that bundle with the plugin's locale title, description and icon, and the page's switch turns the whole plugin off and on. Default-on does not change the user's selected model or any other plugin's behavior.
+- The plugin appears in Settings as its own WorkBuddy section with its locale title, description and icon. The Plugins page does not render rows of built-in profile bundles, so the composition row is switched through plugin management rather than a page card. Default-on does not change the user's selected model or any other plugin's behavior.
 - The package keeps its own bundle patch for standalone installation in other profiles. No shipped profile other than the Web composition selects it by default, so headless, SDK, SDK-minimal and ACP profiles do not load it unless a profile lists it.
 
 ### Build, type and test wiring
@@ -80,7 +80,7 @@ The upstream repository remains the development home. The fork records the vendo
 ### Runtime compatibility
 
 - Provider ids workbuddy and workbuddy-global, the shared model identity, the settings namespace, the credential vault location and the usage paths stay unchanged. Existing sessions, model selections, saved settings and vault files therefore keep working across the switch from the external bundle to the vendored copy.
-- Only the seams this fork's current DSH packages require are adapted: the retired settings-plugins client package is removed from the client inject list and from imports; settings-section registration uses the current Plugins-page path; the slot surfaces the plugin already uses keep their current names and semantics; React 19 upgrades the client types and any obsolete React 18 usage; llm and pi-ai API drift is reconciled against the versions this fork ships.
+- Only the seams this fork's current DSH packages require are adapted: the retired settings-plugins client package is removed from the client inject list and from imports; settings-section registration uses the current `settings.section` path, which is the plugin's visible entry because the Plugins page draws no card for a built-in profile bundle; the slot surfaces the plugin already uses keep their current names and semantics; React 19 upgrades the client types and any obsolete React 18 usage; llm and pi-ai API drift is reconciled against the versions this fork ships.
 - Behavior parity is the contract. No upstream feature is removed, and no new feature is added. Compatibility shims that exist only for DSH lines this fork no longer supports may be dropped when they are dead in this tree, and each such drop is recorded in the vendored delta.
 - The host entry keeps working when optional services are absent, as upstream already implements: a composition without the Web server or settings service still loads the provider, and the full experience appears only where those services exist.
 
@@ -114,13 +114,13 @@ The upstream repository remains the development home. The fork records the vendo
 
 - The README gains the native-build note and the migration note; a sync/delta document records the baseline and local adaptations.
 - The plugin's existing feature, risk, privacy and platform documents remain the authoritative description of behavior; this fork does not rewrite them.
-- The plugin page reads its display metadata and icon from the package, so the Plugins page shows the upstream title, description and artwork without new copy.
+- The plugin's Settings section reads its title and icon from the package, so the shipped product shows the upstream copy and artwork without new text.
 
 ## Testing Decisions
 
 A good test here asserts observable behavior at the plugin's public surfaces: a plugin row loads or does not, a provider appears in the model catalog, an HTTP endpoint answers, a tool is or is not registered, a client surface renders, and a command prints. Tests must not reach into the plugin's internal helpers, and they must never contact WorkBuddy or read a real user's credentials or application data.
 
-Seam 1, the highest and most valuable: boot the real shipped Web composition (the base bundle and the Web application bundle as the running product assembles them) and assert the plugin's row loads, both providers register, the plugin's client bundle is served under its module id, the settings section and the Plugins-page entry exist, and switching the row off removes the providers. This extends the existing Web composition tests rather than inventing a new harness, and it is the test that proves the default-on claim end to end.
+Seam 1, the highest and most valuable: boot the real shipped Web composition (the base bundle and the Web application bundle as the running product assembles them) and assert the plugin's row loads, both providers register, the plugin's client bundle is served under its module id, the settings section and the plugin management row exist (the Plugins page lists the row in its inventory but draws no card for a built-in profile bundle), and switching the row off removes the providers. This extends the existing Web composition tests rather than inventing a new harness, and it is the test that proves the default-on claim end to end.
 
 Seam 2: the plugin's own vitest suite, kept with the vendored tree and run by the repository's check pipeline. It already covers the host behavior, the browser components, the credential and catalog logic, the tools and the CLI with fixtures, fake gateways and temporary homes. The integration keeps that suite authoritative and only adapts it where the fork's API versions differ. Tests remain network-free and account-free, and Windows-specific cases stay in the suite.
 

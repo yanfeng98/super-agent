@@ -88,6 +88,17 @@
     - id: dsh-superagent-local
       name: dsh-superagent/local
 
+    # Native WorkBuddy connector (vendored dsh-connect-workbuddy): both the
+    # domestic and international providers plus the plugin's settings, tools
+    # and diagnostic command. The package's own defaults apply, so chargeable
+    # and privileged capabilities stay off until the user enables them. It is
+    # part of this bundle, so every Web profile loads it after updating with no
+    # per-profile install. Its visible entry is the Settings WorkBuddy section;
+    # the Plugins page draws no card for a built-in profile bundle, and the row
+    # stays switchable through plugin management.
+    - id: dsh-connect-workbuddy
+      name: dsh-connect-workbuddy
+
     # Browser Session export: `/export` command plus the shared download dialog.
     - id: session-log-download
       name: '@deepseek-ai/dsh-session-log-export'

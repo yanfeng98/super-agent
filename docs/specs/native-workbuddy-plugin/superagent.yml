@@ -40,7 +40,7 @@ tickets:
     depends_on: [provider-core, host-surfaces, client-surfaces]
     acceptance:
       - The shipped Web application bundle depends on the package and inserts its row with no configuration override, so a newly started Web profile and an existing Web profile both load it.
-      - "A composition test boots the real base and Web bundles and proves the row loads, both providers register and the client bundle is served under the plugin's module id; the row is visible on the Plugins page."
+      - "A composition test boots the real base and Web bundles and proves the row loads, both providers register, the client bundle is served under the plugin's module id, and the plugin's Settings section is its visible entry; the row is listed and switchable through the plugin manager."
       - Switching the row off unloads the plugin and its providers, and switching it on restores them.
       - Headless, SDK, SDK-minimal and ACP profiles still do not select the plugin by default.
   - key: accounts-and-pool

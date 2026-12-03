@@ -227,6 +227,7 @@
     "@xmanrui/dsh-im": "workspace:*",
     "commander": "^15.0.0",
     "dsh-superagent": "workspace:*",
+    "dsh-connect-workbuddy": "workspace:*",
     "open": "^11.0.2",
     "@deepseek-ai/dsh-client-remote-connection": "workspace:*",
     "@deepseek-ai/dsh-action-cards": "workspace:*",

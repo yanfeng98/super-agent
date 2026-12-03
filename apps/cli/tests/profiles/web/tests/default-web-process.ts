@@ -20,7 +20,7 @@ const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url))
 interface DefaultWeb {
   root: string
   url: string
-  request: (command: 'roster' | 'mount-experimental' | 'mount-experimental-entry') => Promise<RuntimeRoster>
+  request: (command: 'roster' | 'mount-experimental' | 'mount-experimental-entry' | 'workbuddy' | 'workbuddy-off' | 'workbuddy-on') => Promise<RuntimeRoster>
 }
 
 /**

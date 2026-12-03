@@ -8,6 +8,8 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type { WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
 import type {} from '@deepseek-ai/dsh-client-modules'
+import type {} from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-plugin-manager'
 
 /** Observed Loader entries, registered plugin instances, loaded modules, and delivered Client entries. */
 export interface RuntimeRoster {
@@ -15,6 +17,75 @@ export interface RuntimeRoster {
   plugins: Array<{ name: string; owner: string | undefined; state: number; modules: string[] }>
   modules: string[]
   client: WebBootGraph
+  /** The WorkBuddy connector's runtime mount; present only on a command that asks for it. */
+  workbuddy?: WorkbuddyMount
+}
+
+/** The native WorkBuddy row as the Web composition and the plugin manager report it. */
+export interface WorkbuddyMount {
+  /** The Loader entry carrying the plugin row. */
+  entry?: { id: string; name: string; state: number | undefined }
+  /** Provider routes registered by the plugin, restricted to the connector's own two. */
+  providers: string[]
+  /** The plugin's entry in the browser roster, with the URL that serves it. */
+  client?: { id: string; url: string }
+  /** The row as `pluginManager/listPlugins` reports it, with the display metadata the plugin manager page reads. */
+  row?: {
+    entryId: string
+    moduleName: string
+    enabled: boolean
+    fiberPhase: string | null
+    patchId?: string
+    readOnlyReason?: string
+    title?: string
+    description?: string
+    icon?: string
+  }
+}
+
+/** The connector's Loader row, browser entry, and provider routes; one module id in all three planes. */
+export const WORKBUDDY_ROW_ID = 'dsh-connect-workbuddy'
+
+/** Provider routes the connector registers. */
+export const WORKBUDDY_PROVIDERS = ['workbuddy', 'workbuddy-global'] as const
+
+/**
+ * Read the WorkBuddy connector's live state through the same services the Web page uses.
+ * @param ctx - context in the shipped Web profile.
+ * @returns the Loader entry, both provider routes, the browser roster entry, and the plugin management row.
+ */
+export async function workbuddyMount(ctx: Context): Promise<WorkbuddyMount> {
+  const llm = ctx.get('llm')
+  const pluginManager = ctx.get('pluginManager')
+  if (llm === undefined) throw new Error('the WorkBuddy mount check requires the llm service')
+  if (pluginManager === undefined) throw new Error('the WorkBuddy mount check requires the plugin manager service')
+  // The row's Loader entry carries the include tree's id prefix; the module name is the package identity.
+  const entry = [...ctx.loader.entries()].find(candidate => candidate.options.name === WORKBUDDY_ROW_ID)
+  const client = ctx.clientModules.graph().entries.find(candidate => candidate.id === WORKBUDDY_ROW_ID)
+  const row = (await pluginManager.listPlugins()).find(candidate => candidate.moduleName === WORKBUDDY_ROW_ID)
+  return {
+    ...entry === undefined ? {} : { entry: { id: entry.id, name: entry.options.name, state: entry.fiber?.state } },
+    providers: llm.listProviders().map(provider => provider.id)
+      .filter(id => (WORKBUDDY_PROVIDERS as readonly string[]).includes(id)).sort(),
+    ...client === undefined ? {} : { client: { id: client.id, url: client.url } },
+    ...row === undefined ? {} : {
+      row: {
+        entryId: row.entryId,
+        moduleName: row.moduleName,
+        enabled: row.enabled,
+        fiberPhase: row.fiberPhase,
+        ...row.patchId === undefined ? {} : { patchId: row.patchId },
+        ...row.readOnlyReason === undefined ? {} : { readOnlyReason: row.readOnlyReason },
+        ...row.meta?.title === undefined ? {} : {
+          title: typeof row.meta.title === 'string' ? row.meta.title : row.meta.title.en,
+        },
+        ...row.meta?.description === undefined ? {} : {
+          description: typeof row.meta.description === 'string' ? row.meta.description : row.meta.description.en,
+        },
+        ...row.meta?.icon === undefined ? {} : { icon: row.meta.icon },
+      },
+    },
+  }
 }
 
 /**

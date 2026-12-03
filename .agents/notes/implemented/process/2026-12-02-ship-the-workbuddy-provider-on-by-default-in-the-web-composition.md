@@ -10,7 +10,7 @@ The requester uses WorkBuddy models daily and asked for the vendored plugin to b
 
 ## Decision
 
-The shipped Web application bundle depends on the vendored WorkBuddy plugin and inserts its row with no configuration override. Existing and new Web profiles, including Desktop which runs the same composition, load it after updating. It appears on the Plugins page as part of that bundle and can be switched off and on there. Chargeable and privileged features keep their upstream defaults off, and the risk, privacy and disclaimer documents stay in the tree. Headless, SDK, SDK-minimal and ACP profiles do not select it by default.
+The shipped Web application bundle depends on the vendored WorkBuddy plugin and inserts its row with no configuration override. Existing and new Web profiles, including Desktop which runs the same composition, load it after updating. Its visible entry is the Settings WorkBuddy section; the Plugins page does not render rows of built-in profile bundles, so the composition row is switched through plugin management. Chargeable and privileged features keep their upstream defaults off, and the risk, privacy and disclaimer documents stay in the tree. Headless, SDK, SDK-minimal and ACP profiles do not select it by default.
 
 ## Alternatives considered
 
@@ -21,4 +21,4 @@ The shipped Web application bundle depends on the vendored WorkBuddy plugin and 
 
 ## Consequences
 
-Every Web and Desktop profile loads the plugin and its startup path, and the provider, settings page and plugin-page entry become part of the shipped product. No models appear until the local user signs in to WorkBuddy, and chargeable or privileged capabilities stay off until enabled. The fork accepts the unofficial-interface and account risk with the upstream notices visible; turning the integration off is one switch. The composition and sync tests must keep proving the row, and headless, SDK, SDK-minimal and ACP profiles stay opt-in.
+Every Web and Desktop profile loads the plugin and its startup path, and the provider, settings page and plugin management row become part of the shipped product. No models appear until the local user signs in to WorkBuddy, and chargeable or privileged capabilities stay off until enabled. The fork accepts the unofficial-interface and account risk with the upstream notices visible; turning the integration off is one plugin-management switch. The composition and sync tests must keep proving the row, and headless, SDK, SDK-minimal and ACP profiles stay opt-in.

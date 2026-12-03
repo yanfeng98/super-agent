@@ -4046,6 +4046,9 @@ importers:
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      dsh-connect-workbuddy:
+        specifier: workspace:*
+        version: link:../../../apps/web/native/dsh-connect-workbuddy
       dsh-superagent:
         specifier: workspace:*
         version: link:../../../apps/web/native/dsh-superagent

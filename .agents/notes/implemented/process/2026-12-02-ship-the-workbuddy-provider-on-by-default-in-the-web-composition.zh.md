@@ -10,7 +10,7 @@ Status: implemented
 
 ## 决策
 
-随发布提供的 Web 应用 bundle 依赖收编后的 WorkBuddy 插件，并插入它的行，不覆盖任何配置。现有与新建的 Web profile（含运行同一组合的 Desktop）更新后即加载它。它以该 bundle 的一部分出现在插件页，可在那里关掉或重新打开。收费与高权限能力保持上游默认关闭，风险、隐私与免责声明文档保留在树内。headless、SDK、SDK-minimal 与 ACP profile 不默认选择它。
+随发布提供的 Web 应用 bundle 依赖收编后的 WorkBuddy 插件，并插入它的行，不覆盖任何配置。现有与新建的 Web profile（含运行同一组合的 Desktop）更新后即加载它。它的可见入口是设置里的 WorkBuddy 分区；插件页不渲染内置 profile bundle 的行，因此组合中的行通过插件管理开关控制。收费与高权限能力保持上游默认关闭，风险、隐私与免责声明文档保留在树内。headless、SDK、SDK-minimal 与 ACP profile 不默认选择它。
 
 ## 备选方案
 
@@ -21,4 +21,4 @@ Status: implemented
 
 ## 后果
 
-每个 Web 与 Desktop profile 都会加载该插件及其启动路径，供应商、设置页与插件页条目成为发布产品的一部分。本机用户未登录 WorkBuddy 前不会出现任何模型，收费或高权限能力保持关闭直至启用。本 fork 在上游风险提示可见的前提下接受非官方接口与账号风险；关掉整个集成只需一个开关。组合与同步测试必须持续证明这一行的存在，headless、SDK、SDK-minimal 与 ACP profile 仍保持按需启用。
+每个 Web 与 Desktop profile 都会加载该插件及其启动路径，供应商、设置页与插件管理行成为发布产品的一部分。本机用户未登录 WorkBuddy 前不会出现任何模型，收费或高权限能力保持关闭直至启用。本 fork 在上游风险提示可见的前提下接受非官方接口与账号风险；关掉整个集成只需一次插件管理开关操作。组合与同步测试必须持续证明这一行的存在，headless、SDK、SDK-minimal 与 ACP profile 仍保持按需启用。
