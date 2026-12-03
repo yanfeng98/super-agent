@@ -501,3 +501,29 @@ describe('video tool strict argument validation', () => {
     expect(image['description'] as string).toContain('只支持一张输入图')
   })
 })
+
+/**
+ * 扣费回传。
+ *
+ * 视频按次扣积分，单价随区域与模型不同，所以「这次到底扣了多少」不能只写在
+ * 散文里：调用方要能程序化读到，模型在后续报价时也要按同一个数字说。上游的
+ * `usage.credit` 已经是真实结算值，工具只负责把它带进结果并渲染出来。
+ */
+describe('video tool reports the upstream charge', () => {
+  it('carries the actual credit into the result and the rendered text', async () => {
+    const tool = createVideoTool(deps({
+      pollVideoTask: async () => ({ videos: ['https://cos.example/a.mp4'], credit: 12.5 }),
+    }))
+    const value = await tool.execute({ prompt: '一只猫在弹钢琴' }, {})
+    expect(value['credit']).toBe(12.5)
+    const text = tool.output.render({}, value).map(block => block.text).join('\n')
+    expect(text).toContain('消耗 12.5 积分')
+  })
+
+  it('omits a credit the upstream did not report instead of inventing zero', async () => {
+    const tool = createVideoTool(deps())
+    const value = await tool.execute({ prompt: '一只猫在弹钢琴' }, {})
+    expect(value).not.toHaveProperty('credit')
+    expect(tool.output.render({}, value).map(block => block.text).join('\n')).not.toContain('消耗')
+  })
+})

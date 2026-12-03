@@ -1313,6 +1313,12 @@ importers:
       '@deepseek-ai/dsh-settings':
         specifier: workspace:*
         version: link:../../../../packages/settings/settings
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../../../packages/core/tools
+      '@deepseek-ai/dsh-web':
+        specifier: workspace:*
+        version: link:../../../../packages/web/web
       '@deepseek-ai/dsh-working-directory':
         specifier: workspace:*
         version: link:../../../../packages/session/working-directory
