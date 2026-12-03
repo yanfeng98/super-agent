@@ -420,6 +420,17 @@ export function settingsNamespaceOf(ctx: unknown): SettingsNamespace {
   return typeof id === 'string' && id !== '' ? id as SettingsNamespace : WORKBUDDY_SETTINGS_NS as SettingsNamespace
 }
 
+/**
+ * Session-projection key the Host registers for the live working directory.
+ *
+ * It must match the Host's own registration in
+ * `@deepseek-ai/dsh-working-directory` — key `"workingDirectory"`, seeded from
+ * the Session header and moved on `workspace-root/change`. If the Host renames
+ * the key, this constant is what has to follow; exporting it keeps the seam
+ * test bound to this spelling rather than to a literal it copied.
+ */
+export const WORKING_DIRECTORY_PROJECTION_KEY = 'workingDirectory'
+
 /** One region's model directory and the user's selection within it. */
 export interface WorkBuddyRegionState {
   /**
@@ -3250,14 +3261,6 @@ export function apply(ctx: Context, config: Config): void {
     if (reader === undefined || (typeof reader.snapshot !== 'function' && typeof reader.stateOf !== 'function')) return
 
     /**
-     * The one place the projection key is spelled out.
-     *
-     * It must match the Host's own registration — key
-     * `"workingDirectory"`, stateVersion 1, in the Host's
-     * @deepseek-ai/dsh-working-directory package. If the Host renames the key, this is
-     * the line that has to follow, and the comment is what tells the next reader
-     * where to look.
-     *
      * Returns null for `"no committed directory"`, which is the same signal the header
      * path produces when it has nothing — so the ladder below it behaves identically.
      * NOTE what it deliberately does NOT do: fall back to the service's own default.
@@ -3266,7 +3269,6 @@ export function apply(ctx: Context, config: Config): void {
      * quietly turn `"we do not know"` into `"use this one"`, which is the one change this
      * whole refactor must not make.
      */
-    const WORKING_DIRECTORY_PROJECTION_KEY = 'workingDirectory'
     cliDirectoryOf = (session: unknown): string | null => {
       let state: unknown
       try {
