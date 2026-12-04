@@ -1,0 +1,31 @@
+feature: dsh-img2threejs
+spec: docs/specs/dsh-img2threejs/spec.md
+tickets:
+  - key: bundle-skill-package
+    title: Bundle the img2threejs base pipeline as the dsh-img2threejs skill package
+    worktree_name: skill-img2threejs
+    depends_on: []
+    acceptance:
+      - "The skill catalog lists exactly one `dsh-img2threejs` entry, carrying the upstream description and the upstream project attribution, and the `/` menu offers it."
+      - "Loading the entry returns the packaged router body, and the text reports a base directory under which `forge/`, `grimoire/` and `docs/` all resolve, with no instruction left telling the reader to install or symlink a checkout."
+      - "The packaged tree carries the router text with its declared name matching the directory, the `forge/` scripts, the `grimoire/` and `docs/` reference libraries, the in-repo `generic` and `character` profiles, and the Apache-2.0 notice; upstream-only trees (installer launcher, CI and release scripts, sponsor artwork, README, changelog, roadmap, optional integrations) are absent."
+      - "The package README records the upstream commit of the snapshot, the local adaptation delta, and the interpreter floor; it is paired with its Chinese counterpart and passes the repository's pairing check."
+      - "A missing or malformed packaged skill file is reported once, omitted from a complete catalog, and a load then removes the entry instead of serving a partial body; a composition with no skill registry leaves the row idle without a pending-injection error."
+  - key: mount-in-web-bundle
+    title: Mount the bundled reconstruction skill in the Web composition
+    worktree_name: web-mount-img2threejs
+    depends_on: [bundle-skill-package]
+    acceptance:
+      - "In a Web profile the composer's `/` menu lists `dsh-img2threejs`, and loading it delivers the packaged body in-session."
+      - The bundled-skills test enumerates the new mount row and fails when the row is dropped from the host patch.
+      - The workspace constraint, TypeScript path and project-reference registrations, directory-graph generators and package README model-experience entries cover the new package, and the corresponding gate commands pass without per-change exceptions.
+      - The package publishes its assets alongside the built entry and installs through the workspace lockfile without a manual link step.
+  - key: packaged-pipeline-runnable
+    title: Make the packaged reconstruction pipeline runnable from the skill directory
+    worktree_name: packaged-pipeline
+    depends_on: [bundle-skill-package]
+    acceptance:
+      - "A path-contract test resolves every `grimoire/` and `docs/` path cited by the packaged router text and by the packaged scripts inside the skill directory, and fails when one is missing."
+      - "The packaged Python suite runs on a plain Python 3.10+ interpreter with no third-party installation, and its collected-test floor matches the reduced suite with the reason for each removed case recorded."
+      - End to end, initialising state and asking for the next step in a temporary workspace creates the workspace state file and reports the expected next action, using absolute script paths under the skill base directory.
+      - "Runs write only inside the workspace: the skill directory is unchanged after the end-to-end run, and no artifact lands beside the packaged scripts."
