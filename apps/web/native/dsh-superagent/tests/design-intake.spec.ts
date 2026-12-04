@@ -128,6 +128,22 @@ describe('design intake from the orchestration session', () => {
     expect(designTickets(host)).toHaveLength(1)
   })
 
+  it('shows a Feishu design request in the conversation as the person\'s own message with its source label', async () => {
+    host = await startRuntime()
+    host.runtime.receive(feishu('702', '@_user_1 设计：把导出做成离线可用', { mentions: [{ id: 'ou_bot', name: 'Some Bot' }] }))
+    await waitFor(() => designTickets(host!).at(0))
+    await host.runtime.idle()
+    // The person wrote this in Feishu, so the Web conversation renders their words rather than only the receipt JSON the
+    // model reads: without the display text the row is an opaque injection and the message looks missing.
+    const shown = host.agents.get(host.runtime.masterId)!.steer.mock.calls
+      .map(([message]) => (message as { source: { kind?: string; form?: string; origin?: string; summary?: string } }).source)
+      .filter(source => source.origin === 'feishu')
+    expect(shown).toEqual([expect.objectContaining({ kind: 'dsh-superagent', form: 'relay', origin: 'feishu',
+      summary: expect.stringContaining('把导出做成离线可用') })])
+    // Its model-facing body still carries the Ticket receipt, so the orchestrator knows not to record or implement it twice.
+    expect(host.relays(host.runtime.masterId)).toContainEqual(expect.objectContaining({ kind: 'design_request' }))
+  })
+
   it('opens a new design Ticket for a later 设计： request instead of reusing an abandoned one', async () => {
     host = await startRuntime(undefined, { local: true })
     host.userMessage('设计：第一个方向')

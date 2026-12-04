@@ -46,7 +46,7 @@ import { mergeBlockedByCheck, parseChecks, workspaceChecks } from './check.ts'
 import { captureReview, committedChanges, discardWorkspace, gitToplevel, mergeWorkspace, patchFingerprint, pushLanded, pushWorkspace, RebaseConflictError, rebaseWorkspace, remapNoteAnchors, RevertConflictError, revertWorkspace, targetContained, uncommittedPaths, workingBase, workspaceDiff, workspaceFacts, workspaceHead, workspaceRepo, type DiffFile, type MergeStrategy, type NoteAnchor } from './review.ts'
 import { sendWebhook, type WebhookPayload } from './webhook.ts'
 import { adoptWorktrees, groupTicketSession, presentWorktree, removeWorktree, retitleWorktree, sessionGroupWorkspace, ticketSessionGroup } from './worktrees.ts'
-import { eventNotice, followupNotice, receiptNotice } from './notices.ts'
+import { designRelay, eventNotice, followupNotice, receiptNotice } from './notices.ts'
 import { DesignIntake } from './design.ts'
 import { cloneDesignRepository, operatorGitConfig } from './design-repos.ts'
 import { designHandoffFacts, waitingDesignHandoffs, type DesignHandoffAction, type DesignHandoffOutcome } from './design-handoff.ts'
@@ -227,6 +227,11 @@ export class Runtime extends Service implements SourceHost {
           const followed = !this.quiet && (event.type === 'trigger.received' || event.type === 'ticket.resumed' || event.type === 'trigger.followup')
           const followup = followed ? followupNotice(store, sources, event.data.triggerId) : undefined
           if (followup) sessions.relay(followup.id, followup.text, followup.display)
+          // A design Ticket opened for a request from another Source carries the person's own message here, so the
+          // conversation shows what they sent instead of only the model-facing receipt.
+          const design = this.quiet || event.type !== 'ticket.created' ? undefined
+            : designRelay(store, sources, event.data.ticketId)
+          if (design) sessions.relay(design.id, design.text, design.display)
           // A question on a Ticket a handoff authorization started stops it from taking the next entry, and hands the
           // feature back to the person who must answer.
           if (event.type === 'ticket.attention') {

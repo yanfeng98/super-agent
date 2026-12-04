@@ -42,6 +42,20 @@ export const subscriptionNotice = (thread: string, at?: string): Notice => [`sub
   { subscription_changes: [{ thread, removed: true }], ...at ? { at } : {} }, `Removed the subscriptions on thread ${thread}`]
 
 /**
+ * What a design Ticket's receipt tells the main Session, in whichever form the receipt reaches it: the Ticket produces
+ * design documents and the request must not be recorded or implemented a second time.
+ */
+const DESIGN_NOTE = 'The host opened this design Ticket from the person\'s 设计： request: it produces design documents only and '
+  + 'implements no product code. Its questions reach you as worker_attention; send a local Ticket\'s answer with '
+  + 'orchestrator_answer, while a Feishu Ticket\'s answer goes in its own conversation. Do not record the request '
+  + 'again or open an implementation Ticket for it.'
+/** The model-facing receipt body for a design Ticket, shared by its notice and its relay. */
+const designReceipt = (created: Ticket) => ({ design_ticket: brief(created), read: `ticket/${created.id}`, note: DESIGN_NOTE })
+/** The Source of a design Ticket's request when a person sent it somewhere other than the panel's own conversation. */
+const designOrigin = (ticket: Ticket): string | undefined =>
+  ticket.design === undefined ? undefined : ticket.channels.find(channel => channel.source !== 'local')?.source
+
+/**
  * Converts an unsolicited domain event into a main-Session notice (`ticket.ended`, `trigger.requeued`, or
  * `thread.unsubscribed` by a person or executor), and tells the main Session when the host opened a design Ticket from a
  * `设计：` request; returns `undefined` for events that require no notice.
@@ -51,12 +65,10 @@ export function eventNotice(event: DomainEvent, ticket: (id: string) => Ticket |
   if (event.type === 'ticket.created') {
     const created = ticket(event.data.ticketId)
     if (!created?.design) return undefined
-    return receiptNotice({ design_ticket: brief(created), read: `ticket/${created.id}`,
-      note: 'The host opened this design Ticket from the person\'s 设计： request: it produces design documents only and '
-        + 'implements no product code. Its questions reach you as worker_attention; send a local Ticket\'s answer with '
-        + 'orchestrator_answer, while a Feishu Ticket\'s answer goes in its own conversation. Do not record the request '
-        + 'again or open an implementation Ticket for it.' },
-      `Design Ticket ${created.id} opened`)
+    // A request a person sent from another Source reaches the conversation as their own message (see `designRelay`), so a
+    // notice as well would say the same thing to the model twice.
+    if (designOrigin(created) !== undefined) return undefined
+    return receiptNotice(designReceipt(created), `Design Ticket ${created.id} opened`)
   }
   if (event.type === 'ticket.ended') {
     const { ticketId, by, outcome, reason = outcome } = event.data
@@ -94,6 +106,26 @@ export interface Relay {
 /** What a follow-up asks of the main Session: nothing but a stop the person asks for, since its ticket's worker decides it. */
 const FOLLOWUP_NOTE = 'Its ticket\'s worker has it and decides; act only if the person asks to stop the work '
   + '(orchestrator_route kind stop with this trigger_id).'
+/**
+ * Builds the relay that carries a design Ticket opened for a request from another Source into the conversation, so that the
+ * message a person sent in Feishu appears there as their own message with a source label; returns `undefined` for a design
+ * Ticket the panel's own conversation opened, whose receipt stays a notice.
+ * @param store - The store holding the design Ticket, whose originating Trigger is the person's message.
+ * @param sources - Source registry, for the replied-to message the person's request answered.
+ * @param ticketId - The design Ticket the host just opened.
+ * @returns The steering relay, or `undefined` when the request came from the panel.
+ */
+export function designRelay(store: Store, sources: SourceRegistry, ticketId: string): Relay | undefined {
+  const ticket = store.tickets.get(ticketId)
+  const origin = ticket === undefined ? undefined : designOrigin(ticket)
+  const trigger = origin === undefined ? undefined : store.triggers.get(ticket!.origin.triggerId)
+  if (!ticket || !origin || !trigger) return undefined
+  return { id: `design:${ticket.id}`,
+    text: JSON.stringify({ kind: 'design_request', ...designReceipt(ticket),
+      request: triggerMessage(trigger, {}, undefined, repliedTo({ store, sources }, trigger)) }),
+    // The person's own words, labelled with the Source they wrote in, as an ordinary message in this conversation.
+    display: { origin, summary: trigger.text } }
+}
 /**
  * Builds a steering relay for a human follow-up trigger that reached at least one live ticket (including an ended ticket
  * that resumed on the follow-up), with the trigger rendered as workers read it, the replied-to message, and the open
