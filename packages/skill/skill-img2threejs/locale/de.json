@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bild-zu-Three.js-Rekonstruktionsfähigkeit",
+    "description": "Stellt den integrierten img2threejs-Workflow bereit: Erzeugt aus einem Referenzbild ein qualitätsgesichertes, animationsfähiges prozedurales Three.js-Modell."
+  }
+}

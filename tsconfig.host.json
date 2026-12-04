@@ -395,6 +395,7 @@
     { "path": "./packages/skill/skill-engineering" },
     { "path": "./packages/skill/skill-superagent" },
     { "path": "./packages/skill/skill-craft-anything" },
+    { "path": "./packages/skill/skill-img2threejs" },
     { "path": "./packages/skill/skill-fast-anything" },
     { "path": "./packages/skill/skill-office" },
     { "path": "./packages/skill/skill-rea" },

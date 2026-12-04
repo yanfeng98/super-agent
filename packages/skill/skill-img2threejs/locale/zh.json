@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "图片转 Three.js 重建技能",
+    "description": "提供内置的 img2threejs 流程：把参考图重建为通过质量门禁、可动画的程序化 Three.js 模型。"
+  }
+}

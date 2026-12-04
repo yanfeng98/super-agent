@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Habilidad de reconstrucción de imagen a Three.js",
+    "description": "Proporciona el flujo de trabajo img2threejs integrado: convierte una imagen de referencia en un modelo Three.js procedimental, con control de calidad y listo para animación."
+  }
+}

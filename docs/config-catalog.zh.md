@@ -4675,6 +4675,22 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-filesystem -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-img2threejs -->
+<a id="deepseek-aidsh-skill-img2threejs"></a>
+
+## `@deepseek-ai/dsh-skill-img2threejs`
+
+- `source`: [`packages/skill/skill-img2threejs/src/index.ts:23`](../packages/skill/skill-img2threejs/src/index.ts)
+
+```ts config-catalog
+/** Bundled skill asset location. */
+export interface Config {
+  /** Absolute assets directory containing the skill directory; defaults to the packaged assets. */
+  assetRoot?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-img2threejs -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-office -->
 <a id="deepseek-aidsh-skill-office"></a>
 

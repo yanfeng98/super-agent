@@ -499,6 +499,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-skill-engineering` | yes | Built-in engineering workflow skills: grilling, specs, tickets, TDD, code review, domain modeling, and writing |
 | `@deepseek-ai/dsh-skill-fast-anything` | yes | Built-in fast-anything skill: scan a slow app's hot functions, port them to Rust, and verify each port against recorded calls |
 | `@deepseek-ai/dsh-skill-filesystem` | yes | Local filesystem skill provider for the DeepSeek Harness |
+| `@deepseek-ai/dsh-skill-img2threejs` | yes | Built-in img2threejs skill: turn an object or character reference image into a quality-gated, animation-ready procedural Three.js model |
 | `@deepseek-ai/dsh-skill-office` | yes | Bundled Word, PowerPoint, and Excel workflows and Office operation guidance |
 | `@deepseek-ai/dsh-skill-rea` | yes | Built-in rea skill: reverse engineer binaries, applications and runtime behavior from evidence |
 | `@deepseek-ai/dsh-skill-rust-anything` | yes | Built-in rust-anything skill: profile, plan, bridge, record, port, diff, bench, shadow and gate a verified migration to Rust |
