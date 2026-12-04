@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-04-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-04-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-.md
+/agent-note-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-the-documentation-gates:
+  en: 70ca59dc0c169c86
+  zh: ca9e95cbd0a8989e
+/agent-note-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-the-documentation-gates/problem:
+  en: 54a77950e3204a8f
+  zh: 1d28a644061f82c6
+/agent-note-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-the-documentation-gates/decision:
+  en: a21ac9c77be07c68
+  zh: c6df4e04617ef186
+/agent-note-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-the-documentation-gates/alternatives-considered:
+  en: 2560daecb515d243
+  zh: 5c400dbb871a198d
+/agent-note-ship-the-reconstruction-reference-material-as-the-skill-s-own-directory-outside-the-documentation-gates/consequences:
+  en: cbf94c0f9e155e0f
+  zh: db12095f358f34aa
