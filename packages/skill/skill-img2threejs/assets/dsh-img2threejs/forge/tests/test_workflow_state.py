@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -424,6 +425,66 @@ class WorkflowStateTest(unittest.TestCase):
             "grimoire/review/self_correction.md",
         ):
             self.assertTrue((ROOT / relative).is_file(), relative)
+
+
+def _reach_step(state: dict, step_id: str) -> dict:
+    """Advance the checklist by skipping until *step_id* is the current step."""
+    while True:
+        payload = status_payload(state)
+        if payload["currentStep"] == step_id:
+            return payload
+        mark_steps(state, [payload["currentStep"]], status="skipped", reason="test fixture")
+
+
+class PackagedCommandPathTest(unittest.TestCase):
+    """The checklist must name the read-only skill tree by absolute path.
+
+    The run executes from the user's workspace. A relative `forge/...` or `grimoire/...` path
+    resolves inside that workspace, where nothing exists, and running from the skill tree instead
+    writes artifacts into read-only resource material.
+    """
+
+    def test_first_command_names_the_skill_tree_by_absolute_path(self):
+        state = new_state("reference.png")
+        first = status_payload(state)["nextCommand"]
+        self.assertEqual(
+            first,
+            f"Read {shlex.quote(str(ROOT))}/grimoire/intake/image_analysis.md and analyze reference.png",
+        )
+        mark_steps(state, ["image-analysis"], status="skipped", reason="test fixture")
+        mark_steps(state, ["reference-suitability"], status="skipped", reason="test fixture")
+        self.assertEqual(
+            status_payload(state)["nextCommand"],
+            f"python3 {shlex.quote(str(ROOT))}/forge/stage1_intake/check_reference_admission.py reference.png"
+            " --out admission.json --probe-out probe.json",
+        )
+
+    def test_generic_spec_authoring_does_not_demand_a_domain_augmentation(self):
+        state = new_state("reference.png", profile="generic", spec="object-sculpt-spec.json")
+        command = _reach_step(state, "spec-authoring")["nextCommand"]
+        self.assertIn(f"{ROOT}/forge/stage2_spec/new_sculpt_spec.py", command)
+        self.assertIn("--assessment assessment.json", command)
+        self.assertNotIn("--domain", command)
+        self.assertNotIn("--augmentation", command)
+
+    def test_domain_spec_authoring_uses_an_augmentation_only_when_one_exists(self):
+        state = new_state("reference.png", profile="character", spec="object-sculpt-spec.json")
+        command = _reach_step(state, "spec-authoring")["nextCommand"]
+        self.assertIn("--domain character", command)
+        self.assertNotIn("--augmentation", command)
+
+        workspace = tempfile.mkdtemp()
+        previous = os.getcwd()
+        try:
+            os.chdir(workspace)
+            Path("spec-augmentation.json").write_text("{}", encoding="utf-8")
+            state = new_state("reference.png", profile="character", spec="object-sculpt-spec.json")
+            command = _reach_step(state, "spec-authoring")["nextCommand"]
+            self.assertIn("--domain character", command)
+            self.assertIn("--augmentation spec-augmentation.json", command)
+        finally:
+            os.chdir(previous)
+            shutil.rmtree(workspace, ignore_errors=True)
 
 
 if __name__ == "__main__":

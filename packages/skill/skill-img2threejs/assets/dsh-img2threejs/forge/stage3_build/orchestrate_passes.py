@@ -326,8 +326,21 @@ def reference_pbr_usable(material: dict[str, Any], threshold: float) -> tuple[bo
     return True, ""
 
 
+def material_is_textureless(material: dict[str, Any]) -> bool:
+    """A material may declare, with evidence, that its subject carries no texture detail.
+
+    The strict validator already enforces the declaration's evidence and forbids combining it
+    with texture-authoring fields. Without this check here, the same spec passed strict-quality
+    and was then refused at material-pass for the very channels the declaration exempts.
+    """
+    declaration = material.get("textureless")
+    return isinstance(declaration, dict) and declaration.get("declared") is True
+
+
 def quality_first_material_gaps(spec: dict[str, Any], material: dict[str, Any]) -> list[str]:
     material_id = str(material.get("id") or "(unnamed)")
+    if material_is_textureless(material):
+        return []
     gaps: list[str] = []
     targets = spec.get("lookDevTargets")
     material_targets = targets.get("materialPass", {}) if isinstance(targets, dict) else {}

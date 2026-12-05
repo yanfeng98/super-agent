@@ -62,7 +62,7 @@ class PackagedRunTest(unittest.TestCase):
             self.assertEqual(following.returncode, 0, following.stderr)
             self.assertIn("LOCAL_STATE status=active step=image-analysis", following.stdout)
             self.assertIn(
-                "next command: Read grimoire/intake/image_analysis.md", following.stdout
+                f"next command: Read {ROOT}/grimoire/intake/image_analysis.md", following.stdout
             )
             self.assertEqual(sorted(path.name for path in workspace.iterdir()), [".img2threejs"])
 

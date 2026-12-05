@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import sys
 import tempfile
@@ -15,53 +16,59 @@ from domains import DomainRegistryError, domain_profile  # noqa: E402
 
 
 SCHEMA_VERSION: Final = 1
+
+# The read-only skill tree this pipeline runs from. Checklist commands name scripts and reference
+# documents by this absolute prefix because the run executes from the user's workspace: a relative
+# `forge/...` path would resolve inside the workspace and fail, and running from the skill tree
+# would write artifacts into read-only resource material.
+SKILL_ROOT: Final = Path(__file__).resolve().parents[2]
 STEP_STATUSES: Final = {"pending", "done", "skipped"}
 REFINE_ACTIONS: Final = {"refine-spec", "refine-code"}
 
 
 SETUP_STEPS: Final = (
-    ("image-analysis", "Read grimoire/intake/image_analysis.md and analyze {reference}"),
+    ("image-analysis", "Read {base}/grimoire/intake/image_analysis.md and analyze {reference}"),
     (
         "reference-suitability",
-        "Read grimoire/intake/validation_rubric.md and record a pass, conditional, or reject verdict for {reference}",
+        "Read {base}/grimoire/intake/validation_rubric.md and record a pass, conditional, or reject verdict for {reference}",
     ),
     ("reference-admission",
-     "python3 forge/stage1_intake/check_reference_admission.py {reference}"
+     "python3 {base}/forge/stage1_intake/check_reference_admission.py {reference}"
      " --out admission.json --probe-out probe.json"),
     ("local-spec-search", "Run the local evidence search before authoring the assessment"),
     ("pre-spec-assessment",
-     "python3 forge/stage2_spec/new_pre_spec_assessment.py \"<name>\" --image {reference}"
+     "python3 {base}/forge/stage2_spec/new_pre_spec_assessment.py \"<name>\" --image {reference}"
      " --domain {profile} --out assessment.json"),
-    ("detail-inventory", "python3 forge/stage1_intake/build_detail_inventory.py {reference} --mode grid-3x3 --out-dir detail-inventory --out di.json"),
+    ("detail-inventory", "python3 {base}/forge/stage1_intake/build_detail_inventory.py {reference} --mode grid-3x3 --out-dir detail-inventory --out di.json"),
     (
         "projection-route",
         "Record whether projection is required; if required run solve_camera_pose.py, delight_albedo.py, and bake_projected_texture.py, otherwise skip with a reason",
     ),
     ("spec-authoring",
-     "python3 forge/stage2_spec/new_sculpt_spec.py \"<name>\" --image {reference} --assessment assessment.json"
-     " --augmentation spec-augmentation.json --domain {profile} --out object-sculpt-spec.json"),
+     "python3 {base}/forge/stage2_spec/new_sculpt_spec.py \"<name>\" --image {reference} --assessment assessment.json"
+     " --out object-sculpt-spec.json"),
     (
         "material-evidence",
-        "python3 forge/stage1_intake/material_region_analysis.py --manifest material-regions.json --out-dir material-evidence --out material-analysis.json"
+        "python3 {base}/forge/stage1_intake/material_region_analysis.py --manifest material-regions.json --out-dir material-evidence --out material-analysis.json"
         " (single-crop route: analyze_texture.py + extract_pbr_evidence.py per verified crop; otherwise skip with a reason)",
     ),
-    ("material-spec-wiring", "python3 forge/stage2_spec/apply_material_analysis.py {spec} material-analysis.json --in-place"),
-    ("strict-validation", "python3 forge/stage2_spec/validate_sculpt_spec.py {spec} --strict-quality"),
+    ("material-spec-wiring", "python3 {base}/forge/stage2_spec/apply_material_analysis.py {spec} material-analysis.json --in-place"),
+    ("strict-validation", "python3 {base}/forge/stage2_spec/validate_sculpt_spec.py {spec} --strict-quality"),
 )
 
 PASS_STEPS: Final = (
-    ("build-current-pass", "python3 forge/stage3_build/generate_threejs_factory.py {spec} --out src/createObjectModel.ts --pass-id {pass_id}"),
+    ("build-current-pass", "python3 {base}/forge/stage3_build/generate_threejs_factory.py {spec} --out src/createObjectModel.ts --pass-id {pass_id}"),
     ("render-capture", "Render {pass_id} and capture the fixed review view plus meaningful orbit views"),
-    ("review-contract-read", "Read grimoire/review/gates_reference.md and grimoire/review/self_correction.md completely"),
-    ("tier1-diagnostics", "python3 forge/stage4_review/diagnose_render.py --reference {reference} --render <shot> --spec {spec} --pass-id {pass_id} --in-place"),
-    ("multi-angle-review", "python3 forge/stage4_review/diagnose_render_multi_angle.py --reference <fixed-shot> --orbit <orbit-shot> --orbit <orbit-shot>"),
-    ("pass-gate-check", "python3 forge/stage3_build/orchestrate_passes.py check {spec} --pass-id {pass_id}"),
+    ("review-contract-read", "Read {base}/grimoire/review/gates_reference.md and {base}/grimoire/review/self_correction.md completely"),
+    ("tier1-diagnostics", "python3 {base}/forge/stage4_review/diagnose_render.py --reference {reference} --render <shot> --spec {spec} --pass-id {pass_id} --in-place"),
+    ("multi-angle-review", "python3 {base}/forge/stage4_review/diagnose_render_multi_angle.py --reference <fixed-shot> --orbit <orbit-shot> --orbit <orbit-shot>"),
+    ("pass-gate-check", "python3 {base}/forge/stage3_build/orchestrate_passes.py check {spec} --pass-id {pass_id}"),
     ("ai-review-recorded", "Create the comparison sheet, inspect it with agent vision, and append exactly one review action"),
-    ("pipeline-sync", "python3 forge/stage3_build/orchestrate_passes.py sync {spec} --in-place"),
+    ("pipeline-sync", "python3 {base}/forge/stage3_build/orchestrate_passes.py sync {spec} --in-place"),
 )
 
 FINAL_STEPS: Final = (
-    ("part-coverage", "python3 forge/stage4_review/check_part_coverage.py --spec {spec} --manifest parts.json"),
+    ("part-coverage", "python3 {base}/forge/stage4_review/check_part_coverage.py --spec {spec} --manifest parts.json"),
     ("action-ready", "Verify explodable/clickable hierarchy, pivots, sockets, and root.userData.sculptRuntime"),
     # D4/task 3.8: base-owned, appended unconditionally -- no plugin ever splices this in (there is
     # no `finalSteps` key in domains/__init__.py's _ALLOWED, deliberately: a plugin must never be
@@ -80,7 +87,7 @@ FINAL_STEPS: Final = (
     # terminal-only there directly, independent of whether this row exists in a given state file.
     (
         "emission-target",
-        "python3 forge/stage3_build/emit_target.py --spec {spec} --workspace . "
+        "python3 {base}/forge/stage3_build/emit_target.py --spec {spec} --workspace . "
         "[--target <kind> [--plugin <id>]]",
     ),
     # task 4.2's proposed hook point (see run_gates.py's module docstring for the full rationale):
@@ -88,7 +95,7 @@ FINAL_STEPS: Final = (
     # discipline every other FINAL_STEPS/PASS_STEPS row already has -- the agent invokes it, it is
     # not triggered by the step before it. Harmless with no plugin involved: the two-clause rule
     # naturally yields zero gates to run, and this exits 0 having done nothing.
-    ("plugin-gates", "python3 forge/stage3_build/run_gates.py --workspace ."),
+    ("plugin-gates", "python3 {base}/forge/stage3_build/run_gates.py --workspace ."),
 )
 
 class WorkflowStateError(ValueError):
@@ -149,16 +156,21 @@ def new_state(
     if domain is not None:
         setup = _splice(setup, domain.get("setupSteps"), domain.get("setupAnchorBefore"), profile, scope="setup")
         pass_steps = _splice_raw(pass_steps, domain.get("passSteps"), domain.get("passAnchorBefore"), profile)
+    checklist = (
+        setup
+        + [_step(*item, scope="pass") for item in pass_steps]
+        + [_step(*item, scope="final") for item in FINAL_STEPS]
+        + [_step(*item, scope="rig") for item in ((domain.get("rigSteps") or ()) if domain else ())]
+    )
+    for entry in checklist:
+        entry["command"] = entry["command"].replace("{base}", shlex.quote(str(SKILL_ROOT)))
     state = {
         "schemaVersion": SCHEMA_VERSION,
         "status": "active",
         "profile": profile,
         "currentStep": setup[0]["id"],
         "currentPass": "",
-        "checklist": setup
-        + [_step(*item, scope="pass") for item in pass_steps]
-        + [_step(*item, scope="final") for item in FINAL_STEPS]
-        + [_step(*item, scope="rig") for item in ((domain.get("rigSteps") or ()) if domain else ())],
+        "checklist": checklist,
         "loops": {
             "perPass": {},
             "total": 0,
@@ -262,11 +274,31 @@ def _format_command(state: dict[str, Any], entry: dict[str, Any]) -> str:
             return "Refine the existing src/createObjectModel.ts from the latest review; do not regenerate it"
         if action in {"new-pass", "refine-spec"}:
             command += " --force"
-    return command.format(
+    command = command.format(
         reference=shlex.quote(str(artifacts.get("reference") or "<reference>")),
         spec=shlex.quote(str(artifacts.get("spec") or "<spec>")),
         pass_id=shlex.quote(str(state.get("currentPass") or "<pass>")),
+        base=shlex.quote(str(SKILL_ROOT)),
     )
+    # Third-party domain declarations written against the upstream checkout name base scripts as
+    # `forge/...`; resolve those against this skill tree instead of the workspace, where no such
+    # path exists. An absolute path (`.../forge/...`, `{plugin_dir}/...`) is left alone.
+    command = re.sub(
+        r"(?<![\w/])(forge|grimoire|docs|integrations|plugin-home)/",
+        lambda match: f"{SKILL_ROOT}/{match.group(1)}/",
+        command,
+    )
+    # A domain profile receives its augmentation only when the domain's setup steps produced that
+    # artifact in the workspace. The packaged domain plugins publish no augmentation, so a
+    # blanket `--augmentation spec-augmentation.json --domain <profile>` (what the base checklist
+    # used to print) made the guaranteed next command fail with exit 2 for every profile.
+    if entry["id"] == "spec-authoring":
+        profile = str(state.get("profile") or "generic")
+        if profile != "generic":
+            command += f" --domain {shlex.quote(profile)}"
+            if Path("spec-augmentation.json").is_file():
+                command += " --augmentation spec-augmentation.json"
+    return command
 
 
 def next_entry(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -281,7 +313,7 @@ def next_entry(state: dict[str, Any]) -> dict[str, Any] | None:
             "id": "await-pass-transition",
             "scope": "pass",
             "status": "pending",
-            "command": "python3 forge/next.py --state .img2threejs/state.json {spec}",
+            "command": "python3 {base}/forge/next.py --state .img2threejs/state.json {spec}",
         }
     final_pending = _pending(_entries(state, "final"))
     if final_pending:

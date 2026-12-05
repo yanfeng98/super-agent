@@ -15,11 +15,11 @@ DOMAIN: Final[dict[str, Any]] = {
     "setupSteps": (
         (
             "character-contract-read",
-            "Read grimoire/character/reconstruction.md and grimoire/character/likeness_maximization.md completely",
+            "Read {base}/grimoire/character/reconstruction.md and {base}/grimoire/character/likeness_maximization.md completely",
         ),
         (
             "character-landmarks",
-            "python3 forge/stage1_intake/extract_landmarks.py {reference} --out anatomy.json --overlay landmarks.png",
+            "python3 {base}/forge/stage1_intake/extract_landmarks.py {reference} --out anatomy.json --overlay landmarks.png",
         ),
     ),
     "setupAnchorBefore": "local-spec-search",

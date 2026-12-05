@@ -70,7 +70,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # another domain, a missing expected-domains manifest, and generic still running while the refused
 # profile names the missing file) and test_packaged_plugin (1: the manifest and the registry list
 # the same packaged domains).
-COLLECTED_FLOOR = 1454
+# 1454 -> 1458 for the packaged command-path fix: workflow_state (3: the first command names the
+# skill tree absolutely, generic spec-authoring omits a domain augmentation, a domain run appends
+# one only when the workspace holds it) plus test_textureless_material (1: material-pass honors
+# the textureless exemption).
+COLLECTED_FLOOR = 1458
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

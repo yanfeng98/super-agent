@@ -206,5 +206,16 @@ def _minimal_spec():
     }
 
 
+class MaterialPassGapTest(unittest.TestCase):
+    def test_the_material_pass_honors_the_textureless_exemption(self):
+        from orchestrate_passes import quality_first_material_gaps
+
+        declared = base_material(textureless=DECLARED)
+        self.assertEqual(quality_first_material_gaps(quality_first_spec([declared]), declared), [])
+        undeclared = base_material()
+        gaps = quality_first_material_gaps(quality_first_spec([undeclared]), undeclared)
+        self.assertTrue(any("textureResolution must be >=" in gap for gap in gaps), gaps)
+
+
 if __name__ == "__main__":
     unittest.main()
