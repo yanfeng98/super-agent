@@ -387,10 +387,10 @@
       config:
         pythonEnvironment: !!js "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'"
 
-    # Built-in porting and reverse-engineering skills ship with every Web
-    # profile, like the Office and engineering skills. Their tools stay in the
-    # standard preset so a session pays for a tool catalog only when it selects
-    # that preset; the instructions are harmless without the tools.
+    # Built-in porting, reverse-engineering, and reconstruction skills ship with
+    # every Web profile, like the Office and engineering skills. Their tools stay
+    # in the standard preset so a session pays for a tool catalog only when it
+    # selects that preset; the instructions are harmless without the tools.
     - id: skill-rust-anything
       name: '@deepseek-ai/dsh-skill-rust-anything'
 
@@ -402,6 +402,12 @@
 
     - id: skill-craft-anything
       name: '@deepseek-ai/dsh-skill-craft-anything'
+
+    # The reconstruction skill runs its packaged Python pipeline from the
+    # loaded skill directory; it adds no model tool, so this row is its whole
+    # mount and its catalog entry rides the shared `skill` tool.
+    - id: skill-img2threejs
+      name: '@deepseek-ai/dsh-skill-img2threejs'
 
     # The right Sidebar's document tab: bounded file reads with selectable
     # Markdown, code, HTML, PDF, Office, and plain-text renderers.

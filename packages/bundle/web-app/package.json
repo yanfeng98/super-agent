@@ -190,6 +190,7 @@
     "@deepseek-ai/dsh-skill-craft-anything": "workspace:*",
     "@deepseek-ai/dsh-skill-fast-anything": "workspace:*",
     "@deepseek-ai/dsh-skill-filesystem": "workspace:*",
+    "@deepseek-ai/dsh-skill-img2threejs": "workspace:*",
     "@deepseek-ai/dsh-skill-office": "workspace:*",
     "@deepseek-ai/dsh-skill-rea": "workspace:*",
     "@deepseek-ai/dsh-skill-rust-anything": "workspace:*",

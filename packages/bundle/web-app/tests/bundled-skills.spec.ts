@@ -1,4 +1,4 @@
-/** Built-in porting and reverse-engineering skills ship with every Web profile, not only the standard preset. */
+/** Built-in porting, reverse-engineering, and reconstruction skills ship with every Web profile, not only the standard preset. */
 
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
@@ -7,6 +7,7 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as SkillCraftAnything from '@deepseek-ai/dsh-skill-craft-anything'
 import * as SkillFastAnything from '@deepseek-ai/dsh-skill-fast-anything'
+import * as SkillImg2threejs from '@deepseek-ai/dsh-skill-img2threejs'
 import * as SkillRea from '@deepseek-ai/dsh-skill-rea'
 import * as SkillRustAnything from '@deepseek-ai/dsh-skill-rust-anything'
 import { expect, it, onTestFinished } from 'vitest'
@@ -29,9 +30,10 @@ const BUNDLED_SKILLS = [
   { id: 'skill-rea', name: '@deepseek-ai/dsh-skill-rea' },
   { id: 'skill-fast-anything', name: '@deepseek-ai/dsh-skill-fast-anything' },
   { id: 'skill-craft-anything', name: '@deepseek-ai/dsh-skill-craft-anything' },
+  { id: 'skill-img2threejs', name: '@deepseek-ai/dsh-skill-img2threejs' },
 ]
 
-it('mounts the built-in porting and reverse-engineering skills in the host patch', () => {
+it('mounts the built-in porting, reverse-engineering, and reconstruction skills in the host patch', () => {
   const host = hostRows().filter(row => BUNDLED_SKILLS.some(skill => skill.id === row.id))
   expect(host).toEqual(BUNDLED_SKILLS)
 })
@@ -49,12 +51,12 @@ it('lists the host-mounted skills from an agent scope without preset rows', asyn
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SkillRegistry)
-  for (const plugin of [SkillRustAnything, SkillRea, SkillFastAnything, SkillCraftAnything]) {
+  for (const plugin of [SkillRustAnything, SkillRea, SkillFastAnything, SkillCraftAnything, SkillImg2threejs]) {
     await ctx.plugin(plugin, {})
   }
   // An orchestrator/agent scope can be nested without any preset mounting the skill rows.
   const agentKey = {}
   createScope(ctx, agentKey)
   const names = (await ctx.skills.list({ scope: agentKey })).map(skill => skill.name)
-  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything']))
+  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything', 'dsh-img2threejs']))
 })
