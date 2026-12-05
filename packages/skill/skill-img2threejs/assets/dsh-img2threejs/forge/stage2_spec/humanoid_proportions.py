@@ -45,6 +45,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # Fractions of total height H. Only entries with a stated provenance above appear here.
 #
 # 8 is the only COMPLETE canon. The corpus supplies stylized limb lengths but was asked

@@ -24,6 +24,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # A contradiction only halts when the objectness signal is confident enough to be trusted.
 CONTRADICTION_CONFIDENCE_MIN = 0.6
 

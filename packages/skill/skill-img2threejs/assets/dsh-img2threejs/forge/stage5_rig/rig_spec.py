@@ -1,10 +1,11 @@
 """RigSpec data model for the Milestone 0 rig kill test.
 
-This is the schema from docs/PLAN_1.5_ANIMATION_READY_RIGS.md §6, transcribed
-as-is (field names, optionality, semantics). It is NOT a competing schema —
-where the plan's TypeScript type left something ambiguous for a 3-bone case,
-the ambiguity and the reading chosen are called out explicitly below and in
-forge/tests/test_rig_milestone0.py.
+This is the RigSpec schema for the Milestone 0 rig kill test, transcribed as-is
+(field names, optionality, semantics); the packaged rigging contract is
+docs/pipelines/character-rigging-animation-1.5.2.md. It is NOT a competing
+schema — where the source TypeScript type left something ambiguous for a 3-bone
+case, the ambiguity and the reading chosen are called out explicitly below and
+in forge/tests/test_rig_milestone0.py.
 
 Pure Python 3.10+ stdlib. No pip installs.
 """

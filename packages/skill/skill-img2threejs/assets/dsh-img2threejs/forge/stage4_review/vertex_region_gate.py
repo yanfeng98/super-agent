@@ -41,6 +41,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 DEFAULT_COLOR_TOLERANCE = 0.06
 
 

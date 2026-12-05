@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 STAGE1 = Path(__file__).resolve().parents[1] / "stage1_intake"
 sys.path.insert(0, str(STAGE1))
 from probe_image import probe  # noqa: E402

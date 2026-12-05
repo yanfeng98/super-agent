@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
+sys.dont_write_bytecode = True
+
 if __package__:
     from ._fit_divine_eye import is_approved_divine_eye_result, normalize_history
 else:

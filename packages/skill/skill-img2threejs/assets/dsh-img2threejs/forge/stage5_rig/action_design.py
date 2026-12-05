@@ -30,6 +30,8 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Literal, Mapping, Optional, Sequence
 
+sys.dont_write_bytecode = True
+
 # --------------------------------------------------------------------------------------
 # Sibling module, imported defensively.
 #

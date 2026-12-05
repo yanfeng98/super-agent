@@ -31,6 +31,8 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+sys.dont_write_bytecode = True
+
 CRITERIA = ("objectness", "semantic", "structural", "specular")
 DEFAULT_CRITERIA_MIN = 0.80
 VARIANCE_SPREAD_MAX = 0.20  # spread across samples above this ⇒ uncertain → probe

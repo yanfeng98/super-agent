@@ -49,7 +49,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # test_issue_triage (scripts/issue_triage.py), test_release_metadata (scripts/release_metadata.py),
 # one .gitignore tracking check, two README/CHANGELOG release-metadata checks, and one
 # integrations/vision pyproject check. The package README records each removal.
-COLLECTED_FLOOR = 1391
+# 1391 -> 1395 for the runnable-from-the-skill-directory slice: test_packaged_paths (2: every
+# citation of the router and the packaged scripts resolves, and the check reports one whose target
+# is absent) and test_packaged_run (2: state init + next from a temporary workspace through
+# absolute paths, and the run leaves the read-only skill directory byte-identical).
+COLLECTED_FLOOR = 1395
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

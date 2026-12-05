@@ -36,6 +36,8 @@ from math import sqrt
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # A gate that quietly inspects a tenth of a mesh and then reports "clean" is worse than no gate, so
 # this budget is a cap on WORK, never on what the result claims: every result carries
 # sampledVertexCount / totalVertexCount / samplingStride so the coverage is on the face of it.

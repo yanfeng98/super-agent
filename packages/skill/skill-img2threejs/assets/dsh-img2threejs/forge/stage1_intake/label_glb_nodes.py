@@ -28,6 +28,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+sys.dont_write_bytecode = True
+
 GLB_MAGIC = 0x46546C67
 CHUNK_JSON = 0x4E4F534A
 

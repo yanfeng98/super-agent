@@ -39,6 +39,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+sys.dont_write_bytecode = True
+
 try:  # pragma: no cover - exercised by both import routes
     from forge.stage1_intake.probe_glb import (
         _COMPONENT_FORMATS,

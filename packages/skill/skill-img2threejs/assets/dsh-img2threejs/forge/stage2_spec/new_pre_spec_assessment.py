@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Final, TypedDict
 
+sys.dont_write_bytecode = True
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 

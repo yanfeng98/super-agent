@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+sys.dont_write_bytecode = True
+
 # The six landmarks §1 names. Fewer than six and the vector has holes; the module refuses rather
 # than reporting a range over the joints that happened to be present.
 REQUIRED_LANDMARKS: tuple[str, ...] = ("hip", "head", "hand.l", "hand.r", "foot.l", "foot.r")

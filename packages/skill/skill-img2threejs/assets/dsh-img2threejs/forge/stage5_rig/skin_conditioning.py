@@ -60,6 +60,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # R = 0.006H, `single-subject`: chosen against a control run on ONE figure, so it is a caller
 # overridable default and never a constant. The value actually used is recorded in the BlendReport.
 BLEND_RADIUS = 0.006

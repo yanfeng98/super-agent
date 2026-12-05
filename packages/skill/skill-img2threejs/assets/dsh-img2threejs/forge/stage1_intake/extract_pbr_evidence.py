@@ -24,6 +24,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from jpeg import UnsupportedJpeg, decode_jpeg, is_jpeg  # noqa: E402
 

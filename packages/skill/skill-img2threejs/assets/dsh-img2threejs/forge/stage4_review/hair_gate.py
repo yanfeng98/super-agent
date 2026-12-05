@@ -27,6 +27,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+sys.dont_write_bytecode = True
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stage1_intake"))
 
 from extract_hair_evidence import extract_hair_evidence  # noqa: E402

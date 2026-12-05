@@ -64,7 +64,7 @@ The provider attaches through a deferred `skills` injection, so a profile that r
 
 Failures separate two cases. `ENOENT` and `ENOTDIR` persist until the file appears, so the skill is omitted from a complete catalog and a load returns `undefined` after invalidating the catalog. YAML, field, or naming errors are also persistent. Every other read error leaves the observation incomplete and propagates from a load.
 
-The asset directory is read-only resource material for a reconstruction, not documentation for this repository: `forge/` scripts resolve their `grimoire/` and `docs/` inputs relative to the skill root, and the repository's documentation gates do not scan the `assets/` tree. All state and artifacts of a run belong to the user's workspace.
+The asset directory is read-only resource material for a reconstruction, not documentation for this repository: `forge/` scripts resolve their `grimoire/` and `docs/` inputs relative to the skill root, and the repository's documentation gates do not scan the `assets/` tree. All state and artifacts of a run belong to the user's workspace. Every packaged entry script disables bytecode caching before its local imports, so running one by absolute path leaves the skill directory unchanged.
 
 | File | Role |
 |---|---|
@@ -122,10 +122,12 @@ The snapshot is upstream commit `0c0c49bc168e648dbaf9c8c080474de0b3a941b6` (rele
 1. Frontmatter `name` becomes `dsh-img2threejs`; description, license and version stay upstream's.
 2. The "Canonical shared checkout" section becomes the loaded base-directory contract: prepend the reported base directory to every `forge/`, `grimoire/` and `docs/` path, and write state and artifacts into the current workspace. The loop's "run scripts from the skill root" line follows the same rule.
 3. The "Forge Runtime Contracts" section replaces the showcase-checkout commands with the packaged standard-library suite command.
-4. The `img2` harness paragraph stops pointing at the unpackaged upstream README.
+4. The `stage5_rig` docstrings point at the packaged rigging contract instead of the unpublished `PLAN_1.5_ANIMATION_READY_RIGS.md`, and the `img2` harness paragraph stops pointing at the unpackaged upstream README.
 5. Upstream-only trees are excluded: the installer launcher (`bin/`), CI and release scripts (`scripts/`), sponsor artwork (`assets/`), `README.md`, `CHANGELOG.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `LAB-FINDINGS.md`, the `skills/` installer variants, and `integrations/`.
 6. The packaged Python suite removes tests whose subject is an excluded tree: `test_issue_triage.py` (`scripts/issue_triage.py`), `test_release_metadata.py` (`scripts/release_metadata.py`), one `.gitignore` tracking check, two README/CHANGELOG release-metadata checks, and one `integrations/vision` project check. Its recorded collected floor drops from 1399 to 1391; the suite passes on a plain Python 3.10+ interpreter with `OK (skipped=64)`, the skips being showcase- and adapter-gated checks.
+7. Every packaged entry script sets `sys.dont_write_bytecode = True` before its local imports, so an absolute-path run leaves no bytecode beside the read-only scripts.
+8. The packaged suite adds `test_packaged_paths.py`, which resolves every `grimoire/` and `docs/` path cited by the router or a packaged script, and `test_packaged_run.py`, which initialises state and asks for the next step in a temporary workspace and asserts the skill directory is unchanged. The recorded collected floor rises from 1391 to 1395.
 
-To re-sync, copy `SKILL.md`, `LICENSE`, `forge/`, `grimoire/` and `docs/` from a newer upstream commit into `assets/dsh-img2threejs/`, replay adaptations 1–4, re-drop the excluded tests, re-run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests` from the skill directory, and update the commit and collected floor recorded here.
+To re-sync, copy `SKILL.md`, `LICENSE`, `forge/`, `grimoire/` and `docs/` from a newer upstream commit into `assets/dsh-img2threejs/`, replay adaptations 1–8, re-drop the excluded tests, re-run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests` from the skill directory, and update the commit and collected floor recorded here.
 
 </details>

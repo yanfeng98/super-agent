@@ -20,6 +20,8 @@ import re
 import sys
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # Each rule: (name, keyword-regex, material-properties dict, primitive hint or None, note).
 # Ordered most-specific first; all matching rules contribute (union of properties).
 _RULES: list[tuple[str, str, dict[str, Any], str | None, str]] = [

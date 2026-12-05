@@ -28,6 +28,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 MAX_SAMPLED_VERTICES = 2000
 EPSILON = 1e-9
 # Three fixed, mutually non-parallel directions. Deterministic on purpose: a `random` direction makes

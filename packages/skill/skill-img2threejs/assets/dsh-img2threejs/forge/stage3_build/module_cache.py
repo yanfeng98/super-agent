@@ -22,6 +22,8 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from artifact_cache import (  # noqa: E402
     file_sha256,

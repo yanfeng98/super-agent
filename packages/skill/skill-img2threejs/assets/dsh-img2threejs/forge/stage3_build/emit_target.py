@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 _FORGE_ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(_FORGE_ROOT), str(_FORGE_ROOT / "_shared")]
 

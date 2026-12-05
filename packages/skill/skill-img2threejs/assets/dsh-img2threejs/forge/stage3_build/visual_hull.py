@@ -29,6 +29,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 
 MAX_VISUAL_HULL_RESOLUTION = 32
 MAX_VISUAL_HULL_TRIANGLES = 400_000

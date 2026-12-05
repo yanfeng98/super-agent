@@ -134,6 +134,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+sys.dont_write_bytecode = True
+
 # The three sibling modules below are imported flat, the way they import each other. This file
 # is the first with HARD sibling dependencies (the others import defensively or not at all), so
 # it puts its own directory on the path rather than relying on every caller to bootstrap it.

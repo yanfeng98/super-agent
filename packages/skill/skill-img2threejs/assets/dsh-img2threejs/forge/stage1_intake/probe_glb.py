@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 try:
     from .semantic_decomposition import assess_semantic_decomposition
 except ImportError:  # pragma: no cover - direct script execution

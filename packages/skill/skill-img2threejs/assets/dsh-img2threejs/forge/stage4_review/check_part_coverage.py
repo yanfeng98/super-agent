@@ -47,6 +47,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 
 def norm(text: str) -> str:
     """Fold naming conventions together: 'rear-sight', 'rearSight', 'Rear Sight' -> 'rearsight'."""

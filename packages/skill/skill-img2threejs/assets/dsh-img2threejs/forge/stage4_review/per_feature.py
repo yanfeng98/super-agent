@@ -27,6 +27,8 @@ import argparse
 import json
 import sys
 
+sys.dont_write_bytecode = True
+
 TIER_DEFAULTS = {
     "critical": 0.8,
     "important": 0.65,

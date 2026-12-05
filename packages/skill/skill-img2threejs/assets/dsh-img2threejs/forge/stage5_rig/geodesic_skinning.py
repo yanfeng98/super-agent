@@ -33,6 +33,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 DEFAULT_RESOLUTION = 32
 MAX_RESOLUTION = 96
 MAX_INFLUENCES = 4

@@ -33,6 +33,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 MIN_LOOPS_PER_JOINT = 3
 DEFAULT_RADIUS_SCALE = 0.35
 BAND_TOLERANCE = 0.5

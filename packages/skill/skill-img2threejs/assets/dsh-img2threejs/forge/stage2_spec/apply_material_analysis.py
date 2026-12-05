@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 
 SCALAR_FIELDS = (
     "metalness", "roughness", "clearcoat", "clearcoatRoughness", "ior",

@@ -36,6 +36,8 @@ import struct
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 GLB_MAGIC = 0x46546C67
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942

@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_pbr_evidence import build_foreground_mask, load_image  # noqa: E402
 from probe_image import probe  # noqa: E402

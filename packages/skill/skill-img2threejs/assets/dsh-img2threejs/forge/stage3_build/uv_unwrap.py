@@ -43,6 +43,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # Measured on a real 4162-vertex organic skull, sweeping the threshold and counting inverted
 # triangles: 50 deg -> 40 flips, 35 -> 2, 25 -> 0, 18 -> 2, 12 -> 13. 25 is the widest setting that
 # folded nothing, and wider charts mean fewer seams, so it is the default. Hard-surface subjects

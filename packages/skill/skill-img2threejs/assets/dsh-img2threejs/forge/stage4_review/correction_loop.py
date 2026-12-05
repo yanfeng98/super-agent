@@ -27,6 +27,8 @@ import json
 import math
 import sys
 
+sys.dont_write_bytecode = True
+
 
 def decide(history, target_fidelity=0.85, max_iter=6, min_delta=0.02):
     """Decide whether to stop the correction loop and what to do next.

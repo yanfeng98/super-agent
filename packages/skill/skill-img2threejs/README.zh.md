@@ -64,7 +64,7 @@ kind: "package-reference"
 
 失败分两类。`ENOENT` 与 `ENOTDIR` 会持续到文件出现，因此技能会从完整目录中省略，加载返回 `undefined` 并使目录失效。YAML、字段或命名错误同样持续。其他读取错误会让观察结果不完整，并从加载处向上传播。
 
-资产目录是一次重建的只读资源材料，不是本仓库的文档：`forge/` 脚本相对技能根解析自己的 `grimoire/` 与 `docs/` 输入，本仓库的文档门禁不扫描 `assets/` 树。一次运行的状态与产物都属于用户工作区。
+资产目录是一次重建的只读资源材料，不是本仓库的文档：`forge/` 脚本相对技能根解析自己的 `grimoire/` 与 `docs/` 输入，本仓库的文档门禁不扫描 `assets/` 树。一次运行的状态与产物都属于用户工作区。每个随包入口脚本都在导入本地模块前关闭字节码缓存，因此以绝对路径运行不会改动技能目录。
 
 | 文件 | 作用 |
 |---|---|
@@ -122,10 +122,12 @@ kind: "package-reference"
 1. Frontmatter `name` 改为 `dsh-img2threejs`；description、license 与 version 保持上游原样。
 2. 「Canonical shared checkout」一节改为加载后基础目录契约：给每个 `forge/`、`grimoire/`、`docs/` 路径前置报告的基础目录，并把状态与产物写入当前工作区。循环里「从技能根运行脚本」一句遵循同一规则。
 3. 「Forge Runtime Contracts」一节把 showcase checkout 命令替换为随包标准库套件命令。
-4. `img2` harness 段落不再指向上游未随包的 README。
+4. `stage5_rig` 的文档字符串改为指向随包绑定契约，而不再指向未发布的 `PLAN_1.5_ANIMATION_READY_RIGS.md`；`img2` harness 段落不再指向上游未随包的 README。
 5. 排除仅上游使用的树：安装器（`bin/`）、CI 与发布脚本（`scripts/`）、赞助商图（`assets/`）、`README.md`、`CHANGELOG.md`、`ROADMAP.md`、`CONTRIBUTING.md`、`CLAUDE.md`、`LAB-FINDINGS.md`、`skills/` 安装器变体，以及 `integrations/`。
 6. 随包 Python 套件删除测试对象是已排除树的用例：`test_issue_triage.py`（`scripts/issue_triage.py`）、`test_release_metadata.py`（`scripts/release_metadata.py`）、一个 `.gitignore` 跟踪检查、两个 README/CHANGELOG 发布元数据检查，以及一个 `integrations/vision` 项目检查。记录的最低收集数从 1399 降到 1391；套件在纯 Python 3.10+ 解释器上以 `OK (skipped=64)` 通过，跳过项是需要 showcase 或可选适配器的检查。
+7. 每个随包入口脚本都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会在只读脚本旁留下字节码。
+8. 随包套件新增 `test_packaged_paths.py`，解析路由文本或随包脚本引用的每个 `grimoire/` 与 `docs/` 路径；新增 `test_packaged_run.py`，在临时工作区初始化状态并查询下一步，且断言技能目录未被改动。记录的最低收集数从 1391 升到 1395。
 
-重新同步时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/` 与 `docs/` 到 `assets/dsh-img2threejs/`，重放改法 1–4，重新删除被排除的测试，在技能目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
+重新同步时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/` 与 `docs/` 到 `assets/dsh-img2threejs/`，重放改法 1–8，重新删除被排除的测试，在技能目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
 
 </details>

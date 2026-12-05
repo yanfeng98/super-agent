@@ -76,6 +76,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 SCHEMA_VERSION = 1
 
 # The vertex attributes whose bytes may not change once frozen.

@@ -20,6 +20,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 if __package__:
     from . import camera_fitting_math as _math
     from . import camera_fitting_solver as _solver

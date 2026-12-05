@@ -9,6 +9,8 @@ import struct
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 
 def png_size(data: bytes) -> tuple[int, int] | None:
     if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24:

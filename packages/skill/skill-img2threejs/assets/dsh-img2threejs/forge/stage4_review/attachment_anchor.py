@@ -41,6 +41,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 # Vocabulary for "this component IS a worn/held/hung attachment" -- deliberately small and
 # disjoint from ATTACHMENT_ROLES in validate_sculpt_spec.py, which flags a component that
 # needs an EMBEDDING contract (a limb welding into its parent's geometry). This gate is about

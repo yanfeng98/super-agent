@@ -32,6 +32,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+sys.dont_write_bytecode = True
+
 
 def _load_json(path: Path, label: str) -> Any:
     try:
