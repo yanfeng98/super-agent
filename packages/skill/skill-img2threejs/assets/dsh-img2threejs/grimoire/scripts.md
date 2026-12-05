@@ -302,8 +302,8 @@ passes. This is the geometric check that can see it. Reports `sampledVertexCount
 weaker claim than a clean verdict over the whole mesh. `undecided` samples (grazing rays) are counted
 separately and never folded into either answer.
 
-Input is the same mesh shape `geometry_integrity.py` accepts. Produce it from a live scene with
-`runtime/scripts/export_mesh_geometry.mjs` (below).
+Input is the same mesh shape `geometry_integrity.py` accepts. Export it from a live scene with the
+host browser tooling (below).
 
 `measure_geometry_integrity` calls this automatically for every mesh that supplies `vertices` and
 `indices`, reporting a `selfIntersection` block per mesh and raising a `self-intersection` failure.
@@ -330,13 +330,15 @@ listed under `unmeasuredAttachments` instead of counting as passes — "0 violat
 never ran is the failure this repository keeps rediscovering. A spec with no attachment metadata
 passes cleanly, so existing specs are unaffected.
 
-### runtime/scripts/export_mesh_geometry.mjs
-`node runtime/scripts/export_mesh_geometry.mjs --url URL --out meshes.json [--include RE] [--exclude RE] [--max-triangles N] [--ready-flag F] [--viewer-handle H]`
-Dumps a running model's meshes as the JSON `self_intersection.py` reads. Vertices are emitted in
-**world** space on purpose: a parent's non-uniform scale can fold a mesh through itself even when its
-local geometry is fine, and local space would hide exactly that. Normals go through the
-inverse-transpose. Every mesh it declines to emit — instanced, over the triangle cap, filtered out —
-is listed with its reason, so a short mesh list cannot be mistaken for a clean one.
+### Mesh export for the geometric gates — host browser tooling
+`runtime/scripts/export_mesh_geometry.mjs` is upstream-only and gitignored: it is not part of this
+packaged skill, so no clean run can execute it. Produce `meshes.json` with the host's browser tooling
+instead: an object with a `meshes` array (or a bare array), each mesh carrying `id`, `name`,
+`vertices` and `indices` — the shape `geometry_integrity.py` and `self_intersection.py` accept.
+Emit vertices in **world** space: a parent's non-uniform scale can fold a mesh through itself even
+when its local geometry is fine, and local space would hide exactly that. Normals go through the
+inverse-transpose. List every mesh you decline to emit — instanced, over the triangle cap, filtered
+out — with its reason, so a short mesh list cannot be mistaken for a clean one.
 
 ### stage4_review/vertex_region_gate.py
 `stage4_review/vertex_region_gate.py --geometry meshes.json --palette palette.json [--expect expect.json] [--azimuth 0] [--color-tolerance T] [--max-unclassified N] [--out report.json] [--json]`
@@ -449,20 +451,18 @@ the 5th–95th percentile width rather than the extremes, so a long thin staff s
 number, and the lateral/depth **centroid** as well as the width, which is what catches a limb that is
 the right size on the wrong side. Reads uncompressed `.glb` with the standard library only.
 
-### scripts/character_audit.sh
-`scripts/character_audit.sh <page-url> <output-dir> [mesh-name-regex] [--allow a,b]...`
-Runs every geometry gate against a live model and writes a baseline to diff against later, so "before
-and after" is a number rather than an impression. Arguments after the regex are forwarded to the
-penetration gate, which is where `--allow` belongs: parts that *should* share space (an ear root in a
-skull, a hand gripping a staff) are contact, not defects, and a gate with no exemption list flags them
-until someone switches the gate off entirely.
+### Geometry gate sweep — run the gates directly
+The upstream `scripts/character_audit.sh` wrapper is not part of this packaged skill. Run the gates
+from `forge/stage4_review/` directly against the exported mesh JSON and keep the JSON baselines, so
+"before and after" is a number rather than an impression. On `penetration_gate.py`, parts that
+*should* share space (an ear root in a skull, a hand gripping a staff) are contact, not defects, and
+a gate with no exemption list flags them until someone switches the gate off entirely.
 
-### integrations/mesh3d/generate_reference_mesh.py — optional, external
-`integrations/mesh3d/generate_reference_mesh.py <image>... --out-dir <dir> [--space S] [--hf-token T]`
-Generates a reference mesh from reference image(s) via a hosted Space, emitting GLB **and** OBJ from
-one generation and one transform. GLB is the transport format so the reference can be rendered with
-the same camera and shader as the candidate — comparing a PBR render against a photograph is what
-pins `ssim` at 0. OBJ is the scoring format, because `forge/` gates are pure-stdlib by house rule and
-OBJ is ASCII a short parser reads. Unlike everything else in this cheatsheet it needs network access
-and a third-party endpoint, so it is never on a required path: its output is an input to review, not
-evidence that a gate passed.
+### Reference meshes — local tool output only
+The upstream `integrations/mesh3d/generate_reference_mesh.py` is not packaged: it called a hosted
+Space, this skill ships no image-to-GLB provider, and nothing here calls a hosted service. Produce a
+reference GLB with a local tool (Blender, TripoSR, Hunyuan3D) or by hand, keep it in the workspace,
+and admit it with `stage1_intake/probe_glb.py`. GLB is the transport format so the reference can be
+rendered with the same camera and shader as the candidate — comparing a PBR render against a
+photograph is what pins `ssim` at 0. Its output is an input to review, not evidence that a gate
+passed.

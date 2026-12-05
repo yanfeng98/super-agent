@@ -123,9 +123,10 @@ with the GLB's, build the correspondence and read `usable` — an unmatched join
 means it is not usable for retargeting, and inventing the mapping is what shreds a mesh.
 
 **R-2. Repair, then freeze.**
-Inspect the meshes and repair what is broken NOW. Then:
+Inspect the meshes and repair what is broken NOW. Then export the live scene's **buffer-space**
+mesh data with the host's browser tooling — the upstream `runtime/scripts/export_mesh_buffers.mjs`
+helper is not part of this packaged skill — and freeze it:
 ```
-node runtime/scripts/export_mesh_buffers.mjs --url <preview> --out meshes.json
 python3 forge/stage5_rig/mesh_parity.py freeze meshes.json --out mesh-manifest.json
 ```
 Everything after this point is measured against that manifest.
@@ -146,17 +147,17 @@ Then bind. Three rules, each of which produced a real failure:
   `bound: true`, and renders a corpse.
 
 **R-4. Prove the mesh survived.**
+Export the buffer-space data again exactly as in R-2, into `meshes-after.json`, then:
 ```
-node runtime/scripts/export_mesh_buffers.mjs --url <preview> --out meshes-after.json
 python3 forge/stage5_rig/mesh_parity.py verify mesh-manifest.json meshes-after.json
 ```
 `skinIndex`/`skinWeight` appearing is expected and reported as legally added. A changed position,
 normal, uv or index is a failure naming the mesh and the first differing vertex.
 
-Use `export_mesh_buffers.mjs`, not `export_mesh_geometry.mjs`. The latter multiplies every vertex by
-`matrixWorld` — correct for self-intersection, wrong here in both directions: posing changes
-`matrixWorld` without touching the buffer, so a correctly rigged mesh would report as changed; and a
-real buffer edit cancelled by a compensating transform would report as unchanged.
+Export **buffer space** here, not the world-space data the self-intersection gate wants. Multiplying
+every vertex by `matrixWorld` is correct for self-intersection and wrong here in both directions:
+posing changes `matrixWorld` without touching the buffer, so a correctly rigged mesh would report as
+changed; and a real buffer edit cancelled by a compensating transform would report as unchanged.
 
 **R-5. Measure the clips; never name them by guess.**
 ```

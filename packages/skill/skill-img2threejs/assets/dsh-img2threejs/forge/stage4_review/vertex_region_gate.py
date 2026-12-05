@@ -61,8 +61,8 @@ def _hex_to_rgb(value: str) -> tuple[float, float, float]:
 def collect_vertices(geometry: Any) -> list[dict[str, Any]]:
     """Flatten an exported geometry payload into per-mesh position/colour arrays.
 
-    Accepts the shape `runtime/scripts/export_mesh_geometry.mjs` emits (a list of meshes, each with
-    a flat `positions` array) extended with a matching flat `colors` array.
+    Accepts the host-exported mesh JSON (a list of meshes, each with a flat `positions` array)
+    extended with a matching flat `colors` array.
     """
     meshes = geometry.get("meshes") if isinstance(geometry, dict) else geometry
     if not isinstance(meshes, list):

@@ -34,12 +34,26 @@ def build_parser() -> argparse.ArgumentParser:
     # Guarded: registered_domains() at argparse-construction time is exactly the shape targets.py
     # documents avoiding -- a broken registry (e.g. a duplicate domain id during a half-applied
     # extraction) must degrade THIS parser to generic-only choices, not kill `status`/`mark` for
-    # every profile on the machine. new_state() then reports the real registry error.
+    # every profile on the machine. The error is kept so a refused profile names the registry
+    # failure instead of argparse's bare "invalid choice", which hides the file at fault.
+    registry_error: DomainRegistryError | None = None
     try:
         profile_choices = ("generic", *sorted(registered_domains()))
-    except DomainRegistryError:
+    except DomainRegistryError as error:
         profile_choices = ("generic",)
-    init.add_argument("--profile", choices=profile_choices, default="generic")
+        registry_error = error
+
+    def profile(value: str) -> str:
+        if value in profile_choices:
+            return value
+        detail = f"; the domain registry could not be read: {registry_error}" if registry_error else ""
+        raise argparse.ArgumentTypeError(
+            f"unknown profile {value!r}; available: {', '.join(profile_choices)}{detail}"
+        )
+
+    init.add_argument(
+        "--profile", type=profile, default="generic", metavar="{" + ",".join(profile_choices) + "}"
+    )
     init.add_argument("--spec", default="")
     init.add_argument("--max-per-pass", type=int, default=3)
     init.add_argument("--max-total", type=int, default=6)

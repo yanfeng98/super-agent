@@ -1,6 +1,6 @@
 # Architecture
 
-The full mechanism behind img2threejs: how the staged pipeline runs, why it stays token-efficient, what each script does, and what artifacts you get out the other end. The [README](../README.md) covers the pitch and quick start; this doc covers how it actually works.
+The full mechanism behind img2threejs: how the staged pipeline runs, why it stays token-efficient, what each script does, and what artifacts you get out the other end. The [upstream README](https://github.com/img2threejs/img2threejs#readme) covers the pitch and quick start; this doc covers how it actually works.
 
 ---
 

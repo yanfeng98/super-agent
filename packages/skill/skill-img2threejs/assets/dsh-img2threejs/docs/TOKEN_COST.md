@@ -2,7 +2,7 @@
 
 The numbers below are engineering estimates, not a measured benchmark. They are order-of-magnitude figures anchored to one reference build (a rounded-bevel loot chest: gradient enamel, gold corner brackets, an emissive emblem, resolved in about six render-review cycles). Actual cost varies with the model tier, image resolution, object complexity, and — above all — how many review cycles a subject needs. Treat them as a cost model, not a guarantee.
 
-A measured benchmark, based on empirical data across real reconstructions, is planned for v1.5. See [ROADMAP.md](../ROADMAP.md) for details.
+A measured benchmark, based on empirical data across real reconstructions, is planned for v1.5. See the [upstream roadmap](https://github.com/img2threejs/img2threejs/blob/main/ROADMAP.md) for details.
 
 ## Where the tokens go per full object reconstruction
 

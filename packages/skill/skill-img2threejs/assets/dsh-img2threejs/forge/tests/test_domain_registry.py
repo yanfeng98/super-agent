@@ -119,6 +119,25 @@ class Registry(unittest.TestCase):
         self.assertIn("--profile {generic}", proc.stdout)
         self.assertNotIn("declared twice", proc.stderr)
 
+    def test_a_broken_registry_is_named_when_a_profile_is_refused(self) -> None:
+        """A refused profile used to report only argparse's "invalid choice", which names neither
+        the broken registry nor the file at fault; the degraded choices must not hide the cause."""
+        import subprocess
+        import sys as _sys
+        with self._temp_img2_home({"dupe": {"id": "character"}}):
+            proc = subprocess.run(
+                [
+                    _sys.executable, str(ROOT.parent / "forge" / "state.py"), "init",
+                    "--state", "state.json", "--reference", "reference.png",
+                    "--profile", "animated-character",
+                ],
+                capture_output=True, text=True, env=dict(os.environ), cwd=ROOT.parent,
+            )
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("unknown profile 'animated-character'", proc.stderr)
+        self.assertIn("domain registry could not be read", proc.stderr)
+        self.assertIn("declared twice", proc.stderr)
+
     @contextlib.contextmanager
     def _temp_img2_home(self, plugins: dict[str, dict]):
         """A disposable $IMG2_HOME holding exactly `plugins` ({registry_id: domain_entry})."""

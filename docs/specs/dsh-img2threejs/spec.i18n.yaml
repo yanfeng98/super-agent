@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/dsh-img2threejs/spec.md
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill:
+  en: 4abe4803a9c6f612
+  zh: 468a77270a91ce33
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/problem-statement:
+  en: 07a82ff494fa353d
+  zh: 65fc640fbdd559e2
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/solution:
+  en: a9ca76ea67cfe3f5
+  zh: 50436812a9d381fc
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/user-stories:
+  en: 50ac8f03e988693a
+  zh: 63fc7db5922f7a05
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/implementation-decisions:
+  en: 55498ef2f69232b0
+  zh: 7ed86dae69e5e804
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/testing-decisions:
+  en: b07551000de7e0ad
+  zh: f048585352bbd4c3
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/out-of-scope:
+  en: 45d20635093eb03b
+  zh: e91467c3ca6d5018
+/bundle-the-img2threejs-reconstruction-skill-as-a-built-in-dsh-skill/further-notes:
+  en: f46f7ca812d86d10
+  zh: 3a3cc6c37f73bb1b

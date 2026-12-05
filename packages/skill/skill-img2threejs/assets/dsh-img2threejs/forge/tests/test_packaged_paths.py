@@ -50,6 +50,15 @@ def missing_citations(root: Path) -> list[str]:
 
 
 class PackagedPathsTest(unittest.TestCase):
+    def test_the_install_page_documents_the_packaged_build(self) -> None:
+        """A re-sync that restores the upstream install page would tell the reader to run the
+        `npx` installer and link the skill into host directories, which this bundle does not load."""
+        page = (ROOT / "docs" / "INSTALL.md").read_text(encoding="utf-8")
+        self.assertNotIn("npx --yes img2threejs", page)
+        self.assertNotIn("~/.claude/skills", page)
+        self.assertIn("## 1. Nothing to install", page)
+        self.assertIn("setup_env.sh", page)
+
     def test_every_citation_resolves_inside_the_packaged_skill(self) -> None:
         self.assertEqual(
             missing_citations(ROOT),

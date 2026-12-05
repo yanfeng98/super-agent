@@ -49,12 +49,12 @@ test failure. Judge the run on the other eight gates plus the mesh-parity verdic
 | `G1` | clips that play silently | **none yet** — needs `runGateR1()` exposed via a CLI |
 | `G2` | bad indices, NaN weights | host harness |
 | `G3` | pose bleed between clips | **none yet** |
-| `G4` `G5` | weight sums, index range | `export_mesh_buffers.mjs` |
+| `G4` `G5` | weight sums, index range | host browser buffer-space export |
 | `G6` | a part left in bind pose | **none yet** |
 | `G7` | mirrored rig | computed in Python |
 | `G8` `G9` | skating gait, joint scale | `glb_rig_reference.py --sample-clips` |
 | `G10` | tearing under motion | **none yet** — needs a 176-frame sweep |
-| `G11` | **rigging that rewrites geometry** | `export_mesh_buffers.mjs` |
+| `G11` | **rigging that rewrites geometry** | host browser buffer-space export |
 | `G12` | clips addressing a different skeleton | `glb_rig_reference.py` |
 
 Set `I=~/Documents/personal/img2threejs` and run everything from that directory. **Keep every JSON
@@ -87,10 +87,10 @@ lumpy, hole-riddled shell. **If the render and the metric disagree, the render i
 
 ### 0.3 — Freeze the broken geometry as evidence
 
-```bash
-node $I/runtime/scripts/export_mesh_buffers.mjs \
-  --url <preview-url> --out baseline-broken.json
+Export the live scene's buffer-space mesh data with the host's browser tooling (the upstream
+`runtime/scripts/export_mesh_buffers.mjs` helper is not packaged), then:
 
+```bash
 python3 $I/forge/stage5_rig/mesh_parity.py freeze baseline-broken.json \
   --out baseline-manifest.json
 ```
@@ -213,17 +213,16 @@ Use `docs/GLB_ANIMATED_CHARACTER_PROMPT.md` as the driver. The order below canno
 Fix whatever is broken in the mesh **now**, and write down what you fixed. Then freeze. Freezing a
 broken mesh certifies the breakage instead of catching it.
 
-```bash
-node $I/runtime/scripts/export_mesh_buffers.mjs \
-  --url <preview> --out meshes.json
+Export the live scene's buffer-space mesh data with the host's browser tooling, then:
 
+```bash
 python3 $I/forge/stage5_rig/mesh_parity.py freeze meshes.json \
   --out mesh-manifest.json
 ```
 
-> Use `export_mesh_buffers.mjs`, **not** `export_mesh_geometry.mjs`. The latter multiplies every
-> vertex by `matrixWorld` — correct for self-intersection, wrong here in both directions: posing
-> changes `matrixWorld` without touching the buffer (false positive), and a real buffer edit
+> Export buffer space here, **not** the world-space data the self-intersection gate wants.
+> Multiplying every vertex by `matrixWorld` is correct there and wrong here in both directions:
+> posing changes `matrixWorld` without touching the buffer (false positive), and a real buffer edit
 > cancelled by a compensating transform reads as unchanged (false negative).
 
 ### 3.2 — Bind, additively only
@@ -243,10 +242,9 @@ evidence from here on. Three rules, each of which caused a real failure:
 
 ### 3.3 — The verdict on the original complaint
 
-```bash
-node $I/runtime/scripts/export_mesh_buffers.mjs \
-  --url <preview> --out meshes-after.json
+Export the buffer-space data again exactly as in 3.1, into `meshes-after.json`, then:
 
+```bash
 python3 $I/forge/stage5_rig/mesh_parity.py verify \
   mesh-manifest.json meshes-after.json; echo "exit=$?"
 ```

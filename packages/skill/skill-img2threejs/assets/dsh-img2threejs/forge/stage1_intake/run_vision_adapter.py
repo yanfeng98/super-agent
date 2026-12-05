@@ -31,11 +31,18 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--vision-python", help="Override the isolated adapter interpreter")
     parser.add_argument("adapter_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
+    if not ADAPTER.is_file():
+        parser.error(
+            "the optional vision adapter is not part of the packaged skill: integrations/vision/ "
+            "is upstream-only. Use the host's own vision tools, or run the wrapper from an upstream "
+            "checkout that carries integrations/vision/reference_vision.py"
+        )
     python = resolve_python(args.vision_python)
     if not python.exists():
         parser.error(
-            f"optional vision interpreter not found at {python}; "
-            "run `uv sync --project integrations/vision --python 3.11`"
+            f"optional vision adapter interpreter not found at {python}; the adapter runs in its "
+            "own environment, so set IMG2THREEJS_VISION_PYTHON (or --vision-python) to that "
+            "interpreter; integrations/vision/ is not part of the packaged skill"
         )
     if not args.adapter_args:
         parser.error("provide an adapter command: health, prefetch, segment, depth, or landmarks")

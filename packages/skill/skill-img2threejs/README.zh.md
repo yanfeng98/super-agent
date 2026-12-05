@@ -111,7 +111,7 @@ kind: "package-reference"
 - **随包副本是权威** — 已安装的 `plugin-character` 不会覆盖随包副本：同一个域 id 同时出现在两个插件 home 时，随包声明优先，已安装副本不贡献任何内容。同一规则也让已装过该插件的机器不会把每个 profile 都变成重复声明错误。
 - **手动同步** — 三份上游快照（基础管线 + 集成、character 插件、`img2_core`）都通过复制更新的提交并重放已记录的改法引入；没有构建步骤跟踪这些上游仓库。character 插件快照携带自己的测试套件，复制出错会在随包测试中失败，而不是在用户的运行中失败。
 - **仅英文** — 技能正文沿用上游英文文本；插件元数据已本地化，但目录条目与正文没有。
-- **showcase 检查跳过** — 需要 showcase checkout 的运行时 TypeScript 检查在没有 `IMG2THREEJS_SHOWCASE_ROOT` 时跳过；随包树不包含 showcase。
+- **showcase 检查与辅助脚本不随包** — 需要 showcase checkout 的运行时 TypeScript 检查在没有 `IMG2THREEJS_SHOWCASE_ROOT` 时跳过；上游 `runtime/scripts/` 网格导出脚本被 gitignore 且不存在，因此几何门禁接收宿主浏览器工具导出的网格 JSON。路由与速查表已说明。
 - **省略可选 Playwright 适配器** — 上游 `scripts/capture_threejs_playwright.py` 适配器未随包。运行改用宿主的浏览器工具采集，`forge/stage4_review/render_bridge.py` 仍是清单权威。
 - **无单技能配置** — 提供方只暴露一个 asset root，并始终发布随包技能。
 - **GLB 生成由用户侧完成** — 技能不随包图片转 GLB 提供方，也不调用托管服务。GLB 参考必须在运行前用本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作；`forge/stage1_intake/probe_glb.py` 再将其接入 GLB 参考路线。没有测试生成 GLB，因为该步骤在技能之外。
@@ -128,7 +128,7 @@ kind: "package-reference"
 2. 「Canonical shared checkout」一节改为加载后基础目录契约：给每个 `forge/`、`grimoire/`、`docs/`、`integrations/` 与 `plugin-home/` 路径前置报告的基础目录，并把状态与产物写入当前工作区。循环里「从技能根运行脚本」一句遵循同一规则。
 3. 「Forge Runtime Contracts」一节把 showcase checkout 命令替换为随包标准库套件命令。
 4. `stage5_rig` 的文档字符串改为指向随包绑定契约，而不再指向未发布的 `PLAN_1.5_ANIMATION_READY_RIGS.md`；`img2` harness 段落不再指向上游未随包的 README。
-5. 排除仅上游使用的树：安装器（`bin/`）、CI 与发布脚本（`scripts/`）、赞助商图（`assets/`）、`README.md`、`CHANGELOG.md`、`ROADMAP.md`、`CONTRIBUTING.md`、`CLAUDE.md`、`LAB-FINDINGS.md`、`skills/` 安装器变体，以及除 `glb_character_pipeline/` 外的所有 `integrations/` 子树。
+5. 排除仅上游使用的树：安装器（`bin/`）、CI 与发布脚本（`scripts/`）、被 gitignore 的 showcase `runtime/` 树、赞助商图（`assets/`）、`README.md`、`CHANGELOG.md`、`ROADMAP.md`、`CONTRIBUTING.md`、`CLAUDE.md`、`LAB-FINDINGS.md`、`skills/` 安装器变体，以及除 `glb_character_pipeline/` 外的所有 `integrations/` 子树。
 6. 随包 Python 套件删除测试对象是已排除树的用例：`test_issue_triage.py`（`scripts/issue_triage.py`）、`test_release_metadata.py`（`scripts/release_metadata.py`）、一个 `.gitignore` 跟踪检查、两个 README/CHANGELOG 发布元数据检查，以及一个 `integrations/vision` 项目检查。记录的最低收集数从 1399 降到 1391；套件在纯 Python 3.10+ 解释器上以 `OK (skipped=64)` 通过，跳过项是需要 showcase 或可选适配器的检查。
 7. 每个随包入口脚本都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会在只读脚本旁留下字节码。
 8. 随包套件新增 `test_packaged_paths.py`，解析路由文本或随包脚本引用的每个 `grimoire/` 与 `docs/` 路径；新增 `test_packaged_run.py`，在临时工作区初始化状态并查询下一步，且断言技能目录未被改动。记录的最低收集数从 1391 升到 1395。
@@ -142,7 +142,13 @@ kind: "package-reference"
 16. 插件自己的套件随包在 `plugin-home/plugins/character/tests/`；在该目录下用 `IMG2_HARNESS_DIR=<skill-base>/plugin-home/harness PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` 运行（纯 Python 3.10+ 解释器上 `OK (skipped=5)`）。
 17. 从基础快照复制 `integrations/glb_character_pipeline/`，并新增 `requirements.txt`、`setup_env.sh` 与 `python/check_dependencies.py`。依赖由用户侧提供：`setup_env.sh` 创建工作区本地 venv 并安装 numpy/Pillow；读者把 Node 脚本复制到可写目录并用 `IMG2THREEJS_GLB_NODE_DIR` 指过去。`build-character.sh` 在 Stage 2 与受门控的 UV bake 前运行依赖检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。集成的每个 Python 入口都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会改动只读技能树。
 18. 路由、提示词与安装文本改法：`SKILL.md` 增加基础目录路径、本地 GLB 指引与随包集成的依赖规则；`docs/GLB_CHARACTER_PROMPT.md` 与 `docs/GLB_CHARACTER_POLISH_PROMPT.md` 把 `uv sync`/checkout 命令替换为随包安装与工作区路径；`docs/INSTALL.md` 与 `docs/PLUGINS.md` 说明 GLB 参考集成已随包、依赖由用户侧提供；`docs/GLB_CHARACTER_ANIMATION_PROMPT.md` 增加基础目录规则。
-19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1445；发现阶段收集 1445 个测试且无导入失败，运行器报告 `Ran 1408 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
+19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1447；发现阶段收集 1447 个测试且无导入失败，运行器报告 `Ran 1410 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
+
+20. `docs/INSTALL.md` 改为描述随包构建，而不是上游安装器：不需要安装或链接；第 1、2、4、5、7 节给出加载后基础目录、更新与手工复制的说明，第 3 节保留插件与用户侧 GLB 依赖步骤，排错表点名随包构建的失败模式。`docs/ARCHITECTURE.md` 与 `docs/TOKEN_COST.md` 把指向被排除的上游 README/roadmap 的引用改为上游 URL。
+
+21. 点名被 gitignore 的上游 `runtime/scripts/` 网格导出脚本的步骤，改为由宿主浏览器工具产出同样的 JSON：`SKILL.md`（第 7a 步）、`grimoire/scripts.md`、`docs/GLB_ANIMATED_CHARACTER_PROMPT.md` 与 `docs/STAGE_R_TEST_PLAN.md`；速查表中的 `scripts/character_audit.sh` 与 `integrations/mesh3d/generate_reference_mesh.py` 条目说明二者均未随包，参考网格改由本地工具产出。`forge/stage1_intake/run_vision_adapter.py` 报告用户侧 `integrations/vision` 边界，而不再给出快照无法运行的 `uv sync` 命令；`forge/stage4_review/vertex_region_gate.py` 的文档字符串改为描述该网格 JSON，不再点名缺失的脚本。
+
+22. `forge/state.py` 在 `--profile` 取值被拒绝时点名 registry 失败，而不是 argparse 的裸 "invalid choice"，因此损坏的随包 `plugins.json` 或 `domain.json` 会报出出错文件。`forge/tests/test_domain_registry.py` 增加该用例，`test_packaged_paths.py` 守护安装页；记录的最低收集数从 1445 升到 1447。
 
 图片转 GLB 插件于 2026-12-05 移除。`img2threejs/plugin-img2glb` 的 `plugin-img2glb` 在上游提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）上，其唯一在线路径调用托管 TRELLIS Space，而该托管服务在此无法使用；因此 GLB 参考现在由本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作，再由 `forge/stage1_intake/probe_glb.py` 接入。插件树、它在 `plugin-home/plugins.json` 中的行、`forge/tests/test_packaged_img2glb.py` 以及 `gradio_client`/`huggingface_hub` 说明随之一并移除；随包 `img2_core` 与 `state.py` 保留，因为 character 插件解析该核心。要恢复该插件，从该提交把 `SKILL.md`、`LICENSE`、`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 复制到 `plugin-home/plugins/img2glb/`，恢复 registry 行与图片转 GLB 的路由/安装文本，重新加入 `test_packaged_img2glb.py` 的测试对象，并把最低收集数提高 4。
 

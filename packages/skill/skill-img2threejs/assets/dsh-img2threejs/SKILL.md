@@ -246,8 +246,9 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    gates pass by construction (a hole through a skull, a hat at hip height and a floating charm all
    survived eight front-only review rounds):
    `forge/stage4_review/turntable_gate.py --capture 0=front.png --capture 90=right.png --capture 180=rear.png --capture 270=left.png --json`
-   `node runtime/scripts/export_mesh_geometry.mjs --url <preview> --out meshes.json` then
-   `forge/stage4_review/self_intersection.py meshes.json --json`
+   Export the live scene's meshes with the host's browser tooling in the JSON shape
+   `grimoire/scripts.md` documents (the upstream `runtime/scripts/export_mesh_geometry.mjs` helper is
+   not part of this packaged skill), then `forge/stage4_review/self_intersection.py meshes.json --json`
    `forge/stage4_review/attachment_anchor.py object-sculpt-spec.json --measured measured.json --json`
    All three exit `0` clean / `1` gate failure / `2` error. A failure blocks `continue` even when
    the global fidelity score passes. Read `sampledVertexCount` / `unmeasuredAttachments` /

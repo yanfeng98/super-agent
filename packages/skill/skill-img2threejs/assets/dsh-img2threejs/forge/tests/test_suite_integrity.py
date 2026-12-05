@@ -62,7 +62,10 @@ TESTS_DIR = Path(__file__).resolve().parent
 # manifest and registry record, probe and gate from the packaged home, no domain profile, and the
 # vendored core/state modules) lost its subject. The package README records the removal reason and
 # the upstream commit for restoration.
-COLLECTED_FLOOR = 1445
+# 1445 -> 1447 for the packaged audit: test_domain_registry (1: a broken registry is named when a
+# --profile value is refused, instead of argparse's bare "invalid choice") and test_packaged_paths
+# (1: the install page documents the packaged build, not the upstream npx/host-link installer).
+COLLECTED_FLOOR = 1447
 
 
 REPO_ROOT = TESTS_DIR.parents[1]
