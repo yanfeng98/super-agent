@@ -12,7 +12,7 @@
 
 将上游技能文本、其确定性 Python 工具链与参考库作为一个内置技能随包发布，并由 Web bundle 像现有随包技能一样挂载。任何 Web profile 中的会话都会看到一个 `dsh-img2threejs` 条目，加载后交付路由文本加基础目录，因此无需克隆、链接或安装步骤即可访问重建脚本与参考材料。
 
-随包技能包含上游基础管线、仓库内的 `character` profile，以及两份固定伴随快照：在 `plugin-home/` 下注册 `animated-character` 的 `plugin-character` 域，以及 `integrations/glb_character_pipeline/` GLB 参考路线。`forge/` 保持纯 Python 3.10+ 标准库；GLB 集成的 `numpy` 与 `Pillow` 由用户侧提供，安装到工作区本地 venv，缺包是以退出码 2 的具名拒绝，而不是跳过阶段。仍位于其他仓库的域插件——CS2 武器域与私有 environment 插件——继续通过上游 `img2` harness 按需外置安装；点名未安装的 profile 会显式失败，而不会静默降级到 `generic`。不随包图片转 GLB 提供方：GLB 参考来自本地工具或用户自有资产，本 spec 最初视为外置的托管服务提供方已被移除。首个工单之后的范围变化记录在[随 img2threejs 技能并入 character 插件](../../../.agents/notes/implemented/process/2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)、[随 img2threejs 技能并入 image-to-GLB 与 GLB 角色集成](../../../.agents/notes/implemented/process/2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.zh.md)与[从 img2threejs 技能移除托管 image-to-GLB 插件](../../../.agents/notes/implemented/process/2026-12-05-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill.zh.md)。
+随包技能包含上游基础管线、仓库内的 `character` profile，以及两份固定伴随快照：在 `plugin-home/` 下注册 `animated-character` 的 `plugin-character` 域，以及 `integrations/glb_character_pipeline/` GLB 参考路线。`forge/` 保持纯 Python 3.10+ 标准库；GLB 集成的 `numpy` 与 `Pillow` 由用户侧提供，安装到工作区本地 venv，缺包是以退出码 2 的具名拒绝，而不是跳过阶段。随包 home 在 `plugin-home/expected-domains.json` 中声明它必须提供的域，因此 registry、期望的插件行或 `domain.json` 缺失时，受影响的非 `generic` profile 会得到点名缺失文件的 registry 失败，而不是静默变短的 profile 列表；`generic` 仍可用。仍位于其他仓库的域插件——CS2 武器域与私有 environment 插件——继续通过上游 `img2` harness 按需外置安装；点名未安装的 profile 会显式失败，而不会静默降级到 `generic`。不随包图片转 GLB 提供方：GLB 参考来自本地工具或用户自有资产，本 spec 最初视为外置的托管服务提供方已被移除。首个工单之后的范围变化记录在[随 img2threejs 技能并入 character 插件](../../../.agents/notes/implemented/process/2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)、[随 img2threejs 技能并入 image-to-GLB 与 GLB 角色集成](../../../.agents/notes/implemented/process/2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.zh.md)与[从 img2threejs 技能移除托管 image-to-GLB 插件](../../../.agents/notes/implemented/process/2026-12-05-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill.zh.md)。
 
 重建仍在用户工作区中运行：技能目录是只读资源材料，脚本通过加载后技能基础目录下的绝对路径调用，所有状态与产物（`.img2threejs/state.json`、spec、渲染、评审历史）写入当前工作区。
 
@@ -46,7 +46,7 @@
 
 随包技能目录是包 `assets/` 下的 `dsh-img2threejs`，因此目录名等于严格解析器要求的 frontmatter `name`。目录条目因此读作 `dsh-img2threejs`，与本仓库给内置技能加前缀的约定一致；上游正文中指向 `img2threejs` 的内部引用保持不变。
 
-资源树在技能目录根下携带路由 `SKILL.md`、运行时树 `forge/`、`grimoire/` 与 `docs/`、随包插件 home `plugin-home/` 以及 GLB 参考集成 `integrations/glb_character_pipeline/`。运行时树是输入，不是本仓库的文档：`forge/` 脚本相对技能根解析 `grimoire/` 与 `docs/` 路径，域 registry 读取 `plugin-home/plugins.json`，一份词汇集合与一份材质注册表按数据处理。因此 `docs/` 随技能目录而非作为仓库文档发布，整棵资源树通过其他上游派生技能资源已在用的同一排除机制，排除在本仓库的文档配对与散文门禁之外。
+资源树在技能目录根下携带路由 `SKILL.md`、运行时树 `forge/`、`grimoire/` 与 `docs/`、随包插件 home `plugin-home/` 以及 GLB 参考集成 `integrations/glb_character_pipeline/`。运行时树是输入，不是本仓库的文档：`forge/` 脚本相对技能根解析 `grimoire/` 与 `docs/` 路径，域 registry 读取 `plugin-home/plugins.json` 并以 `plugin-home/expected-domains.json` 校验它，一份词汇集合与一份材质注册表按数据处理。因此 `docs/` 随技能目录而非作为仓库文档发布，整棵资源树通过其他上游派生技能资源已在用的同一排除机制，排除在本仓库的文档配对与散文门禁之外。
 
 仅上游使用的树不随包：`npx` 安装器启动器、GitHub workflow 与发布脚本、README、changelog 与 roadmap、赞助商图、showcase 的 `runtime/scripts` 辅助脚本，以及除 `glb_character_pipeline/` 外的每个 `integrations/` 环境。包 README 取代它们作为维护者入口，并在其中记录各快照的上游提交与本地改法。
 
@@ -64,7 +64,7 @@
 
 本仓库的先例：rust-anything、rea 与 craft-anything 提供方套件从仓库自己的 loader 配置驱动真实的 Cordis 组合，断言目录条目、加载后的正文与缺失文件失败路径。新包遵循该形状，并额外增加一个端到端检查：以绝对路径在临时工作区中执行随包技能根下的脚本。
 
-Python 侧：随包 `forge/tests` 套件在纯 `python3`（仅标准库）上运行，是管线确定性门禁的权威。它不属于仓库的 Node 测试运行；包 README 给出命令与缩减套件的边界。一个路径契约测试断言技能文本或脚本引用的每个 `grimoire/` 与 `docs/` 路径都解析到随包技能根内，因此部分复制会在包自己的套件中失败，而不是在用户运行时失败。随包新增测试还覆盖插件 home（`test_packaged_plugin.py`：`animated-character` 在未安装插件时注册，九个绑定步骤解析到 `plugin-home/` 下，已安装的重复副本不贡献内容，G1-G12 在插件夹具上通过，且运行后技能树不变）与 GLB 路线（`test_packaged_glb_route.py`：probe → 共享渲染 profile → 六通道比对，以及用户侧依赖拒绝）。最低收集数为 1447，运行器报告 `Ran 1410 tests`、`OK (skipped=63)`；37 个用例属于被 `setUpClass` 跳过整个类的测试类。
+Python 侧：随包 `forge/tests` 套件在纯 `python3`（仅标准库）上运行，是管线确定性门禁的权威。它不属于仓库的 Node 测试运行；包 README 给出命令与缩减套件的边界。一个路径契约测试断言技能文本或脚本引用的每个 `grimoire/` 与 `docs/` 路径都解析到随包技能根内，因此部分复制会在包自己的套件中失败，而不是在用户运行时失败。随包新增测试还覆盖插件 home（`test_packaged_plugin.py`：`animated-character` 在未安装插件时注册，九个绑定步骤解析到 `plugin-home/` 下，已安装的重复副本不贡献内容，G1-G12 在插件夹具上通过，且运行后技能树不变）与 GLB 路线（`test_packaged_glb_route.py`：probe → 共享渲染 profile → 六通道比对，以及用户侧依赖拒绝）。`test_domain_registry.py` 另检查随包 registry 或期望的 `domain.json` 缺失时按路径报错而不是丢掉 profile，且 `generic` 仍能运行；`test_packaged_plugin.py` 保持 expected-domains 清单与随包 registry 列出相同的域。最低收集数为 1454，运行器报告 `Ran 1417 tests`、`OK (skipped=63)`；37 个用例属于被 `setUpClass` 跳过整个类的测试类。
 
 Web bundle 的随包技能测试在其期望行列表中增加新挂载，因此丢掉该行的 preset 会在那里失败。
 

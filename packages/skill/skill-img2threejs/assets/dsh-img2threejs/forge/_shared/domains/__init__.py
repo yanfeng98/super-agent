@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Final
 
 _PACKAGE_DIR: Final = Path(__file__).resolve().parent
+_EXPECTED_DOMAINS_FILE: Final = "expected-domains.json"
 
 _REQUIRED: Final = ("id",)
 _ALLOWED: Final = {
@@ -83,6 +84,8 @@ def registered_domains() -> dict[str, dict[str, Any]]:
     that happens to have its own `$IMG2_HOME`. When both homes declare one domain id, the packaged
     copy is the built-in provider and the installed copy contributes nothing; without that rule a
     machine with the same plugin installed would turn every profile into the duplicate refusal.
+    The packaged home is validated against `expected-domains.json`, so a registry or declaration it
+    was built with but no longer carries is a named failure rather than a shorter profile list.
     """
     found: dict[str, dict[str, Any]] = {}
 
@@ -105,7 +108,8 @@ def registered_domains() -> dict[str, dict[str, Any]]:
     bundled = _bundled_home()
     bundled_ids: set[str] = set()
     if bundled is not None:
-        for path, entry in _domains_from_home(bundled):
+        expected = _expected_domains(bundled)
+        for path, entry in _domains_from_home(bundled, expected):
             claim(entry, path)
             bundled_ids.add(entry["id"])
 
@@ -125,10 +129,49 @@ def _bundled_home() -> Path | None:
     """The plugin home copied beside this pipeline, when the snapshot carries one.
 
     Derived from this file rather than from `$IMG2_HOME`: the skill is relocated as one directory,
-    and an absent home contributes no bundled profile instead of failing every run.
+    and a home with neither a registry nor an expected-domains manifest contributes no bundled
+    profile instead of failing every run. The manifest makes a home that lost its registry, or one
+    of its domain declarations, still visible to the registry (see `_expected_domains`).
     """
     home = _PACKAGE_DIR.parents[2] / "plugin-home"
-    return home if (home / "plugins.json").is_file() else None
+    if (home / "plugins.json").is_file() or (home / _EXPECTED_DOMAINS_FILE).is_file():
+        return home
+    return None
+
+
+def _expected_domains(home: Path) -> dict[str, str]:
+    """The plugin-id -> domain-id pairs a packaged home declares it must serve.
+
+    A copied snapshot can lose its registry or one plugin's `domain.json` without any JSON error;
+    the profile then vanished from the list with no trace. This manifest is the snapshot's own
+    statement of what is required, so `_domains_from_home` can name the missing file instead of
+    contributing one fewer domain. Only the packaged home has one; a user's `$IMG2_HOME` may
+    legitimately hold any subset of plugins.
+    """
+    manifest = home / _EXPECTED_DOMAINS_FILE
+    try:
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DomainRegistryError(f"cannot read the packaged domain manifest at {manifest}: {exc}") from exc
+    plugins = document.get("plugins") if isinstance(document, dict) else None
+    if not isinstance(plugins, list):
+        raise DomainRegistryError(f"{manifest}: expected a 'plugins' array")
+    expected: dict[str, str] = {}
+    for row in plugins:
+        if not isinstance(row, dict):
+            raise DomainRegistryError(f"{manifest}: every plugins row must be an object")
+        plugin_id, domain_id = row.get("id"), row.get("domain")
+        if not isinstance(plugin_id, str) or not plugin_id:
+            raise DomainRegistryError(f"{manifest}: every plugins row needs a non-empty 'id'")
+        if not isinstance(domain_id, str) or not domain_id:
+            raise DomainRegistryError(f"{manifest}: plugin {plugin_id!r} needs a non-empty 'domain'")
+        unknown = sorted(set(row) - {"id", "domain"})
+        if unknown:
+            raise DomainRegistryError(f"{manifest}: plugin {plugin_id!r} has unknown key(s) {unknown}")
+        if plugin_id in expected:
+            raise DomainRegistryError(f"{manifest}: plugin {plugin_id!r} is listed twice")
+        expected[plugin_id] = domain_id
+    return expected
 
 
 def plugin_homes() -> tuple[Path, ...]:
@@ -148,20 +191,39 @@ def plugin_homes() -> tuple[Path, ...]:
     return tuple(homes)
 
 
-def _domains_from_home(home: Path) -> list[tuple[Path, Any]]:
+def _domains_from_home(home: Path, expected: dict[str, str] | None = None) -> list[tuple[Path, Any]]:
     """Domain declarations from the plugins registered in one plugin home.
 
     Reads the harness registry rather than globbing the plugins directory, so a checkout left behind
     by a removed plugin does not silently contribute steps. A plugin that ships no `domain.json`
     simply contributes no domain -- it may still provide capabilities.
+
+    `expected` is the packaged home's manifest (`_expected_domains`). With it, a registry that is
+    absent or does not register an expected plugin, and an expected plugin whose declaration is
+    missing or declares another domain, are named packaging defects instead of a smaller profile
+    list. The selected `$IMG2_HOME` passes none, because a user home may hold any subset.
     """
     registry = home / "plugins.json"
     if not registry.is_file():
+        if expected:
+            wanted = ", ".join(f"{plugin_id!r} ({domain_id!r})" for plugin_id, domain_id in expected.items())
+            raise DomainRegistryError(
+                f"the packaged plugin registry {registry} is missing, but {home / _EXPECTED_DOMAINS_FILE} "
+                f"expects it to register {wanted}; the skill snapshot is incomplete"
+            )
         return []
     try:
         rows = json.loads(registry.read_text(encoding="utf-8")).get("plugins") or []
     except (OSError, json.JSONDecodeError) as exc:
         raise DomainRegistryError(f"cannot read the plugin registry at {registry}: {exc}") from exc
+
+    registered = {(row or {}).get("id") for row in rows}
+    for plugin_id, domain_id in (expected or {}).items():
+        if plugin_id not in registered:
+            raise DomainRegistryError(
+                f"{registry} does not register the packaged plugin {plugin_id!r}, whose domain "
+                f"{domain_id!r} this snapshot expects; the skill snapshot is incomplete"
+            )
 
     out: list[tuple[Path, Any]] = []
     for row in rows:
@@ -170,11 +232,23 @@ def _domains_from_home(home: Path) -> list[tuple[Path, Any]]:
             continue
         declaration = home / "plugins" / plugin_id / "domain.json"
         if not declaration.is_file():
+            if expected and plugin_id in expected:
+                raise DomainRegistryError(
+                    f"the packaged plugin {plugin_id!r} is registered in {registry} but its domain "
+                    f"declaration {declaration} is missing; the skill snapshot is incomplete"
+                )
             continue
         try:
             entry = json.loads(declaration.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise DomainRegistryError(f"cannot read {declaration}: {exc}") from exc
+        if expected and plugin_id in expected:
+            declared = entry.get("id") if isinstance(entry, dict) else None
+            if declared != expected[plugin_id]:
+                raise DomainRegistryError(
+                    f"{declaration} declares domain {declared!r}, but {home / _EXPECTED_DOMAINS_FILE} "
+                    f"expects {expected[plugin_id]!r}"
+                )
         # Steps arrive as JSON arrays; the splice unpacks them as (id, command) pairs. {plugin_dir}
         # is resolved here, the same substitution the harness performs, so a checklist command a
         # plugin supplied is runnable from the workspace without the caller knowing where it lives.

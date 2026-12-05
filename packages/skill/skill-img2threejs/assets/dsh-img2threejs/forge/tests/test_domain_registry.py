@@ -7,6 +7,8 @@ assertions, which already pin the 21 / 23 / 25 step counts per profile.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
+import io
 import json
 import os
 import sys
@@ -14,6 +16,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "_shared"))
@@ -170,6 +173,124 @@ class Registry(unittest.TestCase):
             return action()
         finally:
             path.unlink()
+
+
+class PackagedRegistration(unittest.TestCase):
+    """A packaged home that lost a file must be named, not silently shrink the profile list.
+
+    `plugin-home/expected-domains.json` is the snapshot's own statement of what it must serve. Each
+    case removes one required piece from a disposable home and asserts the refusal identifies it;
+    the packaged home is reached by patching `_bundled_home`, so the real snapshot is never edited.
+    """
+
+    EXPECTED = [{"id": "character", "domain": "animated-character"}]
+
+    def _home(
+        self,
+        tmp: str,
+        *,
+        registry_rows: list[dict] | None = None,
+        declaration: bool = True,
+        domain_id: str = "animated-character",
+        manifest: bool = True,
+    ) -> Path:
+        home = Path(tmp)
+        if manifest:
+            (home / "expected-domains.json").write_text(
+                json.dumps({"version": 1, "plugins": self.EXPECTED}), encoding="utf-8"
+            )
+        if registry_rows is not None:
+            (home / "plugins.json").write_text(
+                json.dumps({"version": 1, "plugins": registry_rows}), encoding="utf-8"
+            )
+        if declaration:
+            plugin = home / "plugins" / "character"
+            plugin.mkdir(parents=True)
+            (plugin / "domain.json").write_text(json.dumps({"id": domain_id}), encoding="utf-8")
+        return home
+
+    def test_a_missing_packaged_registry_is_named_not_dropped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(tmp, registry_rows=None)
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                with self.assertRaises(DomainRegistryError) as ctx:
+                    registered_domains()
+        message = str(ctx.exception)
+        self.assertIn("plugins.json", message)
+        self.assertIn("character", message)
+        self.assertIn("animated-character", message)
+        self.assertIn("incomplete", message)
+
+    def test_a_missing_packaged_domain_declaration_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(tmp, registry_rows=[{"id": "character"}], declaration=False)
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                with self.assertRaises(DomainRegistryError) as ctx:
+                    registered_domains()
+        message = str(ctx.exception)
+        self.assertIn("domain.json", message)
+        self.assertIn("character", message)
+        self.assertIn("incomplete", message)
+
+    def test_a_registry_that_omits_the_expected_plugin_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(tmp, registry_rows=[{"id": "img2glb"}], declaration=False)
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                with self.assertRaises(DomainRegistryError) as ctx:
+                    registered_domains()
+        message = str(ctx.exception)
+        self.assertIn("does not register", message)
+        self.assertIn("character", message)
+        self.assertIn("animated-character", message)
+
+    def test_a_declaration_that_serves_another_domain_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(tmp, registry_rows=[{"id": "character"}], domain_id="character")
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                with self.assertRaises(DomainRegistryError) as ctx:
+                    registered_domains()
+        message = str(ctx.exception)
+        self.assertIn("declares domain 'character'", message)
+        self.assertIn("animated-character", message)
+
+    def test_a_packaged_home_without_its_manifest_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(
+                tmp, registry_rows=[{"id": "character"}], declaration=False, manifest=False
+            )
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                with self.assertRaises(DomainRegistryError) as ctx:
+                    registered_domains()
+        self.assertIn("expected-domains.json", str(ctx.exception))
+
+    def test_generic_still_runs_and_the_refused_profile_names_the_missing_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = self._home(tmp, registry_rows=None)
+            with mock.patch.object(domains, "_bundled_home", return_value=home):
+                self.assertEqual(new_state("ref.png")["profile"], "generic")
+                with self.assertRaises(WorkflowStateError) as ctx:
+                    new_state("ref.png", profile="animated-character")
+                parser = _state_cli().build_parser()
+                self.assertEqual(parser.parse_args(["init", "--reference", "ref.png"]).profile, "generic")
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit):
+                        parser.parse_args(
+                            ["init", "--reference", "ref.png", "--profile", "animated-character"]
+                        )
+        self.assertIn("plugins.json", str(ctx.exception))
+        self.assertIn("domain registry could not be read", stderr.getvalue())
+        self.assertIn("plugins.json", stderr.getvalue())
+
+
+def _state_cli():
+    """Load `forge/state.py` without running its main, so its parser can be exercised in-process."""
+    spec = importlib.util.spec_from_file_location("img2_state_under_test", ROOT / "state.py")
+    if spec is None or spec.loader is None:
+        raise AssertionError("cannot load forge/state.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 if __name__ == "__main__":

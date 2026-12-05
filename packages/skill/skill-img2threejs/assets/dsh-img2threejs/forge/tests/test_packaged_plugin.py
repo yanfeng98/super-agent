@@ -213,5 +213,20 @@ class ReadOnlySkillDirectory(unittest.TestCase):
         self.assertEqual(_tree(ROOT), before, "a packaged character run changed the read-only skill directory")
 
 
+class ExpectedDomains(unittest.TestCase):
+    def test_the_manifest_lists_exactly_the_domains_the_registry_packages(self) -> None:
+        """The manifest is what turns a missing registry or declaration into a named refusal, so a
+        re-sync that adds or moves a packaged domain must update it or fail here."""
+        expected = json.loads((ROOT / "plugin-home" / "expected-domains.json").read_text(encoding="utf-8"))
+        registry = json.loads((ROOT / "plugin-home" / "plugins.json").read_text(encoding="utf-8"))
+        declared: dict[str, str] = {}
+        for row in registry["plugins"]:
+            declaration = ROOT / "plugin-home" / "plugins" / row["id"] / "domain.json"
+            if declaration.is_file():
+                declared[row["id"]] = json.loads(declaration.read_text(encoding="utf-8"))["id"]
+        listed = {row["id"]: row["domain"] for row in expected["plugins"]}
+        self.assertEqual(listed, declared)
+
+
 if __name__ == "__main__":
     unittest.main()

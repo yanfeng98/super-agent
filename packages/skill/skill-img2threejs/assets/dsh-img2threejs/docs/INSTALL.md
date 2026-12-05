@@ -125,7 +125,7 @@ directory into a second host that also loads the bundle, or two entries will cla
 |---|---|---|
 | The `/` menu does not list `dsh-img2threejs` | the Web bundle row is missing or the catalog failed to load | check the profile's host patch for the `skill-img2threejs` row; a malformed `SKILL.md` is reported once in the log and omitted |
 | The catalog lists it but `/dsh-img2threejs` loads nothing | the skill file became unreadable after discovery | inspect the reported `SKILL.md` error; fixing the file makes the next catalog read succeed |
-| `--profile animated-character` is not offered | the packaged plugin home or its registry is damaged | the packaged suite's `test_packaged_plugin` and the package's asset test name the missing file; re-copy the snapshot |
+| `--profile animated-character` is not offered | the packaged plugin home or its registry is damaged | the run names the missing registry, row or `domain.json` when the profile is requested; re-copy the snapshot (the packaged suite's `test_packaged_plugin` also covers the packaged registration) |
 | `no installed provider serves profile 'X'` | an external domain plugin is not installed | `img2 plugins`, then `img2 add …` (see §3) |
 | A plugin is installed but the run does not offer its profile | it is registered in a different `$IMG2_HOME` | [`PLUGINS.md`](PLUGINS.md#what-a-run-sees-depends-on-img2_home) |
 | `required Python package(s) missing` from the GLB integration | user-side `numpy`/`Pillow` are not installed | run the setup command the error prints (§3), then export `IMG2THREEJS_GLB_PIPELINE_PYTHON` |

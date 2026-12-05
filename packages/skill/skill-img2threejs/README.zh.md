@@ -71,7 +71,7 @@ kind: "package-reference"
 | [`src/index.ts`](src/index.ts) | 插件入口、提供方注册、失败报告 |
 | [`assets/dsh-img2threejs/SKILL.md`](assets/dsh-img2threejs/SKILL.md) | 上游路由文本：操作顺序、硬规则与加载后基础目录契约 |
 | [`assets/dsh-img2threejs/forge/`](assets/dsh-img2threejs/forge) | 纯标准库重建管线、`generic` 与 `character` profile，以及随包 Python 测试套件 |
-| [`assets/dsh-img2threejs/plugin-home/`](assets/dsh-img2threejs/plugin-home) | 随包插件 home：character 插件的 `domain.json`、工具、参考材料与测试套件，`img2_core` 子集，以及让 `animated-character` 可见的 registry |
+| [`assets/dsh-img2threejs/plugin-home/`](assets/dsh-img2threejs/plugin-home) | 随包插件 home：character 插件的 `domain.json`、工具、参考材料与测试套件，`img2_core` 子集，以及让 `animated-character` 可见、并在注册缺失时点名文件的 registry 与 expected-domains 清单 |
 | [`assets/dsh-img2threejs/integrations/glb_character_pipeline/`](assets/dsh-img2threejs/integrations/glb_character_pipeline) | GLB 参考重建路线：Python splat/bake 脚本、Node 编码/采集脚本、分阶段方法论，以及工作区本地的依赖安装 |
 | [`assets/dsh-img2threejs/grimoire/`](assets/dsh-img2threejs/grimoire) | 路由文本与脚本在各阶段读取的参考库 |
 | [`assets/dsh-img2threejs/docs/`](assets/dsh-img2threejs/docs) | 路由文本引用的分阶段提示词、插件与安装说明、材质参考 |
@@ -109,7 +109,7 @@ kind: "package-reference"
 - **其余域仍外置** — 动画角色域已随包，但 CS2 武器皮肤与私有的 environment 插件仍通过独立的 `img2` harness 安装；点名了未安装的 profile 时会显式失败，而不会降级到 `generic`。
 - **GLB 路线依赖由用户侧提供** — `numpy` 与 `Pillow` 不随包；缺少包时以退出码 2 拒绝并给出 `integrations/glb_character_pipeline/setup_env.sh`，绝不跳过阶段。首次安装需要网络；Node 侧采集需要把 `integrations/glb_character_pipeline/node/` 复制到可写目录以安装 `playwright`/`esbuild`。
 - **随包副本是权威** — 已安装的 `plugin-character` 不会覆盖随包副本：同一个域 id 同时出现在两个插件 home 时，随包声明优先，已安装副本不贡献任何内容。同一规则也让已装过该插件的机器不会把每个 profile 都变成重复声明错误。
-- **手动同步** — 三份上游快照（基础管线 + 集成、character 插件、`img2_core`）都通过复制更新的提交并重放已记录的改法引入；没有构建步骤跟踪这些上游仓库。character 插件快照携带自己的测试套件，复制出错会在随包测试中失败，而不是在用户的运行中失败。
+- **手动同步** — 三份上游快照（基础管线 + 集成、character 插件、`img2_core`）都通过复制更新的提交并重放已记录的改法引入；没有构建步骤跟踪这些上游仓库。character 插件快照携带自己的测试套件，复制出错会在随包测试中失败，而不是在用户的运行中失败。随包的 `plugin-home/expected-domains.json` 与 `plugin-home/plugins.json` 必须同步更新：缺少 registry、其中一行或某个 `domain.json` 时，受影响的 profile 会得到点名缺失文件的 registry 失败，而不是更短的 profile 列表；`generic` 仍可用。
 - **仅英文** — 技能正文沿用上游英文文本；插件元数据已本地化，但目录条目与正文没有。
 - **showcase 检查与辅助脚本不随包** — 需要 showcase checkout 的运行时 TypeScript 检查在没有 `IMG2THREEJS_SHOWCASE_ROOT` 时跳过；上游 `runtime/scripts/` 网格导出脚本被 gitignore 且不存在，因此几何门禁接收宿主浏览器工具导出的网格 JSON。路由与速查表已说明。
 - **省略可选 Playwright 适配器** — 上游 `scripts/capture_threejs_playwright.py` 适配器未随包。运行改用宿主的浏览器工具采集，`forge/stage4_review/render_bridge.py` 仍是清单权威。
@@ -133,7 +133,7 @@ kind: "package-reference"
 7. 每个随包入口脚本都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会在只读脚本旁留下字节码。
 8. 随包套件新增 `test_packaged_paths.py`，解析路由文本或随包脚本引用的每个 `grimoire/` 与 `docs/` 路径；新增 `test_packaged_run.py`，在临时工作区初始化状态并查询下一步，且断言技能目录未被改动。记录的最低收集数从 1391 升到 1395。
 9. 把 `plugin-character` 从上游快照复制到 `plugin-home/plugins/character/`，排除 npm 安装器（`cli/`）、CI（`.github/`）、内部 OpenSpec 记录（`.opencode/`）、`.gitignore`、`README.md`、`CHANGELOG.md` 与 `CLI_QUICKSTART.md`。`SKILL.md` 把安装句改为随包注册，并把套件命令指向随包 harness；`domain.json`、`gates.json`、`plugin.json`、`tools/`、`reference/` 与 `tests/` 保持上游字节。
-10. `plugin-home/harness/img2_core/` 携带上游 `img2_core` 子集（`__init__.py`、`paths.py`、`gate_runner.py`、`state.py`）及其 Apache-2.0 `LICENSE`；`plugin-home/plugins.json` 是本包自有的 registry，按记录的提交声明 `character` 插件。
+10. `plugin-home/harness/img2_core/` 携带上游 `img2_core` 子集（`__init__.py`、`paths.py`、`gate_runner.py`、`state.py`）及其 Apache-2.0 `LICENSE`；`plugin-home/plugins.json` 是本包自有的 registry，按记录的提交声明 `character` 插件；`plugin-home/expected-domains.json` 是本包自有的清单，声明该快照必须由该插件提供 `animated-character`。
 11. 五个导入 `img2_core` 的插件入口脚本（`gate_rigging`、`rig_glb_reference`、`rig_mesh_parity`、`anim_clip_features`、`anim_action_design`）在 `$IMG2_HOME` 指向没有 `harness/img2_core` 的 home 时回退到同目录的 `tools/_img2_local.py`；每个随包工具都在导入本地模块前设置 `sys.dont_write_bytecode = True`，`_img2_local.py` 相对自身解析随包 harness，而不是写死安装路径。
 12. `forge/_shared/domains/__init__.py` 除仓库内模块与选定的 `$IMG2_HOME` 外，还读取随包插件 home。域 id 重复时随包声明优先，因此已安装的同名插件不贡献内容，也不会让整个 registry 失败。
 13. `forge/stage3_build/run_gates.py` 先扫描随包 home，再扫描选定的 `$IMG2_HOME`；每个插件的 gate runner 与门禁子进程都收到其注册所在的 home，因此随包插件解析随包 harness。`emit_target.run_bounded` 接受相应的环境覆盖。
@@ -142,7 +142,7 @@ kind: "package-reference"
 16. 插件自己的套件随包在 `plugin-home/plugins/character/tests/`；在该目录下用 `IMG2_HARNESS_DIR=<skill-base>/plugin-home/harness PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` 运行（纯 Python 3.10+ 解释器上 `OK (skipped=5)`）。
 17. 从基础快照复制 `integrations/glb_character_pipeline/`，并新增 `requirements.txt`、`setup_env.sh` 与 `python/check_dependencies.py`。依赖由用户侧提供：`setup_env.sh` 创建工作区本地 venv 并安装 numpy/Pillow；读者把 Node 脚本复制到可写目录并用 `IMG2THREEJS_GLB_NODE_DIR` 指过去。`build-character.sh` 在 Stage 2 与受门控的 UV bake 前运行依赖检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。集成的每个 Python 入口都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会改动只读技能树。
 18. 路由、提示词与安装文本改法：`SKILL.md` 增加基础目录路径、本地 GLB 指引与随包集成的依赖规则；`docs/GLB_CHARACTER_PROMPT.md` 与 `docs/GLB_CHARACTER_POLISH_PROMPT.md` 把 `uv sync`/checkout 命令替换为随包安装与工作区路径；`docs/INSTALL.md` 与 `docs/PLUGINS.md` 说明 GLB 参考集成已随包、依赖由用户侧提供；`docs/GLB_CHARACTER_ANIMATION_PROMPT.md` 增加基础目录规则。
-19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1447；发现阶段收集 1447 个测试且无导入失败，运行器报告 `Ran 1410 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
+19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1454；发现阶段收集 1454 个测试且无导入失败，运行器报告 `Ran 1417 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
 
 20. `docs/INSTALL.md` 改为描述随包构建，而不是上游安装器：不需要安装或链接；第 1、2、4、5、7 节给出加载后基础目录、更新与手工复制的说明，第 3 节保留插件与用户侧 GLB 依赖步骤，排错表点名随包构建的失败模式。`docs/ARCHITECTURE.md` 与 `docs/TOKEN_COST.md` 把指向被排除的上游 README/roadmap 的引用改为上游 URL。
 
@@ -150,10 +150,12 @@ kind: "package-reference"
 
 22. `forge/state.py` 在 `--profile` 取值被拒绝时点名 registry 失败，而不是 argparse 的裸 "invalid choice"，因此损坏的随包 `plugins.json` 或 `domain.json` 会报出出错文件。`forge/tests/test_domain_registry.py` 增加该用例，`test_packaged_paths.py` 守护安装页；记录的最低收集数从 1445 升到 1447。
 
+23. `plugin-home/expected-domains.json` 声明随包 home 必须提供的域（`character` → `animated-character`）。`forge/_shared/domains/__init__.py` 读取它来校验随包 home：registry、其中对应的行、插件的 `domain.json` 任一缺失，或声明提供了别的域时，错误都会点名缺失路径；既没有 `plugins.json` 也没有该清单的 home 仍不贡献随包 profile。既有的 state CLI 保护让 `generic` 继续可用，并在拒绝 `animated-character` 时点名缺失文件。`test_domain_registry.py` 增加 6 个用例，`test_packaged_plugin.py` 增加 1 个清单/registry 一致性用例；记录的最低收集数从 1447 升到 1454，`Ran 1417 tests`、`OK (skipped=63)`。`docs/INSTALL.md` 的排障行现在说明运行时会点名缺失文件。
+
 图片转 GLB 插件于 2026-12-05 移除。`img2threejs/plugin-img2glb` 的 `plugin-img2glb` 在上游提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）上，其唯一在线路径调用托管 TRELLIS Space，而该托管服务在此无法使用；因此 GLB 参考现在由本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作，再由 `forge/stage1_intake/probe_glb.py` 接入。插件树、它在 `plugin-home/plugins.json` 中的行、`forge/tests/test_packaged_img2glb.py` 以及 `gradio_client`/`huggingface_hub` 说明随之一并移除；随包 `img2_core` 与 `state.py` 保留，因为 character 插件解析该核心。要恢复该插件，从该提交把 `SKILL.md`、`LICENSE`、`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 复制到 `plugin-home/plugins/img2glb/`，恢复 registry 行与图片转 GLB 的路由/安装文本，重新加入 `test_packaged_img2glb.py` 的测试对象，并把最低收集数提高 4。
 
 重新同步基础层时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/`、`docs/` 与 `integrations/glb_character_pipeline/` 到 `assets/dsh-img2threejs/`，重放改法 1–8、12–14 与 17–18，重新删除被排除的测试，在技能目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
 
-重新同步 character 插件时，从更新的 `plugin-character` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`domain.json`、`gates.json`、`tools/`、`reference/` 与 `tests/` 到 `plugin-home/plugins/character/`，重放改法 9、11 与 16，更新 `plugin-home/plugins.json` 中对应的行，并按上面的命令重跑插件套件。`tests/test_domain_declaration.py` 固定的 `reference/` 内容哈希会在上游副本不完整时失败。当 `img2` 的 core API 版本变化时，从更新的标签重新复制 `img2_core`，并更新此处记录的提交。
+重新同步 character 插件时，从更新的 `plugin-character` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`domain.json`、`gates.json`、`tools/`、`reference/` 与 `tests/` 到 `plugin-home/plugins/character/`，重放改法 9、11 与 16，让 `plugin-home/plugins.json` 中的行与 `plugin-home/expected-domains.json` 中的声明保持一致（改法 23），并按上面的命令重跑插件套件。`tests/test_domain_declaration.py` 固定的 `reference/` 内容哈希会在上游副本不完整时失败。当 `img2` 的 core API 版本变化时，从更新的标签重新复制 `img2_core`，并更新此处记录的提交。
 
 </details>
