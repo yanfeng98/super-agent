@@ -32,6 +32,11 @@ Copy everything inside this block, fill the placeholders, and paste it as a sing
 Polish a GLB-referenced img2threejs character that built successfully but does not match the
 reference.
 
+`<BASE>` below is the skill base directory the catalog reports. Run every command from your project
+workspace, and prefix every `forge/`, `grimoire/` and `integrations/` path with `<BASE>/`. The build
+and node commands assume `IMG2THREEJS_GLB_PIPELINE_PYTHON` and `IMG2THREEJS_GLB_NODE_DIR` are set as
+the build prompt's Step 0 describes; the Python dependencies are user-side and never bundled.
+
 ## Inputs
 
 ```
@@ -143,7 +148,7 @@ even when it improves the number.
 
 ```bash
 IMG2THREEJS_SHOWCASE_ROOT=<showcase> \
-  integrations/glb_character_pipeline/build-character.sh --config <subject-id>.env --skip-build
+  "$BASE/integrations/glb_character_pipeline/build-character.sh" --config <subject-id>.env --skip-build
 ```
 
 `--skip-build` stops before the tsc/vite pass while you iterate on geometry. Narrow
@@ -155,9 +160,9 @@ restore the full list before the final run.
 An absolute score cannot tell improvement from regression. Keep the previous capture directory:
 
 ```bash
-node integrations/glb_character_pipeline/node/capture-character.mjs \
+node "$IMG2THREEJS_GLB_NODE_DIR/capture-character.mjs" \
   --demo <subject-id> --out work/cmp/<tag-new> --root-name <root>
-node integrations/glb_character_pipeline/node/compare_views.mjs \
+node "$IMG2THREEJS_GLB_NODE_DIR/compare_views.mjs" \
   work/cmp/<tag-new> work/cmp/<tag-previous>
 python3 forge/stage4_review/interior_difference.py <baseline.png> <render.png> --json
 python3 forge/stage4_review/diagnose_render_multi_angle.py --reference <ref> \

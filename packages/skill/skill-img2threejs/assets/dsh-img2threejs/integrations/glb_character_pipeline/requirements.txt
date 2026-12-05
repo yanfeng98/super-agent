@@ -1,0 +1,13 @@
+# Python dependencies of the opt-in GLB character pipeline.
+#
+# numpy and Pillow are NOT bundled with the dsh-img2threejs skill: the standard-library forge pipeline
+# deliberately carries no third-party packages, and the skill directory is read-only resource
+# material. Create a workspace-local virtual environment and install these there:
+#
+#   <skill-base>/integrations/glb_character_pipeline/setup_env.sh "$PWD/.img2threejs/glb-pipeline-venv"
+#   export IMG2THREEJS_GLB_PIPELINE_PYTHON="$PWD/.img2threejs/glb-pipeline-venv/bin/python"
+#
+# The orchestrator and the scripts that need numpy/Pillow exit 2 with that instruction when they are
+# missing; they never skip a stage and report success.
+numpy>=1.26,<3
+pillow>=11,<13

@@ -4,7 +4,7 @@ Status: implemented
 
 English | [中文](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)
 
-The domain-plugin boundary in [Bundle the img2threejs base pipeline as a pinned skill snapshot](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.md) is narrowed by this note for the character domain; the base-pipeline, pinned-snapshot and manual-sync decisions there remain current.
+The domain-plugin boundary in [Bundle the img2threejs base pipeline as a pinned skill snapshot](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.md) is narrowed by this note for the character domain; the base-pipeline, pinned-snapshot and manual-sync decisions there remain current. The image-to-GLB provider and the GLB-mediated route are packaged by [Bundle image-to-GLB and the GLB character pipeline with the img2threejs skill](2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.md), which leaves this note's character decision current.
 
 ## Problem
 
@@ -20,9 +20,9 @@ Bundle `plugin-character` as a second pinned snapshot under `assets/dsh-img2thre
 
 The packaged home is reached through the mechanisms the upstream project already has rather than through a new abstraction. The plugin's own entry scripts resolve the packaged core through the harness's sibling `_img2_local.py` convention, with a guard that ignores a `$IMG2_HOME` whose `harness/img2_core` is absent and that disables bytecode writes; the base pipeline's gate sweep reads the packaged registry and runs each plugin's gate runner with the home that registered it. `{plugin_dir}` is still substituted by the registry, so every rig step names the packaged tools by absolute path.
 
-The other domains stay external. CS2 weapon skins, image-to-GLB and the private environment plugin still install through the harness, and a run naming one without it still fails loudly. The bundled plugin's `domain.json` remains the sole authority for the rig-step order; the base pipeline names no domain and gains no character-specific rule. The router and install text now say the character plugin is packaged and needs no `img2 add`.
+The other domains stay external at this decision. CS2 weapon skins, image-to-GLB and the private environment plugin still install through the harness, and a run naming one without it still fails loudly. (The later image-to-GLB note packages that provider; CS2 and environment stay external.) The bundled plugin's `domain.json` remains the sole authority for the rig-step order; the base pipeline names no domain and gains no character-specific rule. The router and install text now say the character plugin is packaged and needs no `img2 add`.
 
-Both snapshots are pinned and re-synced by hand: the base at `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`, the plugin at `377ddf870e64d976eafaa94920f7b94db6628a0c` (runtime identical to `v0.2.0`), and `img2_core` at `76c6fd99912e4964c6df55dcfa25305eeb3db020` (`v0.5.0`). The package README records the copy exclusions, the adaptation list — including the tool guards, registry merge, gate-sweep change and doc edits — and the suite commands and collected floors for both packaged suites.
+The snapshots introduced here are pinned and re-synced by hand (the later image-to-GLB note adds a third plugin snapshot and the integration): the base at `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`, the plugin at `377ddf870e64d976eafaa94920f7b94db6628a0c` (runtime identical to `v0.2.0`), and `img2_core` at `76c6fd99912e4964c6df55dcfa25305eeb3db020` (`v0.5.0`). The package README records the copy exclusions, the adaptation list — including the tool guards, registry merge, gate-sweep change and doc edits — and the suite commands and collected floors for both packaged suites.
 
 ## Alternatives considered
 

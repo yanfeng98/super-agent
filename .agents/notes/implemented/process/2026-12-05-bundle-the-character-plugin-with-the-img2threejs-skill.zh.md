@@ -4,7 +4,7 @@ Status: implemented
 
 [English](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.md) | 中文
 
-本记录就 character 域收窄了[以固定快照并入 img2threejs 基础管线](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.zh.md)中的域插件边界；该记录中的基础管线、固定快照与手工同步决策仍然有效。
+本记录就 character 域收窄了[以固定快照并入 img2threejs 基础管线](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.zh.md)中的域插件边界；该记录中的基础管线、固定快照与手工同步决策仍然有效。图片转 GLB 提供方与 GLB 中介路线由[随包并入 image-to-GLB 与 GLB 角色集成](2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.zh.md)随包，本记录的 character 决策保持有效。
 
 ## 问题
 
@@ -20,9 +20,9 @@ Status: implemented
 
 随包 home 通过上游项目已有的机制抵达，而不是新增抽象。插件自己的入口脚本按 harness 的同目录 `_img2_local.py` 约定解析随包核心，并带一道守卫：`$IMG2_HOME` 的 `harness/img2_core` 不存在时忽略它，同时关闭字节码写入；基础管线的门禁扫描读取随包 registry，并用注册该插件的 home 运行它的 gate runner。`{plugin_dir}` 仍由 registry 替换，因此每个绑定步骤都用绝对路径点名随包工具。
 
-其余域保持外置。CS2 武器皮肤、图片转 GLB 与私有的 environment 插件仍通过 harness 安装，未安装却点名时仍显式失败。随包插件的 `domain.json` 仍是绑定步骤顺序的唯一权威；基础管线不点名任何域，也不新增角色专用规则。路由文本与安装文本现在说明 character 插件已随包、无需 `img2 add`。
+其余域在本决策时保持外置。CS2 武器皮肤、图片转 GLB 与私有的 environment 插件仍通过 harness 安装，未安装却点名时仍显式失败。（后续的图片转 GLB 记录已随包该提供方；CS2 与 environment 仍外置。）随包插件的 `domain.json` 仍是绑定步骤顺序的唯一权威；基础管线不点名任何域，也不新增角色专用规则。路由文本与安装文本现在说明 character 插件已随包、无需 `img2 add`。
 
-两份快照都固定并手工重新同步：基础层为 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`，插件为 `377ddf870e64d976eafaa94920f7b94db6628a0c`（运行时与 `v0.2.0` 一致），`img2_core` 为 `76c6fd99912e4964c6df55dcfa25305eeb3db020`（`v0.5.0`）。包 README 记录复制排除项、改法清单——包括工具守卫、registry 合并、门禁扫描改动与文档改动——以及两套随包测试的命令和最低收集数。
+本记录引入的快照都固定并手工重新同步（后续的图片转 GLB 记录又增加一份插件快照与集成）：基础层为 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`，插件为 `377ddf870e64d976eafaa94920f7b94db6628a0c`（运行时与 `v0.2.0` 一致），`img2_core` 为 `76c6fd99912e4964c6df55dcfa25305eeb3db020`（`v0.5.0`）。包 README 记录复制排除项、改法清单——包括工具守卫、registry 合并、门禁扫描改动与文档改动——以及两套随包测试的命令和最低收集数。
 
 ## 备选方案
 

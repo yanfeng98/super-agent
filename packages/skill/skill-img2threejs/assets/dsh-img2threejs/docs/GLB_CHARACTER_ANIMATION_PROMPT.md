@@ -28,6 +28,9 @@ Copy everything inside this block, fill the placeholders, and paste it as a sing
 
 Rig and animate a GLB-referenced img2threejs character whose surfaces are already built.
 
+`<BASE>` below is the skill base directory the catalog reports. Run every command from your project
+workspace, and prefix every `forge/`, `grimoire/` and `integrations/` path with `<BASE>/`.
+
 ## Inputs
 
 ```

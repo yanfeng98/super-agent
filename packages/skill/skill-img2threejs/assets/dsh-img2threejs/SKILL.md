@@ -26,11 +26,13 @@ read the named file at the moment you reach that stage, not before.
 ## Skill base directory
 
 This skill is loaded from the harness's bundled assets. The catalog entry reports its base
-directory, and `forge/`, `grimoire/` and `docs/` all resolve under it. Every path this document
-shows is relative to that base: prepend the reported base directory to each `forge/`, `grimoire/`
-and `docs/` path, for example `python3 <base>/forge/state.py`. Write `.img2threejs/state.json`,
-specs, renders and review history into the current workspace, never into the skill directory: the
-skill directory is read-only resource material and must stay unchanged.
+directory, and `forge/`, `grimoire/`, `docs/`, `integrations/` and `plugin-home/` all resolve under
+it. Every path this document shows is relative to that base: prepend the reported base directory to
+each of those paths, for example `python3 <base>/forge/state.py` or
+`<base>/integrations/glb_character_pipeline/build-character.sh`. Write `.img2threejs/state.json`,
+specs, renders, installed Python environments and review history into the current workspace, and
+never into the skill directory: the skill directory is read-only resource material and must stay
+unchanged.
 
 ## When To Use
 
@@ -50,7 +52,9 @@ python3 forge/state.py init --help | grep -- --profile   # profiles available he
 
 - `generic`, `character` and `animated-character` are built in: no harness, no plugin, nothing else
   to check. `animated-character` adds the nine Stage R rig steps and the rigging gate from the
-  packaged character plugin under `plugin-home/plugins/character/`.
+  packaged character plugin under `plugin-home/plugins/character/`. Image-to-GLB (`img2glb`) and the
+  GLB-reference integration are built in as well; their Python packages are user-side, and a missing
+  one is a named exit-2 refusal (see the GLB track below), not a setup gap to install a plugin for.
 - A missing domain profile (e.g. `cs2`) is a setup gap: never downgrade to
   `generic` silently. Installing it edits the user's machine, so give them the commands in
   [`docs/INSTALL.md` §3](docs/INSTALL.md#3-add-a-plugin-only-if-you-need-one), get their go-ahead,
@@ -274,11 +278,19 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
 
 ## GLB-mediated v2 render-fidelity track (1.5 alpha)
 
-When the user supplies a GLB as an intermediate reference, the browser-rendered GLB is the
-structural and visual baseline for an independently authored procedural factory. The raw GLB is
-never pixel evidence and its topology/materials are never copied into the factory. Before any
-factory edit — full contract in `grimoire/build/python_threejs_render_bridge.md`, machine-readable
-schema in `docs/specs/render-profile.v2.schema.json` (+ example; fail-closed validation):
+When the user supplies a GLB as an intermediate reference — or asks for a GLB generated from an
+image first — the browser-rendered GLB is the structural and visual baseline for an independently
+authored procedural factory. The raw GLB is never pixel evidence and its topology/materials are
+never copied into the factory. The three-prompt route is
+[build](docs/GLB_CHARACTER_PROMPT.md) → [polish](docs/GLB_CHARACTER_POLISH_PROMPT.md) →
+[animation](docs/GLB_CHARACTER_ANIMATION_PROMPT.md); it runs against the packaged
+`integrations/glb_character_pipeline/` integration. That integration needs `numpy` and `Pillow`,
+which are user-side (the standard-library `forge/` core carries none): install them with
+`<base>/integrations/glb_character_pipeline/setup_env.sh` into a workspace-local venv and export
+`IMG2THREEJS_GLB_PIPELINE_PYTHON`. The scripts and the orchestrator exit 2 with that command when a
+package is missing; they never skip a stage and report success. Before any factory edit — full
+contract in `grimoire/build/python_threejs_render_bridge.md`, machine-readable schema in
+`docs/specs/render-profile.v2.schema.json` (+ example; fail-closed validation):
 
 1. `forge/stage1_intake/probe_glb.py` first. A merged one-node/one-mesh asset is `insufficient`
    for semantic labels; request a multipart GLB or a browser semantic-ID pass before claiming
@@ -405,20 +417,39 @@ infer the shape from the reference, as for any other object.
   blocked run: it is the generic path, and the reconstruction proceeds by inference.
 - This pipeline names no domain. If a rule is domain-specific, it lives in that domain's plugin.
 
+### Producing a GLB from an image (image-to-GLB)
+
+The `img2glb` plugin ships under `plugin-home/plugins/img2glb/`, so an image → GLB asset needs no
+`img2 add`. Run its tools from the user's project directory and pass that directory as
+`--workspace`; artifacts land under `<workspace>/.img2/artifacts/img2glb/`, never in the skill
+directory. `--probe` is offline and pure standard library; the live call needs network access plus
+the user-side `gradio_client` and `huggingface_hub` packages, and exits 2 with the install command
+when they are missing.
+
+```bash
+python3 <base>/plugin-home/plugins/img2glb/tools/img2glb.py --probe --image <path> --workspace "$PWD"
+python3 <base>/plugin-home/plugins/img2glb/tools/img2glb.py --image <path> --workspace "$PWD"
+python3 <base>/plugin-home/plugins/img2glb/tools/gate_glb_artifact.py --workspace "$PWD"
+```
+
+Treat the produced mesh as a generative proxy: score it against the reference image, and use it as
+the GLB reference for the track above only when it passes the gate. A compressed (`Draco`/`meshopt`)
+result needs `DRACOLoader` on the Three.js side.
+
 ### The img2 harness
 
-Plugins are installed and managed by the `img2` harness
-([img2threejs/img2](https://github.com/img2threejs/img2)), a separate dependency-free CLI (Node
-launcher, Python core). This skill vendors no domain logic and never writes a substitute for it;
-a missing profile is handled by the preflight above, and only a plugin that does not exist
-upstream is a blocker to report.
+The remaining domain plugins (CS2 weapon skins, the private environment plugin) are installed and
+managed by the `img2` harness ([img2threejs/img2](https://github.com/img2threejs/img2)), a separate
+dependency-free CLI (Node launcher, Python core). The packaged character plugin and `img2glb` are
+built in; installing either is unnecessary and the packaged copy wins. A missing profile is handled
+by the preflight above, and only a plugin that does not exist upstream is a blocker to report.
 
 ```bash
 img2 plugins                                      # list plugins
 img2 add img2threejs/plugin-<id> --ref <tag>      # install a plugin at a tag (e.g. plugin-cs2)
 img2 doctor                                       # what each host resolves: base-skill path + version, plugin gates
-img2 capabilities --from-kind image --to-kind glb # which installed plugin serves an edge
-# plugin-character is packaged here; installing it is unnecessary and the packaged copy wins.
+img2 capabilities --from-kind image --to-kind glb # which provider serves an edge
+# plugin-character and img2glb are packaged here; installing either is unnecessary.
 ```
 
 Setup and the full CLI reference live in the `img2` harness repository's docs.

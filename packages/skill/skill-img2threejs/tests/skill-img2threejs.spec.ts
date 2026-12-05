@@ -81,14 +81,14 @@ describe('bundled img2threejs skill', () => {
     expect(raw.startsWith('---\n')).toBe(true)
     expect(raw).toContain(`name: ${names[0]}\n`)
     expect(raw).toContain('license: Apache-2.0\n')
-    for (const required of ['LICENSE', 'forge', 'grimoire', 'docs', 'plugin-home']) {
+    for (const required of ['LICENSE', 'forge', 'grimoire', 'docs', 'plugin-home', 'integrations']) {
       expect((await stat(join(skillDir, required))).isDirectory() || required === 'LICENSE').toBe(true)
     }
-    for (const required of ['forge/state.py', 'forge/next.py', 'forge/tests', 'forge/_shared/domains/__init__.py', 'forge/_shared/domains/character.py', 'grimoire/scripts.md', join('docs', 'INSTALL.md'), join('plugin-home', 'plugins.json'), join('plugin-home', 'plugins', 'character', 'domain.json'), join('plugin-home', 'plugins', 'character', 'gates.json'), join('plugin-home', 'plugins', 'character', 'tools', 'gate_rigging.py'), join('plugin-home', 'plugins', 'character', 'tests', 'test_gate_rigging.py'), join('plugin-home', 'harness', 'img2_core', 'gate_runner.py')]) {
+    for (const required of ['forge/state.py', 'forge/next.py', 'forge/tests', 'forge/_shared/domains/__init__.py', 'forge/_shared/domains/character.py', 'grimoire/scripts.md', join('docs', 'INSTALL.md'), join('docs', 'GLB_CHARACTER_PROMPT.md'), join('plugin-home', 'plugins.json'), join('plugin-home', 'plugins', 'character', 'domain.json'), join('plugin-home', 'plugins', 'character', 'gates.json'), join('plugin-home', 'plugins', 'character', 'tools', 'gate_rigging.py'), join('plugin-home', 'plugins', 'character', 'tests', 'test_gate_rigging.py'), join('plugin-home', 'plugins', 'img2glb', 'plugin.json'), join('plugin-home', 'plugins', 'img2glb', 'gates.json'), join('plugin-home', 'plugins', 'img2glb', 'tools', 'img2glb.py'), join('plugin-home', 'plugins', 'img2glb', 'tests', 'test_plugin.py'), join('plugin-home', 'harness', 'img2_core', 'gate_runner.py'), join('plugin-home', 'harness', 'img2_core', 'state.py'), join('integrations', 'glb_character_pipeline', 'build-character.sh'), join('integrations', 'glb_character_pipeline', 'setup_env.sh'), join('integrations', 'glb_character_pipeline', 'requirements.txt'), join('integrations', 'glb_character_pipeline', 'python', 'check_dependencies.py'), join('integrations', 'glb_character_pipeline', 'node', 'capture-character.mjs')]) {
       expect((await stat(join(skillDir, required))).isFile() || (await stat(join(skillDir, required))).isDirectory()).toBe(true)
     }
     expect(await readFile(join(skillDir, 'LICENSE'), 'utf8')).toContain('Apache License')
-    for (const excluded of ['README.md', 'CHANGELOG.md', 'ROADMAP.md', 'bin', 'integrations', 'assets', '.github']) {
+    for (const excluded of ['README.md', 'CHANGELOG.md', 'ROADMAP.md', 'bin', 'assets', '.github', join('integrations', 'vision'), join('integrations', 'mesh3d')]) {
       await expect(stat(join(skillDir, excluded))).rejects.toThrow(/ENOENT/u)
     }
   })
@@ -105,6 +105,7 @@ describe('bundled img2threejs skill', () => {
       expect(body).toContain('reports its base\ndirectory')
       expect(body).toContain('never into the skill directory')
       expect(body).toContain('`generic`, `character` and `animated-character` are built in')
+      expect(body).toContain('### Producing a GLB from an image (image-to-GLB)')
       expect(body).toContain('packaged character plugin under `plugin-home/plugins/character/`')
       expect(body).not.toMatch(/requires the installed plugin-character/u)
       expect(body).not.toMatch(/npx --yes img2threejs|symlink|~\/\.claude\/skills|~\/\.codex\/skills/u)

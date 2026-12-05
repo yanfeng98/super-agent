@@ -25,9 +25,11 @@ header's `nodes` count tells you which case you are in.
 
 ## Requirements
 
-- an img2threejs checkout, and a companion `img2threejs-showcase` checkout for the emitted demo
-- `uv sync --project integrations/glb_character_pipeline` — the integration needs numpy and Pillow,
-  which the stdlib-only core deliberately does not
+- the packaged `dsh-img2threejs` skill, and a companion `img2threejs-showcase` checkout for the
+  emitted demo
+- `numpy` and `Pillow`, which the stdlib-only core deliberately does not carry and the skill does not
+  bundle: install them with
+  `<skill-base>/integrations/glb_character_pipeline/setup_env.sh` into a workspace-local venv
 - a multipart GLB is preferred; a merged single-node asset still runs, but cannot support per-region
   claims
 
@@ -38,6 +40,9 @@ Copy everything inside this block, fill the placeholders, and paste it as a sing
 ````markdown
 
 Build a procedural Three.js character from a GLB reference using img2threejs 1.5.1.
+
+`<BASE>` below is the skill base directory the catalog reports. Run every command from your project
+workspace, and prefix every `forge/`, `grimoire/` and `integrations/` path with `<BASE>/`.
 
 ## Inputs
 
@@ -94,22 +99,24 @@ purely code-only, so say that in the report rather than leaving the claim standi
 
 ## Step 0 — Preflight. Do this before anything else and stop if any line fails.
 
-Stage 2 is what makes the result resemble the GLB, and it **skips silently** when numpy is
-missing — the run then exits 0 having produced nothing, and Stage 3 re-encodes an empty
-directory. That is the single most common way this pipeline "succeeds" and returns a figure
-that looks nothing like the reference. So prove the environment first:
+Stage 2 is what makes the result resemble the GLB. In this packaged copy it **refuses to run**
+when numpy or Pillow is missing: it exits 2 with the install command instead of skipping and
+letting Stage 3 re-encode an empty directory. The packages are user-side, never bundled with the
+skill, and the venv must live in the workspace because the skill directory is read-only. Prove the
+environment first:
 
 ```bash
-cd <img2threejs checkout>
-uv sync --project integrations/glb_character_pipeline
-export IMG2THREEJS_GLB_PIPELINE_PYTHON="uv run --project integrations/glb_character_pipeline python3"
-$IMG2THREEJS_GLB_PIPELINE_PYTHON -c "import numpy, PIL; print('numpy', numpy.__version__)"
+BASE=<skill base directory>
+"$BASE/integrations/glb_character_pipeline/setup_env.sh" "$PWD/.img2threejs/glb-pipeline-venv"
+export IMG2THREEJS_GLB_PIPELINE_PYTHON="$PWD/.img2threejs/glb-pipeline-venv/bin/python"
+"$IMG2THREEJS_GLB_PIPELINE_PYTHON" "$BASE/integrations/glb_character_pipeline/python/check_dependencies.py"
 export IMG2THREEJS_SHOWCASE_ROOT=<PATH_TO_img2threejs-showcase>
 head -c 4 "<ABSOLUTE_PATH_TO_GLB>" | xxd     # must read glTF
 ```
 
-Report the printed numpy version. If the import fails, **stop** — do not continue with a
-plan to "encode whatever is on disk".
+`setup_env.sh` needs network access on its first run. Report the printed numpy and Pillow
+versions. If an install or import fails, **stop** — do not continue with a plan to "encode
+whatever is on disk".
 
 ## Step 1 — Write the decoder, because nothing ships one
 
@@ -157,8 +164,8 @@ and label it `single-region-merged-asset` — do not stop, and do not invent reg
 ## Step 3 — Measure the spoke budget, per node
 
 ```bash
-$IMG2THREEJS_GLB_PIPELINE_PYTHON \
-  integrations/glb_character_pipeline/python/measure_density_convergence.py <glb> <node>
+"$IMG2THREEJS_GLB_PIPELINE_PYTHON" \
+  "$BASE/integrations/glb_character_pipeline/python/measure_density_convergence.py" <glb> <node>
 ```
 
 Take **`min(convergence, density ceiling)`** from the printed tables. The tool prints
@@ -185,7 +192,7 @@ Every sub-script defaults to `girl-character` paths (`public/mesh/girl-character
 orchestrator's exports reads the wrong GLB and writes into another demo. **Use the
 orchestrator.**
 
-Copy `integrations/glb_character_pipeline/configs/example.env`, fill it, and keep the level
+Copy `"$BASE/integrations/glb_character_pipeline/configs/example.env"`, fill it, and keep the level
 mapping exactly as below — `x3` uses a bigger cell, so `x3` is the *coarser* tier:
 
 ```bash
@@ -223,13 +230,14 @@ Then:
 
 ```bash
 IMG2THREEJS_SHOWCASE_ROOT=<showcase> \
-  integrations/glb_character_pipeline/build-character.sh --config <subject-id>.env
+  "$BASE/integrations/glb_character_pipeline/build-character.sh" --config <subject-id>.env
 ```
 
 ## Step 5 — Verify the run did what it printed
 
-Exit 0 does not mean the stages ran. Both Stage 1 and Stage 2 skip with a message and
-succeed. After the run, assert all four:
+Exit 0 does not by itself prove every stage ran. Stage 1 skips by design when its three config
+values are unset (it leaves an existing `crossSections.ts` alone); Stage 2 now refuses rather than
+skips when numpy/Pillow are missing. After the run, assert all four:
 
 ```bash
 ls -l public/head-<subject-id>/sdf-surfaces*.bin          # non-empty, mtime from this run

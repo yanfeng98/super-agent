@@ -58,7 +58,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 # absolute paths, an installed duplicate does not override it, the gate evaluates all twelve checks
 # and the terminal sweep runs the packaged plugin, and a character run leaves the skill tree
 # byte-identical).
-COLLECTED_FLOOR = 1400
+COLLECTED_FLOOR = 1449
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

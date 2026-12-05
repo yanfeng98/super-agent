@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.md
+/agent-note-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill:
+  en: 905524dadefd41fa
+  zh: 3cf50451fb1a625b
+/agent-note-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill/problem:
+  en: 1ce5b3f17e3ecf59
+  zh: 9e615bdc81017c30
+/agent-note-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill/decision:
+  en: e8e809bbe7484515
+  zh: ff2dfdfeca9336fb
+/agent-note-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill/alternatives-considered:
+  en: 9cf75111bceb6846
+  zh: 29ac34bf53912770
+/agent-note-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill/consequences:
+  en: deeccee61dd06ade
+  zh: 8d96221016e3554c

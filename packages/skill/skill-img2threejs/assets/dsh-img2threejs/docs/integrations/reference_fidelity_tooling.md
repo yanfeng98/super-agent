@@ -77,7 +77,12 @@ version migration.
 
 ## Local vision environment
 
-Install:
+The upstream `integrations/vision/` project is **not** part of the packaged snapshot (only
+`integrations/glb_character_pipeline/` is). The commands below assume an upstream img2threejs
+checkout that carries it; without one, use the host's own vision tools. Nothing here is required for
+the standard-library pipeline.
+
+Install, from such a checkout:
 
 ```bash
 uv sync --project integrations/vision --python 3.11
