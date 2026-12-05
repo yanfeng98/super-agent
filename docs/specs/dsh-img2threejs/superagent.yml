@@ -1,3 +1,9 @@
+# Historical handoff record. This manifest restates the three tickets accepted on 2026-12-04,
+# before the packaged character plugin, the GLB-reference route and the removal of the hosted
+# image-to-GLB provider. The acceptance bullets below describe that handoff, not the current
+# shipped snapshot; current scope is in spec.md and the Agent Notes it links, and packaged
+# behavior is pinned by the package README and the Python suites. Later changes were separate
+# accepted tickets, so they are not backfilled here.
 feature: dsh-img2threejs
 spec: docs/specs/dsh-img2threejs/spec.md
 tickets:
