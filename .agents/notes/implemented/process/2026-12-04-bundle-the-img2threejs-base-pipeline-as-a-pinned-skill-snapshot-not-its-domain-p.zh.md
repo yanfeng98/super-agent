@@ -4,6 +4,8 @@ Status: implemented
 
 [English](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.md) | 中文
 
+下文的域插件边界已由[随 img2threejs 技能并入 character 插件](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)就 character 域收窄；CS2、图片转 GLB 与 environment 域仍保持外置。
+
 ## 问题
 
 img2threejs 重建技能目前是一份外部 checkout：用户自行 clone，由 `npx` 启动器把它链接进各 agent 宿主的技能目录，本仓库也不记录某次会话实际跟随的是哪份文本。把它做成内置技能可以去掉这层依赖，但上游项目其实是归属不同的两层。基础层——路由文本、纯标准库的 `forge/` 脚本、仓库内的 `generic` 与 `character` profile、以及 `grimoire/` 与 `docs/` 参考库——自成闭环，什么都不装就能跑。域插件层则是每个域一个独立仓库（角色绑定与动画、CS2 武器皮肤、图片转 GLB），由两个仓库之外的 `img2` harness 按需安装。内置技能必须决定自己停在哪里。

@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.md
+/agent-note-bundle-the-character-plugin-with-the-img2threejs-skill-keeping-the-other-domains-external:
+  en: d1176e16436f3140
+  zh: 4bbee2f92719b225
+/agent-note-bundle-the-character-plugin-with-the-img2threejs-skill-keeping-the-other-domains-external/problem:
+  en: ae804d3f86e8d38f
+  zh: 12df66eff95d3618
+/agent-note-bundle-the-character-plugin-with-the-img2threejs-skill-keeping-the-other-domains-external/decision:
+  en: 2bada83b5ffdd983
+  zh: 00082f333e0a1a3f
+/agent-note-bundle-the-character-plugin-with-the-img2threejs-skill-keeping-the-other-domains-external/alternatives-considered:
+  en: b419fcedd9dba2bf
+  zh: 240c4e38009a62c7
+/agent-note-bundle-the-character-plugin-with-the-img2threejs-skill-keeping-the-other-domains-external/consequences:
+  en: 7e45f21f60275b4f
+  zh: 32571d96b7a635ba

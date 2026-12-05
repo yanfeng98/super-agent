@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 sys.dont_write_bytecode = True
 
@@ -131,15 +131,20 @@ def record_target_selection(workspace: Path, target: Target, *, artifact_path: P
 
 # ---------------------------------------------------------------- D6: the bounded runner
 
-def _bounded_env(declared: list[str]) -> dict[str, str]:
+def _bounded_env(declared: list[str], overrides: Mapping[str, str] | None = None) -> dict[str, str]:
     """Construct the child environment. `IMG2_HOME` is INJECTED from the base's own resolution,
     never merely allowed to pass through (round-3 H1: an allowlist forwards a variable only when
-    the parent already has it, and the base itself commonly runs with IMG2_HOME unset)."""
+    the parent already has it, and the base itself commonly runs with IMG2_HOME unset).
+
+    `overrides` lets a caller select the home a plugin's own files resolve against -- the packaged
+    plugin home for a bundled plugin -- after the allowlist has been applied."""
     env = {name: os.environ[name] for name in ENV_ALLOWLIST if name in os.environ}
     for name in declared:
         if name in os.environ:
             env[name] = os.environ[name]
     env["IMG2_HOME"] = str(_img2_home())
+    if overrides:
+        env.update(overrides)
     return env
 
 
@@ -160,8 +165,9 @@ def run_bounded(
     timeout: int,
     declared_env: list[str],
     target_kind: str,
+    env_overrides: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
-    env = _bounded_env(declared_env)
+    env = _bounded_env(declared_env, env_overrides)
     try:
         proc = subprocess.run(
             argv,

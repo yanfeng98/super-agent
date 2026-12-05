@@ -40,14 +40,17 @@ action-ready props, game objects, botanical/mechanical parts, and stylized recon
 
 ## Profile preflight (once per run, before `forge/next.py`)
 
-Domain knowledge (CS2 skins, animated characters, emission targets) lives in plugins, not in this
-checkout. Pick the profile from the subject, then confirm this environment can start it:
+Domain knowledge (CS2 skins, character animation, emission targets) lives in plugins. The character
+plugin is packaged with this skill; the remaining domains are external. Pick the profile from the
+subject, then confirm this environment can start it:
 
 ```bash
 python3 forge/state.py init --help | grep -- --profile   # profiles available here
 ```
 
-- `generic` / `character` are built in: no harness, no plugin, nothing else to check.
+- `generic`, `character` and `animated-character` are built in: no harness, no plugin, nothing else
+  to check. `animated-character` adds the nine Stage R rig steps and the rigging gate from the
+  packaged character plugin under `plugin-home/plugins/character/`.
 - A missing domain profile (e.g. `cs2`) is a setup gap: never downgrade to
   `generic` silently. Installing it edits the user's machine, so give them the commands in
   [`docs/INSTALL.md` §3](docs/INSTALL.md#3-add-a-plugin-only-if-you-need-one), get their go-ahead,
@@ -91,12 +94,13 @@ python3 forge/state.py mark <step-id> --state .img2threejs/state.json --evidence
   silent omission is forbidden. Loop counts derive from `reviewHistory` actions
   (`refine-spec`/`refine-code`), not agent memory. Defaults: 3 corrections per pass, 6 total.
 - A domain profile's steps, gates and reference material come from the **registry**: in-repo
-  modules (`character`) and installed plugins (e.g. `cs2`) register identically, and
-  `forge/state.py init` names what is available. A profile adds mandatory gates without changing
-  the core order -- a domain plugin typically requires an authoritative classification, an intake
-  manifest, and a machine-readable domain review before AI review; `character` requires the
-  character contracts and landmark evidence; `animated-character` (requires the installed plugin-character) adds all of `character` plus the
-  nine Stage R steps (`grimoire/readiness/animation_contract.md`). Pick it whenever the rig must
+  modules (`character`), the packaged character plugin (`animated-character`) and installed plugins
+  (e.g. `cs2`) register identically, and `forge/state.py init` names what is available. A profile
+  adds mandatory gates without changing the core order -- a domain plugin typically requires an
+  authoritative classification, an intake manifest, and a machine-readable domain review before AI
+  review; `character` requires the character contracts and landmark evidence; `animated-character`
+  adds all of `character` plus the nine Stage R steps (`grimoire/readiness/animation_contract.md`)
+  and the G1-G12 rigging gate. Pick it whenever the rig must
   MOVE — on `character` the Stage R gates are absent and the build completes without ever running
   them, which is how animation used to ship broken. Its order is load-bearing: repair the mesh,
   freeze it, bind additively, then verify parity. Every profile records suitability, projection
@@ -318,7 +322,7 @@ attachment, material, detail inventory, rig payload, character track). In short:
 - Character builds validate the rig payload (`stage5_rig/validate_rig_payload.py`) before binding a
   `THREE.Skeleton`; it proves payload integrity only, never pose stress or likeness.
 - A rig that must MOVE runs the animation gates too (`grimoire/readiness/animation_contract.md`;
-  the checklist steps and gate come from the installed plugin-character -- `stage5_rig/` remains in
+  the checklist steps and gate come from the packaged character plugin -- `stage5_rig/` remains in
   this repo as the emitter's library, not the checklist authority). A clip that exists is not a
   clip that plays: only G1
   (`maxSampledBindingDelta <= 2^-23`) separates the two, and a gate whose input is missing reports
@@ -386,7 +390,10 @@ measurements and non-goals: `docs/HAIR_PIPELINE.md`. The hard rules:
 
 ## Domain plugins
 
-A domain plugin makes a run exact where this pipeline would otherwise infer. It contributes its own
+A domain plugin makes a run exact where this pipeline would otherwise infer. The packaged
+character plugin is the one bundled provider: it registers `animated-character` and its rig steps
+resolve to `plugin-home/plugins/character/` inside this skill, so rigging needs no `img2 add`.
+The remaining providers install through the harness. A domain plugin contributes its own
 checklist steps and gates, and publishes a `spec-augmentation.json` that this pipeline pulls at
 `spec-authoring`. With no plugin serving the item, nothing here changes: author the skeleton and
 infer the shape from the reference, as for any other object.
@@ -411,6 +418,7 @@ img2 plugins                                      # list plugins
 img2 add img2threejs/plugin-<id> --ref <tag>      # install a plugin at a tag (e.g. plugin-cs2)
 img2 doctor                                       # what each host resolves: base-skill path + version, plugin gates
 img2 capabilities --from-kind image --to-kind glb # which installed plugin serves an edge
+# plugin-character is packaged here; installing it is unnecessary and the packaged copy wins.
 ```
 
 Setup and the full CLI reference live in the `img2` harness repository's docs.

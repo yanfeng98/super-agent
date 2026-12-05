@@ -144,8 +144,9 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 
 ### Character rig — `stage5_rig/` (library; the checklist authority is plugin-character)
 
-The `animated-character` checklist steps and the rigging gate are served by the installed
-plugin-character (`extract-animated-character`); the modules below remain in-repo as the library
+The `animated-character` checklist steps and the rigging gate are served by plugin-character,
+packaged under `plugin-home/plugins/character/` (`extract-animated-character`); the modules below
+remain in-repo as the library
 the emitters import (`rig_spec` in the factory) and as reference implementations with their own
 tests.
 

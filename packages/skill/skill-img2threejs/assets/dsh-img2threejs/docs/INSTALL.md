@@ -68,6 +68,11 @@ That is all a generic object needs. More prompts: [README §4](../README.md#4-ru
 
 ## 3. Add a plugin (only if you need one)
 
+**Packaged build:** the `animated-character` profile and its character plugin ship inside the
+`dsh-img2threejs` skill (`plugin-home/`), so rigging and animation need no `img2` install. This
+section applies to the remaining domain plugins (`cs2`, image-to-GLB and the private `environment`
+plugin).
+
 Plugins come from a second, separate CLI, the `img2` harness. Install it once, then add plugins
 by id (list them with `img2 plugins`; harness 0.4.0 or newer):
 

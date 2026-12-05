@@ -53,7 +53,12 @@ TESTS_DIR = Path(__file__).resolve().parent
 # citation of the router and the packaged scripts resolves, and the check reports one whose target
 # is absent) and test_packaged_run (2: state init + next from a temporary workspace through
 # absolute paths, and the run leaves the read-only skill directory byte-identical).
-COLLECTED_FLOOR = 1395
+# 1395 -> 1400 for the bundled character-plugin slice: test_packaged_plugin (5: the profile
+# registers from the packaged home with no installed plugin, the nine rig steps resolve to packaged
+# absolute paths, an installed duplicate does not override it, the gate evaluates all twelve checks
+# and the terminal sweep runs the packaged plugin, and a character run leaves the skill tree
+# byte-identical).
+COLLECTED_FLOOR = 1400
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

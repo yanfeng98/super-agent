@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.md
 /agent-note-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-plugin-layer:
-  en: f770d1be253aa148
-  zh: 728198354086f42a
+  en: d27e5b68f2aec41b
+  zh: e036447bec7525c8
 /agent-note-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-plugin-layer/problem:
   en: 08b2376538c99734
   zh: bebbbba425345e07

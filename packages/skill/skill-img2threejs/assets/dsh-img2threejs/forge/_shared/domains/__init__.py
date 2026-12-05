@@ -74,9 +74,15 @@ def _validate(entry: Any, source: Path) -> dict[str, Any]:
 def registered_domains() -> dict[str, dict[str, Any]]:
     """Every domain profile available to this run, keyed by id.
 
-    Two sources, treated identically once loaded: modules in this package (in-repo domains) and
-    `domain.json` in each installed plugin. A domain that moves from the first to the second changes
-    nothing for the base pipeline -- that equivalence is the point of the registry.
+    Three sources, treated identically once loaded: modules in this package (in-repo domains),
+    `domain.json` in the plugin home packaged with the skill, and `domain.json` in each plugin the
+    user installed through the harness. A domain that moves between them changes nothing for the
+    base pipeline -- that equivalence is the point of the registry.
+
+    The packaged home is always read, so the bundled character plugin stays available on a machine
+    that happens to have its own `$IMG2_HOME`. When both homes declare one domain id, the packaged
+    copy is the built-in provider and the installed copy contributes nothing; without that rule a
+    machine with the same plugin installed would turn every profile into the duplicate refusal.
     """
     found: dict[str, dict[str, Any]] = {}
 
@@ -96,7 +102,16 @@ def registered_domains() -> dict[str, dict[str, Any]]:
             raise DomainRegistryError(f"{path.name}: a domain module must declare DOMAIN")
         claim(entry, path)
 
-    for path, entry in _installed_plugin_domains():
+    bundled = _bundled_home()
+    bundled_ids: set[str] = set()
+    if bundled is not None:
+        for path, entry in _domains_from_home(bundled):
+            claim(entry, path)
+            bundled_ids.add(entry["id"])
+
+    for path, entry in _domains_from_home(_img2_home()):
+        if entry.get("id") in bundled_ids:
+            continue
         claim(entry, path)
 
     return found
@@ -106,14 +121,41 @@ def _img2_home() -> Path:
     return Path(os.environ.get("IMG2_HOME") or Path.home() / ".img2")
 
 
-def _installed_plugin_domains() -> list[tuple[Path, Any]]:
-    """Domain declarations from installed plugins.
+def _bundled_home() -> Path | None:
+    """The plugin home copied beside this pipeline, when the snapshot carries one.
+
+    Derived from this file rather than from `$IMG2_HOME`: the skill is relocated as one directory,
+    and an absent home contributes no bundled profile instead of failing every run.
+    """
+    home = _PACKAGE_DIR.parents[2] / "plugin-home"
+    return home if (home / "plugins.json").is_file() else None
+
+
+def plugin_homes() -> tuple[Path, ...]:
+    """Plugin homes this run reads registries from, packaged home first.
+
+    The packaged home is always present in a complete snapshot; the selected `$IMG2_HOME` follows
+    unless it is the same directory. A reader that needs per-plugin files (gates) uses the home it
+    found the plugin in, because that same home holds the harness core the plugin resolves against.
+    """
+    homes: list[Path] = []
+    bundled = _bundled_home()
+    if bundled is not None:
+        homes.append(bundled)
+    external = _img2_home()
+    if external != bundled:
+        homes.append(external)
+    return tuple(homes)
+
+
+def _domains_from_home(home: Path) -> list[tuple[Path, Any]]:
+    """Domain declarations from the plugins registered in one plugin home.
 
     Reads the harness registry rather than globbing the plugins directory, so a checkout left behind
     by a removed plugin does not silently contribute steps. A plugin that ships no `domain.json`
     simply contributes no domain -- it may still provide capabilities.
     """
-    registry = _img2_home() / "plugins.json"
+    registry = home / "plugins.json"
     if not registry.is_file():
         return []
     try:
@@ -126,7 +168,7 @@ def _installed_plugin_domains() -> list[tuple[Path, Any]]:
         plugin_id = (row or {}).get("id")
         if not plugin_id:
             continue
-        declaration = _img2_home() / "plugins" / plugin_id / "domain.json"
+        declaration = home / "plugins" / plugin_id / "domain.json"
         if not declaration.is_file():
             continue
         try:

@@ -18,9 +18,10 @@ it is task 5.5's). A drift-guard test asserts the two never disagree.
 The two-clause participation rule (task 4.2, D9): (i) a plugin's gates run when any step it
 contributed to THIS workspace's checklist has run -- via `domain.json` or via a selected target
 step; (ii) a plugin that contributed no step runs no gates. Clause (i)'s owner lookup
-(`domain_owner_plugin`) is derived from the registry layout (`$IMG2_HOME/plugins/<id>/domain.json`)
+(`domain_owner_plugin`) is derived from each registry's layout (`<home>/plugins/<id>/domain.json`)
 rather than assumed from a name match -- see its docstring for the earlier, wrong version this
-replaced.
+replaced. The registry homes are the packaged plugin home and the selected `$IMG2_HOME`; a plugin
+id present in both runs once, from the packaged copy.
 
 Invocation is through the bounded runner from 3.4 (`emit_target.run_bounded`) -- same bounds as
 targets, per D9's amendment. The `img2.gate-run` aggregate envelope is parsed per task 4.3:
@@ -43,7 +44,7 @@ sys.dont_write_bytecode = True
 _FORGE_ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(_FORGE_ROOT), str(_FORGE_ROOT / "_shared")]
 
-from domains import DomainRegistryError, domain_profile  # noqa: E402
+from domains import DomainRegistryError, domain_profile, plugin_homes  # noqa: E402
 from emit_target import EmitTargetError, assert_action_ready, run_bounded  # noqa: E402
 from workflow_state import WorkflowStateError, load_state  # noqa: E402
 
@@ -78,7 +79,7 @@ def gate_runner_argv(home: Path, plugin_dir: Path) -> list[str]:
 
 # ---------------------------------------------------------------- registry enumeration
 
-def _installed_plugins_with_gates(home: Path) -> list[tuple[str, Path]]:
+def _plugins_with_gates(home: Path) -> list[tuple[str, Path]]:
     registry = home / "plugins.json"
     if not registry.is_file():
         return []
@@ -95,6 +96,26 @@ def _installed_plugins_with_gates(home: Path) -> list[tuple[str, Path]]:
         if (plugin_dir / "gates.json").is_file():
             out.append((plugin_id, plugin_dir))
     return sorted(out, key=lambda pair: pair[0])
+
+
+def _plugin_sources(home: Path | None) -> list[tuple[str, Path, Path]]:
+    """Every plugin whose gates can run, paired with the home that registered it.
+
+    A caller that passes `home` selects one registry (tests and tools do this); the CLI passes
+    nothing and gets the packaged home plus the selected `$IMG2_HOME`. The packaged home comes
+    first, and a plugin id registered in both runs once, from the packaged copy -- the same
+    precedence the domain registry applies.
+    """
+    homes = plugin_homes() if home is None else (home,)
+    sources: list[tuple[str, Path, Path]] = []
+    seen: set[str] = set()
+    for source_home in homes:
+        for plugin_id, plugin_dir in _plugins_with_gates(source_home):
+            if plugin_id in seen:
+                continue
+            seen.add(plugin_id)
+            sources.append((plugin_id, plugin_dir, source_home))
+    return sources
 
 
 # ---------------------------------------------------------------- 4.2: the two-clause participation rule
@@ -247,7 +268,7 @@ def run_plugin_gates(
     try:
         proc = run_bounded(
             argv, cwd=workspace, timeout=outer_timeout, declared_env=[],
-            target_kind=f"gates:{plugin_id}",
+            target_kind=f"gates:{plugin_id}", env_overrides={"IMG2_HOME": str(home)},
         )
     except EmitTargetError as exc:
         raise GateExecutionError(f"plugin {plugin_id!r} gates: {exc}") from exc
@@ -269,9 +290,9 @@ def run_gates_for_workspace(
     workspace: Path, *, home: Path | None = None, gate_timeout: int | None = None
 ) -> dict[str, Any]:
     """Refuses the same `action-ready` precondition `emit_target.py` enforces (nothing stops an
-    agent invoking this out of checklist order either), then runs every INVOLVED installed
-    plugin's gates in registry order, stopping the whole run at the first blocking failure."""
-    home = home or _img2_home()
+    agent invoking this out of checklist order either), then runs every involved plugin's gates in
+    registry order -- packaged home first, then the selected `$IMG2_HOME` -- stopping the whole run
+    at the first blocking failure."""
     assert_action_ready(workspace)
     state_path = workspace / ".img2threejs" / "state.json"
     try:
@@ -280,9 +301,9 @@ def run_gates_for_workspace(
         raise GateExecutionError(str(exc)) from exc
 
     per_plugin: dict[str, Any] = {}
-    for plugin_id, plugin_dir in _installed_plugins_with_gates(home):
+    for plugin_id, plugin_dir, plugin_home in _plugin_sources(home):
         try:
-            involved = plugin_contributed_a_step(state, plugin_id, home)
+            involved = plugin_contributed_a_step(state, plugin_id, plugin_home)
         except DomainRegistryError as exc:
             # Fail loud, not open: gates are the enforcement layer, so "cannot determine
             # participation" must stop the run -- treating it as uninvolved silently skipped a
@@ -292,7 +313,9 @@ def run_gates_for_workspace(
             ) from exc
         if not involved:
             continue
-        doc = run_plugin_gates(plugin_id, plugin_dir, workspace=workspace, home=home, gate_timeout=gate_timeout)
+        doc = run_plugin_gates(
+            plugin_id, plugin_dir, workspace=workspace, home=plugin_home, gate_timeout=gate_timeout
+        )
         per_plugin[plugin_id] = doc
         if doc.get("stopped"):
             blocking = next(

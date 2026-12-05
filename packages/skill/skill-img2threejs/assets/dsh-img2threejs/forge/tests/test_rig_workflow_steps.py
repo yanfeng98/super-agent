@@ -177,24 +177,29 @@ class TheDispatcherActuallyReachesThem(unittest.TestCase):
             self.assertIn(step_id, pending)
 
 
-class InstalledPluginOrderIsCheckedWhenPresent(unittest.TestCase):
-    """The canonical animated-character order lives in the installed plugin's domain.json (the
-    plugin's own suite pins it with a two-file pin). This base-side check reads the REAL installed
-    declaration when one exists, so the load-bearing sequence stays checkable from here without
-    making the base depend on the plugin."""
+class BundledAndInstalledOrderInvariants(unittest.TestCase):
+    """The canonical animated-character order lives in the plugin's domain.json (the plugin's own
+    suite pins it with a two-file pin). This base-side check reads the declaration packaged with
+    the skill and, when present, the user's installed one, so the load-bearing sequence stays
+    checkable from here without making the base depend on a particular installation."""
 
-    def test_installed_animated_character_order_invariants(self) -> None:
+    def test_animated_character_order_invariants(self) -> None:
+        packaged = ROOT.parent / "plugin-home" / "plugins" / "character" / "domain.json"
         home = Path(os.environ.get("IMG2_REAL_HOME") or Path.home() / ".img2")
-        declaration = home / "plugins" / "character" / "domain.json"
-        if not declaration.is_file():
-            self.skipTest("plugin-character not installed; the plugin's own suite pins the order")
-        ids = [step_id for step_id, _ in json.loads(declaration.read_text(encoding="utf-8"))["rigSteps"]]
-        order = {step_id: index for index, step_id in enumerate(ids)}
-        self.assertLess(order["mesh-repair"], order["mesh-freeze"])
-        self.assertLess(order["mesh-freeze"], order["rig-bind"])
-        self.assertLess(order["rig-bind"], order["mesh-parity-verify"])
-        self.assertEqual(ids[0], "rig-contract-read")
-        self.assertEqual(ids[-1], "rig-gates")
+        declarations = [packaged, home / "plugins" / "character" / "domain.json"]
+        checked = 0
+        for declaration in declarations:
+            if not declaration.is_file():
+                continue
+            checked += 1
+            ids = [step_id for step_id, _ in json.loads(declaration.read_text(encoding="utf-8"))["rigSteps"]]
+            order = {step_id: index for index, step_id in enumerate(ids)}
+            self.assertLess(order["mesh-repair"], order["mesh-freeze"])
+            self.assertLess(order["mesh-freeze"], order["rig-bind"])
+            self.assertLess(order["rig-bind"], order["mesh-parity-verify"])
+            self.assertEqual(ids[0], "rig-contract-read")
+            self.assertEqual(ids[-1], "rig-gates")
+        self.assertGreater(checked, 0, "the packaged plugin home lost its animated-character declaration")
 
 
 class SetupStepAssetsAgreement(unittest.TestCase):

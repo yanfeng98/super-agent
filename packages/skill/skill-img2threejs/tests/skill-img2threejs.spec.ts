@@ -81,10 +81,10 @@ describe('bundled img2threejs skill', () => {
     expect(raw.startsWith('---\n')).toBe(true)
     expect(raw).toContain(`name: ${names[0]}\n`)
     expect(raw).toContain('license: Apache-2.0\n')
-    for (const required of ['LICENSE', 'forge', 'grimoire', 'docs']) {
+    for (const required of ['LICENSE', 'forge', 'grimoire', 'docs', 'plugin-home']) {
       expect((await stat(join(skillDir, required))).isDirectory() || required === 'LICENSE').toBe(true)
     }
-    for (const required of ['forge/state.py', 'forge/next.py', 'forge/tests', 'forge/_shared/domains/__init__.py', 'forge/_shared/domains/character.py', 'grimoire/scripts.md', join('docs', 'INSTALL.md')]) {
+    for (const required of ['forge/state.py', 'forge/next.py', 'forge/tests', 'forge/_shared/domains/__init__.py', 'forge/_shared/domains/character.py', 'grimoire/scripts.md', join('docs', 'INSTALL.md'), join('plugin-home', 'plugins.json'), join('plugin-home', 'plugins', 'character', 'domain.json'), join('plugin-home', 'plugins', 'character', 'gates.json'), join('plugin-home', 'plugins', 'character', 'tools', 'gate_rigging.py'), join('plugin-home', 'plugins', 'character', 'tests', 'test_gate_rigging.py'), join('plugin-home', 'harness', 'img2_core', 'gate_runner.py')]) {
       expect((await stat(join(skillDir, required))).isFile() || (await stat(join(skillDir, required))).isDirectory()).toBe(true)
     }
     expect(await readFile(join(skillDir, 'LICENSE'), 'utf8')).toContain('Apache License')
@@ -104,6 +104,9 @@ describe('bundled img2threejs skill', () => {
       expect(body).toContain('## Skill base directory')
       expect(body).toContain('reports its base\ndirectory')
       expect(body).toContain('never into the skill directory')
+      expect(body).toContain('`generic`, `character` and `animated-character` are built in')
+      expect(body).toContain('packaged character plugin under `plugin-home/plugins/character/`')
+      expect(body).not.toMatch(/requires the installed plugin-character/u)
       expect(body).not.toMatch(/npx --yes img2threejs|symlink|~\/\.claude\/skills|~\/\.codex\/skills/u)
       expect(loaded?.resourceBase).toEqual({ kind: 'directory', path: skillDir.split(sep).join('/') })
       await fiber.dispose()

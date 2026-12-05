@@ -4,6 +4,8 @@ Status: implemented
 
 English | [中文](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.zh.md)
 
+The domain-plugin boundary below is narrowed for the character domain by [Bundle the character plugin with the img2threejs skill](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.md); the CS2, image-to-GLB and environment domains stay external.
+
 ## Problem
 
 The img2threejs reconstruction skill is an external checkout: users clone it, an `npx` launcher links it into agent host skill directories, and this project has no record of which text a session followed. Shipping it as a built-in skill removes that dependency, but the upstream project is two layers with different owners. The base pipeline — the router text, the `forge/` standard-library scripts, the in-repo `generic` and `character` profiles, the `grimoire/` and `docs/` reference libraries — is self-contained and runs with nothing installed. The domain-plugin layer is a separate repository per domain (animated character rigging, CS2 weapon skins, image-to-GLB) and is installed on demand by an `img2` harness outside both repositories. A bundled skill must decide where it stops.

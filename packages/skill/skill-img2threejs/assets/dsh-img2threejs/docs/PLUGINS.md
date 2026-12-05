@@ -26,8 +26,9 @@ plugin can never change what this pipeline emits: it may *add* steps and *raise*
 
 ## Install
 
-Nothing here is required for a `generic` or `character` run: those are satisfied by this checkout
-alone. Reach for the harness when a **domain plugin** serves the item — and note that **every
+Nothing here is required for a `generic`, `character` or `animated-character` run: those are
+satisfied by this checkout alone, because the character plugin ships under `plugin-home/`. Reach for
+the harness when a **domain plugin** serves the item — and note that **every
 command below works before you install anything**, as
 `npx --yes @img2threejs/img2@latest <command>`. Measured on an empty, throwaway `$IMG2_HOME`:
 `--version --json` and `list` exit 0 and write nothing (`list` reports `Registered 0` and points at
@@ -113,8 +114,10 @@ the environment the command runs in. If a profile is missing:
 ```bash
 export IMG2_HOME=<the home you installed into>       # for this shell
 # or register the plugin into the default home:
-img2 add img2threejs/plugin-character && img2 doctor && img2 sync --check
+img2 add img2threejs/plugin-cs2 && img2 doctor && img2 sync --check
 ```
+`animated-character` is the exception: the character plugin is packaged with this skill, so it is
+always listed and an installed copy contributes nothing. The remaining profiles arrive this way.
 
 ## What a domain plugin contributes
 

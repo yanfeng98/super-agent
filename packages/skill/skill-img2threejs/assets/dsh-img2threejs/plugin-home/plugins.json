@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "character",
+      "repo": "img2threejs/plugin-character",
+      "ref": "v0.2.0",
+      "resolvedSha": "377ddf870e64d976eafaa94920f7b94db6628a0c",
+      "addedAt": "2026-12-05"
+    }
+  ]
+}
