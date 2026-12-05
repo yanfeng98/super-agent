@@ -52,9 +52,10 @@ python3 forge/state.py init --help | grep -- --profile   # profiles available he
 
 - `generic`, `character` and `animated-character` are built in: no harness, no plugin, nothing else
   to check. `animated-character` adds the nine Stage R rig steps and the rigging gate from the
-  packaged character plugin under `plugin-home/plugins/character/`. Image-to-GLB (`img2glb`) and the
-  GLB-reference integration are built in as well; their Python packages are user-side, and a missing
-  one is a named exit-2 refusal (see the GLB track below), not a setup gap to install a plugin for.
+  packaged character plugin under `plugin-home/plugins/character/`. The GLB-reference integration is
+  built in as well; its Python packages are user-side, and a missing one is a named exit-2 refusal
+  (see the GLB track below), not a setup gap to install a plugin for. A GLB reference comes from a
+  local tool or the user's own asset, never from a hosted image-to-GLB service.
 - A missing domain profile (e.g. `cs2`) is a setup gap: never downgrade to
   `generic` silently. Installing it edits the user's machine, so give them the commands in
   [`docs/INSTALL.md` §3](docs/INSTALL.md#3-add-a-plugin-only-if-you-need-one), get their go-ahead,
@@ -417,39 +418,32 @@ infer the shape from the reference, as for any other object.
   blocked run: it is the generic path, and the reconstruction proceeds by inference.
 - This pipeline names no domain. If a rule is domain-specific, it lives in that domain's plugin.
 
-### Producing a GLB from an image (image-to-GLB)
+### Producing or obtaining a GLB
 
-The `img2glb` plugin ships under `plugin-home/plugins/img2glb/`, so an image → GLB asset needs no
-`img2 add`. Run its tools from the user's project directory and pass that directory as
-`--workspace`; artifacts land under `<workspace>/.img2/artifacts/img2glb/`, never in the skill
-directory. `--probe` is offline and pure standard library; the live call needs network access plus
-the user-side `gradio_client` and `huggingface_hub` packages, and exits 2 with the install command
-when they are missing.
+A GLB reference is produced by a local tool or supplied by the user, never by a hosted service. Use
+Blender, TripoSR, Hunyuan3D or another image-to-3D tool the user runs on their own machine, or take a
+GLB they already made by hand; this skill ships no image-to-GLB provider and never prompts for a
+service install. Keep the tool's output in the user's project workspace.
 
-```bash
-python3 <base>/plugin-home/plugins/img2glb/tools/img2glb.py --probe --image <path> --workspace "$PWD"
-python3 <base>/plugin-home/plugins/img2glb/tools/img2glb.py --image <path> --workspace "$PWD"
-python3 <base>/plugin-home/plugins/img2glb/tools/gate_glb_artifact.py --workspace "$PWD"
-```
-
-Treat the produced mesh as a generative proxy: score it against the reference image, and use it as
-the GLB reference for the track above only when it passes the gate. A compressed (`Draco`/`meshopt`)
-result needs `DRACOLoader` on the Three.js side.
+Treat the result as a generative proxy: run
+`<base>/forge/stage1_intake/probe_glb.py <path/to/asset.glb>` from the user's project directory,
+score it against the reference image, then use it as the GLB reference for the track above only when
+the probe admits it. A compressed (`Draco`/`meshopt`) result needs `DRACOLoader` on the Three.js
+side.
 
 ### The img2 harness
 
 The remaining domain plugins (CS2 weapon skins, the private environment plugin) are installed and
 managed by the `img2` harness ([img2threejs/img2](https://github.com/img2threejs/img2)), a separate
-dependency-free CLI (Node launcher, Python core). The packaged character plugin and `img2glb` are
-built in; installing either is unnecessary and the packaged copy wins. A missing profile is handled
-by the preflight above, and only a plugin that does not exist upstream is a blocker to report.
+dependency-free CLI (Node launcher, Python core). The packaged character plugin is built in;
+installing it is unnecessary and the packaged copy wins. A missing profile is handled by the
+preflight above, and only a plugin that does not exist upstream is a blocker to report.
 
 ```bash
 img2 plugins                                      # list plugins
 img2 add img2threejs/plugin-<id> --ref <tag>      # install a plugin at a tag (e.g. plugin-cs2)
 img2 doctor                                       # what each host resolves: base-skill path + version, plugin gates
-img2 capabilities --from-kind image --to-kind glb # which provider serves an edge
-# plugin-character and img2glb are packaged here; installing either is unnecessary.
+# plugin-character is packaged here; installing it is unnecessary.
 ```
 
 Setup and the full CLI reference live in the `img2` harness repository's docs.

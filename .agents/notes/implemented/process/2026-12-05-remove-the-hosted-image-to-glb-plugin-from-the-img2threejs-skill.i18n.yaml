@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-05-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill.md
+/agent-note-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill:
+  en: 647b9aad2e75d07e
+  zh: 0bd67b44d87781b6
+/agent-note-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill/problem:
+  en: c49b52f834a3cf97
+  zh: fe60c9b5f8e79caa
+/agent-note-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill/decision:
+  en: 03cf8362e357751c
+  zh: c9abd34cc9922312
+/agent-note-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill/alternatives-considered:
+  en: abfc90b50c399caa
+  zh: b1e49b52890c0cd1
+/agent-note-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill/consequences:
+  en: 182e57aabb1c42d0
+  zh: d6dafcb5966cb569

@@ -7,13 +7,6 @@
       "ref": "v0.2.0",
       "resolvedSha": "377ddf870e64d976eafaa94920f7b94db6628a0c",
       "addedAt": "2026-12-05"
-    },
-    {
-      "id": "img2glb",
-      "repo": "img2threejs/plugin-img2glb",
-      "ref": "v0.1.1",
-      "resolvedSha": "6f7b62a26ca7025a373f1579876ce8e8fff5bb00",
-      "addedAt": "2026-12-05"
     }
   ]
 }

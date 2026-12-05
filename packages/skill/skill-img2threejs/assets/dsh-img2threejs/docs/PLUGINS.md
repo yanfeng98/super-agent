@@ -26,13 +26,13 @@ plugin can never change what this pipeline emits: it may *add* steps and *raise*
 
 ## Install
 
-Nothing here is required for a `generic`, `character`, `animated-character` or image → GLB run:
-those are satisfied by this checkout alone, because the character plugin and `img2glb` ship under
-`plugin-home/` and the GLB-reference integration ships under `integrations/`. `img2glb` declares a
-capability (`image → glb`) rather than a domain profile, so it adds no `--profile` choice. Its live
-TRELLIS call needs network access and the user-side `gradio_client`/`huggingface_hub` packages; the
-GLB-reference integration needs user-side `numpy`/`Pillow`, installed into a workspace-local venv
-with `integrations/glb_character_pipeline/setup_env.sh`. Neither dependency set is bundled, and each
+Nothing here is required for a `generic`, `character`, `animated-character` or GLB-reference run:
+those are satisfied by this checkout alone, because the character plugin ships under `plugin-home/`
+and the GLB-reference integration ships under `integrations/`. A GLB reference is produced with a
+local tool (Blender, TripoSR, Hunyuan3D) or by hand before the run; no image-to-GLB provider is
+bundled or required, and nothing here calls a hosted service. The GLB-reference integration needs
+user-side `numpy`/`Pillow`, installed into a workspace-local venv with
+`integrations/glb_character_pipeline/setup_env.sh`. That dependency set is not bundled, and each
 missing package is a named refusal rather than a skipped stage. Reach for the harness when a
 **domain plugin** serves the item — and note that **every command below works before you install
 anything**, as
@@ -123,8 +123,7 @@ export IMG2_HOME=<the home you installed into>       # for this shell
 img2 add img2threejs/plugin-cs2 && img2 doctor && img2 sync --check
 ```
 `animated-character` is the exception: the character plugin is packaged with this skill, so it is
-always listed and an installed copy contributes nothing. The remaining profiles arrive this way;
-`img2glb` is packaged too, but serves a capability, not a profile.
+always listed and an installed copy contributes nothing. The remaining profiles arrive this way.
 
 ## What a domain plugin contributes
 

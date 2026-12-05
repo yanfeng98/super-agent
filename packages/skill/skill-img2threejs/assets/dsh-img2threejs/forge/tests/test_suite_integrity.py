@@ -58,7 +58,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # absolute paths, an installed duplicate does not override it, the gate evaluates all twelve checks
 # and the terminal sweep runs the packaged plugin, and a character run leaves the skill tree
 # byte-identical).
-COLLECTED_FLOOR = 1449
+# 1449 -> 1445 when the hosted image-to-GLB plugin was removed: test_packaged_img2glb (4: the
+# manifest and registry record, probe and gate from the packaged home, no domain profile, and the
+# vendored core/state modules) lost its subject. The package README records the removal reason and
+# the upstream commit for restoration.
+COLLECTED_FLOOR = 1445
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

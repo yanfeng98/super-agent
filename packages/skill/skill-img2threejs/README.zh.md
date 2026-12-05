@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本提供方随包提供一个技能 `dsh-img2threejs`，把参考图重建为通过质量门禁、可动画的程序化 Three.js 模型。正文是 [img2threejs](https://github.com/img2threejs/img2threejs) 在提交 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`（skill-2.0.1 发布，Apache-2.0）上的路由文本，并随包 [plugin-character](https://github.com/img2threejs/plugin-character) 动画角色域在提交 `377ddf870e64d976eafaa94920f7b94db6628a0c`（v0.2.0，Apache-2.0）与 [plugin-img2glb](https://github.com/img2threejs/plugin-img2glb) 图片转 GLB 提供方在提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（v0.1.1，Apache-2.0）上的快照。它携带纯标准库的 `forge/` 管线、仓库内的 `generic` 与 `character` profile、随包的 `animated-character` profile 及其九步 Stage R 绑定步骤与 G1-G12 门、图片转 GLB 工具与门、`integrations/glb_character_pipeline/` GLB 参考路线、路由文本引用的 `grimoire/` 与 `docs/` 参考库，以及其工具与门禁扫描解析的 `img2_core` 子集。一次重建不需要 clone、链接或安装步骤。GLB 参考集成与图片转 GLB 的在线调用是例外：其 Python 依赖由用户侧安装，不随技能打包。
+本提供方随包提供一个技能 `dsh-img2threejs`，把参考图重建为通过质量门禁、可动画的程序化 Three.js 模型。正文是 [img2threejs](https://github.com/img2threejs/img2threejs) 在提交 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`（skill-2.0.1 发布，Apache-2.0）上的路由文本，并随包 [plugin-character](https://github.com/img2threejs/plugin-character) 动画角色域在 `377ddf870e64d976eafaa94920f7b94db6628a0c`（v0.2.0，Apache-2.0）上的快照。它携带 `forge/`、`generic`、`character` 与 `animated-character` profile 及其 Stage R 绑定步骤与 G1-G12 门、`integrations/glb_character_pipeline/` GLB 参考路线、这些文件引用的参考库，以及 `img2_core` 子集。不需要 clone 或安装步骤。GLB 参考由本地工具或用户提供；集成的 Python 依赖由用户侧安装。
 
 ## 目录
 
@@ -71,7 +71,7 @@ kind: "package-reference"
 | [`src/index.ts`](src/index.ts) | 插件入口、提供方注册、失败报告 |
 | [`assets/dsh-img2threejs/SKILL.md`](assets/dsh-img2threejs/SKILL.md) | 上游路由文本：操作顺序、硬规则与加载后基础目录契约 |
 | [`assets/dsh-img2threejs/forge/`](assets/dsh-img2threejs/forge) | 纯标准库重建管线、`generic` 与 `character` profile，以及随包 Python 测试套件 |
-| [`assets/dsh-img2threejs/plugin-home/`](assets/dsh-img2threejs/plugin-home) | 随包插件 home：character 插件的 `domain.json`、工具、参考材料与测试套件，`img2glb` 工具与门，`img2_core` 子集，以及让 `animated-character` 可见并让 `img2glb` 可解析的 registry |
+| [`assets/dsh-img2threejs/plugin-home/`](assets/dsh-img2threejs/plugin-home) | 随包插件 home：character 插件的 `domain.json`、工具、参考材料与测试套件，`img2_core` 子集，以及让 `animated-character` 可见的 registry |
 | [`assets/dsh-img2threejs/integrations/glb_character_pipeline/`](assets/dsh-img2threejs/integrations/glb_character_pipeline) | GLB 参考重建路线：Python splat/bake 脚本、Node 编码/采集脚本、分阶段方法论，以及工作区本地的依赖安装 |
 | [`assets/dsh-img2threejs/grimoire/`](assets/dsh-img2threejs/grimoire) | 路由文本与脚本在各阶段读取的参考库 |
 | [`assets/dsh-img2threejs/docs/`](assets/dsh-img2threejs/docs) | 路由文本引用的分阶段提示词、插件与安装说明、材质参考 |
@@ -106,15 +106,15 @@ kind: "package-reference"
 
 以下限制描述本随包提供方不做什么，是当前包约束，不是待办清单。
 
-- **其余域仍外置** — 动画角色域与图片转 GLB 提供方已随包，但 CS2 武器皮肤与私有的 environment 插件仍通过独立的 `img2` harness 安装；点名了未安装的 profile 时会显式失败，而不会降级到 `generic`。
+- **其余域仍外置** — 动画角色域已随包，但 CS2 武器皮肤与私有的 environment 插件仍通过独立的 `img2` harness 安装；点名了未安装的 profile 时会显式失败，而不会降级到 `generic`。
 - **GLB 路线依赖由用户侧提供** — `numpy` 与 `Pillow` 不随包；缺少包时以退出码 2 拒绝并给出 `integrations/glb_character_pipeline/setup_env.sh`，绝不跳过阶段。首次安装需要网络；Node 侧采集需要把 `integrations/glb_character_pipeline/node/` 复制到可写目录以安装 `playwright`/`esbuild`。
 - **随包副本是权威** — 已安装的 `plugin-character` 不会覆盖随包副本：同一个域 id 同时出现在两个插件 home 时，随包声明优先，已安装副本不贡献任何内容。同一规则也让已装过该插件的机器不会把每个 profile 都变成重复声明错误。
-- **手动同步** — 四份上游快照（基础管线 + 集成、character 插件、图片转 GLB 插件、`img2_core`）都通过复制更新的提交并重放已记录的改法引入；没有构建步骤跟踪这些上游仓库。每个插件快照携带自己的测试套件，复制出错会在随包测试中失败，而不是在用户的运行中失败。
+- **手动同步** — 三份上游快照（基础管线 + 集成、character 插件、`img2_core`）都通过复制更新的提交并重放已记录的改法引入；没有构建步骤跟踪这些上游仓库。character 插件快照携带自己的测试套件，复制出错会在随包测试中失败，而不是在用户的运行中失败。
 - **仅英文** — 技能正文沿用上游英文文本；插件元数据已本地化，但目录条目与正文没有。
 - **showcase 检查跳过** — 需要 showcase checkout 的运行时 TypeScript 检查在没有 `IMG2THREEJS_SHOWCASE_ROOT` 时跳过；随包树不包含 showcase。
 - **省略可选 Playwright 适配器** — 上游 `scripts/capture_threejs_playwright.py` 适配器未随包。运行改用宿主的浏览器工具采集，`forge/stage4_review/render_bridge.py` 仍是清单权威。
 - **无单技能配置** — 提供方只暴露一个 asset root，并始终发布随包技能。
-- **图片转 GLB 的在线调用无测试覆盖** — 随包 `--probe` 校验与产物门有测试；托管的 TRELLIS 调用需要网络与兼容的用户侧 `gradio_client`，因此没有测试从在线服务生成网格。
+- **GLB 生成由用户侧完成** — 技能不随包图片转 GLB 提供方，也不调用托管服务。GLB 参考必须在运行前用本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作；`forge/stage1_intake/probe_glb.py` 再将其接入 GLB 参考路线。没有测试生成 GLB，因为该步骤在技能之外。
 
 <a id="dev-note"></a>
 ### 开发备注
@@ -122,7 +122,7 @@ kind: "package-reference"
 <details>
 <summary>维护者工作背景 — 点击展开</summary>
 
-基础快照为上游提交 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`（skill-2.0.1 发布）；`integrations/glb_character_pipeline/` 快照来自同一提交，此前被排除。character 插件快照为 `img2threejs/plugin-character` 的提交 `377ddf870e64d976eafaa94920f7b94db6628a0c`（v0.2.0）；其运行时树与标签 `v0.2.0`（`796dd9caf3f299958cf75b2294f54b37dc23ada9`）一致，后续提交只增加了安装器与内部 OpenSpec 证据。图片转 GLB 插件快照为 `img2threejs/plugin-img2glb` 的提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）；其运行时树与标签一致。`img2_core` 子集为 `img2threejs/img2` 的提交 `76c6fd99912e4964c6df55dcfa25305eeb3db020`（标签 `v0.5.0`）。随包改法为：
+基础快照为上游提交 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`（skill-2.0.1 发布）；`integrations/glb_character_pipeline/` 快照来自同一提交，此前被排除。character 插件快照为 `img2threejs/plugin-character` 的提交 `377ddf870e64d976eafaa94920f7b94db6628a0c`（v0.2.0）；其运行时树与标签 `v0.2.0`（`796dd9caf3f299958cf75b2294f54b37dc23ada9`）一致，后续提交只增加了安装器与内部 OpenSpec 证据。`img2_core` 子集为 `img2threejs/img2` 的提交 `76c6fd99912e4964c6df55dcfa25305eeb3db020`（标签 `v0.5.0`）。随包改法为：
 
 1. Frontmatter `name` 改为 `dsh-img2threejs`；description、license 与 version 保持上游原样。
 2. 「Canonical shared checkout」一节改为加载后基础目录契约：给每个 `forge/`、`grimoire/`、`docs/`、`integrations/` 与 `plugin-home/` 路径前置报告的基础目录，并把状态与产物写入当前工作区。循环里「从技能根运行脚本」一句遵循同一规则。
@@ -133,22 +133,21 @@ kind: "package-reference"
 7. 每个随包入口脚本都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会在只读脚本旁留下字节码。
 8. 随包套件新增 `test_packaged_paths.py`，解析路由文本或随包脚本引用的每个 `grimoire/` 与 `docs/` 路径；新增 `test_packaged_run.py`，在临时工作区初始化状态并查询下一步，且断言技能目录未被改动。记录的最低收集数从 1391 升到 1395。
 9. 把 `plugin-character` 从上游快照复制到 `plugin-home/plugins/character/`，排除 npm 安装器（`cli/`）、CI（`.github/`）、内部 OpenSpec 记录（`.opencode/`）、`.gitignore`、`README.md`、`CHANGELOG.md` 与 `CLI_QUICKSTART.md`。`SKILL.md` 把安装句改为随包注册，并把套件命令指向随包 harness；`domain.json`、`gates.json`、`plugin.json`、`tools/`、`reference/` 与 `tests/` 保持上游字节。
-10. `plugin-home/harness/img2_core/` 携带上游 `img2_core` 子集（`__init__.py`、`paths.py`、`gate_runner.py`、`state.py`）及其 Apache-2.0 `LICENSE`；`plugin-home/plugins.json` 是本包自有的 registry，按记录的提交声明 `character` 与 `img2glb` 插件。
+10. `plugin-home/harness/img2_core/` 携带上游 `img2_core` 子集（`__init__.py`、`paths.py`、`gate_runner.py`、`state.py`）及其 Apache-2.0 `LICENSE`；`plugin-home/plugins.json` 是本包自有的 registry，按记录的提交声明 `character` 插件。
 11. 五个导入 `img2_core` 的插件入口脚本（`gate_rigging`、`rig_glb_reference`、`rig_mesh_parity`、`anim_clip_features`、`anim_action_design`）在 `$IMG2_HOME` 指向没有 `harness/img2_core` 的 home 时回退到同目录的 `tools/_img2_local.py`；每个随包工具都在导入本地模块前设置 `sys.dont_write_bytecode = True`，`_img2_local.py` 相对自身解析随包 harness，而不是写死安装路径。
 12. `forge/_shared/domains/__init__.py` 除仓库内模块与选定的 `$IMG2_HOME` 外，还读取随包插件 home。域 id 重复时随包声明优先，因此已安装的同名插件不贡献内容，也不会让整个 registry 失败。
 13. `forge/stage3_build/run_gates.py` 先扫描随包 home，再扫描选定的 `$IMG2_HOME`；每个插件的 gate runner 与门禁子进程都收到其注册所在的 home，因此随包插件解析随包 harness。`emit_target.run_bounded` 接受相应的环境覆盖。
 14. 路由与安装文本的改法：`SKILL.md` 把 `animated-character` 列为内置，并删除「requires the installed plugin-character」措辞；`docs/PLUGINS.md`、`docs/INSTALL.md`、`docs/ARCHITECTURE.md`、三份 Stage R 文档与 `docs/standard-prompts/build.md` 说明 character 插件已随包、无需 `img2 add`。
 15. 随包套件新增 `test_packaged_plugin.py`：在隔离 `HOME` 且无 `$IMG2_HOME` 时 profile 从随包 home 注册，九步绑定步骤解析为随包绝对路径，已安装副本不会覆盖它，门禁在插件夹具上把全部十二项检查（G1-G12）评估为通过，终端门禁扫描运行随包插件，且一次 character 运行后技能树字节不变。记录的最低收集数从 1395 升到 1400；套件为 `Ran 1400 tests`、`OK (skipped=63)`。
 16. 插件自己的套件随包在 `plugin-home/plugins/character/tests/`；在该目录下用 `IMG2_HARNESS_DIR=<skill-base>/plugin-home/harness PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` 运行（纯 Python 3.10+ 解释器上 `OK (skipped=5)`）。
-17. 把 `plugin-img2glb` 从上游快照复制到 `plugin-home/plugins/img2glb/`，排除 `README.md` 与 `.gitignore`。`SKILL.md` 把 checkout 措辞改为随包位置，并说明用户侧 `gradio_client`/`huggingface_hub`；`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 保持上游字节，除改法 18、19 外。
-18. 两个 `img2glb` 工具都加上 `sys.dont_write_bytecode = True`，且只在 `$IMG2_HOME` 确实含 `harness/img2_core` 时采用它，与 character 插件一致；随包的 `tools/_img2_local.py` 相对自身解析 `plugin-home/harness`。
-19. img2glb 套件的默认 harness 路径指向随包 `plugin-home/harness`，而不是未随包的 `plugin-home/plugins/img2-harness`；在 `plugin-home/plugins/img2glb/` 下用 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` 运行（12 个测试 `OK`）。`img2_core` 子集增加工具导入的 `state.py`。
-20. 从基础快照复制 `integrations/glb_character_pipeline/`，并新增 `requirements.txt`、`setup_env.sh` 与 `python/check_dependencies.py`。两组依赖都由用户侧提供：`setup_env.sh` 创建工作区本地 venv 并安装 numpy/Pillow；读者把 Node 脚本复制到可写目录并用 `IMG2THREEJS_GLB_NODE_DIR` 指过去。`build-character.sh` 在 Stage 2 与受门控的 UV bake 前运行依赖检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。集成的每个 Python 入口都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会改动只读技能树。
-21. 路由、提示词与安装文本改法：`SKILL.md` 增加基础目录路径、图片转 GLB 一节与随包集成的依赖规则；`docs/GLB_CHARACTER_PROMPT.md` 与 `docs/GLB_CHARACTER_POLISH_PROMPT.md` 把 `uv sync`/checkout 命令替换为随包安装与工作区路径；`docs/INSTALL.md` 与 `docs/PLUGINS.md` 说明图片转 GLB 与 GLB 参考集成已随包、依赖由用户侧提供；`docs/GLB_CHARACTER_ANIMATION_PROMPT.md` 增加基础目录规则。
-22. 随包套件新增 `test_packaged_img2glb.py`（4 个：manifest 与 registry 记录；在随包 home 上运行 probe 与门且技能树不变；不新增域 profile；随包 core/state 模块）与 `test_packaged_glb_route.py`（6 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数从 1400 升到 1449；发现阶段收集 1449 个测试且无导入失败，运行器报告 `Ran 1412 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
+17. 从基础快照复制 `integrations/glb_character_pipeline/`，并新增 `requirements.txt`、`setup_env.sh` 与 `python/check_dependencies.py`。依赖由用户侧提供：`setup_env.sh` 创建工作区本地 venv 并安装 numpy/Pillow；读者把 Node 脚本复制到可写目录并用 `IMG2THREEJS_GLB_NODE_DIR` 指过去。`build-character.sh` 在 Stage 2 与受门控的 UV bake 前运行依赖检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。集成的每个 Python 入口都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会改动只读技能树。
+18. 路由、提示词与安装文本改法：`SKILL.md` 增加基础目录路径、本地 GLB 指引与随包集成的依赖规则；`docs/GLB_CHARACTER_PROMPT.md` 与 `docs/GLB_CHARACTER_POLISH_PROMPT.md` 把 `uv sync`/checkout 命令替换为随包安装与工作区路径；`docs/INSTALL.md` 与 `docs/PLUGINS.md` 说明 GLB 参考集成已随包、依赖由用户侧提供；`docs/GLB_CHARACTER_ANIMATION_PROMPT.md` 增加基础目录规则。
+19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1445；发现阶段收集 1445 个测试且无导入失败，运行器报告 `Ran 1408 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
 
-重新同步基础层时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/`、`docs/` 与 `integrations/glb_character_pipeline/` 到 `assets/dsh-img2threejs/`，重放改法 1–8、12–14 与 20–21，重新删除被排除的测试，在技能目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
+图片转 GLB 插件于 2026-12-05 移除。`img2threejs/plugin-img2glb` 的 `plugin-img2glb` 在上游提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）上，其唯一在线路径调用托管 TRELLIS Space，而该托管服务在此无法使用；因此 GLB 参考现在由本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作，再由 `forge/stage1_intake/probe_glb.py` 接入。插件树、它在 `plugin-home/plugins.json` 中的行、`forge/tests/test_packaged_img2glb.py` 以及 `gradio_client`/`huggingface_hub` 说明随之一并移除；随包 `img2_core` 与 `state.py` 保留，因为 character 插件解析该核心。要恢复该插件，从该提交把 `SKILL.md`、`LICENSE`、`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 复制到 `plugin-home/plugins/img2glb/`，恢复 registry 行与图片转 GLB 的路由/安装文本，重新加入 `test_packaged_img2glb.py` 的测试对象，并把最低收集数提高 4。
 
-重新同步 character 插件时，从更新的 `plugin-character` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`domain.json`、`gates.json`、`tools/`、`reference/` 与 `tests/` 到 `plugin-home/plugins/character/`，重放改法 9、11 与 16，更新 `plugin-home/plugins.json` 中对应的行，并按上面的命令重跑插件套件。`tests/test_domain_declaration.py` 固定的 `reference/` 内容哈希会在上游副本不完整时失败。重新同步图片转 GLB 时，从更新的 `plugin-img2glb` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 到 `plugin-home/plugins/img2glb/`，重放改法 17–19，更新 registry 行并运行其套件。当 `img2` 的 core API 版本变化时，从更新的标签重新复制 `img2_core`，并更新此处记录的提交。
+重新同步基础层时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/`、`docs/` 与 `integrations/glb_character_pipeline/` 到 `assets/dsh-img2threejs/`，重放改法 1–8、12–14 与 17–18，重新删除被排除的测试，在技能目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
+
+重新同步 character 插件时，从更新的 `plugin-character` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`domain.json`、`gates.json`、`tools/`、`reference/` 与 `tests/` 到 `plugin-home/plugins/character/`，重放改法 9、11 与 16，更新 `plugin-home/plugins.json` 中对应的行，并按上面的命令重跑插件套件。`tests/test_domain_declaration.py` 固定的 `reference/` 内容哈希会在上游副本不完整时失败。当 `img2` 的 core API 版本变化时，从更新的标签重新复制 `img2_core`，并更新此处记录的提交。
 
 </details>

@@ -7,7 +7,7 @@ fetched at runtime.
 | | |
 |---|---|
 | **Use it when** | you have a GLB reference and no built surfaces yet |
-| **Do not use it when** | there is no GLB — use the single-image route in the README's "Driving it harder" section instead; or the build already completed and the result merely looks wrong, which is [`GLB_CHARACTER_POLISH_PROMPT.md`](GLB_CHARACTER_POLISH_PROMPT.md) |
+| **Do not use it when** | there is no GLB — produce one with a local tool (Blender, TripoSR, Hunyuan3D) or by hand, or use the single-image route in the README's "Driving it harder" section instead; or the build already completed and the result merely looks wrong, which is [`GLB_CHARACTER_POLISH_PROMPT.md`](GLB_CHARACTER_POLISH_PROMPT.md) |
 | **Next** | [polish](GLB_CHARACTER_POLISH_PROMPT.md) if the shape is off, then [animation](GLB_CHARACTER_ANIMATION_PROMPT.md) |
 
 ## Read this before using it
@@ -30,8 +30,9 @@ header's `nodes` count tells you which case you are in.
 - `numpy` and `Pillow`, which the stdlib-only core deliberately does not carry and the skill does not
   bundle: install them with
   `<skill-base>/integrations/glb_character_pipeline/setup_env.sh` into a workspace-local venv
-- a multipart GLB is preferred; a merged single-node asset still runs, but cannot support per-region
-  claims
+- a GLB reference your own local tool produced — Blender, TripoSR, Hunyuan3D — or a handmade asset;
+  the skill ships no image-to-GLB provider and calls no hosted service. A multipart asset is
+  preferred: a merged single-node asset still runs, but cannot support per-region claims
 
 ## The prompt
 

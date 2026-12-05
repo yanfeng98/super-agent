@@ -4,7 +4,7 @@ Status: implemented
 
 [English](2026-12-05-bundle-image-to-glb-and-the-glb-character-pipeline-with-the-img2threejs-skill.md) | 中文
 
-本记录就图片转 GLB 提供方与 GLB 中介路线再次收窄外置域边界，是对[随 img2threejs 技能并入 character 插件](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)的扩展。[以固定快照并入 img2threejs 基础管线](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.zh.md)中的固定快照与手工同步决策仍然有效。
+本记录就图片转 GLB 提供方与 GLB 中介路线再次收窄外置域边界，是对[随 img2threejs 技能并入 character 插件](2026-12-05-bundle-the-character-plugin-with-the-img2threejs-skill.zh.md)的扩展。[以固定快照并入 img2threejs 基础管线](2026-12-04-bundle-the-img2threejs-base-pipeline-as-a-pinned-skill-snapshot-not-its-domain-p.zh.md)中的固定快照与手工同步决策仍然有效。图片转 GLB 的一半因托管服务无法使用而由[从 img2threejs 技能移除托管 image-to-GLB 插件](2026-12-05-remove-the-hosted-image-to-glb-plugin-from-the-img2threejs-skill.zh.md)逆转；本记录的 GLB 参考集成决策仍然有效。
 
 ## 问题
 
@@ -18,7 +18,7 @@ Status: implemented
 
 `plugin-img2glb` 的上游 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）随包在 `plugin-home/plugins/img2glb/`，与 `character` 一起注册在随包 home。它声明的是能力而非域，因此不增加 `--profile` 选项，域 registry 也忽略它。其工具用与 character 插件相同的 `_img2_local.py` 约定解析随包 `img2_core`；随包核心增加工具导入用于工作区状态的 `state.py`。在线 TRELLIS 调用仍需要网络与 `gradio_client`/`huggingface_hub`；随包技能会说明，工具缺包时以退出码 2 给出安装名称。离线 `--probe` 路径是纯标准库，随包测试只覆盖它。
 
-`integrations/glb_character_pipeline/` 的上游 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6` 来自已经固定的基础提交，因此快照只有一个上游来源。`numpy` 与 `Pillow` **不随包**：`requirements.txt` 列出它们，`setup_env.sh` 创建工作区本地虚拟环境并安装，`python/check_dependencies.py` 报告导入的版本。编排器在 Stage 2 与受门控的 UV bake 前运行该检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。`setup_env.sh` 拒绝在技能树内创建 venv。Node 脚本由读者复制到可写目录（`IMG2THREEJS_GLB_NODE_DIR`），因为 `node_modules` 不能安装进只读资产。
+`integrations/glb_character_pipeline/` 的上游 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6` 来自已经固定的基础提交，因此两份快照来自同一次上游提交。`numpy` 与 `Pillow` **不随包**：`requirements.txt` 列出它们，`setup_env.sh` 创建工作区本地虚拟环境并安装，`python/check_dependencies.py` 报告导入的版本。编排器在 Stage 2 与受门控的 UV bake 前运行该检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。`setup_env.sh` 拒绝在技能树内创建 venv。Node 脚本由读者复制到可写目录（`IMG2THREEJS_GLB_NODE_DIR`），因为 `node_modules` 不能安装进只读资产。
 
 路线本身仍是说明文本加脚本。`probe_glb`、共享的 `render-profile.v2` 校验与六通道 `compare_region_passes` 比对此前已随包并有测试；本次新增一个端到端随包测试，把它们一起从随包树跑通。路由文本、三份提示词、`docs/INSTALL.md` 与 `docs/PLUGINS.md` 现在点名随包路径与用户侧依赖规则。
 

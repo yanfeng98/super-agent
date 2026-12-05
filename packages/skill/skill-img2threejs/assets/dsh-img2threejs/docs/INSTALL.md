@@ -68,16 +68,16 @@ That is all a generic object needs. More prompts: [README §4](../README.md#4-ru
 
 ## 3. Add a plugin (only if you need one)
 
-**Packaged build:** the `animated-character` profile, its character plugin, the image-to-GLB
-`img2glb` plugin and the GLB-reference `integrations/glb_character_pipeline/` integration all ship
-inside the `dsh-img2threejs` skill, so rigging, animation, image → GLB and the GLB-mediated route need
-no `img2` install. The integration's `numpy` and `Pillow` are **user-side**, never bundled: create a
-workspace-local venv with
+**Packaged build:** the `animated-character` profile, its character plugin and the GLB-reference
+`integrations/glb_character_pipeline/` integration all ship inside the `dsh-img2threejs` skill, so
+rigging, animation and the GLB-mediated route need no `img2` install. A GLB reference comes from a
+local tool (Blender, TripoSR, Hunyuan3D) or the user's own handmade asset; the skill does not call a
+hosted image-to-GLB service and ships no such plugin. The integration's `numpy` and `Pillow` are
+**user-side**, never bundled: create a workspace-local venv with
 `<skill-base>/integrations/glb_character_pipeline/setup_env.sh "$PWD/.img2threejs/glb-pipeline-venv"`
 and export the interpreter it prints as `IMG2THREEJS_GLB_PIPELINE_PYTHON`. A missing package is an
-exit-2 refusal naming that command, never a skipped stage. The `img2glb` live call likewise needs the
-user-side `gradio_client` and `huggingface_hub`; its `--probe` mode is offline. This section applies
-to the remaining domain plugins (`cs2` and the private `environment` plugin).
+exit-2 refusal naming that command, never a skipped stage. This section applies to the remaining
+domain plugins (`cs2` and the private `environment` plugin).
 
 Plugins come from a second, separate CLI, the `img2` harness. Install it once, then add plugins
 by id (list them with `img2 plugins`; harness 0.4.0 or newer):
