@@ -1,0 +1,42 @@
+feature: scene-projects-panel
+spec: docs/specs/scene-projects-panel/spec.md
+tickets:
+  - key: scene-library-surface
+    title: Declare a preview image per scene and expose the read-only scene library surface
+    worktree_name: scene-library-surface
+    depends_on: []
+    acceptance:
+      - "Every scene manifest row declares a preview image that resolves to an existing image file inside its scene directory; loading refuses a missing, empty, absolute, escaping, directory, missing-file or non-image value and names the row and field."
+      - The packaged dsh-scene-laas row declares one of its own reference captures as its preview, and the packaged library still loads with the new required field.
+      - "The scene library Remote returns the validated rows in manifest order with id, description, upstream, pinned commit, preview image, ordered reference frames, gate-shot groups keyed by phase directory, and the four display steps; it answers without an active Session and does not vary by workspace."
+      - "One read-only image endpoint serves only images the listing declares, with the file's media type, and refuses an unknown scene, an undeclared path, traversal, a non-image and a missing file without writing; the packaged tree stays byte-identical."
+      - The display steps and the scene entry body come from one render, and a composition without the threejs skill exposes no scene library surface.
+      - Tests cover the manifest validator, the listing over a temporary fixture and the packaged library, and the image endpoint's serve and refusal cases.
+  - key: scene-projects-panel
+    title: Add the Projects sidebar entry and its project list page
+    worktree_name: projects-panel
+    depends_on: [scene-library-surface]
+    acceptance:
+      - The Web client registers a Projects panel entry with a localized label and the matching main page only while the scene library Remote is available, and registers nothing when it is absent.
+      - The page shows one card per scene in manifest order with its preview image, scene id, manifest description and a provenance line naming the upstream repository and short pinned commit, and opening the panel starts at the list.
+      - "A read with zero scenes shows a localized empty state; a failed read shows a localized error with Retry and no empty list."
+      - "The entry is visible by default in the Web sidebar, is unpinnable, and shows an icon and tooltip in the collapsed rail; the Web bundle mounts the new client row for every Web profile."
+      - Client composition tests and the Web bundle composition test cover the registration, the list, the empty and error states, and the absent-Remote case.
+  - key: scene-project-gallery
+    title: Add the project page gallery and full-screen image viewer
+    worktree_name: project-gallery
+    depends_on: [scene-projects-panel]
+    acceptance:
+      - "Selecting a project card opens its page with a back control; the reference frames render as thumbnails, the gate screenshots sit in a collapsible section grouped by phase directory, and images load lazily."
+      - "Any thumbnail opens an in-app full-screen viewer with close, previous and next across the group that was opened; Escape closes, arrow keys navigate, focus enters the viewer and returns to the originating thumbnail, labels are localized, and reduced motion is respected."
+      - Nothing opens a browser tab or leaves the GUI.
+      - The page and viewer stay usable in a narrow layout.
+      - Tests cover opening and returning, group expansion, viewer navigation and focus restoration.
+  - key: scene-showcase-trigger
+    title: Add the copyable showcase trigger and read-only display chain
+    worktree_name: showcase-trigger
+    depends_on: [scene-project-gallery]
+    acceptance:
+      - The project page shows a Showcase section with a one-line trigger phrase in the current UI language and the scene id fixed, a copy control that writes exactly that phrase and shows a copied toast, and the four display steps from the listing as read-only text.
+      - The first step shows the packaged base directory exactly as the scene entry renders it.
+      - "Nothing in the panel runs a command, copies a file, installs a package or opens a tab; tests assert the copied phrase and the absence of any run action."
