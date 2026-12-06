@@ -89,6 +89,7 @@
     "tests/issue261-gate-hint.spec.tsx",
     "tests/card-panels.spec.tsx",
     "tests/card-catalog-degraded.spec.tsx",
+    "tests/issue371-restore-default-models.spec.tsx",
     "tests/client-surfaces.spec.ts"
   ]
 }

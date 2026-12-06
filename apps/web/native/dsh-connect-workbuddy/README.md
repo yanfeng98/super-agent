@@ -22,7 +22,7 @@
   <a href="https://dshfind.com/plugins/dingminhua/dsh-connect-workbuddy"><img src="https://dshfind.com/api/badge/dingminhua/dsh-connect-workbuddy" alt="dshfind plugin"></a>
 </p>
 
-> **原生构建说明：** 本目录是 DeepSeek Harness 分叉内置的 WorkBuddy 连接器，取自上游 [dingminhua/dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy) 的 `v5.36.1`（提交 `45a5ba2e556ebecca8ee3cf5a695e21d8809b83f`），随本分叉的 Web/Desktop 构建使用，不从 npm 安装。上游仓库仍是本插件的开发主场；本副本相对于上游的全部改动和同步步骤见 [NATIVE.md](NATIVE.md)。
+> **原生构建说明：** 本目录是 DeepSeek Harness 分叉内置的 WorkBuddy 连接器，取自上游 [dingminhua/dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy) 的 `v5.38.2`（提交 `25fb84557331ce84f22eb9d60c6847b88dbfe236`），随本分叉的 Web/Desktop 构建使用，不从 npm 安装。上游仓库仍是本插件的开发主场；本副本相对于上游的全部改动和同步步骤见 [NATIVE.md](NATIVE.md)。
 
 ## 简介
 
@@ -86,6 +86,7 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # 第一行确�
 | --- | --- | --- |
 | 双供应商并行 | 国内版 `workbuddy` / 国际版 `workbuddy-global`，可同时在线，按 tab 分栏管理 | [功能特性](docs/README/02-功能特性.md) |
 | 模型管理 | 刷新目录、逐项勾选（草稿需保存）、默认推理档、图片输入、可关闭思考、活动徽标与繁忙度 | [功能特性](docs/README/02-功能特性.md) |
+| 自动刷新倍率 | 默认开启、每 6 小时只读重读已保存行的价格与活动徽标，不增删模型；带抖动、失败退避与 429 处理 | [功能特性](docs/README/02-功能特性.md) |
 | 账号池 | 多选账号、批量签到/测试、开启后自动换号；成员默认空、显式勾选 | [账号池](docs/README/06-账号池.md) |
 | 只读积分读数 | 卡片与输入框胶囊显示余额，按会话模型自动切区，每 5 分钟刷新 | [功能特性](docs/README/02-功能特性.md) |
 | 生图 / 生视频 | `workbuddy_draw_image` / `workbuddy_draw_video`，默认关闭、逐区授权，**会真实扣费** | [功能特性](docs/README/02-功能特性.md) |

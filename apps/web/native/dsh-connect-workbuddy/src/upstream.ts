@@ -42,6 +42,8 @@ import { createDeviceTokenReader } from './device-token.ts'
 import type { DeviceTokenReader } from './device-token.ts'
 import type { TuringTokenSource } from './turing-sdk.ts'
 import { isRouterModelId } from './native-modality.ts'
+import { PRIVATE_DATA_HEADER, privateDataValue } from './private-data.ts'
+import type { PrivateDataValue } from './private-data.ts'
 import { pruneTempDir, TEMP_MEDIA_KEEP } from './temp-files.ts'
 import { parseQueueAnswer } from './queue.ts'
 import {
@@ -746,8 +748,33 @@ const VIDEO_POLL_INTERVAL_MS = 5_000
  * 掐断，于是用户只看到 `tool call timed out after 600000ms`（issue #187）。
  */
 const VIDEO_POLL_TIMEOUT_MS = 540_000
+/**
+ * 轮询的瞬时传输错误重试（issue #369）：任务已经提交、可能已扣费，一次
+ * `fetch failed` / `ECONNRESET` 就丢单、且错误不带 task id，用户无法事后取回。
+ * 有限三次、1s/2s/4s 退避，且必须在轮询总预算内；调用方 abort 时不重试。
+ */
+const VIDEO_POLL_TRANSIENT_BACKOFF_MS: readonly number[] = [1_000, 2_000, 4_000]
 /** 单条视频下载超时（官方 CLI 用 120s）。 */
 const VIDEO_DOWNLOAD_TIMEOUT_MS = 120_000
+
+/** 可被 signal 中断的 sleep；abort 时以 POLL_TIMEOUT 抛出，绝不吞掉取消。 */
+function sleepForPoll(ms: number, signal: AbortSignal, taskId: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new WorkBuddyVideoError(`workbuddy video: 轮询被取消或超时（task ${taskId}）。`, 'POLL_TIMEOUT'))
+      return
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(new WorkBuddyVideoError(`workbuddy video: 轮询被取消或超时（task ${taskId}）。`, 'POLL_TIMEOUT'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
 
 /**
@@ -1932,6 +1959,12 @@ function legacyCommonHeaders(credential: WorkBuddyCredential): Record<string, st
  *
  * 目前只有 chat 一条路径用它（`chatStream` 与 `probeChat`，两者是同一个合同）。
  * 元数据读与维护跳走 `legacyCommonHeaders`，见那条注释里的边界说明。
+ *
+ * `X-Private-Data` 也在这里发，且**不受 `wireProfile` 分档影响**：它答的不是
+ * "谁在说话"，而是"这段对话能不能拿去改进模型"。`conservative` 档的契约是客户端
+ * 身份逐字节还原，而这条是用户对上游的许可——为排查 11128 切回退档的人不该顺手
+ * 放弃自己关掉的开关。只在带用户正文的路径上发（chat 家族、生图）；refresh /
+ * billing / 元数据读不带。
  */
 function commonHeaders(
   credential: WorkBuddyCredential,
@@ -1944,6 +1977,8 @@ function commonHeaders(
     headers['X-CodeBuddy-Request'] = '1'
     headers['Accept-Language'] = acceptLanguageOf(credential)
   }
+  // 隐私声明与档位无关，见上面那段。
+  headers[PRIVATE_DATA_HEADER] = privateDataValue(identity.privateData)
   return headers
 }
 
@@ -1977,6 +2012,11 @@ function commonHeaders(
  * those is required: `X-Conversation-Request-ID` and `-Message-ID` are needed
  * alongside `X-Conversation-ID` (that one alone still fails), and each of the
  * extras is satisfied by the triple without it. Hence exactly three.
+ *
+ * `X-Private-Data` rides again, from {@link commonHeaders}, on a different
+ * argument: "not required by the gate" is about admission, not about what the
+ * upstream may do with the text afterwards. The bisect above still holds — it
+ * is why the triple is three headers.
  *
  * VALUES. The gateway does not verify where these ids come from — any well-formed
  * UUID passes — so nothing here is a secret and nothing is persisted.
@@ -2277,6 +2317,11 @@ export interface WorkBuddyWireIdentity {
    * 使用者仍可在配置里设为 `false` 恢复原形状。
    */
   stableConversationId?: boolean
+  /**
+   * 隐私声明头（{@link PRIVATE_DATA_HEADER}）的钉死值，见 `src/private-data.ts`。
+   * 缺席即现读本机设置。这是测试注入口，不是开关。
+   */
+  privateData?: PrivateDataValue
   /**
    * 出站头档位，缺省 {@link DEFAULT_WIRE_PROFILE}。
    *
@@ -2656,6 +2701,8 @@ function imageHeaders(
     ...attributionHeaders(identity),
     ...deviceHeaders(credential, identity),
     ...conversationHeaders('image', identity),
+    // 生图提示词也是用户内容，同样需要这条隐私声明。
+    [PRIVATE_DATA_HEADER]: privateDataValue(identity.privateData),
   }
 }
 
@@ -5323,7 +5370,22 @@ async function readEnvelope(
     parsed = JSON.parse(text)
   } catch {
     if (isGatewayAuthRejection(response.status, text)) {
-      throw new WorkBuddyCredentialRejectedError(response.status, provenance)
+      // #366: a bare APISIX/openresty HTML 401 is NOT proof the credential was
+      // revoked — #305 measured the same page on a token that answered 200 on
+      // other routes, and the reporter measured an ANONYMOUS request getting
+      // the byte-identical page. Filing it as WorkBuddyCredentialRejectedError
+      // benched the account permanently on the JSON routes (credits/check-in)
+      // while the chat probe filed the very same page as a transient
+      // `gateway_auth` failure. Carry the raw body through WorkBuddyUpstreamError
+      // so `outcomeOfFailure` classifies it identically on EVERY route. A real
+      // revocation is a business JSON `12153` on the REFRESH hop — never HTML.
+      throw new WorkBuddyUpstreamError(
+        response.status,
+        text,
+        `workbuddy upstream gateway auth rejection (http ${response.status}): refused at the edge before the business API;`
+        + ' this page carries no account or parameter verdict and must not be read as a credential revocation.',
+        provenance,
+      )
     }
     throw new Error(`workbuddy upstream returned non-JSON (http ${response.status}): ${text.slice(0, 160)}`)
   }
@@ -6637,9 +6699,10 @@ export class WorkBuddyUpstreamClient {
     const combined = signal === undefined
       ? ownSignal
       : AbortSignal.any([signal, AbortSignal.timeout(VIDEO_TIMEOUT_MS)])
+    let transientFailures = 0
     for (;;) {
       if (combined.aborted) {
-        throw new WorkBuddyVideoError('workbuddy video: 轮询被取消或超时。', 'POLL_TIMEOUT')
+        throw new WorkBuddyVideoError(`workbuddy video: 轮询被取消或超时（task ${taskId}）。`, 'POLL_TIMEOUT')
       }
       if (Date.now() - startedAt > VIDEO_POLL_TIMEOUT_MS) {
         throw new WorkBuddyVideoError(
@@ -6661,15 +6724,41 @@ export class WorkBuddyUpstreamClient {
           payload = JSON.parse(text) as unknown
         } catch {
           throw new WorkBuddyVideoError(
-            `workbuddy video: 轮询响应不是 JSON（HTTP ${response.status}）: ${text.slice(0, 200)}`,
+            `workbuddy video: 轮询响应不是 JSON（task ${taskId}, HTTP ${response.status}）: ${text.slice(0, 200)}`,
             'UPSTREAM',
           )
         }
       } catch (error: unknown) {
-        // 轮询中的瞬时错误也算"已经花钱"的真实失败（任务已经提交）。
-        if (error instanceof WorkBuddyVideoError) throw error
+        // 调用方取消优先于任何传输错误：不能把用户的 abort 包装成 UPSTREAM
+        // 让工具层误判成账号故障进冷却（issue #369）。
+        if (combined.aborted) {
+          throw new WorkBuddyVideoError(`workbuddy video: 轮询被取消或超时（task ${taskId}）。`, 'POLL_TIMEOUT')
+        }
+        // 轮询中的瞬时错误也算"已经花钱"的真实失败（任务已经提交）——但一次
+        // 网络抖动就丢单、且错误不带 task id 是无法接受的（issue #369）。明确的
+        // 业务拒绝（AUTH / RATE_LIMIT / NO_ROUTE / TASK_FAILED / POLL_TIMEOUT 等）
+        // 不重试；只有传输错误与 5xx / 残缺响应（UPSTREAM）在预算内有限退避重试。
+        const transient = error instanceof WorkBuddyVideoError
+          ? error.code === 'UPSTREAM'
+          : true
+        const backoff = VIDEO_POLL_TRANSIENT_BACKOFF_MS[transientFailures]
+        if (transient && !combined.aborted && backoff !== undefined
+          && Date.now() - startedAt + backoff <= VIDEO_POLL_TIMEOUT_MS) {
+          transientFailures += 1
+          await sleepForPoll(backoff, combined, taskId)
+          continue
+        }
+        if (error instanceof WorkBuddyVideoError) {
+          // 业务拒绝（AUTH/RATE_LIMIT/NO_ROUTE/TASK_FAILED…）不带 task id 时补上，
+          // 让调用方任何失败都能凭 id 查任务（issue #369）。
+          if (error.code === 'UPSTREAM' || error.message.includes(`task ${taskId}`)) throw error
+          throw new WorkBuddyVideoError(
+            `workbuddy video: 轮询失败（task ${taskId}）：${error.message}。任务已提交，可能已扣费。`,
+            error.code,
+          )
+        }
         throw new WorkBuddyVideoError(
-          `workbuddy video: 轮询请求失败：${error instanceof Error ? error.message : String(error)}`,
+          `workbuddy video: 轮询请求失败（task ${taskId}）：${error instanceof Error ? error.message : String(error)}。任务已提交，可能已扣费，请凭 task id 查询。`,
           'UPSTREAM',
         )
       }
@@ -6677,7 +6766,7 @@ export class WorkBuddyUpstreamClient {
       if (result.status === 'completed') {
         if (result.videos.length === 0) {
           throw new WorkBuddyVideoError(
-            'workbuddy video: 任务完成但没有返回任何视频 URL。',
+            `workbuddy video: 任务完成但没有返回任何视频 URL（task ${taskId}）。`,
             'EMPTY_RESULT',
           )
         }
@@ -6698,11 +6787,7 @@ export class WorkBuddyUpstreamClient {
           'TASK_FAILED',
         )
       }
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, VIDEO_POLL_INTERVAL_MS)
-        const onAbort = (): void => { clearTimeout(timer); reject(new WorkBuddyVideoError('workbuddy video: 轮询被取消。', 'POLL_TIMEOUT')) }
-        combined.addEventListener('abort', onAbort, { once: true })
-      })
+      await sleepForPoll(VIDEO_POLL_INTERVAL_MS, combined, taskId)
     }
   }
 

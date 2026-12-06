@@ -54,20 +54,39 @@ import {
  * 把一个 Windows 候选路径校正为版本化布局里的真 Electron 本体（issue #355）。
  * 根目录的 `WorkBuddy.exe` 在 5.12.x 只是个 .NET 引导器，注册表仍指向它；直接
  * 采用会「存在但解不出密钥」，静默变成「没登录」。非 Windows、非 stub 都原样返回。
+ *
+ * WSL 上桌面端装在 Windows 侧，宿主给出的候选是 `/mnt/c/...` 这样的 POSIX 路径。
+ * 版本化布局解析用的是 Windows 拼接（`win32.join`），落到盘上的路径会混进反斜杠；
+ * 这里只在 `host.windowsPathOf()` 认得出这是 Windows 路径时校正，并在探测前把反斜杠
+ * 归一成 `/`，否则 stub 会被当成真本体、加密凭据永远解不开。原生 Linux 的路径
+ * 认不出来，行为不变。
+ *
+ * @param platform 执行平台（WSL 上仍是 `linux`）。
+ * @param executable 候选可执行文件路径，按执行平台的路径形式。
+ * @param host 解析出的宿主环境；`kind === 'wsl'` 时启用上面的归一。
+ * @returns 真 Electron 本体，或原路径（不是 stub/版本化布局）。
  */
-function correctVersionedExecutable(platform: string, executable: string): string {
-  if (platform !== 'win32') return executable
-  return resolveVersionedWindowsExecutable(executable, {
+export function correctVersionedExecutable(
+  platform: string,
+  executable: string,
+  host: HostEnvironment,
+): string {
+  const windowsPath = host.windowsPathOf(executable)
+  if (platform !== 'win32' && windowsPath === undefined) return executable
+  const probePath = platform === 'win32' ? (path: string): string => path : (path: string): string => path.replaceAll('\\', '/')
+  const resolved = resolveVersionedWindowsExecutable(executable, {
     exists: path => {
-      try { return existsSync(path) } catch { return false }
+      try { return existsSync(probePath(path)) } catch { return false }
     },
     readFile: path => {
-      try { return readFileSync(path, 'utf8') } catch { return undefined }
+      try { return readFileSync(probePath(path), 'utf8') } catch { return undefined }
     },
     readDir: path => {
-      try { return readdirSync(path) } catch { return [] }
+      try { return readdirSync(probePath(path)) } catch { return [] }
     },
-  }) ?? executable
+  })
+  if (resolved === undefined) return executable
+  return probePath(resolved)
 }
 
 /** A `{$wbEncrypted:1,envelope}` field wrapper, the only shape this module opens. */
@@ -627,6 +646,7 @@ export function findWorkbuddyAppExecutableWithSource(
   env: NodeJS.ProcessEnv = process.env,
   readRegistryAppPath: () => string | undefined = windowsRegistryAppExecutable,
 ): { executable: string; source: WorkbuddyAppExecutableSource } | undefined {
+  const host = resolveHostEnvironment({ platform, env })
   const fromEnv = env[WORKBUDDY_APP_EXECUTABLE_ENV]?.trim()
   for (const candidate of workbuddyAppExecutableCandidates(platform, home, env)) {
     try {
@@ -641,7 +661,7 @@ export function findWorkbuddyAppExecutableWithSource(
     // must say so rather than silently substituting a different binary.
     const isEnv = fromEnv !== undefined && fromEnv !== '' && candidate === fromEnv
     return {
-      executable: isEnv ? candidate : correctVersionedExecutable(platform, candidate),
+      executable: isEnv ? candidate : correctVersionedExecutable(platform, candidate, host),
       source: isEnv ? 'env' : 'default-layout',
     }
   }
@@ -650,7 +670,7 @@ export function findWorkbuddyAppExecutableWithSource(
     if (fromRegistry !== undefined) {
       try {
         if (existsSync(fromRegistry)) {
-          return { executable: correctVersionedExecutable(platform, fromRegistry), source: 'registry' }
+          return { executable: correctVersionedExecutable(platform, fromRegistry, host), source: 'registry' }
         }
       } catch {
         // Unreadable: fall through.
@@ -673,9 +693,10 @@ export function findWorkbuddyAppExecutable(
   env: NodeJS.ProcessEnv = process.env,
   readRegistryAppPath: () => string | undefined = windowsRegistryAppExecutable,
 ): string | undefined {
+  const host = resolveHostEnvironment({ platform, env })
   for (const candidate of workbuddyAppExecutableCandidates(platform, home, env)) {
     try {
-      if (existsSync(candidate)) return correctVersionedExecutable(platform, candidate)
+      if (existsSync(candidate)) return correctVersionedExecutable(platform, candidate, host)
     } catch {
       // Unreadable candidate: try the next one.
     }
@@ -695,7 +716,7 @@ export function findWorkbuddyAppExecutable(
     const fromRegistry = readRegistryAppPath()
     if (fromRegistry !== undefined) {
       try {
-        if (existsSync(fromRegistry)) return correctVersionedExecutable(platform, fromRegistry)
+        if (existsSync(fromRegistry)) return correctVersionedExecutable(platform, fromRegistry, host)
       } catch {
         // Unreadable: fall through to undefined.
       }
