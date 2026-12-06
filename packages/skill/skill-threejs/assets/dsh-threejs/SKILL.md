@@ -28,8 +28,9 @@ Load the entry that matches the task, not this router alone:
 | Reconstruct a model from a reference image | `dsh-img2threejs` |
 
 A scene entry is self-contained: it states its upstream, its pinned commit, its
-license, its entry and showcase commands, its toolchain and its reference
-material. Load the scene entry before you copy, run or read a snapshot.
+license, its copy, install and showcase commands, its loopback address, its
+toolchain and its reference material. Load the scene entry before you copy, run or
+read a snapshot.
 
 ## Pinned three.js version and API notes
 
@@ -46,38 +47,43 @@ its browser automation are installed by the consumer into the workspace copy.
 
 A scene is a pinned, read-only snapshot of an upstream repository. The packaged
 `scenes/manifest.json` indexes every shipped snapshot; each row declares the scene
-id, its upstream repository, its pinned commit, its license file, its entry and
-showcase commands, its toolchain requirements and its reference material. Adding a
-scene is one snapshot directory plus one manifest row; this router text does not
-change per scene.
+id, its upstream repository, its pinned commit, its license file, its copy, install
+and showcase commands, its loopback address, its toolchain requirements and its
+reference material. Adding a scene is one snapshot directory plus one manifest row;
+this router text does not change per scene.
 
 The manifest is validated against the shipped directories when the skill provider
-loads. A row without its snapshot directory, its pinned commit, its license file or
-its reference material is a load failure naming the offending field, not a shorter
-scene list.
+loads. A row without its snapshot directory, its pinned commit, its license file, its
+loopback address or its reference material is a load failure naming the offending
+field, not a shorter scene list.
 
 ## Display a scene
+
+The material page first: a scene's reference frames and gate screenshots open
+straight from the paths its entry lists, with nothing installed and no server
+running. Judge the scene there before any download.
 
 One chain, in this order:
 
 1. Copy the snapshot from the scene entry's base directory into the current
-   workspace. The packaged directory is read-only resource material: never build,
-   install or edit in place, because the package tree must stay byte-identical.
-2. Install the toolchain in the workspace copy, exactly the packages the scene
-   entry names.
-3. Start the scene's showcase command in that copy and note the loopback address
-   it prints.
-4. Open that address in the right-Sidebar browser tab of this application, which
-   already browses loopback HTTP(S) pages.
+   workspace, with the copy command the entry renders. The packaged directory is
+   read-only resource material: never build, install or edit in place, because the
+   package tree must stay byte-identical.
+2. Install the toolchain in the workspace copy with the entry's install command,
+   exactly the packages and versions it names.
+3. Start the entry's showcase command in that copy; it serves the loopback address
+   the entry names.
+4. Open that address in the right-Sidebar Browser tab of this application. Give it
+   as a link: Chat opens HTTP(S) links in the right-Sidebar Browser by default. A
+   Web profile with the Browser tab disabled needs the `ui-sidebar-browser` row
+   enabled first; Desktop ships it enabled.
 
 Everything the run produces — `node_modules`, build output, captures, generated
-state — belongs in the workspace copy. A missing package is a refusal naming the
-missing package and its install command, never a skipped step. A showcase that
-needs WebGPU needs a Chromium browser with WebGPU; there is no WebGL fallback, so
-tell the user that plainly instead of debugging a black page.
-
-To show a scene without running anything, open its reference frames and gate
-screenshots from the paths the scene entry lists.
+state — belongs in the workspace copy. A missing package is a refusal: name the
+exact package and run its exact install command from the scene entry in the
+workspace copy, never a skipped step. A showcase that needs WebGPU needs a
+Chromium browser with WebGPU; there is no WebGL fallback, so tell the user that
+plainly instead of debugging a black page.
 
 ## Study a scene's drawing method
 

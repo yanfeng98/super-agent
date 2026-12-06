@@ -6,8 +6,10 @@
       "upstream": "Braffolk/fable5-world-demo",
       "commit": "fd75fdb718996908aad3d22b59dfa297dc94298d",
       "license": "LICENSE",
-      "entryCommand": "cp -R . \"$WORKSPACE/laas\"",
-      "showcaseCommand": "npm install && npm run dev",
+      "entryCommand": "cp -R \"<scene>\" ./laas",
+      "installCommand": "npm install",
+      "showcaseCommand": "npm run dev",
+      "showcaseUrl": "http://localhost:5173/",
       "toolchain": {
         "three": "0.184.0",
         "vite": "^6.0.0",

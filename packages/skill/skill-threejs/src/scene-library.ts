@@ -17,14 +17,20 @@ import type { SceneRow } from './scene-manifest.ts'
 
 /**
  * Render the instruction body a scene entry loads.
+ *
+ * The material page comes first so a reader can judge the scene before installing anything, then
+ * the manifest's own copy, install, serve and open commands as one numbered chain. The entry
+ * command's `<scene>` token is replaced with the loaded base directory, so every rendered command
+ * runs exactly as shown.
  * @param scene - validated manifest row for this scene.
  * @param directory - absolute scene directory, the entry's loaded base directory.
  * @returns the Markdown body.
  */
 export function renderSceneBody(scene: SceneRow, directory: string): string {
   const base = directory.split(sep).join('/')
+  const entryCommand = scene.entryCommand.replaceAll('<scene>', base)
   const toolchain = Object.entries(scene.toolchain)
-    .map(([name, version]) => `- \`${name}\` ${version}`)
+    .map(([name, version]) => `   - \`${name}\` ${version} — \`${scene.installCommand} "${name}@${version}"\``)
     .join('\n')
   const material = scene.referenceMaterial.map(path => `- \`${base}/${path}\``).join('\n')
   return [
@@ -35,37 +41,67 @@ export function renderSceneBody(scene: SceneRow, directory: string): string {
     '',
     `Upstream: \`${scene.upstream}\` at commit \`${scene.commit}\`. License notice: \`${base}/${scene.license}\`.`,
     '',
-    '## What this scene is for',
+    '## Inspect it without running anything',
     '',
-    '- Reuse it: copy the snapshot into the current workspace and build on that copy.',
-    '- Show it: run its showcase and open the loopback address it prints.',
-    '- Study it: read its passes, phase order and verification battery, then apply the method to your own subject.',
+    'The reference frames and gate screenshots ship inside the snapshot: they are this scene\'s material',
+    'page, readable with nothing installed and no server running, so judge the scene before any download.',
+    'Open them from these paths, or give them as file references to the user; the same paths carry its',
+    'working notes, brief, status record and packaging record:',
     '',
-    '## Run it in the workspace',
+    material,
     '',
-    'Never run or edit the snapshot in place. Copy it into the current workspace, install the toolchain there,',
-    'and keep installed dependencies, build output, captures and generated state in that copy.',
+    '## Display it in the workspace',
     '',
-    'The consumer provides this toolchain; this harness ships none of it:',
+    'The package directory is read-only. Do every step in the current workspace and never in the package',
+    'directory: installed dependencies, build output, captures and generated state all belong to the',
+    'workspace copy.',
+    '',
+    '1. Copy the snapshot into the workspace. From the workspace root:',
+    '',
+    '   ```sh',
+    `   ${entryCommand}`,
+    '   ```',
+    '',
+    '2. Install the toolchain in that copy:',
+    '',
+    '   ```sh',
+    '   cd laas',
+    `   ${scene.installCommand}`,
+    '   ```',
+    '',
+    '   This harness ships none of it. Each requirement and its exact install command:',
     '',
     toolchain,
     '',
-    'Then start the showcase from the workspace copy:',
+    '3. Start the showcase from the copy:',
     '',
-    '```sh',
-    scene.entryCommand,
-    scene.showcaseCommand,
-    '```',
+    '   ```sh',
+    `   ${scene.showcaseCommand}`,
+    '   ```',
     '',
-    'A missing package is a refusal naming the missing package and its install command, not a skipped step.',
-    'The showcase needs a Chromium browser with WebGPU; there is no WebGL fallback, so an unsupported browser',
-    'is a stated refusal instead of a black frame.',
+    `   It serves ${scene.showcaseUrl}.`,
     '',
-    '## Inspect it without running anything',
+    `4. Open ${scene.showcaseUrl} in the right-Sidebar Browser tab. Give it as a link if that is easier:`,
+    '   Chat opens HTTP(S) links in the right-Sidebar Browser by default. On a Web profile with that tab',
+    '   disabled, the `ui-sidebar-browser` row must be enabled before this step works; Desktop ships it enabled.',
     '',
-    'These shipped paths are the material page:',
+    '## If a toolchain package is missing',
     '',
-    material,
+    'Refuse the run; never skip a step, install beside the snapshot, or substitute a version. Name the',
+    'missing package and run its exact install command from step 2 in the workspace copy, then retry.',
+    '',
+    '## The browser requirement',
+    '',
+    'Chromium with WebGPU. The scene has no WebGL fallback: a browser without WebGPU stops at boot with a',
+    'fail-loud notice naming the missing capability. State that requirement before starting instead of',
+    'debugging a blank page.',
+    '',
+    '## Study its drawing method',
+    '',
+    'Read its passes, then its phase order, then its measured floors, then its verification battery. The',
+    'method transfers even when the code does not. `STATUS.md` is its working record; in its `docs/` notes,',
+    '`THREE-NOTES.md` holds the pinned-version notes; `DEVIATIONS.md` and `DELTA.md` record what its gates',
+    'accept.',
   ].join('\n')
 }
 

@@ -22,6 +22,9 @@ const MANIFEST_FILE = 'manifest.json'
 /** A pinned upstream commit: the full lowercase SHA the snapshot was taken from. */
 const PINNED_COMMIT = /^[0-9a-f]{40}$/u
 
+/** Host names a showcase address may use, because a locally served page is opened in the Sidebar Browser. */
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+
 /** Toolchain requirement: one package name mapped to the version this scene needs. */
 export type SceneToolchain = Readonly<Record<string, string>>
 
@@ -37,10 +40,14 @@ export interface SceneRow {
   readonly commit: string
   /** License file inside the scene directory whose notice travels with the snapshot. */
   readonly license: string
-  /** Command that opens the scene in a workspace copy, cited by the scene entry. */
+  /** Command that copies the scene into the workspace, with `<scene>` standing for its base directory. */
   readonly entryCommand: string
-  /** Command that serves the scene's showcase at a loopback address. */
+  /** Command that installs the toolchain in the workspace copy. */
+  readonly installCommand: string
+  /** Command that serves the scene's showcase. */
   readonly showcaseCommand: string
+  /** Loopback address the showcase serves, opened in the right-Sidebar Browser tab. */
+  readonly showcaseUrl: string
   /** Packages the consumer must install in the workspace before the scene runs. */
   readonly toolchain: SceneToolchain
   /** Reference material inside the scene directory, such as reference frames. */
@@ -61,7 +68,9 @@ const ROW_FIELDS: ReadonlySet<string> = new Set([
   'commit',
   'license',
   'entryCommand',
+  'installCommand',
   'showcaseCommand',
+  'showcaseUrl',
   'toolchain',
   'referenceMaterial',
 ])
@@ -180,7 +189,9 @@ function sceneRowOf(value: unknown, index: number, root: string, logPrefix: stri
     commit,
     license,
     entryCommand: requiredText(row, 'entryCommand', label, logPrefix),
+    installCommand: requiredText(row, 'installCommand', label, logPrefix),
     showcaseCommand: requiredText(row, 'showcaseCommand', label, logPrefix),
+    showcaseUrl: showcaseUrlOf(row.showcaseUrl, label, logPrefix),
     toolchain: toolchainOf(row.toolchain, label, logPrefix),
     referenceMaterial,
   }
@@ -199,6 +210,39 @@ function requiredText(row: Record<string, unknown>, field: string, label: string
   const value = row[field]
   if (typeof value !== 'string' || value.length === 0) {
     throw manifestError(logPrefix, `${label} has no ${JSON.stringify(field)}`)
+  }
+  return value
+}
+
+/**
+ * Read an HTTP(S) URL that a loopback host serves.
+ * @param text - declared address.
+ * @returns whether the address is an HTTP(S) URL on a loopback host.
+ */
+function isLoopbackHttpUrl(text: string): boolean {
+  let url: URL
+  try {
+    url = new URL(text)
+  } catch {
+    return false
+  }
+  return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.has(url.hostname.toLowerCase())
+}
+
+/**
+ * Validate the loopback address a scene's showcase serves.
+ * @param value - the declared `showcaseUrl` value.
+ * @param label - row label used in failure messages.
+ * @param logPrefix - prefix identifying this provider in every failure message.
+ * @returns the address the scene entry tells the reader to open.
+ * @throws When the field is absent, empty, not an HTTP(S) URL, or not a loopback host.
+ */
+function showcaseUrlOf(value: unknown, label: string, logPrefix: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw manifestError(logPrefix, `${label} has no "showcaseUrl"`)
+  }
+  if (!isLoopbackHttpUrl(value)) {
+    throw manifestError(logPrefix, `${label} "showcaseUrl" must be an http(s) loopback address, received ${JSON.stringify(value)}`)
   }
   return value
 }

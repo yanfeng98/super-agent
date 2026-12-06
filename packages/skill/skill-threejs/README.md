@@ -62,12 +62,16 @@ A same-name skill from a nearer layer wins: a project or user skill directory su
 | `upstream` | yes | Repository the snapshot was taken from, as `owner/repository`. |
 | `commit` | yes | Full lowercase 40-character commit SHA the snapshot is pinned to. |
 | `license` | yes | License file inside the scene directory, whose notice travels with the copy. |
-| `entryCommand` | yes | Command that opens the scene in a workspace copy. |
-| `showcaseCommand` | yes | Command that serves its showcase at a loopback address. |
+| `entryCommand` | yes | Command that copies the scene into the workspace; `<scene>` stands for the scene's loaded base directory, which the entry substitutes. |
+| `installCommand` | yes | Command that installs the toolchain in the workspace copy. |
+| `showcaseCommand` | yes | Command that serves the showcase. |
+| `showcaseUrl` | yes | HTTP(S) loopback address the showcase serves, which the entry opens in the right-Sidebar Browser tab. |
 | `toolchain` | yes | Non-empty mapping of package name to the version the consumer must install. |
 | `referenceMaterial` | yes | Non-empty list of paths inside the scene directory, such as reference frames and gate screenshots. |
 
-A scene id may not reuse a name this package already publishes, so the router and the reconstruction entry stay addressable. Adding a scene is one `assets/scenes/<id>/` directory plus one row. A row whose scene directory, license file or reference material is missing, whose `commit` is not a pinned SHA, whose `id` repeats another row, or whose directory ships with no row, refuses the load with the offending field or directory named. An unknown field on the document or on a row is refused the same way, so a typo cannot silently drop a declaration.
+A scene id may not reuse a name this package already publishes, so the router and the reconstruction entry stay addressable. Adding a scene is one `assets/scenes/<id>/` directory plus one row. A row whose scene directory, license file or reference material is missing, whose `commit` is not a pinned SHA, whose `showcaseUrl` is not an HTTP(S) loopback address, whose `id` repeats another row, or whose directory ships with no row, refuses the load with the offending field or directory named. An unknown field on the document or on a row is refused the same way, so a typo cannot silently drop a declaration.
+
+A scene entry loads its material page first — the reference frames and gate screenshots, readable with nothing installed — and then one numbered display chain: copy the snapshot into the workspace, install the toolchain there, serve the showcase, open its loopback address in the right-Sidebar Browser tab. Each toolchain package carries its exact install command, so a missing package is a named refusal with the command that fixes it rather than a skipped step.
 
 ### Observable success and failures
 
@@ -145,6 +149,7 @@ These limits define what the bundled provider does not do. They are current pack
 - **No three.js dependency** — the package ships no renderer, bundler or browser automation. `three`, the scene's build tool and its capture tooling are installed by the consumer into the workspace copy, and a missing one is a refusal, not a skipped step. No DSH package gains a three.js runtime dependency.
 - **Manual scene synchronization** — a snapshot is copied from an upstream commit by hand under the procedure recorded with it; no build step tracks a scene repository, so a snapshot drifts from its upstream until someone re-syncs it, and the pinned commit is what makes the drift visible.
 - **No rendering verification** — this repository's tests cover the copy's integrity: catalog entries, loaded bodies, base directories, the manifest agreement, the path contract and the failure paths. A scene's own verification battery remains the authority on what it renders, and this repository neither re-runs nor re-judges its gates and floors.
+- **Display depends on the Sidebar Browser** — a scene's entry opens the showcase's loopback address in the right-Sidebar Browser tab. Desktop ships that tab enabled; a Web profile opts in by enabling its `ui-sidebar-browser` row. WebGPU remains the scene's own requirement, because the Browser tab renders the page but cannot give a browser a GPU it lacks.
 - **English only** — the router and the reference notes are this project's English text; the plugin metadata is localized, but a scene's entry description and body stay in the language its manifest row uses.
 - **No per-scene configuration** — the provider exposes one asset root and publishes exactly the rows the manifest declares.
 - **Reconstruction package is user-side in dependencies and domains** — `numpy` and `Pillow` for the GLB route are not bundled; a missing package is an exit-2 refusal naming `integrations/glb_character_pipeline/setup_env.sh`, never a skipped stage. The CS2 weapon-skin and private environment plugins still install through the separate `img2` harness, and a run that names one without it installed fails loudly instead of degrading to `generic`.

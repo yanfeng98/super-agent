@@ -30,7 +30,9 @@ interface Row {
   commit: string
   license: string
   entryCommand: string
+  installCommand: string
   showcaseCommand: string
+  showcaseUrl: string
   toolchain: Record<string, string>
   referenceMaterial: string[]
 }
@@ -41,8 +43,10 @@ const ALPHA: Row = {
   upstream: 'example/alpha',
   commit: 'a'.repeat(40),
   license: 'LICENSE',
-  entryCommand: 'cp -R . "$WORKSPACE/alpha"',
+  entryCommand: 'cp -R "<scene>" ./alpha',
+  installCommand: 'npm install',
   showcaseCommand: 'npm run dev',
+  showcaseUrl: 'http://localhost:5173/',
   toolchain: { three: '0.184.0', vite: '6.0.0' },
   referenceMaterial: ['shots/boot.png'],
 }
@@ -53,8 +57,10 @@ const BETA: Row = {
   upstream: 'example/beta',
   commit: 'b'.repeat(40),
   license: 'LICENSE',
-  entryCommand: 'cp -R . "$WORKSPACE/beta"',
+  entryCommand: 'cp -R "<scene>" ./beta',
+  installCommand: 'pnpm install',
   showcaseCommand: 'npm run serve',
+  showcaseUrl: 'https://127.0.0.1:4173/',
   toolchain: { three: '0.184.0' },
   referenceMaterial: ['reference/frame-01.png'],
 }
@@ -247,8 +253,55 @@ describe('bundled threejs skill family', () => {
         expect(loaded?.content).toContain(ALPHA.commit)
         expect(loaded?.content).toContain(`${base}/${ALPHA.referenceMaterial[0]}`)
         expect(loaded?.content).toContain('`three` 0.184.0')
+        expect(loaded?.content).toContain(`${ALPHA.installCommand} "three@0.184.0"`)
+        expect(loaded?.content).toContain(`cp -R "${base}" ./alpha`)
         expect(loaded?.content).toContain(ALPHA.showcaseCommand)
+        expect(loaded?.content).toContain(ALPHA.showcaseUrl)
         expect(loaded?.content).not.toContain(BETA.commit)
+        expect(loaded?.content).not.toContain(BETA.showcaseUrl)
+      } finally { await ctx.fiber.dispose() }
+    } finally { await rm(root, { recursive: true, force: true }) }
+  })
+
+  it('states the display chain in order, with the material page first and the open step last', async () => {
+    const { root, scenes: sceneRoot } = await relocatedAssets('dsh-threejs-display-')
+    try {
+      await shipTwoScenes(sceneRoot)
+      const ctx = new Context()
+      try {
+        await ctx.plugin(SkillRegistry)
+        await ctx.plugin(SkillThreejs, { assetRoot: root })
+        const body = (await ctx.skills.get(ALPHA.id))?.content ?? ''
+        const headings = [
+          '## Inspect it without running anything',
+          '## Display it in the workspace',
+          '## If a toolchain package is missing',
+          '## The browser requirement',
+        ]
+        const positions = headings.map(heading => body.indexOf(heading))
+        expect(positions.every(position => position >= 0), 'every section heading is present').toBe(true)
+        expect([...positions].sort((left, right) => left - right), 'the material page comes before the run').toEqual(positions)
+        const base = join(sceneRoot, ALPHA.id).split(sep).join('/')
+        const steps = [
+          `cp -R "${base}" ./alpha`,
+          ALPHA.installCommand,
+          ALPHA.showcaseCommand,
+          ALPHA.showcaseUrl,
+          'right-Sidebar Browser',
+        ]
+        const stepPositions = steps.map(step => body.indexOf(step))
+        expect(stepPositions.every(position => position >= 0), 'every step is present').toBe(true)
+        expect([...stepPositions].sort((left, right) => left - right), 'the steps are in copy, install, serve, open order').toEqual(stepPositions)
+        expect(body).toContain('npm install "three@0.184.0"')
+        expect(body).toContain('npm install "vite@6.0.0"')
+        expect(body).toContain('never skip a step')
+        expect(body).toContain('Chromium with WebGPU')
+        expect(body).toContain('read-only')
+
+        const beta = (await ctx.skills.get(BETA.id))?.content ?? ''
+        expect(beta).toContain('pnpm install "three@0.184.0"')
+        expect(beta).toContain(BETA.showcaseUrl)
+        expect(beta).not.toContain(ALPHA.showcaseUrl)
       } finally { await ctx.fiber.dispose() }
     } finally { await rm(root, { recursive: true, force: true }) }
   })
@@ -271,6 +324,12 @@ describe('bundled threejs skill family', () => {
       { row: { ...ALPHA, license: 'LICENSE-MISSING' }, failure: /scene "dsh-scene-alpha" license file .*LICENSE-MISSING is missing/u },
       { row: { ...ALPHA, id: 'dsh-scene-absent' }, failure: /scene "dsh-scene-absent" names directory .*dsh-scene-absent, which is not shipped/u },
       { row: { ...ALPHA, showcaseCommand: '' }, failure: /has no "showcaseCommand"/u },
+      { row: { ...ALPHA, installCommand: '' }, failure: /has no "installCommand"/u },
+      { row: { ...ALPHA, showcaseUrl: undefined }, failure: /has no "showcaseUrl"/u },
+      { row: { ...ALPHA, showcaseUrl: '' }, failure: /has no "showcaseUrl"/u },
+      { row: { ...ALPHA, showcaseUrl: 'http://example.com:5173/' }, failure: /"showcaseUrl" must be an http\(s\) loopback address/u },
+      { row: { ...ALPHA, showcaseUrl: 'file:///tmp/showcase.html' }, failure: /"showcaseUrl" must be an http\(s\) loopback address/u },
+      { row: { ...ALPHA, showcaseUrl: 'not a url' }, failure: /"showcaseUrl" must be an http\(s\) loopback address/u },
       { row: { ...ALPHA, toolchain: {} }, failure: /declares an empty "toolchain"/u },
       { row: { ...ALPHA, referenceMaterial: ['shots/absent.png'] }, failure: /reference material .*shots\/absent\.png is missing/u },
       { row: { ...ALPHA, referenceMaterial: ['../escape.png'] }, failure: /must stay inside the scene directory/u },
@@ -305,6 +364,8 @@ describe('bundled threejs skill family', () => {
       { row: ['not', 'a', 'row'], failure: /row 1 must be a JSON object/u },
       { row: { ...ALPHA, id: 42 }, failure: /row 1 has no "id"/u },
       { row: { ...ALPHA, upstream: 42 }, failure: /has no "upstream"/u },
+      { row: { ...ALPHA, installCommand: 42 }, failure: /has no "installCommand"/u },
+      { row: { ...ALPHA, showcaseUrl: 42 }, failure: /has no "showcaseUrl"/u },
       { row: { ...ALPHA, id: 'Not_Kebab' }, failure: /is not a kebab-case skill name/u },
       { row: { ...ALPHA, toolchain: 'three' }, failure: /has no "toolchain" mapping/u },
       { row: { ...ALPHA, toolchain: { three: 184 } }, failure: /toolchain entry "three" must be a version string/u },
@@ -526,12 +587,18 @@ describe('bundled threejs skill family', () => {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillThreejs)
       const loaded = await ctx.skills.get(SHIPPED.id)
+      const base = join(scenes, SHIPPED.id).split(sep).join('/')
       expect(loaded?.content).toContain(SHIPPED.upstream)
       expect(loaded?.content).toContain(SHIPPED.commit)
-      expect(loaded?.content).toContain(`${join(scenes, SHIPPED.id).split(sep).join('/')}/LICENSE`)
+      expect(loaded?.content).toContain(`${base}/LICENSE`)
+      expect(loaded?.content).toContain(`cp -R "${base}" ./laas`)
+      expect(loaded?.content).toContain('npm install "three@0.184.0"')
       expect(loaded?.content).toContain('npm run dev')
+      expect(loaded?.content).toContain('http://localhost:5173/')
+      expect(loaded?.content).toContain('right-Sidebar Browser')
       expect(loaded?.content).toContain('`three` 0.184.0')
       expect(loaded?.content).toContain('WebGPU')
+      expect(loaded?.content).not.toContain('$WORKSPACE')
     } finally { await ctx.fiber.dispose() }
   })
 
@@ -588,15 +655,19 @@ describe('bundled threejs skill family', () => {
         commit: string
         license: string
         entryCommand: string
+        installCommand: string
         showcaseCommand: string
+        showcaseUrl: string
         toolchain: Record<string, string>
         referenceMaterial: string[]
       }[]
     }
     const row = manifest.scenes.find(scene => scene.id === SHIPPED.id)
     expect(row).toMatchObject({ upstream: SHIPPED.upstream, commit: SHIPPED.commit, license: 'LICENSE' })
-    expect(row?.entryCommand.length).toBeGreaterThan(0)
+    expect(row?.entryCommand).toContain('<scene>')
+    expect(row?.installCommand.length).toBeGreaterThan(0)
     expect(row?.showcaseCommand.length).toBeGreaterThan(0)
+    expect(row?.showcaseUrl).toBe('http://localhost:5173/')
     expect(Object.keys(row?.toolchain ?? {})).toContain('three')
     expect(row?.referenceMaterial.length).toBeGreaterThan(0)
 
