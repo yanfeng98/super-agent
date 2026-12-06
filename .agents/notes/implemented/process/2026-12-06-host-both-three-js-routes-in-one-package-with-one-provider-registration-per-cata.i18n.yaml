@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-06-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-cata.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-06-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-cata.md
+/agent-note-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-catalog-entry:
+  en: 4e8a0077a722febe
+  zh: 18bc5696fd3074fe
+/agent-note-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-catalog-entry/problem:
+  en: d15bdf850db45e1f
+  zh: bcbfde75eb9b11e4
+/agent-note-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-catalog-entry/decision:
+  en: 5e506f750bae4e7f
+  zh: bc2d0b0363e06698
+/agent-note-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-catalog-entry/alternatives-considered:
+  en: f3802284c65f1f28
+  zh: 2d1d8d3a4be305b5
+/agent-note-host-both-three-js-routes-in-one-package-with-one-provider-registration-per-catalog-entry/consequences:
+  en: d0eff2d1dd695488
+  zh: a6adcd482f53140e
