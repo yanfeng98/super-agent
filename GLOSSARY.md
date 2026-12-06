@@ -53,3 +53,18 @@ _Avoid_: issue, task, job
 The part of the task graph that can start now: issue entries whose blockers are all done. After the handoff, the same relation holds as each Ticket's start gate, so the frontier is the set of Tickets not waiting on another Ticket.
 任务图中当前可以开始的部分：所有阻塞条目都已完成的那批 issue 条目。交接之后，同一关系由每张 Ticket 的启动门承担，因此 frontier 就是没有在等待其他 Ticket 的那批 Ticket。
 _Avoid_: backlog, queue, ready list
+
+**Scene snapshot** (场景快照):
+One pinned, read-only copy of an upstream three.js scene repository inside the packaged threejs skill, carrying the repository's source, reference frames, comparison shots and working notes together with the commit, license and entry command it was taken from. A snapshot is an input to reuse, study and display; it is never edited, built or installed in place.
+随包 threejs 技能内一份固定的、只读的上游 three.js 场景仓库副本，连同所取提交、许可证与入口命令一起携带其源码、参考帧、对比截图与工作笔记。快照是复用、学习与展示的输入，永不在原地编辑、构建或安装。
+_Avoid_: checkout, submodule, vendored app
+
+**Scene library** (场景库):
+The manifest-indexed set of scene snapshots a threejs skill ships, in which every snapshot has its own catalog entry and its own upstream attribution, so adding a scene repository means adding one snapshot directory and one manifest row rather than editing router text.
+threejs 技能随包携带、由清单索引的场景快照集合；其中每份快照都有自己的目录条目与上游归属，因此新增一个场景仓库只需增加一个快照目录与一行清单，而不必改路由正文。
+_Avoid_: gallery, repo collection
+
+**Scene manifest** (场景清单):
+The packaged record that states, for each scene snapshot, its identity, upstream repository, pinned commit, license, catalog entry, showcase command, toolchain requirements and reference material. Loading the skill validates the manifest against the shipped directories and fails loudly on a mismatch instead of serving a short scene list.
+随包记录，逐份场景快照写明其标识、上游仓库、固定提交、许可证、目录条目、展示命令、工具链要求与参考材料。加载技能时清单会与随包目录互相校验，不一致即显式失败，而不是悄悄给出更短的场景列表。
+_Avoid_: config file, index
