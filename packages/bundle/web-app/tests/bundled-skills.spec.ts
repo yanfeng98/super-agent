@@ -1,4 +1,4 @@
-/** Built-in porting, reverse-engineering, and reconstruction skills ship with every Web profile, not only the standard preset. */
+/** Built-in porting, reverse-engineering, reconstruction, and three.js skills ship with every Web profile, not only the standard preset. */
 
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
@@ -58,5 +58,5 @@ it('lists the host-mounted skills from an agent scope without preset rows', asyn
   const agentKey = {}
   createScope(ctx, agentKey)
   const names = (await ctx.skills.list({ scope: agentKey })).map(skill => skill.name)
-  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything', 'dsh-img2threejs', 'dsh-threejs']))
+  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything', 'dsh-img2threejs', 'dsh-scene-laas', 'dsh-threejs']))
 })
