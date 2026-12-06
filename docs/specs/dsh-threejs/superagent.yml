@@ -1,0 +1,52 @@
+feature: dsh-threejs
+spec: docs/specs/dsh-threejs/spec.md
+tickets:
+  - key: skill-threejs-package
+    title: Publish the threejs skill package with a router entry and manifest-driven scene discovery
+    worktree_name: skill-threejs
+    depends_on: []
+    acceptance:
+      - The skill catalog lists exactly one router entry from this package, and loading it returns the router body with a base directory that resolves inside the package.
+      - "The router entry carries this project's own attribution, and every entry's description routes the model to its route: scene reuse, procedural world building, three.js technique study."
+      - A scene manifest that disagrees with the shipped scene directories fails at load and names the offending field or directory.
+      - A composition without a skill registry leaves the mounting row idle instead of reporting a pending dependency, and disposing the plugin removes every registration.
+      - A manifest with two scene rows produces two catalog entries in manifest order, and an unknown field or a duplicate scene id is refused with the id named.
+  - key: scene-laas-snapshot
+    title: Ship the LAAS scene as a complete pinned snapshot with its own catalog entry
+    worktree_name: scene-laas
+    depends_on: [skill-threejs-package]
+    acceptance:
+      - "`dsh-scene-laas` appears once in the catalog with the scene repository's attribution, and loading it names a base directory whose snapshot tree resolves."
+      - "The snapshot carries the upstream source tree, its capture and comparison tooling, its working notes and status record, its brief, its reference frames and its gate screenshots; excluded upstream-only trees are listed by the recorded rule."
+      - The manifest row records the upstream repository, pinned commit, license file, entry command, showcase command, toolchain requirements and reference material, and the license notice ships with the snapshot.
+      - A manifest row missing its pinned commit, its license file or its snapshot directory is a named load failure, not an entry with an empty field.
+      - A path-contract test asserts every path the scene entry cites resolves inside the package.
+  - key: img2threejs-into-threejs
+    title: Move the image-to-3D reconstruction route into the threejs package unchanged
+    worktree_name: threejs-img2threejs
+    depends_on: [skill-threejs-package]
+    acceptance:
+      - "`dsh-img2threejs` still appears in the catalog under its own name and the reconstruction project's attribution, and loading it names a base directory inside the new package."
+      - Its pipeline, plugin home, reference libraries, GLB route and standard-library suite move with it, and the suite runs from its new home with its recorded collected floor unchanged.
+      - Its recorded upstream commits and re-sync procedure describe the new locations, and the reconstruction behaviour, gates and thresholds are unchanged.
+      - A reconstruction run in a temporary workspace leaves the packaged tree byte-identical.
+  - key: threejs-display-route
+    title: "Make the scene viewable: copy to the workspace, install the toolchain, serve it, open it in the Sidebar browser"
+    worktree_name: threejs-display
+    depends_on: [scene-laas-snapshot]
+    acceptance:
+      - "The entry states one reproducible chain from the packaged snapshot to a page open in the right-Sidebar browser tab: copy into the workspace, install the toolchain there, start the scene's showcase at its loopback address, open that address."
+      - "The material page — the shipped reference frames and gate screenshots — is reachable without running the scene, so the scene can be inspected before any download."
+      - A missing toolchain is refused with the exact missing package and the exact install command, in the user's workspace, instead of a skipped step.
+      - A browser without WebGPU is a stated refusal naming the requirement, not a blank page.
+      - All installed dependencies, build output, captures and generated state land in the workspace, and the packaged skill directory stays read-only.
+  - key: threejs-mount-and-gates
+    title: Mount the threejs provider in the Web bundle and bring every repository gate onto it
+    worktree_name: threejs-mount
+    depends_on: [scene-laas-snapshot, img2threejs-into-threejs, threejs-display-route]
+    acceptance:
+      - "The Web bundle mounts one row for the threejs provider in place of the replaced reconstruction row, and every Web profile's `/` menu offers the router, the scene entries and the reconstruction entry."
+      - The bundled-skills test's expected row list matches the new mount, so a preset that loses the row fails there.
+      - The workspace constraint entry naming packages that publish assets covers the new package, and the package's published files include its scene assets.
+      - The upstream scene tree is excluded from the documentation, prose, translation-pairing and lint gates by the same mechanism the other upstream-derived skill assets use, and those gates pass.
+      - The plugin inventory supplies its title and description in every UI language the sibling bundled providers cover.
