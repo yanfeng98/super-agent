@@ -66,8 +66,57 @@ the commit never added; the file is absent upstream, not omitted here.
 
 The snapshot ships no dependencies. `three` 0.184.0, `vite`, `playwright`, `tsx`, `sharp` and
 `typescript` are installed by the consumer into the workspace copy, and the capture tooling drives a
-Chromium with a WebGPU adapter. A missing package is a refusal naming the package and its install
-command, not a skipped step.
+Chromium with a WebGPU adapter. `npm install` installs the pinned set from `package-lock.json`; on
+npm 11 it also reports the `esbuild` and `sharp` install scripts as not covered by `allowScripts`,
+and both packages still work: Vite transforms with esbuild and the capture tooling loads sharp.
+
+## Running the showcase
+
+The packaged directory is read-only resource material; copy it into a workspace and run it there.
+
+```sh
+cp -R "<scene>" ./laas
+cd laas
+npm install
+npm run dev
+```
+
+`<scene>` is the packaged snapshot directory the `dsh-scene-laas` entry reports as its base
+directory. `npm run dev` serves `http://localhost:5173/`; the showcase command keeps that port, so a
+second copy refuses to start with `Port 5173 is already in use` instead of moving to another port.
+
+Open the address in the right-Sidebar Browser tab of the DeepSeek Harness application, or give it as
+a chat link: Chat's In-App Sidebar link preference is the default, a Web profile must enable the
+Browser tab's `ui-sidebar-browser` row, and Desktop ships it enabled. The tab renders the page in the
+browser that runs the application, so WebGPU is that browser's requirement; the tab cannot add a GPU
+the browser lacks.
+
+## What the page shows without WebGPU
+
+The page runs an environment gate before any engine work and replaces the boot screen with a
+full-screen notice. There is no WebGL fallback.
+
+| Situation | Notice |
+|---|---|
+| Phone or tablet | `A computer is required`, recommending a desktop or laptop with Chrome |
+| Safari, Firefox or another non-Chromium browser | `Google Chrome is required`, naming Chrome 113 or newer and the Chromium-based browsers |
+| Chromium without `navigator.gpu` | `WebGPU is unavailable in this browser`, with the update, hardware-acceleration, `chrome://gpu` and Linux Vulkan checks |
+| WebGPU present but `requestAdapter()` returns null | `WebGPU unavailable — LAAS has no fallback by design`, with the adapter diagnostics and the same checks |
+| A software adapter only, such as a Linux host with no Vulkan ICD | the page boots and reports progress, then stalls on `terrain: height readback for camera`; the software path cannot carry the 4 km world, which is a host limitation rather than a scene defect |
+
+`?nogate=1` skips the environment gate for capture tooling and debugging.
+
+## Missing toolchain and scripts
+
+Without `node_modules`, `npm run dev` stops at `vite: not found`, and `npm run shoot` stops at its
+missing runner or the `playwright` package. Run `npm install` in the copy before either. The capture
+scripts also expect the showcase on `:5173`, because the launcher probes
+`http://localhost:5173` for a secure-context WebGPU adapter; Playwright's default headless shell
+provides no adapter, so the launcher tries full Chromium and caches the working recipe in
+`.cache/webgpu-flags.json`.
+
+`npm run battery` names `tools/battery.ts`, which the pinned upstream commit never shipped: the file
+is absent from the snapshot, not missing from the install.
 
 ## Re-sync procedure
 

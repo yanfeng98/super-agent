@@ -297,6 +297,10 @@ describe('bundled threejs skill family', () => {
         expect(body).toContain('never skip a step')
         expect(body).toContain('Chromium with WebGPU')
         expect(body).toContain('read-only')
+        expect(body).toContain('environment gate')
+        expect(body).toContain('software adapter')
+        expect(body).toContain('run record')
+        expect(body).toContain('stops at its missing command or package')
 
         const beta = (await ctx.skills.get(BETA.id))?.content ?? ''
         expect(beta).toContain('pnpm install "three@0.184.0"')
@@ -598,6 +602,7 @@ describe('bundled threejs skill family', () => {
       expect(loaded?.content).toContain('right-Sidebar Browser')
       expect(loaded?.content).toContain('`three` 0.184.0')
       expect(loaded?.content).toContain('WebGPU')
+      expect(loaded?.content).toContain('environment gate')
       expect(loaded?.content).not.toContain('$WORKSPACE')
     } finally { await ctx.fiber.dispose() }
   })

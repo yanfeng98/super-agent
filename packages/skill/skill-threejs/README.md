@@ -71,7 +71,7 @@ A same-name skill from a nearer layer wins: a project or user skill directory su
 
 A scene id may not reuse a name this package already publishes, so the router and the reconstruction entry stay addressable. Adding a scene is one `assets/scenes/<id>/` directory plus one row. A row whose scene directory, license file or reference material is missing, whose `commit` is not a pinned SHA, whose `showcaseUrl` is not an HTTP(S) loopback address, whose `id` repeats another row, or whose directory ships with no row, refuses the load with the offending field or directory named. An unknown field on the document or on a row is refused the same way, so a typo cannot silently drop a declaration.
 
-A scene entry loads its material page first — the reference frames and gate screenshots, readable with nothing installed — and then one numbered display chain: copy the snapshot into the workspace, install the toolchain there, serve the showcase, open its loopback address in the right-Sidebar Browser tab. Each toolchain package carries its exact install command, so a missing package is a named refusal with the command that fixes it rather than a skipped step.
+A scene entry loads its material page first — the reference frames and gate screenshots, readable with nothing installed — and then one numbered display chain: copy the snapshot into the workspace, install the toolchain there, serve the showcase, open its loopback address in the right-Sidebar Browser tab. Each toolchain package carries its exact install command, so a missing package is a named refusal with the command that fixes it rather than a skipped step. The scene's own record states what the run produces beyond that chain: the environment-gate notices a browser without WebGPU shows, the stall a software adapter causes, and the errors a missing toolchain raises.
 
 ### Observable success and failures
 
@@ -106,7 +106,7 @@ Manifest validation covers the document, each row and the shipped directories to
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | Terrain, erosion, scatter, LOD and impostors, volumetric light, water |
 | [`assets/scenes/manifest.json`](assets/scenes/manifest.json) | The scene library index, and the one place a scene is declared |
 | [`assets/scenes/dsh-scene-laas/`](assets/scenes/dsh-scene-laas) | The pinned LAAS snapshot: the upstream source tree, its capture and comparison tooling, its working notes and status record, its brief, its reference frames and its gate screenshots |
-| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | The snapshot record: upstream repository, pinned commit, shipped tree, excluded upstream-only paths and the re-sync procedure |
+| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | The snapshot record: upstream repository, pinned commit, shipped tree, excluded upstream-only paths, the re-sync procedure, and the showcase run with the notices it shows without WebGPU and the errors a missing toolchain raises |
 | [`assets/scenes/dsh-scene-laas/LICENSE`](assets/scenes/dsh-scene-laas/LICENSE) | The upstream MIT license notice, which travels with the copy |
 | [`assets/dsh-img2threejs/SKILL.md`](assets/dsh-img2threejs/SKILL.md) | The reconstruction router: order of operations, hard rules, and the loaded base-directory contract |
 | [`assets/dsh-img2threejs/forge/`](assets/dsh-img2threejs/forge) | Standard-library reconstruction pipeline, its profiles and its packaged Python suite |

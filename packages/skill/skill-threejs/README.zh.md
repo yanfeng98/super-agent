@@ -71,7 +71,7 @@ kind: "package-reference"
 
 场景 id 不得复用本包已经发布的名称，因此路由条目与重建条目始终可点名。新增场景是一份 `assets/scenes/<id>/` 目录加一行清单。场景目录、许可证文件或参考材料缺失，`commit` 不是固定 SHA，`showcaseUrl` 不是 HTTP(S) 回环地址，`id` 与另一行重复，或有目录没有对应清单行时，加载会失败并指出出错字段或目录。清单文档或某行上出现未知字段时同样失败，因此拼写错误不会悄悄丢掉一项声明。
 
-场景条目先加载其素材页——参考帧与门禁截图，无需安装任何东西即可查看——然后给出一条编号的展示链路：把快照复制到工作区、在那里安装工具链、启动展示、在右侧栏浏览器标签页中打开其回环地址。每个工具链包都附带精确的安装命令，因此缺包是一次点名拒绝并给出修复命令，而不是被跳过的一步。
+场景条目先加载其素材页——参考帧与门禁截图，无需安装任何东西即可查看——然后给出一条编号的展示链路：把快照复制到工作区、在那里安装工具链、启动展示、在右侧栏浏览器标签页中打开其回环地址。每个工具链包都附带精确的安装命令，因此缺包是一次点名拒绝并给出修复命令，而不是被跳过的一步。场景自己的记录写明了这条链路之外、实际运行时会出现什么：没有 WebGPU 的浏览器看到的运行环境检查提示、只有软件适配器时的卡住位置，以及缺工具链时的报错。
 
 ### 可观察的成功与失败
 
@@ -106,7 +106,7 @@ kind: "package-reference"
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | 地形、侵蚀、散布、LOD 与贴片、体积光、水体 |
 | [`assets/scenes/manifest.json`](assets/scenes/manifest.json) | 场景库索引，也是声明场景的唯一位置 |
 | [`assets/scenes/dsh-scene-laas/`](assets/scenes/dsh-scene-laas) | 固定的 LAAS 快照：上游源码树、其截图与比对工具、工作笔记与状态记录、简报、参考帧与门禁截图 |
-| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | 快照记录：上游仓库、固定提交、随包树、被排除的上游专用路径与重新同步流程 |
+| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | 快照记录：上游仓库、固定提交、随包树、被排除的上游专用路径、重新同步流程，以及展示运行、无 WebGPU 时的提示与缺工具链时的报错 |
 | [`assets/scenes/dsh-scene-laas/LICENSE`](assets/scenes/dsh-scene-laas/LICENSE) | 上游 MIT 许可证声明，随副本一同传播 |
 | [`assets/dsh-img2threejs/SKILL.md`](assets/dsh-img2threejs/SKILL.md) | 重建路由正文：操作顺序、硬性规则与加载后的基目录契约 |
 | [`assets/dsh-img2threejs/forge/`](assets/dsh-img2threejs/forge) | 仅用标准库的重建管线、它的 profile 与随包 Python 套件 |

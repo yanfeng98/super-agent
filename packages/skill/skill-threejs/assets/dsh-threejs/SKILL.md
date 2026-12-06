@@ -81,9 +81,12 @@ One chain, in this order:
 Everything the run produces — `node_modules`, build output, captures, generated
 state — belongs in the workspace copy. A missing package is a refusal: name the
 exact package and run its exact install command from the scene entry in the
-workspace copy, never a skipped step. A showcase that needs WebGPU needs a
-Chromium browser with WebGPU; there is no WebGL fallback, so tell the user that
-plainly instead of debugging a black page.
+workspace copy, never a skipped step. Without the install, a showcase stops at its
+missing command or package before serving, and a capture script stops at its
+missing runner or browser-automation package. A showcase that needs WebGPU needs a
+Chromium browser with WebGPU; there is no WebGL fallback, so quote the notice the
+page shows instead of debugging a black page. A software adapter may start a page
+but cannot carry a large world; report that as a host limitation.
 
 ## Study a scene's drawing method
 
