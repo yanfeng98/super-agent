@@ -1,8 +1,9 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { ALPHA, BETA, relocatedAssets, shipTwoScenes, TINY_PNG, writeManifest } from './scene-fixture.ts'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
@@ -22,92 +23,10 @@ const scenes = join(assets, 'scenes')
 /** The scene the packaged library ships, which is also the snapshot the path contract covers. */
 const SHIPPED = { id: 'dsh-scene-laas', upstream: 'Braffolk/fable5-world-demo', commit: 'fd75fdb718996908aad3d22b59dfa297dc94298d' }
 
-/** One manifest row, as a scene library packages it. */
-interface Row {
-  id: string
-  description: string
-  upstream: string
-  commit: string
-  license: string
-  entryCommand: string
-  installCommand: string
-  showcaseCommand: string
-  showcaseUrl: string
-  toolchain: Record<string, string>
-  referenceMaterial: string[]
-}
-
-const ALPHA: Row = {
-  id: 'dsh-scene-alpha',
-  description: 'Reuse the alpha showcase world: copy it into the workspace and open its loopback page.',
-  upstream: 'example/alpha',
-  commit: 'a'.repeat(40),
-  license: 'LICENSE',
-  entryCommand: 'cp -R "<scene>" ./alpha',
-  installCommand: 'npm install',
-  showcaseCommand: 'npm run dev',
-  showcaseUrl: 'http://localhost:5173/',
-  toolchain: { three: '0.184.0', vite: '6.0.0' },
-  referenceMaterial: ['shots/boot.png'],
-}
-
-const BETA: Row = {
-  id: 'dsh-scene-beta',
-  description: 'Study the beta showcase world: its passes, phase order and verification battery.',
-  upstream: 'example/beta',
-  commit: 'b'.repeat(40),
-  license: 'LICENSE',
-  entryCommand: 'cp -R "<scene>" ./beta',
-  installCommand: 'pnpm install',
-  showcaseCommand: 'npm run serve',
-  showcaseUrl: 'https://127.0.0.1:4173/',
-  toolchain: { three: '0.184.0' },
-  referenceMaterial: ['reference/frame-01.png'],
-}
-
 /** Instruction body with the frontmatter block removed, as the provider reports it. */
 async function bodyOf(path: string): Promise<string> {
   const raw = await readFile(path, 'utf8')
   return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
-}
-
-/**
- * Copy the packaged entries into a temporary root with an empty scene library.
- *
- * The shipped scene snapshot is 175 MB, so a test that edits the manifest starts from the router and the
- * reconstruction skill and ships the scene directories it needs; only the shipped-catalog tests read the
- * packaged library.
- */
-async function relocatedAssets(prefix: string): Promise<{ root: string; scenes: string }> {
-  const root = await mkdtemp(join(tmpdir(), prefix))
-  const entries = (await readdir(assets, { withFileTypes: true })).filter(entry => entry.isDirectory() && entry.name !== 'scenes')
-  for (const entry of entries) await cp(join(assets, entry.name), join(root, entry.name), { recursive: true })
-  await mkdir(join(root, 'scenes'), { recursive: true })
-  await writeFile(join(root, 'scenes', 'manifest.json'), '{\n  "scenes": []\n}\n')
-  return { root, scenes: join(root, 'scenes') }
-}
-
-/** Write one manifest document holding the given rows. */
-async function writeManifest(sceneRoot: string, rows: readonly unknown[]): Promise<void> {
-  await writeFile(join(sceneRoot, 'manifest.json'), `${JSON.stringify({ scenes: rows }, null, 2)}\n`)
-}
-
-/** Ship one scene directory with the files its row names. */
-async function shipScene(sceneRoot: string, row: Row): Promise<void> {
-  await mkdir(join(sceneRoot, row.id, 'shots'), { recursive: true })
-  await mkdir(join(sceneRoot, row.id, 'reference'), { recursive: true })
-  await writeFile(join(sceneRoot, row.id, row.license), 'Upstream license notice.\n')
-  for (const material of row.referenceMaterial) {
-    await mkdir(join(sceneRoot, row.id, material, '..'), { recursive: true })
-    await writeFile(join(sceneRoot, row.id, material), 'frame\n')
-  }
-}
-
-/** Ship two manifest rows and their directories. */
-async function shipTwoScenes(sceneRoot: string): Promise<void> {
-  await shipScene(sceneRoot, ALPHA)
-  await shipScene(sceneRoot, BETA)
-  await writeManifest(sceneRoot, [ALPHA, BETA])
 }
 
 /** Distinguish an explicit observation from the complete-discovery array shorthand. */
@@ -387,6 +306,48 @@ describe('bundled threejs skill family', () => {
     }
   })
 
+  it('refuses a preview image that cannot be shown, naming the row and field', async () => {
+    const cases: {
+      readonly preview: unknown
+      readonly prepare?: (directory: string) => Promise<void>
+      readonly failure: RegExp
+    }[] = [
+      { preview: undefined, failure: /scene "dsh-scene-alpha" has no "preview"/u },
+      { preview: '', failure: /scene "dsh-scene-alpha" has no "preview"/u },
+      { preview: 42, failure: /scene "dsh-scene-alpha" has no "preview"/u },
+      { preview: '/etc/passwd', failure: /preview image "\/etc\/passwd" must stay inside the scene directory/u },
+      { preview: '../escape.png', failure: /preview image "\.\.\/escape\.png" must stay inside the scene directory/u },
+      { preview: 'reference', failure: /preview image .*reference is a directory, not an image file/u },
+      { preview: 'reference/absent.png', failure: /preview image .*absent\.png is missing/u },
+      {
+        preview: 'reference/notes.md',
+        prepare: async (directory) => { await writeFile(join(directory, 'reference', 'notes.md'), 'notes\n') },
+        failure: /preview image .*notes\.md is not a browser-supported image/u,
+      },
+    ]
+    for (const { preview, prepare, failure } of cases) {
+      const { root, scenes: sceneRoot } = await relocatedAssets('dsh-threejs-preview-')
+      try {
+        await shipTwoScenes(sceneRoot)
+        if (prepare !== undefined) await prepare(join(sceneRoot, ALPHA.id))
+        await writeManifest(sceneRoot, [{ ...ALPHA, preview }, BETA])
+        expect(() => { SkillThreejs.apply(new Context(), { assetRoot: root }) }).toThrow(failure)
+      } finally { await rm(root, { recursive: true, force: true }) }
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('refuses a preview image whose symbolic link leaves the scene directory', async () => {
+    const { root, scenes: sceneRoot } = await relocatedAssets('dsh-threejs-preview-link-')
+    try {
+      await shipTwoScenes(sceneRoot)
+      await writeFile(join(root, 'outside.png'), TINY_PNG)
+      await symlink(join(root, 'outside.png'), join(sceneRoot, ALPHA.id, 'reference', 'linked.png'))
+      await writeManifest(sceneRoot, [{ ...ALPHA, preview: 'reference/linked.png' }, BETA])
+      expect(() => { SkillThreejs.apply(new Context(), { assetRoot: root }) })
+        .toThrow(/preview image .*linked\.png resolves outside the scene directory/u)
+    } finally { await rm(root, { recursive: true, force: true }) }
+  })
+
   it('refuses a stray file beside the scene directories', async () => {
     const { root, scenes: sceneRoot } = await relocatedAssets('dsh-threejs-stray-')
     try {
@@ -434,7 +395,8 @@ describe('bundled threejs skill family', () => {
       await shipTwoScenes(sceneRoot)
       await mkdir(join(sceneRoot, 'dsh-threejs', 'reference'), { recursive: true })
       await writeFile(join(sceneRoot, 'dsh-threejs', 'LICENSE'), 'notice\n')
-      await writeFile(join(sceneRoot, 'dsh-threejs', 'reference', 'frame.png'), 'frame\n')
+      await writeFile(join(sceneRoot, 'dsh-threejs', 'reference', 'frame.png'), TINY_PNG)
+      await writeFile(join(sceneRoot, 'dsh-threejs', 'reference', 'preview.png'), TINY_PNG)
       await writeManifest(sceneRoot, [{ ...ALPHA, id: 'dsh-threejs', referenceMaterial: ['reference/frame.png'] }, BETA])
       expect(() => { SkillThreejs.apply(new Context(), { assetRoot: root }) })
         .toThrow(/scene id "dsh-threejs" collides with another entry this package publishes/u)
@@ -460,7 +422,9 @@ describe('bundled threejs skill family', () => {
         const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
         expect((await ctx.skills.list()).map(skill => skill.name))
           .toEqual(['dsh-img2threejs', 'dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
+        expect(ctx.get('sceneLibrary')).toBeDefined()
         await fiber.dispose()
+        expect(ctx.get('sceneLibrary')).toBeUndefined()
         expect(await ctx.skills.list()).toEqual([])
         expect((await ctx.skills.snapshot()).complete).toBe(true)
       } finally { await ctx.fiber.dispose() }
@@ -659,6 +623,7 @@ describe('bundled threejs skill family', () => {
         upstream: string
         commit: string
         license: string
+        preview: string
         entryCommand: string
         installCommand: string
         showcaseCommand: string
@@ -668,7 +633,7 @@ describe('bundled threejs skill family', () => {
       }[]
     }
     const row = manifest.scenes.find(scene => scene.id === SHIPPED.id)
-    expect(row).toMatchObject({ upstream: SHIPPED.upstream, commit: SHIPPED.commit, license: 'LICENSE' })
+    expect(row).toMatchObject({ upstream: SHIPPED.upstream, commit: SHIPPED.commit, license: 'LICENSE', preview: 'reference/scene1.png' })
     expect(row?.entryCommand).toContain('<scene>')
     expect(row?.installCommand.length).toBeGreaterThan(0)
     expect(row?.showcaseCommand.length).toBeGreaterThan(0)

@@ -47,15 +47,15 @@ its browser automation are installed by the consumer into the workspace copy.
 
 A scene is a pinned, read-only snapshot of an upstream repository. The packaged
 `scenes/manifest.json` indexes every shipped snapshot; each row declares the scene
-id, its upstream repository, its pinned commit, its license file, its copy, install
-and showcase commands, its loopback address, its toolchain requirements and its
-reference material. Adding a scene is one snapshot directory plus one manifest row;
-this router text does not change per scene.
+id, its upstream repository, its pinned commit, its license file, its preview
+image, its copy, install and showcase commands, its loopback address, its toolchain
+requirements and its reference material. Adding a scene is one snapshot directory
+plus one manifest row; this router text does not change per scene.
 
 The manifest is validated against the shipped directories when the skill provider
 loads. A row without its snapshot directory, its pinned commit, its license file, its
-loopback address or its reference material is a load failure naming the offending
-field, not a shorter scene list.
+preview image, its loopback address or its reference material is a load failure
+naming the offending field, not a shorter scene list.
 
 ## Display a scene
 

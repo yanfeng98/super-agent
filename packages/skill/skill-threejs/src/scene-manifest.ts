@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
+import { imageMediaTypeOf, realPathInside } from './scene-images.ts'
 
 /** Packaged router skill directory, whose `references/` guides ship beside it. */
 export const ROUTER_SKILL_NAME = 'dsh-threejs'
@@ -40,6 +41,8 @@ export interface SceneRow {
   readonly commit: string
   /** License file inside the scene directory whose notice travels with the snapshot. */
   readonly license: string
+  /** Preview image inside the scene directory, shown as the scene's own picture. */
+  readonly preview: string
   /** Command that copies the scene into the workspace, with `<scene>` standing for its base directory. */
   readonly entryCommand: string
   /** Command that installs the toolchain in the workspace copy. */
@@ -67,6 +70,7 @@ const ROW_FIELDS: ReadonlySet<string> = new Set([
   'upstream',
   'commit',
   'license',
+  'preview',
   'entryCommand',
   'installCommand',
   'showcaseCommand',
@@ -175,6 +179,7 @@ function sceneRowOf(value: unknown, index: number, root: string, logPrefix: stri
   if (kindOf(licensePath) !== 'file') {
     throw manifestError(logPrefix, `${label} license file ${licensePath} is missing`)
   }
+  const preview = previewImageOf(row.preview, directory, label, logPrefix)
   const referenceMaterial = referenceMaterialOf(row.referenceMaterial, label, logPrefix)
   for (const material of referenceMaterial) {
     const materialPath = containedPath(directory, material, 'reference material', label, logPrefix)
@@ -188,6 +193,7 @@ function sceneRowOf(value: unknown, index: number, root: string, logPrefix: stri
     upstream: requiredText(row, 'upstream', label, logPrefix),
     commit,
     license,
+    preview,
     entryCommand: requiredText(row, 'entryCommand', label, logPrefix),
     installCommand: requiredText(row, 'installCommand', label, logPrefix),
     showcaseCommand: requiredText(row, 'showcaseCommand', label, logPrefix),
@@ -308,6 +314,38 @@ function containedPath(directory: string, name: string, what: string, label: str
     throw manifestError(logPrefix, `${label} ${what} ${JSON.stringify(name)} must stay inside the scene directory`)
   }
   return target
+}
+
+/**
+ * Validate the preview image one scene declares.
+ *
+ * The preview is what the scene's own picture is drawn from, so it must be a readable image file
+ * inside the scene directory: an absent, escaping, directory, missing or non-image value refuses
+ * the load instead of leaving the library with a row that cannot be shown.
+ * @param value - the declared `preview` value.
+ * @param directory - absolute scene directory.
+ * @param label - row label used in failure messages.
+ * @param logPrefix - prefix identifying this provider in every failure message.
+ * @returns the declared scene-relative image path.
+ * @throws When the value is absent, empty, absolute, escaping, a directory, missing, or not a browser-supported image.
+ */
+function previewImageOf(value: unknown, directory: string, label: string, logPrefix: string): string {
+  const preview = requiredText({ preview: value }, 'preview', label, logPrefix)
+  const path = containedPath(directory, preview, 'preview image', label, logPrefix)
+  const kind = kindOf(path)
+  if (kind === 'directory') {
+    throw manifestError(logPrefix, `${label} preview image ${path} is a directory, not an image file`)
+  }
+  if (kind === undefined) {
+    throw manifestError(logPrefix, `${label} preview image ${path} is missing`)
+  }
+  if (imageMediaTypeOf(path) === undefined) {
+    throw manifestError(logPrefix, `${label} preview image ${path} is not a browser-supported image`)
+  }
+  if (realPathInside(directory, path) === undefined) {
+    throw manifestError(logPrefix, `${label} preview image ${path} resolves outside the scene directory`)
+  }
+  return preview
 }
 
 /**

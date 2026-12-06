@@ -62,6 +62,7 @@ A same-name skill from a nearer layer wins: a project or user skill directory su
 | `upstream` | yes | Repository the snapshot was taken from, as `owner/repository`. |
 | `commit` | yes | Full lowercase 40-character commit SHA the snapshot is pinned to. |
 | `license` | yes | License file inside the scene directory, whose notice travels with the copy. |
+| `preview` | yes | Scene-relative path of the image that is the scene's own picture: an existing browser-supported image file inside the scene directory. |
 | `entryCommand` | yes | Command that copies the scene into the workspace; `<scene>` stands for the scene's loaded base directory, which the entry substitutes. |
 | `installCommand` | yes | Command that installs the toolchain in the workspace copy. |
 | `showcaseCommand` | yes | Command that serves the showcase. |
@@ -69,7 +70,9 @@ A same-name skill from a nearer layer wins: a project or user skill directory su
 | `toolchain` | yes | Non-empty mapping of package name to the version the consumer must install. |
 | `referenceMaterial` | yes | Non-empty list of paths inside the scene directory, such as reference frames and gate screenshots. |
 
-A scene id may not reuse a name this package already publishes, so the router and the reconstruction entry stay addressable. Adding a scene is one `assets/scenes/<id>/` directory plus one row. A row whose scene directory, license file or reference material is missing, whose `commit` is not a pinned SHA, whose `showcaseUrl` is not an HTTP(S) loopback address, whose `id` repeats another row, or whose directory ships with no row, refuses the load with the offending field or directory named. An unknown field on the document or on a row is refused the same way, so a typo cannot silently drop a declaration.
+A scene id may not reuse a name this package already publishes, so the router and the reconstruction entry stay addressable. Adding a scene is one `assets/scenes/<id>/` directory plus one row. A row whose scene directory, license file, preview image or reference material is missing, whose `commit` is not a pinned SHA, whose `showcaseUrl` is not an HTTP(S) loopback address, whose `id` repeats another row, or whose directory ships with no row, refuses the load with the offending field or directory named. A preview that is empty, absolute, leaves the scene directory, names a directory, names a missing file or names a file that is not a browser-supported image refuses the load the same way, naming the row and `preview`. An unknown field on the document or on a row is refused the same way, so a typo cannot silently drop a declaration.
+
+The provider mounts one read-only scene library surface beside the catalog. The Remote `sceneLibrary.list()` answers without an Active Session and does not vary by workspace: it returns one record per row in manifest order, carrying the id, description, upstream repository, pinned commit, preview image, the reference frames in declaration order, gate screenshots grouped by the phase directories the declared directories hold, and the four display steps of the scene entry. `GET /api/scene-library/image?scene=<id>&image=<scene-relative path>` serves only an image that listing declares, with the file's media type; an unknown scene, an undeclared or traversing path, a non-image and a missing file are refused, and nothing writes to a snapshot. The display steps are projections of the same render that produces the entry body, so the panel and the entry cannot drift. Consumer code imports the record types from `@deepseek-ai/dsh-skill-threejs/types`.
 
 A scene entry loads its material page first — the reference frames and gate screenshots, readable with nothing installed — and then one numbered display chain: copy the snapshot into the workspace, install the toolchain there, serve the showcase, open its loopback address in the right-Sidebar Browser tab. Each toolchain package carries its exact install command, so a missing package is a named refusal with the command that fixes it rather than a skipped step. The scene's own record states what the run produces beyond that chain: the environment-gate notices a browser without WebGPU shows, the stall a software adapter causes, and the errors a missing toolchain raises.
 
@@ -87,20 +90,24 @@ A manifest that disagrees with the shipped directories fails while the plugin ap
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-`apply` resolves the asset root, reads and validates the scene manifest, then registers the router and the reconstruction entry through the shared bundled provider and one provider per scene row. Registration order is the router, the reconstruction entry, then the manifest rows, so the rows keep the order their author wrote.
+`apply` resolves the asset root, reads and validates the scene manifest, then registers the router and the reconstruction entry through the shared bundled provider, one provider per scene row, and the scene library Remote beside them. Registration order is the router, the reconstruction entry, then the manifest rows, so the rows keep the order their author wrote.
 
 The shared bundled-provider source carries exactly one `upstream` attribution, and each entry here needs its own: this project for the router, the reconstruction project for `dsh-img2threejs`, the scene's repository for each scene. The router and the reconstruction entry therefore each build one source and register it through the shared helper, which owns their discovery, failure reporting and candidate projection. The scenes register directly against `ctx.skills.registerProvider` only because their extra attribution would otherwise be a second shared source; they keep the same behaviour — one provider per entry, `shipped`, the bundled rank, a directory resource base, and the deferred `skills` injection that leaves the row idle when the registry is absent. Scene rows were already validated at load, so their discovery never reports a failure and their bodies come from the row, not from a file read.
 
 The reconstruction directory is read-only resource material: `forge/` scripts resolve their `grimoire/` and `docs/` inputs relative to the skill root, every packaged entry script disables bytecode caching before its local imports, and a run keeps its state and artifacts in the user's workspace. The Python suite that ships in `forge/tests` remains the authority for the pipeline's deterministic gates; it is not part of the repository's Node test run.
 
-Manifest validation covers the document, each row and the shipped directories together. Field checks run on the row being read; the directory check runs after every row parses, so an orphan directory is reported against the same load as a bad row. Reference material and license paths are resolved against the scene directory and refused when they leave it.
+Manifest validation covers the document, each row and the shipped directories together. Field checks run on the row being read; the directory check runs after every row parses, so an orphan directory is reported against the same load as a bad row. Reference material and license paths are resolved against the scene directory and refused when they leave it. The preview path is resolved the same way and its leading bytes are read to identify a browser-supported image, so the listing and the endpoint share one image test and never declare an image the endpoint cannot serve.
 
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: asset resolution, manifest read, and registration of the router, the reconstruction entry and the scenes |
 | [`src/img2threejs.ts`](src/img2threejs.ts) | The reconstruction entry: its provider identity, upstream attribution, skill directory and registration |
-| [`src/scene-manifest.ts`](src/scene-manifest.ts) | Manifest document and row validation, and the shipped-directory agreement check |
-| [`src/scene-library.ts`](src/scene-library.ts) | One provider per row, and the scene body rendered from its row |
+| [`src/scene-manifest.ts`](src/scene-manifest.ts) | Manifest document and row validation, the preview image check, and the shipped-directory agreement check |
+| [`src/scene-library.ts`](src/scene-library.ts) | One provider per row, and the entry body plus its four display steps rendered once from the row |
+| [`src/scene-images.ts`](src/scene-images.ts) | The raster media types the library serves and the shared leading-byte reader |
+| [`src/scene-surface.ts`](src/scene-surface.ts) | The presentation records: preview, reference frames, phase groups and display steps |
+| [`src/scene-remote.ts`](src/scene-remote.ts) | The `sceneLibrary` Remote and its read-only image endpoint |
+| [`src/types.ts`](src/types.ts) | Public presentation record types shared with Client consumers |
 | [`assets/dsh-threejs/SKILL.md`](assets/dsh-threejs/SKILL.md) | The router: which entry to load, the pinned version, the display loop and the admission bar |
 | [`assets/dsh-threejs/references/threejs-api-notes.md`](assets/dsh-threejs/references/threejs-api-notes.md) | Verified API notes for the pinned three.js release |
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | Terrain, erosion, scatter, LOD and impostors, volumetric light, water |

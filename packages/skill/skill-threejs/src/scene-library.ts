@@ -14,26 +14,41 @@ import { join, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { BUNDLED_SKILL_RANK, type SkillCandidate, type SkillDefinition } from '@deepseek-ai/dsh-skill'
 import type { SceneRow } from './scene-manifest.ts'
+import type { SceneDisplaySteps } from './types.ts'
+
+/** One scene entry as rendered once from its validated manifest row. */
+export interface RenderedSceneEntry {
+  /** Instruction body the scene's catalog entry loads. */
+  readonly body: string
+  /** The same four display steps the body states, for surfaces that show them alone. */
+  readonly displaySteps: SceneDisplaySteps
+}
 
 /**
- * Render the instruction body a scene entry loads.
+ * Render the instruction body a scene entry loads and the display steps it states.
  *
  * The material page comes first so a reader can judge the scene before installing anything, then
  * the manifest's own copy, install, serve and open commands as one numbered chain. The entry
  * command's `<scene>` token is replaced with the loaded base directory, so every rendered command
- * runs exactly as shown.
+ * runs exactly as shown. The body and the steps are projections of this one render, so a step a
+ * listing surfaces is the command the entry documents.
  * @param scene - validated manifest row for this scene.
  * @param directory - absolute scene directory, the entry's loaded base directory.
- * @returns the Markdown body.
+ * @returns the Markdown body and the four display steps it states.
  */
-export function renderSceneBody(scene: SceneRow, directory: string): string {
+export function renderSceneEntry(scene: SceneRow, directory: string): RenderedSceneEntry {
   const base = directory.split(sep).join('/')
-  const entryCommand = scene.entryCommand.replaceAll('<scene>', base)
+  const displaySteps: SceneDisplaySteps = {
+    copy: scene.entryCommand.replaceAll('<scene>', base),
+    install: scene.installCommand,
+    showcase: scene.showcaseCommand,
+    open: scene.showcaseUrl,
+  }
   const toolchain = Object.entries(scene.toolchain)
     .map(([name, version]) => `   - \`${name}\` ${version} — \`${scene.installCommand} "${name}@${version}"\``)
     .join('\n')
   const material = scene.referenceMaterial.map(path => `- \`${base}/${path}\``).join('\n')
-  return [
+  const body = [
     `# ${scene.id}`,
     '',
     'One scene snapshot in the bundled three.js scene library. The catalog entry names its base directory;',
@@ -60,14 +75,14 @@ export function renderSceneBody(scene: SceneRow, directory: string): string {
     '1. Copy the snapshot into the workspace. From the workspace root:',
     '',
     '   ```sh',
-    `   ${entryCommand}`,
+    `   ${displaySteps.copy}`,
     '   ```',
     '',
     '2. Install the toolchain in that copy:',
     '',
     '   ```sh',
     '   cd laas',
-    `   ${scene.installCommand}`,
+    `   ${displaySteps.install}`,
     '   ```',
     '',
     '   This harness ships none of it. Each requirement and its exact install command:',
@@ -77,12 +92,12 @@ export function renderSceneBody(scene: SceneRow, directory: string): string {
     '3. Start the showcase from the copy:',
     '',
     '   ```sh',
-    `   ${scene.showcaseCommand}`,
+    `   ${displaySteps.showcase}`,
     '   ```',
     '',
-    `   It serves ${scene.showcaseUrl}.`,
+    `   It serves ${displaySteps.open}.`,
     '',
-    `4. Open ${scene.showcaseUrl} in the right-Sidebar Browser tab. Give it as a link if that is easier:`,
+    `4. Open ${displaySteps.open} in the right-Sidebar Browser tab. Give it as a link if that is easier:`,
     '   Chat opens HTTP(S) links in the right-Sidebar Browser by default. On a Web profile with that tab',
     '   disabled, the `ui-sidebar-browser` row must be enabled before this step works; Desktop ships it enabled.',
     '   The tab renders the page in the browser that runs this application, so a GPU requirement is the',
@@ -111,6 +126,7 @@ export function renderSceneBody(scene: SceneRow, directory: string): string {
     '`THREE-NOTES.md` holds the pinned-version notes; `DEVIATIONS.md` and `DELTA.md` record what its gates',
     'accept.',
   ].join('\n')
+  return { body, displaySteps }
 }
 
 /**
@@ -147,7 +163,7 @@ export function registerSceneProviders(ctx: Context, scenes: readonly SceneRow[]
         },
         get(_listable) {
           const { rank: _rank, locator: _locator, ...summary } = candidate
-          const definition: SkillDefinition = { ...summary, content: renderSceneBody(scene, directory) }
+          const definition: SkillDefinition = { ...summary, content: renderSceneEntry(scene, directory).body }
           return Promise.resolve(definition)
         },
       }))

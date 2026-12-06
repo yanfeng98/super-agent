@@ -62,6 +62,7 @@ kind: "package-reference"
 | `upstream` | 是 | 快照所取的仓库，形如 `owner/repository`。 |
 | `commit` | 是 | 快照固定的完整小写 40 位提交 SHA。 |
 | `license` | 是 | 场景目录内的许可证文件，其声明随副本一同传播。 |
+| `preview` | 是 | 该场景自身画面的预览图路径：场景目录内一个存在的、浏览器支持的图片文件。 |
 | `entryCommand` | 是 | 把场景复制到工作区的命令；`<scene>` 代表场景加载后的基目录，由条目替换为实际路径。 |
 | `installCommand` | 是 | 在工作区副本中安装工具链的命令。 |
 | `showcaseCommand` | 是 | 提供展示的命令。 |
@@ -69,7 +70,9 @@ kind: "package-reference"
 | `toolchain` | 是 | 非空的包名到版本的映射，声明使用方必须安装什么。 |
 | `referenceMaterial` | 是 | 非空的场景目录内路径列表，例如参考帧与门禁截图。 |
 
-场景 id 不得复用本包已经发布的名称，因此路由条目与重建条目始终可点名。新增场景是一份 `assets/scenes/<id>/` 目录加一行清单。场景目录、许可证文件或参考材料缺失，`commit` 不是固定 SHA，`showcaseUrl` 不是 HTTP(S) 回环地址，`id` 与另一行重复，或有目录没有对应清单行时，加载会失败并指出出错字段或目录。清单文档或某行上出现未知字段时同样失败，因此拼写错误不会悄悄丢掉一项声明。
+场景 id 不得复用本包已经发布的名称，因此路由条目与重建条目始终可点名。新增场景是一份 `assets/scenes/<id>/` 目录加一行清单。场景目录、许可证文件、预览图或参考材料缺失，`commit` 不是固定 SHA，`showcaseUrl` 不是 HTTP(S) 回环地址，`id` 与另一行重复，或有目录没有对应清单行时，加载会失败并指出出错字段或目录。`preview` 为空、是绝对路径、越出场景目录、指向目录、指向缺失文件，或指向非浏览器支持的图片时同样失败，并指出该行与 `preview` 字段。清单文档或某行上出现未知字段时同样失败，因此拼写错误不会悄悄丢掉一项声明。
+
+本提供方在目录条目旁挂载一个只读的场景库界面。Remote `sceneLibrary.list()` 无需活动 Session 即可作答，也不随工作区变化：它按清单顺序为每行返回一条记录，包含 id、描述、上游仓库、固定提交、预览图、按声明顺序排列的参考帧、按所声明目录的阶段目录分组的门禁截图，以及场景条目的四步展示链。`GET /api/scene-library/image?scene=<id>&image=<场景内相对路径>` 只提供该清单声明的图片，并带上文件的媒体类型；未知场景、未声明或越界路径、非图片与缺失文件都会被拒绝，且不会向快照写入任何内容。展示链与条目正文来自同一次渲染，因此面板与条目不会各自漂移。使用方从 `@deepseek-ai/dsh-skill-threejs/types` 导入这些记录类型。
 
 场景条目先加载其素材页——参考帧与门禁截图，无需安装任何东西即可查看——然后给出一条编号的展示链路：把快照复制到工作区、在那里安装工具链、启动展示、在右侧栏浏览器标签页中打开其回环地址。每个工具链包都附带精确的安装命令，因此缺包是一次点名拒绝并给出修复命令，而不是被跳过的一步。场景自己的记录写明了这条链路之外、实际运行时会出现什么：没有 WebGPU 的浏览器看到的运行环境检查提示、只有软件适配器时的卡住位置，以及缺工具链时的报错。
 
@@ -87,20 +90,24 @@ kind: "package-reference"
 <details>
 <summary>实现内部细节 — 点击展开</summary>
 
-`apply` 解析资产根目录，读取并校验场景清单，然后通过共享 bundled provider 注册路由条目与重建条目，并为每个场景行注册一个提供方。注册顺序是路由条目、重建条目，然后才是清单行，因此各行保持作者写下的顺序。
+`apply` 解析资产根目录，读取并校验场景清单，然后通过共享 bundled provider 注册路由条目与重建条目，为每个场景行注册一个提供方，并在它们身旁挂载场景库 Remote。注册顺序是路由条目、重建条目，然后才是清单行，因此各行保持作者写下的顺序。
 
 共享 bundled-provider 源码只携带一个 `upstream` 归属，而这里的每个条目都需要自己的归属：路由条目属于本产品，`dsh-img2threejs` 属于重建项目，每个场景属于其仓库。因此路由条目与重建条目各自构建一份 source 交给共享辅助函数注册，发现、失败报告与候选投影都由它负责。场景直接对 `ctx.skills.registerProvider` 注册，只是因为它们的额外归属否则会变成第二份共享 source；它们保留同样的行为——每个条目一个提供方、`shipped`、bundled 层级、目录型资源基址，以及延迟的 `skills` 注入使该行在注册表缺失时空闲。场景行在加载时已完成校验，因此它们的发现过程不会报告失败，正文来自该行而非读取文件。
 
 重建目录是只读资源材料：`forge/` 脚本相对技能根解析它们的 `grimoire/` 与 `docs/` 输入，每个随包入口脚本在本地导入前关闭字节码缓存，运行状态与产物留在用户工作区。`forge/tests` 内的 Python 套件仍是管线确定性门禁的权威；它不属于仓库的 Node 测试运行。
 
-清单校验同时覆盖文档、每一行与随包目录。字段检查在读取该行时进行；目录检查在所有行解析完成后进行，因此游离目录与坏行会在同一次加载中报告。参考材料与许可证路径相对场景目录解析，越界即拒绝。
+清单校验同时覆盖文档、每一行与随包目录。字段检查在读取该行时进行；目录检查在所有行解析完成后进行，因此游离目录与坏行会在同一次加载中报告。参考材料与许可证路径相对场景目录解析，越界即拒绝。预览图路径同样解析，并读取文件开头字节识别是否为浏览器支持的图片，因此清单与端点共用同一套图片判定，不会声明一个端点无法提供的图片。
 
 | 文件 | 作用 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口：资产解析、清单读取，以及路由、重建与场景的注册 |
 | [`src/img2threejs.ts`](src/img2threejs.ts) | 重建条目：提供方身份、上游归属、技能目录与注册 |
-| [`src/scene-manifest.ts`](src/scene-manifest.ts) | 清单文档与行校验，以及与随包目录的一致性检查 |
-| [`src/scene-library.ts`](src/scene-library.ts) | 每行一个提供方，以及按该行渲染的场景正文 |
+| [`src/scene-manifest.ts`](src/scene-manifest.ts) | 清单文档与行校验、预览图检查，以及与随包目录的一致性检查 |
+| [`src/scene-library.ts`](src/scene-library.ts) | 每行一个提供方，以及按该行一次性渲染的条目正文与四步展示链 |
+| [`src/scene-images.ts`](src/scene-images.ts) | 场景库提供的位图媒体类型与共用的开头字节读取器 |
+| [`src/scene-surface.ts`](src/scene-surface.ts) | 展示记录：预览图、参考帧、阶段分组与展示链 |
+| [`src/scene-remote.ts`](src/scene-remote.ts) | `sceneLibrary` Remote 与它的只读图片端点 |
+| [`src/types.ts`](src/types.ts) | 与客户端使用方共享的公开展示记录类型 |
 | [`assets/dsh-threejs/SKILL.md`](assets/dsh-threejs/SKILL.md) | 路由正文：加载哪个条目、固定版本、展示流程与准入条件 |
 | [`assets/dsh-threejs/references/threejs-api-notes.md`](assets/dsh-threejs/references/threejs-api-notes.md) | 固定 three.js 版本的已验证 API 笔记 |
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | 地形、侵蚀、散布、LOD 与贴片、体积光、水体 |

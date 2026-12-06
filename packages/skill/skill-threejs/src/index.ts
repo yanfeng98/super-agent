@@ -21,6 +21,12 @@ import { bundledAssetRoot, registerBundledSkillProvider, strictSkillParser } fro
 import { IMG2THREEJS_SKILL, registerImg2threejsProvider } from './img2threejs.ts'
 import { ROUTER_SKILL_NAME, readSceneManifest } from './scene-manifest.ts'
 import { registerSceneProviders } from './scene-library.ts'
+import { SceneLibrary } from './scene-remote.ts'
+
+export { SceneLibrary } from './scene-remote.ts'
+export type { SceneLibraryConfig } from './scene-remote.ts'
+export type { RenderedSceneEntry } from './scene-library.ts'
+export type { SceneDisplaySteps, SceneLibraryListing, SceneProject } from './types.ts'
 
 /** Log prefix shared by every failure report. */
 const LOG_PREFIX = 'skill-threejs'
@@ -56,8 +62,10 @@ export const name = 'skill-threejs'
  * load-time failure naming the offending field or directory. The router and the
  * reconstruction entry keep the shared bundled-provider semantics: a missing or
  * invalid `SKILL.md` is reported once, omitted from a complete catalog, and removes
- * the entry on load. A composition without a skill registry leaves every row idle
- * rather than reporting a pending dependency, and disposing the plugin removes
+ * the entry on load. The validated rows also mount the scene library Remote and its
+ * read-only image endpoint, so a composition that mounts this plugin exposes exactly
+ * one scene library surface. A composition without a skill registry leaves every row
+ * idle rather than reporting a pending dependency, and disposing the plugin removes
  * every registration.
  * @param ctx - Context whose skill registry receives the providers once the service is available.
  * @param config - Resolved configuration; `assetRoot` falls back to the packaged assets.
@@ -73,5 +81,7 @@ export function apply(ctx: Context, config: Config): void {
     parse: strictSkillParser(LOG_PREFIX),
   }, assets)
   registerImg2threejsProvider(ctx, assets)
-  registerSceneProviders(ctx, manifest.scenes, join(assets, SCENE_LIBRARY))
+  const sceneRoot = join(assets, SCENE_LIBRARY)
+  registerSceneProviders(ctx, manifest.scenes, sceneRoot)
+  ctx.plugin(SceneLibrary, { scenes: manifest.scenes, root: sceneRoot })
 }

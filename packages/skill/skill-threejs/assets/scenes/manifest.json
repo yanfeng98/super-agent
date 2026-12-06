@@ -6,6 +6,7 @@
       "upstream": "Braffolk/fable5-world-demo",
       "commit": "fd75fdb718996908aad3d22b59dfa297dc94298d",
       "license": "LICENSE",
+      "preview": "reference/scene1.png",
       "entryCommand": "cp -R \"<scene>\" ./laas",
       "installCommand": "npm install",
       "showcaseCommand": "npm run dev",
@@ -24,7 +25,9 @@
         "PROJECT_LAAS_v2.md",
         "STATUS.md",
         "docs/",
-        "reference/",
+        "reference/scene1.png",
+        "reference/scene2.png",
+        "reference/scene3.png",
         "shots/"
       ]
     }
