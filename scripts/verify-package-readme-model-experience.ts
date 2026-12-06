@@ -271,6 +271,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/skill/skill-superagent': { kind: 'indirect', reason: 'The bundled Superagent handoff provider delegates model rendering to dsh-tool-skill; its only skill is user-invocable and never enters a model catalog.' },
   'packages/skill/skill-craft-anything': { kind: 'indirect', reason: 'The bundled craft-anything provider delegates model rendering to dsh-tool-skill.' },
   'packages/skill/skill-img2threejs': { kind: 'indirect', reason: 'The bundled img2threejs provider delegates model rendering to dsh-tool-skill.' },
+  'packages/skill/skill-threejs': { kind: 'indirect', reason: 'The bundled three.js providers delegate model rendering to dsh-tool-skill.' },
   'packages/skill/skill-fast-anything': { kind: 'indirect', reason: 'The bundled fast-anything provider delegates model rendering to dsh-tool-skill.' },
   'packages/skill/skill-rea': { kind: 'indirect', reason: 'The bundled rea provider delegates model rendering to dsh-tool-skill.' },
   'packages/skill/skill-rust-anything': { kind: 'indirect', reason: 'The bundled rust-anything provider delegates model rendering to dsh-tool-skill.' },

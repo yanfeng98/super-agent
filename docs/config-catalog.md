@@ -4768,6 +4768,22 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-superagent -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-threejs -->
+<a id="deepseek-aidsh-skill-threejs"></a>
+
+## `@deepseek-ai/dsh-skill-threejs`
+
+- `source`: [`packages/skill/skill-threejs/src/index.ts:38`](../packages/skill/skill-threejs/src/index.ts)
+
+```ts config-catalog
+/** Bundled asset location. */
+export interface Config {
+  /** Absolute assets directory holding the router skill and the scene library; defaults to the packaged assets. */
+  assetRoot?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-threejs -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-speech-to-text-deepseek -->
 <a id="deepseek-aidsh-speech-to-text-deepseek"></a>
 

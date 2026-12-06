@@ -504,6 +504,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-skill-rea` | yes | Built-in rea skill: reverse engineer binaries, applications and runtime behavior from evidence |
 | `@deepseek-ai/dsh-skill-rust-anything` | yes | Built-in rust-anything skill: profile, plan, bridge, record, port, diff, bench, shadow and gate a verified migration to Rust |
 | `@deepseek-ai/dsh-skill-superagent` | yes | Built-in Superagent handoff skill: turn a confirmed engineering spec and its tickets into the import manifest |
+| `@deepseek-ai/dsh-skill-threejs` | yes | Built-in three.js skill family: a router entry for scenes, procedural worlds and technique, plus one entry per scene in the packaged scene library |
 | `@deepseek-ai/dsh-tool-skill` | yes | Model-facing skill loading tool for the DeepSeek Harness |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | yes | The load_workspace_dependencies tool: absolute paths into a bundled Python, Node.js, and pnpm payload |
 

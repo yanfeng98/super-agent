@@ -265,6 +265,7 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-skill-engineering': ['assets'],
   '@deepseek-ai/dsh-skill-craft-anything': ['assets'],
   '@deepseek-ai/dsh-skill-img2threejs': ['assets'],
+  '@deepseek-ai/dsh-skill-threejs': ['assets'],
   '@deepseek-ai/dsh-skill-superagent': ['assets'],
   '@deepseek-ai/dsh-skill-fast-anything': ['assets'],
   '@deepseek-ai/dsh-skill-rea': ['assets'],

@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/skill/skill-threejs/README.md
+/:
+  en: cdaf4c7cd2e9d040
+  zh: b4063062751550ad
+/deepseek-ai-dsh-skill-threejs:
+  en: 78a6e7b8989323e0
+  zh: 06af9a4427758617
+/deepseek-ai-dsh-skill-threejs/summary:
+  en: dcbca18432b53c9e
+  zh: a83ba4f8d843cee8
+/deepseek-ai-dsh-skill-threejs/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 405b30feaf48c087
+/deepseek-ai-dsh-skill-threejs/use-this-package:
+  en: 8a9a5061bda912f8
+  zh: a9ee601ec1738ef0
+/deepseek-ai-dsh-skill-threejs/use-this-package/what-the-catalog-contains:
+  en: cc8cf9dfcf36d6e5
+  zh: 8e2dfc440cb4bb76
+/deepseek-ai-dsh-skill-threejs/use-this-package/the-scene-library:
+  en: 792b79ed0aaf7d20
+  zh: 36ed863c9f93ce26
+/deepseek-ai-dsh-skill-threejs/use-this-package/observable-success-and-failures:
+  en: f8be39d0b7915d28
+  zh: 015ae01a8a07fa3c
+/deepseek-ai-dsh-skill-threejs/understand-the-implementation:
+  en: 4d091a96f4a49776
+  zh: 4f5066f89fea42b5
+/deepseek-ai-dsh-skill-threejs/further-exploration:
+  en: fabecddee159f4d8
+  zh: e2a8b913715d737d
+/deepseek-ai-dsh-skill-threejs/model-experience:
+  en: c1954814722dca29
+  zh: 6923849d5190ace5
+/deepseek-ai-dsh-skill-threejs/model-experience/kv-cache-effect:
+  en: 219a8fa1de137aa5
+  zh: 22ba5ef48146ee9c
+/deepseek-ai-dsh-skill-threejs/known-limitations-and-deferred-work:
+  en: 0afa8628eeccb9a6
+  zh: a28943075be95934
+/deepseek-ai-dsh-skill-threejs/known-limitations-and-deferred-work/dev-note:
+  en: 3c3c5d1103ae81e5
+  zh: 1489d553d66a52e4
