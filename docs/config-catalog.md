@@ -4773,7 +4773,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-skill-threejs`
 
-- `source`: [`packages/skill/skill-threejs/src/index.ts:38`](../packages/skill/skill-threejs/src/index.ts)
+- `source`: [`packages/skill/skill-threejs/src/index.ts:35`](../packages/skill/skill-threejs/src/index.ts)
 
 ```ts config-catalog
 /** Bundled asset location. */
