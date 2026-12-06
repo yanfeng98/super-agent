@@ -68,22 +68,25 @@ export function designHandoffFacts(manifest: DesignManifestRecord, question: str
 }
 
 /**
- * The design Tickets of one conversation whose handoff waits for an action, newest first. A Feishu message names its
- * thread and conversation; a local request carries no thread, so every design Ticket waiting there is a candidate.
+ * The design Tickets of one Thread whose handoff waits for an action, newest first. A Feishu message names its Thread,
+ * which must be the Thread that asked for the design; a local request carries none, so every design Ticket waiting there
+ * is a candidate.
  * @param tickets - Every recorded Ticket.
  * @param action - The step the person asked for.
- * @param scope - The Feishu thread and conversation when the message came from one.
+ * @param scope - The Feishu Thread the message came from, when it came from one.
+ * @param originThread - The Thread that asked for a design Ticket; a Ticket without one never matches a Feishu Thread.
  * @returns The Tickets that wait for the action, newest conclusion first.
  */
 export function waitingDesignHandoffs(tickets: readonly Ticket[], action: DesignHandoffAction,
-  scope: { threadKey?: string; conversation?: string } = {}): Ticket[] {
+  scope: { threadKey?: string } = {}, originThread: (ticket: Ticket) => string | undefined): Ticket[] {
   return tickets.filter(ticket => {
     const handoff = ticket.design?.handoff
     if (!handoff || ticket.design?.abandoned || ticket.ended?.outcome !== 'completed') return false
     // A merge waits until it lands; an import also answers before the merge with the reply that lands the artifacts first.
     if (action === 'merge' ? handoff.merged || ticket.merged : handoff.imported) return false
     if (scope.threadKey === undefined) return true
-    const conversation = scope.conversation
-    return ticket.channels.some(channel => channel.source === 'feishu' && conversation !== undefined && channel.thread === conversation)
+    // The exact reply belongs to the Thread that asked for the design: the same words in another Thread of the chat
+    // answer that Thread's own work, so they must stay ordinary conversation instead of landing this design.
+    return originThread(ticket) === scope.threadKey
   }).sort((left, right) => right.design!.handoff!.concludedAt.localeCompare(left.design!.handoff!.concludedAt))
 }

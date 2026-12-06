@@ -1039,18 +1039,21 @@ export class Runtime extends Service implements SourceHost {
     return { view, imported, already: false }
   }
   /**
-   * Handles a person's exact design-handoff reply for the conversation it was written in: `合并` merges the design
-   * artifacts, and `按清单做` imports the landed manifest. It applies to the design Ticket the same person asked for, and
-   * only while that step waits; any other wording or person leaves the message ordinary.
+   * Handles a person's exact design-handoff reply for the Thread it was written in: `合并` merges the design artifacts,
+   * and `按清单做` imports the landed manifest. It applies to the design Ticket the same person asked for in that Thread,
+   * and only while that step waits; any other wording, Thread or person leaves the message ordinary.
    * @param action - The step the exact reply asked for.
    * @param actor - The person who wrote it.
-   * @param scope - The Feishu conversation and thread, when the reply came from one.
+   * @param scope - The Feishu Thread, when the reply came from one.
    * @returns The Ticket and the one-line answer, or undefined when no design handoff waits for this person and step.
    */
   async designHandoffCommand(action: DesignHandoffAction, actor: ActorRef,
-    scope: { threadKey?: string; conversation?: string } = {}): Promise<DesignHandoffOutcome | undefined> {
-    const ticket = waitingDesignHandoffs(this.store.tickets.list(), action, scope)
-      .find(candidate => this.sameActor(candidate.mandate.actor, actor))
+    scope: { threadKey?: string } = {}): Promise<DesignHandoffOutcome | undefined> {
+    const ticket = waitingDesignHandoffs(this.store.tickets.list(), action, scope, candidate => {
+      // The design Ticket's Thread is its originating Trigger's first Thread, where its design conversation took place.
+      const origin = this.store.triggers.get(candidate.origin.triggerId)?.threads[0]
+      return origin ? threadKey(origin) : undefined
+    }).find(candidate => this.sameActor(candidate.mandate.actor, actor))
     if (!ticket?.design?.handoff) return undefined
     const zh = /[\u3400-\u9fff]/u.test(ticket.design.question)
     try {
@@ -1102,15 +1105,14 @@ export class Runtime extends Service implements SourceHost {
     `Design handoff ${action}: ${outcome.text}`))
   }
   /**
-   * Handles a Feishu message that is exactly a design-handoff reply. It applies only when the message's author asked for
-   * the design and that handoff waits for the step, so any other message stays ordinary.
+   * Handles a Feishu message that is exactly a design-handoff reply. It applies only in the Thread that asked for the
+   * design, from the person who asked, and while that handoff waits for the step, so any other message stays ordinary.
    * @param trigger - The person's Feishu message.
    * @param action - The step its exact text asked for.
    * @returns The one-line answer the Source posts on the same Thread, or undefined when it is not this Ticket's command.
    */
   async designHandoffOnThread(trigger: Trigger, action: DesignHandoffAction): Promise<{ text: string } | undefined> {
-    const scope = { ...trigger.threads[0] ? { threadKey: threadKey(trigger.threads[0]) } : {},
-      ...trigger.channel?.thread ? { conversation: trigger.channel.thread } : {} }
+    const scope = trigger.threads[0] ? { threadKey: threadKey(trigger.threads[0]) } : {}
     const outcome = await this.designHandoffCommand(action, trigger.actor, scope)
     return outcome ? { text: outcome.text } : undefined
   }

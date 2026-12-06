@@ -516,10 +516,11 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     the pairing record) and the handoff manifest, and refuses an incomplete section, a duplicate glossary term, a
     one-language ADR or an empty manifest acceptance before anything is written. `src/app/design-handoff.ts` derives the
     manifest's slice count and frontier, which the host states when a ready design report carries the manifest it wrote;
-    a design Ticket cannot complete without one. The requester's exact whole-message `合并` is the only design merge
-    path (a fast-forward after a rebase when the target moved, with no implementation review or branch-scope check) and
-    the exact `按清单做` imports the landed manifest and starts the frontier; the ordinary merge and import tools refuse a
-    design Ticket and its manifest, and the ordinary merge waits for a design merge of the same reply. `src/app/runtime.ts`,
+    a design Ticket cannot complete without one. The requester's exact whole-message `合并`, written in the Thread that
+    asked for the design, is the only design merge path (a fast-forward after a rebase when the target moved, with no
+    implementation review or branch-scope check) and the exact `按清单做` imports the landed manifest and starts the
+    frontier; the ordinary merge and import tools refuse a design Ticket and its manifest, and the ordinary merge waits
+    for a design merge of the same reply. `src/app/runtime.ts`,
     `src/app/sessions.ts`, `src/app/tools/executor.ts`, `src/app/design.ts`, `src/app/source-context.ts`,
     `src/sources/{host,feishu-im}.ts`, `src/core/{design,model,index}.ts`, `src/executor/dsh.ts`, `prompts/design.md`,
     `prompts/design-work.md` and `prompts/orchestrator.md` carry the change. `tests/design-artifacts.spec.ts` covers the

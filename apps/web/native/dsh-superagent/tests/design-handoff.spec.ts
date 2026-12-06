@@ -399,6 +399,12 @@ describe('design handoff', () => {
     expect(await host!.runtime.designHandoffOnThread(feishu('952', '合并', { root_id: 'om_950', sender_id: 'ou_bob' }), 'merge'))
       .toBeUndefined()
     expect(host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged).toBeUndefined()
+    // The requester's exact words in another Topic of the chat, or as a new standalone message, are ordinary
+    // conversation: they answer that Topic's own work instead of landing this design.
+    expect(await host!.runtime.designHandoffOnThread(feishu('954', '合并', { root_id: 'om_960' }), 'merge'))
+      .toBeUndefined()
+    expect(await host!.runtime.designHandoffOnThread(feishu('955', '合并'), 'merge')).toBeUndefined()
+    expect(host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged).toBeUndefined()
     const answered = await host!.runtime.designHandoffOnThread(feishu('951', '合并', { root_id: 'om_950' }), 'merge')
     expect(answered?.text).toContain('设计产物并入 main')
     const merged = host!.runtime.store.tickets.get(ticket.id)!.design!.handoff!.merged!
