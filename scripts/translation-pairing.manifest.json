@@ -17,6 +17,7 @@
     "native/rust-anything/",
     ".dsh-superagent/pr/",
     "packages/skill/skill-img2threejs/assets/",
+    "packages/skill/skill-threejs/assets/",
     "evidence/"
   ]
 }

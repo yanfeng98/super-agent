@@ -1,3 +1,30 @@
 {
-  "scenes": []
+  "scenes": [
+    {
+      "id": "dsh-scene-laas",
+      "description": "Reuse, display or study the LAAS procedural open-world scene: a pinned snapshot of an MIT-licensed 4x4 km WebGPU three.js world carrying its source tree, capture and comparison tooling, working notes, brief, reference frames and gate screenshots.",
+      "upstream": "Braffolk/fable5-world-demo",
+      "commit": "fd75fdb718996908aad3d22b59dfa297dc94298d",
+      "license": "LICENSE",
+      "entryCommand": "cp -R . \"$WORKSPACE/laas\"",
+      "showcaseCommand": "npm install && npm run dev",
+      "toolchain": {
+        "three": "0.184.0",
+        "vite": "^6.0.0",
+        "typescript": "^5.7.0",
+        "tsx": "^4.19.0",
+        "playwright": "^1.50.0",
+        "sharp": "^0.34.0"
+      },
+      "referenceMaterial": [
+        "SNAPSHOT.md",
+        "README.md",
+        "PROJECT_LAAS_v2.md",
+        "STATUS.md",
+        "docs/",
+        "reference/",
+        "shots/"
+      ]
+    }
+  ]
 }

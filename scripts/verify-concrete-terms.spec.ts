@@ -63,6 +63,10 @@ describe('concrete terminology policy', () => {
       blockedTerm,
     )).toEqual([])
     expect(findConcreteTermViolations(
+      `packages/skill/skill-threejs/assets/scenes/dsh-scene-laas/docs/${blockedTerm}.md`,
+      blockedTerm,
+    )).toEqual([])
+    expect(findConcreteTermViolations(
       '.agents/notes/implemented/process/current.md',
       blockedTerm,
     )).toEqual([{ file: '.agents/notes/implemented/process/current.md', line: 1 }])

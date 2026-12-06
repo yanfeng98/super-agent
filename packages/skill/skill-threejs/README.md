@@ -43,7 +43,8 @@ A relative `assetRoot` fails at load. To withdraw the capability from a profile,
 | Entry | Reachable by | Attribution |
 |---|---|---|
 | `dsh-threejs` | Model and user | None: this project's own text |
-| One entry per manifest row, such as `dsh-scene-laas` | Model and user | The scene repository the row names |
+| `dsh-scene-laas` | Model and user | `Braffolk/fable5-world-demo`, the LAAS scene repository |
+| One entry per further manifest row | Model and user | The scene repository the row names |
 
 The router's description routes the three routes it covers — reusing or displaying a scene, building a procedural world, and studying a scene's drawing method — so an ordinary task finds it without the user naming it. A scene entry's description is the row's own `description`, which routes reuse or study for that specific scene.
 
@@ -96,6 +97,9 @@ Manifest validation covers the document, each row and the shipped directories to
 | [`assets/dsh-threejs/references/threejs-api-notes.md`](assets/dsh-threejs/references/threejs-api-notes.md) | Verified API notes for the pinned three.js release |
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | Terrain, erosion, scatter, LOD and impostors, volumetric light, water |
 | [`assets/scenes/manifest.json`](assets/scenes/manifest.json) | The scene library index, and the one place a scene is declared |
+| [`assets/scenes/dsh-scene-laas/`](assets/scenes/dsh-scene-laas) | The pinned LAAS snapshot: the upstream source tree, its capture and comparison tooling, its working notes and status record, its brief, its reference frames and its gate screenshots |
+| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | The snapshot record: upstream repository, pinned commit, shipped tree, excluded upstream-only paths and the re-sync procedure |
+| [`assets/scenes/dsh-scene-laas/LICENSE`](assets/scenes/dsh-scene-laas/LICENSE) | The upstream MIT license notice, which travels with the copy |
 
 </details>
 
@@ -126,10 +130,10 @@ The router's description and every scene row's description sit in the session ca
 
 These limits define what the bundled provider does not do. They are current package constraints, not a task backlog.
 
-- **No scene shipped yet** — this package ships the library, its manifest and its admission bar, and the packaged manifest declares no scene, so the catalog holds the router alone. A scene arrives as one snapshot directory plus one row; the rule that a row and its directory must agree is what keeps a partial copy from shipping as a shorter list.
+- **One scene, shipped as a pinned snapshot** — `dsh-scene-laas` carries the complete upstream tree of the LAAS world demo at its pinned commit, about 175 MB of source, tooling, working notes, reference frames and gate screenshots. Further scenes arrive as one snapshot directory plus one row; the rule that a row and its directory must agree is what keeps a partial copy from shipping as a shorter list.
 - **No three.js dependency** — the package ships no renderer, bundler or browser automation. `three`, the scene's build tool and its capture tooling are installed by the consumer into the workspace copy, and a missing one is a refusal, not a skipped step. No DSH package gains a three.js runtime dependency.
 - **Manual scene synchronization** — a snapshot is copied from an upstream commit by hand under the procedure recorded with it; no build step tracks a scene repository, so a snapshot drifts from its upstream until someone re-syncs it, and the pinned commit is what makes the drift visible.
-- **No rendering verification** — this repository's tests cover the copy's integrity: catalog entries, loaded bodies, base directories, the manifest agreement and the failure paths. A scene's own verification battery remains the authority on what it renders, and this repository neither re-runs nor re-judges its gates and floors.
+- **No rendering verification** — this repository's tests cover the copy's integrity: catalog entries, loaded bodies, base directories, the manifest agreement, the path contract and the failure paths. A scene's own verification battery remains the authority on what it renders, and this repository neither re-runs nor re-judges its gates and floors.
 - **English only** — the router and the reference notes are this project's English text; the plugin metadata is localized, but a scene's entry description and body stay in the language its manifest row uses.
 - **No per-scene configuration** — the provider exposes one asset root and publishes exactly the rows the manifest declares.
 

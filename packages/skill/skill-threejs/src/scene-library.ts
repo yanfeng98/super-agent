@@ -33,7 +33,7 @@ export function renderSceneBody(scene: SceneRow, directory: string): string {
     'One scene snapshot in the bundled three.js scene library. The catalog entry names its base directory;',
     'every path this body shows resolves under it, and the snapshot is read-only resource material.',
     '',
-    `Upstream: \`${scene.upstream}\` at commit \`${scene.commit}\`. License: \`${scene.license}\` in the snapshot.`,
+    `Upstream: \`${scene.upstream}\` at commit \`${scene.commit}\`. License notice: \`${base}/${scene.license}\`.`,
     '',
     '## What this scene is for',
     '',

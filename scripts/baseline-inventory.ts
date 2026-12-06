@@ -62,6 +62,9 @@ export function isInventorySource(file: string): boolean {
     && !file.startsWith('native/fast-anything/')
     && !file.startsWith('native/rea/')
     && !file.startsWith('native/rust-anything/')
+    // The packaged LAAS snapshot keeps the upstream scene's own sources verbatim; this repository gates the
+    // copy's integrity, not the third-party code it never compiles.
+    && !file.startsWith('packages/skill/skill-threejs/assets/')
     && !file.startsWith('.agents/notes/archived/')
 }
 

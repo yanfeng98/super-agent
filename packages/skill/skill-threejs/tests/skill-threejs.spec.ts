@@ -19,6 +19,9 @@ const assets = fileURLToPath(new URL('../assets/', import.meta.url))
 const router = join(assets, 'dsh-threejs')
 const scenes = join(assets, 'scenes')
 
+/** The scene the packaged library ships, which is also the snapshot the path contract covers. */
+const SHIPPED = { id: 'dsh-scene-laas', upstream: 'Braffolk/fable5-world-demo', commit: 'fd75fdb718996908aad3d22b59dfa297dc94298d' }
+
 /** One manifest row, as a scene library packages it. */
 interface Row {
   id: string
@@ -62,10 +65,17 @@ async function bodyOf(path: string): Promise<string> {
   return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
 }
 
-/** Copy the packaged assets into a temporary root so the manifest and the scene tree can be edited. */
+/**
+ * Copy the packaged router into a temporary root with an empty scene library.
+ *
+ * The shipped snapshot is 175 MB, so a test that edits the manifest starts from the router alone and
+ * ships the scene directories it needs; only the shipped-catalog tests read the packaged library.
+ */
 async function relocatedAssets(prefix: string): Promise<{ root: string; scenes: string }> {
   const root = await mkdtemp(join(tmpdir(), prefix))
-  await cp(assets, root, { recursive: true })
+  await cp(router, join(root, 'dsh-threejs'), { recursive: true })
+  await mkdir(join(root, 'scenes'), { recursive: true })
+  await writeFile(join(root, 'scenes', 'manifest.json'), '{\n  "scenes": []\n}\n')
   return { root, scenes: join(root, 'scenes') }
 }
 
@@ -132,17 +142,18 @@ describe('bundled threejs skill family', () => {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillThreejs)
       const catalog = await ctx.skills.list()
-      expect(catalog.map(skill => skill.name)).toEqual(['dsh-threejs'])
-      const [skill] = catalog
+      const routerEntry = catalog.find(skill => skill.name === 'dsh-threejs')
+      expect(routerEntry).toBeDefined()
+      const skill = routerEntry!
       expect(skill).toMatchObject({
         source: 'bundled',
         provider: 'dsh-threejs',
         invocation: { modelInvocable: true, userInvocable: true },
       })
-      expect(skill!.upstream).toBeUndefined()
-      expect(skill!.description.length).toBeGreaterThan(0)
-      expect(skill!.description.length).toBeLessThanOrEqual(500)
-      expect(skill!.resourceBase).toEqual({ kind: 'directory', path: router.split(sep).join('/') })
+      expect(skill.upstream).toBeUndefined()
+      expect(skill.description.length).toBeGreaterThan(0)
+      expect(skill.description.length).toBeLessThanOrEqual(500)
+      expect(skill.resourceBase).toEqual({ kind: 'directory', path: router.split(sep).join('/') })
     } finally { await ctx.fiber.dispose() }
   })
 
@@ -187,12 +198,12 @@ describe('bundled threejs skill family', () => {
     }
   })
 
-  it('publishes no scene for the shipped empty manifest', async () => {
+  it('publishes the shipped scene entry beside the router, and nothing else', async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillThreejs)
-      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(['dsh-threejs'])
+      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual([SHIPPED.id, 'dsh-threejs'])
       expect((await ctx.skills.snapshot()).complete).toBe(true)
     } finally { await ctx.fiber.dispose() }
   })
@@ -401,7 +412,9 @@ describe('bundled threejs skill family', () => {
     const ctx = new Context()
     try {
       const external = join(root, '中文 assets')
-      await cp(assets, external, { recursive: true })
+      await cp(router, join(external, 'dsh-threejs'), { recursive: true })
+      await mkdir(join(external, 'scenes'), { recursive: true })
+      await writeFile(join(external, 'scenes', 'manifest.json'), '{"scenes": []}\n')
       const configPath = join(root, 'cordis.yml')
       await writeFile(configPath, [
         "- name: '@deepseek-ai/dsh-skill'",
@@ -486,5 +499,110 @@ describe('bundled threejs skill family', () => {
     const raw = await readFile(join(router, 'SKILL.md'), 'utf8')
     expect(raw.startsWith('---\n')).toBe(true)
     expect(raw).toContain('name: dsh-threejs\n')
+  })
+
+  it('lists the shipped scene once with the scene repository attribution and its own base directory', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SkillRegistry)
+      await ctx.plugin(SkillThreejs)
+      const catalog = await ctx.skills.list()
+      expect(catalog.filter(skill => skill.name === SHIPPED.id)).toHaveLength(1)
+      const entry = catalog.find(skill => skill.name === SHIPPED.id)
+      expect(entry).toMatchObject({ source: 'bundled', provider: SHIPPED.id, upstream: SHIPPED.upstream })
+      const base = join(scenes, SHIPPED.id).split(sep).join('/')
+      expect(entry?.resourceBase).toEqual({ kind: 'directory', path: base })
+      expect(existsSync(join(scenes, SHIPPED.id))).toBe(true)
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('loads the shipped scene body naming its upstream, pinned commit, license, commands and material', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SkillRegistry)
+      await ctx.plugin(SkillThreejs)
+      const loaded = await ctx.skills.get(SHIPPED.id)
+      expect(loaded?.content).toContain(SHIPPED.upstream)
+      expect(loaded?.content).toContain(SHIPPED.commit)
+      expect(loaded?.content).toContain(`${join(scenes, SHIPPED.id).split(sep).join('/')}/LICENSE`)
+      expect(loaded?.content).toContain('npm run dev')
+      expect(loaded?.content).toContain('`three` 0.184.0')
+      expect(loaded?.content).toContain('WebGPU')
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('resolves every path the shipped scene entry cites inside the package', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SkillRegistry)
+      await ctx.plugin(SkillThreejs)
+      const base = join(scenes, SHIPPED.id).split(sep).join('/')
+      const body = (await ctx.skills.get(SHIPPED.id))?.content ?? ''
+      const cited = [...body.matchAll(new RegExp(`\`${base}/([^\`]+)\``, 'gu'))]
+        .map(match => match[1])
+        .filter((path): path is string => path !== undefined)
+      expect(cited.length).toBeGreaterThan(0)
+      for (const path of new Set(cited)) {
+        expect(existsSync(join(scenes, SHIPPED.id, path)), `${path} resolves under the scene base directory`).toBe(true)
+      }
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('ships the upstream tree, its tooling, notes, brief, reference frames and gate screenshots', async () => {
+    const directory = join(scenes, SHIPPED.id)
+    for (const path of [
+      'src',
+      'tools',
+      'STATUS.md',
+      'PROJECT_LAAS_v2.md',
+      'docs',
+      'reference',
+      'shots',
+      'LICENSE',
+    ]) {
+      expect(existsSync(join(directory, path)), `${path} ships in the snapshot`).toBe(true)
+    }
+    const shots = (await readdir(join(directory, 'shots'), { withFileTypes: true }))
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+    expect(shots.length).toBeGreaterThan(0)
+    for (const phase of shots) {
+      const screenshots = (await readdir(join(directory, 'shots', phase))).filter(name => name.endsWith('.png'))
+      expect(screenshots.length, `shots/${phase} carries gate screenshots`).toBeGreaterThan(0)
+    }
+    const license = await readFile(join(directory, 'LICENSE'), 'utf8')
+    expect(license).toContain('MIT License')
+    expect(license).toContain('Remi Sebastian Kits')
+  })
+
+  it('records the excluded upstream-only trees and names the same commit and license as the manifest row', async () => {
+    const directory = join(scenes, SHIPPED.id)
+    const manifest = JSON.parse(await readFile(join(scenes, 'manifest.json'), 'utf8')) as {
+      scenes: {
+        id: string
+        upstream: string
+        commit: string
+        license: string
+        entryCommand: string
+        showcaseCommand: string
+        toolchain: Record<string, string>
+        referenceMaterial: string[]
+      }[]
+    }
+    const row = manifest.scenes.find(scene => scene.id === SHIPPED.id)
+    expect(row).toMatchObject({ upstream: SHIPPED.upstream, commit: SHIPPED.commit, license: 'LICENSE' })
+    expect(row?.entryCommand.length).toBeGreaterThan(0)
+    expect(row?.showcaseCommand.length).toBeGreaterThan(0)
+    expect(Object.keys(row?.toolchain ?? {})).toContain('three')
+    expect(row?.referenceMaterial.length).toBeGreaterThan(0)
+
+    const record = await readFile(join(directory, 'SNAPSHOT.md'), 'utf8')
+    expect(record).toContain(SHIPPED.commit)
+    expect(record).toContain(SHIPPED.upstream)
+    expect(record).toContain('## The exclusion rule')
+    for (const excluded of ['node_modules/', 'dist/', '.github/']) {
+      expect(record).toContain(excluded)
+      expect(existsSync(join(directory, excluded))).toBe(false)
+    }
   })
 })

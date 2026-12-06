@@ -43,7 +43,8 @@ kind: "package-reference"
 | 条目 | 可调用方 | 归属 |
 |---|---|---|
 | `dsh-threejs` | 模型与用户 | 无：本产品自有文本 |
-| 每个清单行一个条目，例如 `dsh-scene-laas` | 模型与用户 | 该行声明的场景仓库 |
+| `dsh-scene-laas` | 模型与用户 | `Braffolk/fable5-world-demo`，即 LAAS 场景仓库 |
+| 之后每个清单行一个条目 | 模型与用户 | 该行声明的场景仓库 |
 
 路由条目的描述覆盖它负责的三条路线——复用或展示场景、程序化构建世界、学习场景的绘制方法——因此普通任务无需用户点名也能找到它。场景条目的描述取自该行的 `description`，把模型引导到该场景的复用或学习。
 
@@ -96,6 +97,9 @@ kind: "package-reference"
 | [`assets/dsh-threejs/references/threejs-api-notes.md`](assets/dsh-threejs/references/threejs-api-notes.md) | 固定 three.js 版本的已验证 API 笔记 |
 | [`assets/dsh-threejs/references/techniques/`](assets/dsh-threejs/references/techniques) | 地形、侵蚀、散布、LOD 与贴片、体积光、水体 |
 | [`assets/scenes/manifest.json`](assets/scenes/manifest.json) | 场景库索引，也是声明场景的唯一位置 |
+| [`assets/scenes/dsh-scene-laas/`](assets/scenes/dsh-scene-laas) | 固定的 LAAS 快照：上游源码树、其截图与比对工具、工作笔记与状态记录、简报、参考帧与门禁截图 |
+| [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | 快照记录：上游仓库、固定提交、随包树、被排除的上游专用路径与重新同步流程 |
+| [`assets/scenes/dsh-scene-laas/LICENSE`](assets/scenes/dsh-scene-laas/LICENSE) | 上游 MIT 许可证声明，随副本一同传播 |
 
 </details>
 
@@ -126,10 +130,10 @@ kind: "package-reference"
 
 这些限制描述本提供方不做什么，是当前包约束，不是任务清单。
 
-- **尚未发布场景** — 本包随包场景库、清单与准入条件，但清单目前不声明任何场景，因此目录中只有路由条目。场景以一份快照目录加一行清单的形式加入；行与目录必须一致这一规则，正是它阻止残缺副本以更短列表的形式发布。
+- **只发布一个场景，且以固定快照形式** — `dsh-scene-laas` 随包 LAAS 世界 demo 在其固定提交上的完整上游树：约 175 MB 的源码、工具、工作笔记、参考帧与门禁截图。更多场景以一份快照目录加一行清单的形式加入；行与目录必须一致这一规则，正是它阻止残缺副本以更短列表的形式发布。
 - **不引入 three.js 依赖** — 本包不提供渲染器、打包器或浏览器自动化。`three`、场景的构建工具与截图工具由使用方安装到工作区副本；缺失时是拒绝而不是跳过。任何 DSH 包都不新增 three.js 运行时依赖。
 - **场景需手工同步** — 快照按与其一起记录的流程从上游提交手工复制；没有构建步骤跟踪场景仓库，因此在有人重新同步前快照会与上游漂移，而固定的提交使该漂移可见。
-- **不做渲染验证** — 本仓库测试覆盖副本完整性：目录条目、加载正文、基目录、清单一致性与失败路径。场景的渲染由它自己的验证矩阵负责，本仓库既不重跑也不重新评判其门禁与下限。
+- **不做渲染验证** — 本仓库测试覆盖副本完整性：目录条目、加载正文、基目录、清单一致性、路径契约与失败路径。场景的渲染由它自己的验证矩阵负责，本仓库既不重跑也不重新评判其门禁与下限。
 - **仅英文** — 路由正文与参考笔记是本产品的英文文本；插件元数据已本地化，但场景条目的描述与正文保持其清单行使用的语言。
 - **没有逐场景配置** — 提供方只暴露一个资产根目录，并只发布清单声明的行。
 

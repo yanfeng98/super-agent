@@ -37,6 +37,10 @@ native/craft-anything/** whitespace=-trailing-space,-space-before-tab
 # reference markdown carries trailing spaces upstream.
 packages/skill/skill-img2threejs/assets/** whitespace=-trailing-space,-space-before-tab
 
+# The packaged LAAS scene snapshot keeps upstream bytes for source syncs: one
+# render source ends with a blank line upstream.
+packages/skill/skill-threejs/assets/** whitespace=-trailing-space,-space-before-tab
+
 # Vendored WorkBuddy connector keeps upstream bytes for source syncs: a few
 # documents, tests and one client source carry trailing spaces or a final blank
 # line upstream.

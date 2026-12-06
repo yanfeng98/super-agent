@@ -16,6 +16,7 @@
     "apps/web/native/**", // Vendored native plugins keep upstream style for syncs.
     "native/**",
     "packages/skill/skill-img2threejs/assets/**", // The packaged img2threejs snapshot keeps upstream style for source syncs.
+    "packages/skill/skill-threejs/assets/**", // The packaged LAAS snapshot keeps upstream style and toolchain for source syncs.
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts",
