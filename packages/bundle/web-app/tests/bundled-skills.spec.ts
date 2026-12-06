@@ -7,7 +7,7 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as SkillCraftAnything from '@deepseek-ai/dsh-skill-craft-anything'
 import * as SkillFastAnything from '@deepseek-ai/dsh-skill-fast-anything'
-import * as SkillImg2threejs from '@deepseek-ai/dsh-skill-img2threejs'
+import * as SkillThreejs from '@deepseek-ai/dsh-skill-threejs'
 import * as SkillRea from '@deepseek-ai/dsh-skill-rea'
 import * as SkillRustAnything from '@deepseek-ai/dsh-skill-rust-anything'
 import { expect, it, onTestFinished } from 'vitest'
@@ -30,7 +30,7 @@ const BUNDLED_SKILLS = [
   { id: 'skill-rea', name: '@deepseek-ai/dsh-skill-rea' },
   { id: 'skill-fast-anything', name: '@deepseek-ai/dsh-skill-fast-anything' },
   { id: 'skill-craft-anything', name: '@deepseek-ai/dsh-skill-craft-anything' },
-  { id: 'skill-img2threejs', name: '@deepseek-ai/dsh-skill-img2threejs' },
+  { id: 'skill-threejs', name: '@deepseek-ai/dsh-skill-threejs' },
 ]
 
 it('mounts the built-in porting, reverse-engineering, and reconstruction skills in the host patch', () => {
@@ -51,12 +51,12 @@ it('lists the host-mounted skills from an agent scope without preset rows', asyn
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SkillRegistry)
-  for (const plugin of [SkillRustAnything, SkillRea, SkillFastAnything, SkillCraftAnything, SkillImg2threejs]) {
+  for (const plugin of [SkillRustAnything, SkillRea, SkillFastAnything, SkillCraftAnything, SkillThreejs]) {
     await ctx.plugin(plugin, {})
   }
   // An orchestrator/agent scope can be nested without any preset mounting the skill rows.
   const agentKey = {}
   createScope(ctx, agentKey)
   const names = (await ctx.skills.list({ scope: agentKey })).map(skill => skill.name)
-  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything', 'dsh-img2threejs']))
+  expect(names).toEqual(expect.arrayContaining(['dsh-rust-anything', 'dsh-rea', 'dsh-fast-anything', 'dsh-craft-anything', 'dsh-img2threejs', 'dsh-threejs']))
 })

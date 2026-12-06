@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Three.js scene skill",
-    "description": "Provide the built-in three.js capability: reuse or display a scene, build a procedural world, and study how a scene is drawn."
+    "title": "Three.js skill",
+    "description": "Provide the built-in three.js capability: reuse or display a scene, build a procedural world, study how a scene is drawn, and reconstruct a model from a reference image."
   }
 }

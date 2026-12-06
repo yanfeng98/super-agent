@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Image-to-Three.js reconstruction skill",
-    "description": "Provide the built-in img2threejs workflow: turn a reference image into a quality-gated, animation-ready procedural Three.js model."
-  }
-}

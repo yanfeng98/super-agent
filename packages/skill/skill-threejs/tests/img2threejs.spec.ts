@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -6,7 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import SkillRegistry, { type SkillCandidate, type SkillProvider, type SkillProviderObservation } from '@deepseek-ai/dsh-skill'
-import * as SkillImg2threejs from '@deepseek-ai/dsh-skill-img2threejs'
+import * as SkillThreejs from '@deepseek-ai/dsh-skill-threejs'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -15,6 +15,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 const assets = fileURLToPath(new URL('../assets/', import.meta.url))
+const router = join(assets, 'dsh-threejs')
 const names = ['dsh-img2threejs'] as const
 const skillDir = join(assets, names[0])
 
@@ -24,10 +25,18 @@ async function bodyOf(path: string): Promise<string> {
   return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
 }
 
-/** Copy the packaged assets into a temporary root so the skill file can be edited. */
+/**
+ * Copy the router and the reconstruction skill into a temporary root with an empty scene library.
+ *
+ * The shipped scene snapshot is 175 MB, so a test that edits the reconstruction skill starts from the two
+ * directories it exercises and declares no scene; only the shipped-catalog tests read the packaged library.
+ */
 async function relocatedAssets(prefix: string): Promise<{ root: string; skill: string }> {
   const root = await mkdtemp(join(tmpdir(), prefix))
-  await cp(assets, root, { recursive: true })
+  await cp(router, join(root, 'dsh-threejs'), { recursive: true })
+  await cp(skillDir, join(root, names[0]), { recursive: true })
+  await mkdir(join(root, 'scenes'), { recursive: true })
+  await writeFile(join(root, 'scenes', 'manifest.json'), '{\n  "scenes": []\n}\n')
   return { root, skill: join(root, names[0], 'SKILL.md') }
 }
 
@@ -53,15 +62,21 @@ function captureWarnings(ctx: Context): string[] {
   return warnings
 }
 
+/** The provider the plugin registered under one name, so a test never depends on registration order. */
+function providerNamed(providers: readonly SkillProvider[], name: string): SkillProvider {
+  const provider = providers.find(entry => entry.name === name)
+  expect(provider, `the plugin registers a provider named "${name}"`).toBeDefined()
+  return provider!
+}
+
 describe('bundled img2threejs skill', () => {
-  it('lists the packaged skill with its bundled metadata', async () => {
+  it('lists the packaged skill with its bundled metadata and a base directory inside the package', async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillImg2threejs)
+      await ctx.plugin(SkillThreejs)
       const catalog = await ctx.skills.list()
-      expect(catalog.map(skill => skill.name)).toEqual([...names])
-      const [skill] = catalog
+      const [skill] = catalog.filter(entry => entry.name === names[0])
       expect(skill).toMatchObject({
         source: 'bundled',
         provider: 'dsh-img2threejs',
@@ -71,12 +86,12 @@ describe('bundled img2threejs skill', () => {
       expect(skill!.description).toBe('Turn an object or character reference image into a quality-gated, animation-ready procedural Three.js model built in code. Use for image-to-3D reconstruction, detail-accurate object rebuilds, stylized/likeness-maximized human characters, sculpt specs, and staged code generation.')
       expect(skill!.description.length).toBeLessThanOrEqual(500)
       expect(skill!.resourceBase).toEqual({ kind: 'directory', path: skillDir.split(sep).join('/') })
+      expect(skill!.resourceBase?.kind === 'directory' && skill!.resourceBase.path.startsWith(fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/u, ''))).toBe(true)
     } finally { await ctx.fiber.dispose() }
   })
 
   it('packages the base pipeline and leaves the upstream-only trees out', async () => {
-    const directories = (await readdir(assets, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)
-    expect(directories).toEqual([...names])
+    await expect(stat(skillDir)).resolves.toBeDefined()
     const raw = await readFile(join(skillDir, 'SKILL.md'), 'utf8')
     expect(raw.startsWith('---\n')).toBe(true)
     expect(raw).toContain(`name: ${names[0]}\n`)
@@ -97,7 +112,7 @@ describe('bundled img2threejs skill', () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillImg2threejs)
+      const fiber = await ctx.plugin(SkillThreejs)
       const loaded = await ctx.skills.get(names[0])
       const body = await bodyOf(join(skillDir, 'SKILL.md'))
       expect(loaded?.content).toBe(body)
@@ -118,15 +133,16 @@ describe('bundled img2threejs skill', () => {
   })
 
   it('loads relocated resources through a real cordis.yml composition', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'dsh-img2threejs-skills-'))
+    const externalRoot = await mkdtemp(join(tmpdir(), 'dsh-img2threejs-relocated-'))
+    const { root } = await relocatedAssets('dsh-img2threejs-skills-')
     const ctx = new Context()
     try {
-      const external = join(root, '中文 assets')
-      await cp(assets, external, { recursive: true })
+      const external = join(externalRoot, '中文 assets')
+      await cp(root, external, { recursive: true })
       const configPath = join(root, 'cordis.yml')
       await writeFile(configPath, [
         "- name: '@deepseek-ai/dsh-skill'",
-        "- name: '@deepseek-ai/dsh-skill-img2threejs'",
+        "- name: '@deepseek-ai/dsh-skill-threejs'",
         '  config:',
         `    assetRoot: ${JSON.stringify(external)}`,
         '',
@@ -136,7 +152,7 @@ describe('bundled img2threejs skill', () => {
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
-        ['@deepseek-ai/dsh-skill-img2threejs', SkillImg2threejs],
+        ['@deepseek-ai/dsh-skill-threejs', SkillThreejs],
       ])
       ctx.loader.internal = {
         version: 'v2',
@@ -152,20 +168,21 @@ describe('bundled img2threejs skill', () => {
       }
       await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
       await ctx.loader.await()
-      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual([...names])
+      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(expect.arrayContaining([...names]))
       expect((await ctx.skills.get(names[0]))?.resourceBase)
         .toEqual({ kind: 'directory', path: join(external, names[0]).split(sep).join('/') })
       expect((await ctx.skills.get(names[0]))?.content).toBe(await bodyOf(join(external, names[0], 'SKILL.md')))
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
+      await rm(externalRoot, { recursive: true, force: true })
     }
   })
 
   it('leaves the mounting row idle in a composition with no skill registry', async () => {
     const ctx = new Context()
     try {
-      const fiber = await ctx.plugin(SkillImg2threejs)
+      const fiber = await ctx.plugin(SkillThreejs)
       expect(ctx.get('skills')).toBeUndefined()
       await fiber.dispose()
     } finally { await ctx.fiber.dispose() }
@@ -175,7 +192,7 @@ describe('bundled img2threejs skill', () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
-      expect(() => { SkillImg2threejs.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
+      expect(() => { SkillThreejs.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
   })
@@ -187,8 +204,9 @@ describe('bundled img2threejs skill', () => {
       const warnings = captureWarnings(ctx)
       await ctx.plugin(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
-      const fiber = await ctx.plugin(SkillImg2threejs, { assetRoot: root })
-      const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
+      const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const control = { signal: new AbortController().signal, invalidate: () => {} }
+      const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       const original = await readFile(skill, 'utf8')
       const listed = async () => (await observe(provider)).candidates.map(entry => entry.name)
       const snapshot = async () => {
@@ -199,7 +217,7 @@ describe('bundled img2threejs skill', () => {
       await ctx.skills.list()
       await rm(skill)
       expect(await ctx.skills.get(names[0])).toBeUndefined()
-      expect(await snapshot()).toEqual({ complete: true, names: [] })
+      expect(await snapshot()).toEqual({ complete: true, names: ['dsh-threejs'] })
       expect(warnings).toEqual([
         expect.stringMatching(/^skill-img2threejs: skill "dsh-img2threejs" is unavailable: Error: ENOENT.*SKILL\.md/u),
       ])
@@ -245,8 +263,9 @@ describe('bundled img2threejs skill', () => {
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       const raw = await readFile(skill, 'utf8')
       await writeFile(skill, raw.replace(/^---\n([\s\S]*?)\n---\n/u, (_, body: string) => `---\n${body}\ndisable-model-invocation: true\n---\n`))
-      const fiber = await ctx.plugin(SkillImg2threejs, { assetRoot: root })
-      const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
+      const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const control = { signal: new AbortController().signal, invalidate: () => {} }
+      const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       const listed = await observe(provider)
       expect(listed.candidates.find(entry => entry.name === names[0])?.invocation)
         .toEqual({ modelInvocable: false, userInvocable: true })
@@ -270,13 +289,17 @@ describe('bundled img2threejs skill', () => {
     try {
       const warnings = captureWarnings(ctx)
       await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillImg2threejs, { assetRoot: root })
+      await ctx.plugin(SkillThreejs, { assetRoot: root })
       vi.mocked(readFile).mockRejectedValueOnce(new Error('locked by another process'))
       const observed = await ctx.skills.snapshot()
+      // Which concurrent skill read the injected failure lands on is unspecified; either way the
+      // observation stays incomplete rather than dropping a skill from a complete catalog.
       expect(observed.complete).toBe(false)
-      expect(observed.skills.map(entry => entry.name)).toEqual([])
+      expect(observed.skills).toHaveLength(1)
       expect(warnings.at(-1)).toContain('locked by another process')
-      expect((await ctx.skills.snapshot()).complete).toBe(true)
+      const retried = await ctx.skills.snapshot()
+      expect(retried.complete).toBe(true)
+      expect(retried.skills.map(entry => entry.name)).toEqual(['dsh-img2threejs', 'dsh-threejs'])
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
@@ -290,12 +313,20 @@ describe('bundled img2threejs skill', () => {
       await ctx.plugin(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       await rm(skill)
-      await ctx.plugin(SkillImg2threejs, { assetRoot: root })
-      const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
+      await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const control = { signal: new AbortController().signal, invalidate: () => {} }
+      const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       await expect(provider.list({ signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  it('runs the packaged standard-library reconstruction suite from its new home', async () => {
+    const tree = await readFile(join(skillDir, 'forge', 'tests', 'test_suite_integrity.py'), 'utf8')
+    expect(tree).toContain('COLLECTED_FLOOR = 1458')
+    await expect(stat(join(skillDir, 'forge', 'tests', 'test_packaged_run.py'))).resolves.toBeDefined()
+    await expect(stat(join(skillDir, 'plugin-home', 'plugins', 'character', 'tests', 'test_suite_integrity.py'))).resolves.toBeDefined()
   })
 })

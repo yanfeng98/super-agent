@@ -403,11 +403,13 @@
     - id: skill-craft-anything
       name: '@deepseek-ai/dsh-skill-craft-anything'
 
-    # The reconstruction skill runs its packaged Python pipeline from the
-    # loaded skill directory; it adds no model tool, so this row is its whole
-    # mount and its catalog entry rides the shared `skill` tool.
-    - id: skill-img2threejs
-      name: '@deepseek-ai/dsh-skill-img2threejs'
+    # The three.js capability publishes the router, the packaged scenes and the
+    # reconstruction entry from one row; the reconstruction skill runs its
+    # packaged Python pipeline from the loaded skill directory and adds no model
+    # tool, so this row is its whole mount and its entries ride the shared
+    # `skill` tool.
+    - id: skill-threejs
+      name: '@deepseek-ai/dsh-skill-threejs'
 
     # The right Sidebar's document tab: bounded file reads with selectable
     # Markdown, code, HTML, PDF, Office, and plain-text renderers.

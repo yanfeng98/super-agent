@@ -66,14 +66,16 @@ async function bodyOf(path: string): Promise<string> {
 }
 
 /**
- * Copy the packaged router into a temporary root with an empty scene library.
+ * Copy the packaged entries into a temporary root with an empty scene library.
  *
- * The shipped snapshot is 175 MB, so a test that edits the manifest starts from the router alone and
- * ships the scene directories it needs; only the shipped-catalog tests read the packaged library.
+ * The shipped scene snapshot is 175 MB, so a test that edits the manifest starts from the router and the
+ * reconstruction skill and ships the scene directories it needs; only the shipped-catalog tests read the
+ * packaged library.
  */
 async function relocatedAssets(prefix: string): Promise<{ root: string; scenes: string }> {
   const root = await mkdtemp(join(tmpdir(), prefix))
-  await cp(router, join(root, 'dsh-threejs'), { recursive: true })
+  const entries = (await readdir(assets, { withFileTypes: true })).filter(entry => entry.isDirectory() && entry.name !== 'scenes')
+  for (const entry of entries) await cp(join(assets, entry.name), join(root, entry.name), { recursive: true })
   await mkdir(join(root, 'scenes'), { recursive: true })
   await writeFile(join(root, 'scenes', 'manifest.json'), '{\n  "scenes": []\n}\n')
   return { root, scenes: join(root, 'scenes') }
@@ -178,7 +180,7 @@ describe('bundled threejs skill family', () => {
     try {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillThreejs)
-      const [routerSkill] = await ctx.skills.list()
+      const routerSkill = (await ctx.skills.list()).find(skill => skill.name === 'dsh-threejs')
       const description = routerSkill!.description
       expect(description).toMatch(/reus/iu)
       expect(description).toMatch(/procedural|world/iu)
@@ -198,12 +200,13 @@ describe('bundled threejs skill family', () => {
     }
   })
 
-  it('publishes the shipped scene entry beside the router, and nothing else', async () => {
+  it('publishes the shipped scene entry, the reconstruction entry and the router, and nothing else', async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillThreejs)
-      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual([SHIPPED.id, 'dsh-threejs'])
+      expect((await ctx.skills.list()).map(skill => skill.name))
+        .toEqual(['dsh-img2threejs', SHIPPED.id, 'dsh-threejs'])
       expect((await ctx.skills.snapshot()).complete).toBe(true)
     } finally { await ctx.fiber.dispose() }
   })
@@ -216,9 +219,10 @@ describe('bundled threejs skill family', () => {
       try {
         await ctx.plugin(SkillRegistry)
         const order = await registeredProviders(ctx, () => ctx.plugin(SkillThreejs, { assetRoot: root }))
-        expect(order).toEqual(['dsh-threejs', ALPHA.id, BETA.id])
+        expect(order).toEqual(['dsh-threejs', 'dsh-img2threejs', ALPHA.id, BETA.id])
         const catalog = await ctx.skills.list()
-        expect(catalog.map(skill => skill.name)).toEqual(['dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
+        expect(catalog.map(skill => skill.name))
+          .toEqual(['dsh-img2threejs', 'dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
         for (const row of [ALPHA, BETA]) {
           const entry = catalog.find(skill => skill.name === row.id)
           expect(entry).toMatchObject({ source: 'bundled', provider: row.id, upstream: row.upstream })
@@ -359,7 +363,7 @@ describe('bundled threejs skill family', () => {
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
-  it('refuses a scene id that would shadow the router entry', async () => {
+  it('refuses a scene id that would shadow an entry this package publishes', async () => {
     const { root, scenes: sceneRoot } = await relocatedAssets('dsh-threejs-shadow-')
     try {
       await shipTwoScenes(sceneRoot)
@@ -368,7 +372,7 @@ describe('bundled threejs skill family', () => {
       await writeFile(join(sceneRoot, 'dsh-threejs', 'reference', 'frame.png'), 'frame\n')
       await writeManifest(sceneRoot, [{ ...ALPHA, id: 'dsh-threejs', referenceMaterial: ['reference/frame.png'] }, BETA])
       expect(() => { SkillThreejs.apply(new Context(), { assetRoot: root }) })
-        .toThrow(/scene id "dsh-threejs" collides with the router entry/u)
+        .toThrow(/scene id "dsh-threejs" collides with another entry this package publishes/u)
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
@@ -390,7 +394,7 @@ describe('bundled threejs skill family', () => {
         await ctx.plugin(SkillRegistry)
         const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
         expect((await ctx.skills.list()).map(skill => skill.name))
-          .toEqual(['dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
+          .toEqual(['dsh-img2threejs', 'dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
         await fiber.dispose()
         expect(await ctx.skills.list()).toEqual([])
         expect((await ctx.skills.snapshot()).complete).toBe(true)
@@ -408,13 +412,12 @@ describe('bundled threejs skill family', () => {
   })
 
   it('loads relocated router resources through a real cordis.yml composition', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'dsh-threejs-skills-'))
+    const externalRoot = await mkdtemp(join(tmpdir(), 'dsh-threejs-relocated-'))
+    const { root } = await relocatedAssets('dsh-threejs-skills-')
     const ctx = new Context()
     try {
-      const external = join(root, '中文 assets')
-      await cp(router, join(external, 'dsh-threejs'), { recursive: true })
-      await mkdir(join(external, 'scenes'), { recursive: true })
-      await writeFile(join(external, 'scenes', 'manifest.json'), '{"scenes": []}\n')
+      const external = join(externalRoot, '中文 assets')
+      await cp(root, external, { recursive: true })
       const configPath = join(root, 'cordis.yml')
       await writeFile(configPath, [
         "- name: '@deepseek-ai/dsh-skill'",
@@ -444,7 +447,7 @@ describe('bundled threejs skill family', () => {
       }
       await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
       await ctx.loader.await()
-      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(['dsh-threejs'])
+      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(['dsh-img2threejs', 'dsh-threejs'])
       expect((await ctx.skills.get('dsh-threejs'))?.resourceBase)
         .toEqual({ kind: 'directory', path: join(external, 'dsh-threejs').split(sep).join('/') })
       expect((await ctx.skills.get('dsh-threejs'))?.content)
@@ -452,6 +455,7 @@ describe('bundled threejs skill family', () => {
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
+      await rm(externalRoot, { recursive: true, force: true })
     }
   })
 
@@ -471,7 +475,7 @@ describe('bundled threejs skill family', () => {
       await ctx.skills.list()
       await rm(skill)
       expect(await ctx.skills.get('dsh-threejs')).toBeUndefined()
-      expect(await ctx.skills.snapshot()).toMatchObject({ complete: true, skills: [] })
+      expect((await ctx.skills.snapshot()).skills.map(entry => entry.name)).not.toContain('dsh-threejs')
       expect(warnings).toEqual([expect.stringMatching(/^skill-threejs: skill "dsh-threejs" is unavailable: Error: ENOENT.*SKILL\.md/u)])
       await observe(routerProvider)
       expect(warnings).toHaveLength(1)
@@ -491,7 +495,7 @@ describe('bundled threejs skill family', () => {
 
   it('keeps the packaged asset tree in step with the manifest and the router', async () => {
     const assetDirs = (await readdir(assets, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)
-    expect(assetDirs.sort()).toEqual(['dsh-threejs', 'scenes'])
+    expect(assetDirs.sort()).toEqual(['dsh-img2threejs', 'dsh-threejs', 'scenes'])
     const manifest = JSON.parse(await readFile(join(scenes, 'manifest.json'), 'utf8')) as { scenes: unknown[] }
     expect(Array.isArray(manifest.scenes)).toBe(true)
     const sceneDirs = (await readdir(scenes, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)

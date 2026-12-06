@@ -80,7 +80,6 @@ flowchart TD
     pkg_skill_engineering["skill-engineering"]
     pkg_skill_fast_anything["skill-fast-anything"]
     pkg_skill_filesystem["skill-filesystem"]
-    pkg_skill_img2threejs["skill-img2threejs"]
     pkg_skill_office["skill-office"]
     pkg_skill_rea["skill-rea"]
     pkg_skill_rust_anything["skill-rust-anything"]
@@ -644,7 +643,6 @@ flowchart TD
   pkg_skill_craft_anything --> pkg_skill
   pkg_skill_engineering --> pkg_skill
   pkg_skill_fast_anything --> pkg_skill
-  pkg_skill_img2threejs --> pkg_skill
   pkg_skill_office --> pkg_skill
   pkg_skill_rea --> pkg_skill
   pkg_skill_rust_anything --> pkg_skill
@@ -1966,7 +1964,6 @@ flowchart TD
 | [`skill-craft-anything`](../packages/skill/skill-craft-anything) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-engineering`](../packages/skill/skill-engineering) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-fast-anything`](../packages/skill/skill-fast-anything) | `skill` | [`skill`](../packages/skill/skill) |
-| [`skill-img2threejs`](../packages/skill/skill-img2threejs) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-office`](../packages/skill/skill-office) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-rea`](../packages/skill/skill-rea) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-rust-anything`](../packages/skill/skill-rust-anything) | `skill` | [`skill`](../packages/skill/skill) |

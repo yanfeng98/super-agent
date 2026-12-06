@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.3/img2threejs-merged-into-threejs/guide.md
+/:
+  en: acabc394e5a7766c
+  zh: c3a63303a1ec2424
+/deepseek-ai-dsh-skill-img2threejs-becomes-the-dsh-img2threejs-entry-of-deepseek-ai-dsh-skill-threejs:
+  en: 93b25ba798a6fa64
+  zh: fa79072ae1d07aae
+/deepseek-ai-dsh-skill-img2threejs-becomes-the-dsh-img2threejs-entry-of-deepseek-ai-dsh-skill-threejs/change:
+  en: 8a6f60528d12a36c
+  zh: d3fdda207e4b57de
+/deepseek-ai-dsh-skill-img2threejs-becomes-the-dsh-img2threejs-entry-of-deepseek-ai-dsh-skill-threejs/migration:
+  en: 40a8ab664b5012db
+  zh: e3bfd3f93e5e2bae

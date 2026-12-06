@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Habilidad de escenas Three.js",
-    "description": "Proporciona la capacidad three.js integrada: reutilizar o mostrar una escena, construir un mundo procedimental y estudiar cómo se dibuja una escena."
+    "title": "Habilidad de Three.js",
+    "description": "Proporciona la capacidad three.js integrada: reutilizar o mostrar una escena, construir un mundo procedimental, estudiar cómo se dibuja una escena y reconstruir un modelo a partir de una imagen de referencia."
   }
 }

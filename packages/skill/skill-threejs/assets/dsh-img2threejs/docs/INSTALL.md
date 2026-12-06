@@ -14,7 +14,7 @@ not apply, so Node.js is not needed to install or load the skill.
 ## 1. Nothing to install
 
 The catalog entry's base directory is the packaged skill directory under this repository's
-`packages/skill/skill-img2threejs/assets/dsh-img2threejs`. Every path in the router is relative to
+`packages/skill/skill-threejs/assets/dsh-img2threejs`. Every path in the router is relative to
 that base: prefix `forge/`, `grimoire/`, `docs/`, `integrations/` and `plugin-home/` with it. The
 directory is read-only resource material; write `.img2threejs/state.json`, specs, renders and review
 history into the current workspace (see the router's "Skill base directory" section).
@@ -123,7 +123,7 @@ directory into a second host that also loads the bundle, or two entries will cla
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The `/` menu does not list `dsh-img2threejs` | the Web bundle row is missing or the catalog failed to load | check the profile's host patch for the `skill-img2threejs` row; a malformed `SKILL.md` is reported once in the log and omitted |
+| The `/` menu does not list `dsh-img2threejs` | the Web bundle row is missing or the catalog failed to load | check the profile's host patch for the `skill-threejs` row, which publishes this entry; a malformed `SKILL.md` is reported once in the log and omitted |
 | The catalog lists it but `/dsh-img2threejs` loads nothing | the skill file became unreadable after discovery | inspect the reported `SKILL.md` error; fixing the file makes the next catalog read succeed |
 | `--profile animated-character` is not offered | the packaged plugin home or its registry is damaged | the run names the missing registry, row or `domain.json` when the profile is requested; re-copy the snapshot (the packaged suite's `test_packaged_plugin` also covers the packaged registration) |
 | `no installed provider serves profile 'X'` | an external domain plugin is not installed | `img2 plugins`, then `img2 add …` (see §3) |

@@ -92,7 +92,7 @@ function manifestError(logPrefix: string, message: string): Error {
  * Read the scene library manifest and validate it against the shipped directories.
  * @param root - absolute scene library directory holding `manifest.json` and one directory per scene.
  * @param logPrefix - prefix identifying this provider in every failure message.
- * @param reserved - skill names the router already publishes, which a scene id may not reuse.
+ * @param reserved - skill names this package already publishes besides the scenes, which a scene id may not reuse.
  * @returns the validated manifest, with rows in declared order.
  * @throws When the manifest is unreadable, malformed, or disagrees with the shipped directories.
  */
@@ -124,7 +124,7 @@ export function readSceneManifest(root: string, logPrefix: string, reserved: rea
   for (const scene of scenes) {
     if (ids.has(scene.id)) throw manifestError(logPrefix, `scene id "${scene.id}" appears more than once`)
     if (reserved.includes(scene.id)) {
-      throw manifestError(logPrefix, `scene id "${scene.id}" collides with the router entry`)
+      throw manifestError(logPrefix, `scene id "${scene.id}" collides with another entry this package publishes`)
     }
     ids.add(scene.id)
   }

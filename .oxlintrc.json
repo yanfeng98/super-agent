@@ -27,7 +27,6 @@
     "apps/web/native/**", // Vendored native plugins keep upstream style for syncs; dsh-im ships JavaScript, and dsh-superagent ships TypeScript.
     "packages/experimental/claude-code-mods/examples/*/{hooks,tests,types}/**", // Claude Code's published example mods and their tests keep the upstream style; see the headers.
     "native/**", // The imported landlock-run subtree has its own gates; see native/README.md.
-    "packages/skill/skill-img2threejs/assets/**", // The packaged img2threejs snapshot keeps upstream style for source syncs.
     "packages/skill/skill-threejs/assets/**", // The packaged LAAS snapshot keeps upstream style and toolchain for source syncs.
     "**/*.js",
     "**/*.mjs",

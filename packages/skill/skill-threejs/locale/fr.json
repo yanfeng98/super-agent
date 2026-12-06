@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Compétence de scènes Three.js",
-    "description": "Fournit la capacité three.js intégrée : réutiliser ou afficher une scène, construire un monde procédural et étudier la façon dont une scène est dessinée."
+    "title": "Compétence Three.js",
+    "description": "Fournit la capacité three.js intégrée : réutiliser ou afficher une scène, construire un monde procédural, étudier la façon dont une scène est dessinée et reconstruire un modèle à partir d'une image de référence."
   }
 }

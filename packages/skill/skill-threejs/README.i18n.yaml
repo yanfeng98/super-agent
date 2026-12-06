@@ -3,44 +3,44 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/skill/skill-threejs/README.md
 /:
-  en: cdaf4c7cd2e9d040
-  zh: b4063062751550ad
+  en: 1a7bae19c0b2e1d9
+  zh: 6004d766469159e5
 /deepseek-ai-dsh-skill-threejs:
   en: 78a6e7b8989323e0
   zh: 06af9a4427758617
 /deepseek-ai-dsh-skill-threejs/summary:
-  en: dcbca18432b53c9e
-  zh: a83ba4f8d843cee8
+  en: 7584afc9b1fce5ed
+  zh: db979c656771e960
 /deepseek-ai-dsh-skill-threejs/table-of-contents:
   en: d152484eb41ac6b4
   zh: 405b30feaf48c087
 /deepseek-ai-dsh-skill-threejs/use-this-package:
-  en: 8a9a5061bda912f8
-  zh: a9ee601ec1738ef0
+  en: 5a6a0c9f6639b012
+  zh: 3d8d647aa7cf1c79
 /deepseek-ai-dsh-skill-threejs/use-this-package/what-the-catalog-contains:
-  en: 826c193b0d054854
-  zh: 5004dce3a110bed1
+  en: 1c7dc418653e3c14
+  zh: af01c6130610843a
 /deepseek-ai-dsh-skill-threejs/use-this-package/the-scene-library:
-  en: 792b79ed0aaf7d20
-  zh: 36ed863c9f93ce26
+  en: 2e9ea068f34c065f
+  zh: 6073c61c1dcb8193
 /deepseek-ai-dsh-skill-threejs/use-this-package/observable-success-and-failures:
-  en: f8be39d0b7915d28
-  zh: 015ae01a8a07fa3c
+  en: a53a5cadea40ddea
+  zh: 9bc810c6bcf583a6
 /deepseek-ai-dsh-skill-threejs/understand-the-implementation:
-  en: d8b58671174ed4eb
-  zh: 571a7a74d97b531a
+  en: 33e5145b898cb0bf
+  zh: 5d393301a778c8ab
 /deepseek-ai-dsh-skill-threejs/further-exploration:
-  en: fabecddee159f4d8
-  zh: e2a8b913715d737d
+  en: 6642fcc08671cb88
+  zh: c80ad03445e6f1cf
 /deepseek-ai-dsh-skill-threejs/model-experience:
   en: c1954814722dca29
   zh: 6923849d5190ace5
 /deepseek-ai-dsh-skill-threejs/model-experience/kv-cache-effect:
-  en: 219a8fa1de137aa5
-  zh: 22ba5ef48146ee9c
+  en: 48ac6d8926a1d6a7
+  zh: 21626b1de302269d
 /deepseek-ai-dsh-skill-threejs/known-limitations-and-deferred-work:
-  en: 2ab026ed61a6868c
-  zh: f4cc86f665c519b5
+  en: d2e1e4e7ab03fa3c
+  zh: c655740a08c7731a
 /deepseek-ai-dsh-skill-threejs/known-limitations-and-deferred-work/dev-note:
-  en: 3c3c5d1103ae81e5
-  zh: 1489d553d66a52e4
+  en: cca777d3cb7fa9a1
+  zh: 6282fa680bc899e9

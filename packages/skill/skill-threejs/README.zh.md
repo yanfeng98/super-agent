@@ -1,5 +1,5 @@
 ---
-description: "内置的 three.js 能力：负责在场景、程序化世界与技法之间路由的路由条目，以及按清单发布、每一行各自成为目录条目的场景库。"
+description: "内置的 three.js 能力：负责在场景、程序化世界与技法之间路由的路由条目，按清单发布、每一行各自成为目录条目的场景库，以及图片转 3D 重建条目。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本提供方把内置的 three.js 能力按路线发布成多个目录条目。`dsh-threejs` 是路由条目：它说明任务属于哪个条目，写明固定的 three.js 0.184 及其已验证 API 笔记，给出只读快照规则与「复制—安装—运行—打开」的流程，并列出新增场景的准入条件。随包 `scenes/manifest.json` 索引到的每个场景各自成为一个条目，并携带自己的上游归属；因此新增场景是一份快照目录加一行清单，而不是改路由正文。
+本提供方把内置的 three.js 能力按路线发布成多个目录条目。`dsh-threejs` 把任务路由到对应条目，并写明固定的 three.js 0.184、只读快照规则与新增场景的准入条件。随包 `scenes/manifest.json` 索引到的每个场景携带该场景仓库的归属各自成为条目，因此新增场景是一份快照目录加一行清单。`dsh-img2threejs` 保留自己的名称、上游归属与随包重建管线，因此重建与世界场景是同一能力的两条路线。
 
 ## 目录
 
@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-把本提供方与技能注册表、`dsh-tool-skill` 一起挂载。路由条目以提供方名 `dsh-threejs` 注册到 bundled 技能层级（600）并声明 `shipped`，因此与 Harness 其他内置技能同组；每个场景以场景 id 为名注册提供方。
+把本提供方与技能注册表、`dsh-tool-skill` 一起挂载。路由条目以提供方名 `dsh-threejs` 注册到 bundled 技能层级（600）并声明 `shipped`，因此与 Harness 其他内置技能同组；重建条目以 `dsh-img2threejs` 注册提供方，每个场景以场景 id 为名注册提供方。
 
 ```yaml
 - id: skill-threejs
@@ -34,7 +34,7 @@ kind: "package-reference"
 
 | 字段 | 默认值 | 含义 |
 |---|---|---|
-| `assetRoot` | 随包 `assets/` | 存放 `dsh-threejs` 路由目录与 `scenes/` 场景库的绝对路径。可设为迁移后的副本，测试就是这样做的。 |
+| `assetRoot` | 随包 `assets/` | 存放 `dsh-threejs` 路由目录、`dsh-img2threejs` 重建目录与 `scenes/` 场景库的绝对路径。可设为迁移后的副本，测试就是这样做的。 |
 
 相对 `assetRoot` 会在加载时失败。要从 profile 中撤下该能力，把挂载行替换为 `disabled: true`。
 
@@ -43,10 +43,11 @@ kind: "package-reference"
 | 条目 | 可调用方 | 归属 |
 |---|---|---|
 | `dsh-threejs` | 模型与用户 | 无：本产品自有文本 |
+| `dsh-img2threejs` | 模型与用户 | `img2threejs/img2threejs`，即重建项目 |
 | `dsh-scene-laas` | 模型与用户 | `Braffolk/fable5-world-demo`，即 LAAS 场景仓库 |
 | 之后每个清单行一个条目 | 模型与用户 | 该行声明的场景仓库 |
 
-路由条目的描述覆盖它负责的三条路线——复用或展示场景、程序化构建世界、学习场景的绘制方法——因此普通任务无需用户点名也能找到它。场景条目的描述取自该行的 `description`，把模型引导到该场景的复用或学习。
+路由条目的描述覆盖它负责的三条路线——复用或展示场景、程序化构建世界、学习场景的绘制方法——因此普通任务无需用户点名也能找到它。重建条目保留它原先的描述，匹配图片转 3D 重建、细节准确的对象重建、雕塑规格与分阶段代码生成。场景条目的描述取自该行的 `description`，把模型引导到该场景的复用或学习。
 
 更近一层的同名技能胜出：项目或用户技能目录替代本提供方提供目录条目与正文；在同一层内，bundled 层级排在最后。
 
@@ -66,13 +67,13 @@ kind: "package-reference"
 | `toolchain` | 是 | 非空的包名到版本的映射，声明使用方必须安装什么。 |
 | `referenceMaterial` | 是 | 非空的场景目录内路径列表，例如参考帧与门禁截图。 |
 
-新增场景是一份 `assets/scenes/<id>/` 目录加一行清单。场景目录、许可证文件或参考材料缺失，`commit` 不是固定 SHA，`id` 与另一行重复，或有目录没有对应清单行时，加载会失败并指出出错字段或目录。清单文档或某行上出现未知字段时同样失败，因此拼写错误不会悄悄丢掉一项声明。
+场景 id 不得复用本包已经发布的名称，因此路由条目与重建条目始终可点名。新增场景是一份 `assets/scenes/<id>/` 目录加一行清单。场景目录、许可证文件或参考材料缺失，`commit` 不是固定 SHA，`id` 与另一行重复，或有目录没有对应清单行时，加载会失败并指出出错字段或目录。清单文档或某行上出现未知字段时同样失败，因此拼写错误不会悄悄丢掉一项声明。
 
 ### 可观察的成功与失败
 
-路由条目在目录中出现一次，加载返回随包正文，基目录位于包内；每个场景行各自成为条目，加载返回写明其上游、提交、工具链、命令与参考路径的正文。这些正文引用的每个路径都能在包内解析。
+路由条目在目录中出现一次，加载返回随包正文，基目录位于包内；重建条目以 `dsh-img2threejs` 出现一次，携带重建项目的归属，加载返回随包重建正文，其基目录是随包重建目录；每个场景行各自成为条目，加载返回写明其上游、提交、工具链、命令与参考路径的正文。这些正文引用的每个路径都能在包内解析。
 
-与随包目录不一致的清单会在插件 apply 期间、任何注册发生之前失败，并指出出错字段或目录。路由条目保持共享 bundled provider 的失败语义：缺失或无效的 `SKILL.md` 会从完整目录中省略，并通过 `ctx.logger.warn` 只报告一次；加载在使目录失效后返回 `undefined`。没有技能注册表的组合会让每一行保持空闲，而不是报告待处理的依赖；释放插件会移除所有注册。
+与随包目录不一致的清单会在插件 apply 期间、任何注册发生之前失败，并指出出错字段或目录。路由条目与重建条目都保持共享 bundled provider 的失败语义：缺失或无效的 `SKILL.md` 会从完整目录中省略，并通过 `ctx.logger.warn` 只报告一次；加载在使目录失效后返回 `undefined`。没有技能注册表的组合会让每一行保持空闲，而不是报告待处理的依赖；释放插件会移除所有注册。
 
 -----
 
@@ -82,15 +83,18 @@ kind: "package-reference"
 <details>
 <summary>实现内部细节 — 点击展开</summary>
 
-`apply` 解析资产根目录，读取并校验场景清单，然后通过共享 bundled provider 注册路由条目，并为每个场景行注册一个提供方。注册顺序跟随清单，因此各行保持作者写下的顺序。
+`apply` 解析资产根目录，读取并校验场景清单，然后通过共享 bundled provider 注册路由条目与重建条目，并为每个场景行注册一个提供方。注册顺序是路由条目、重建条目，然后才是清单行，因此各行保持作者写下的顺序。
 
-共享 bundled-provider 源码只携带一个 `upstream` 归属，而这里的每个条目都需要自己的归属：路由条目属于本产品，每个场景属于其仓库。因此场景直接对 `ctx.skills.registerProvider` 注册，而不是扩展该辅助函数，同时保留其行为——每个条目一个提供方、`shipped`、bundled 层级、目录型资源基址，以及延迟的 `skills` 注入使该行在注册表缺失时空闲。场景行在加载时已完成校验，因此它们的发现过程不会报告失败，正文来自该行而非读取文件。
+共享 bundled-provider 源码只携带一个 `upstream` 归属，而这里的每个条目都需要自己的归属：路由条目属于本产品，`dsh-img2threejs` 属于重建项目，每个场景属于其仓库。因此路由条目与重建条目各自构建一份 source 交给共享辅助函数注册，发现、失败报告与候选投影都由它负责。场景直接对 `ctx.skills.registerProvider` 注册，只是因为它们的额外归属否则会变成第二份共享 source；它们保留同样的行为——每个条目一个提供方、`shipped`、bundled 层级、目录型资源基址，以及延迟的 `skills` 注入使该行在注册表缺失时空闲。场景行在加载时已完成校验，因此它们的发现过程不会报告失败，正文来自该行而非读取文件。
+
+重建目录是只读资源材料：`forge/` 脚本相对技能根解析它们的 `grimoire/` 与 `docs/` 输入，每个随包入口脚本在本地导入前关闭字节码缓存，运行状态与产物留在用户工作区。`forge/tests` 内的 Python 套件仍是管线确定性门禁的权威；它不属于仓库的 Node 测试运行。
 
 清单校验同时覆盖文档、每一行与随包目录。字段检查在读取该行时进行；目录检查在所有行解析完成后进行，因此游离目录与坏行会在同一次加载中报告。参考材料与许可证路径相对场景目录解析，越界即拒绝。
 
 | 文件 | 作用 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口：资产解析、清单读取、路由与场景注册 |
+| [`src/index.ts`](src/index.ts) | 插件入口：资产解析、清单读取，以及路由、重建与场景的注册 |
+| [`src/img2threejs.ts`](src/img2threejs.ts) | 重建条目：提供方身份、上游归属、技能目录与注册 |
 | [`src/scene-manifest.ts`](src/scene-manifest.ts) | 清单文档与行校验，以及与随包目录的一致性检查 |
 | [`src/scene-library.ts`](src/scene-library.ts) | 每行一个提供方，以及按该行渲染的场景正文 |
 | [`assets/dsh-threejs/SKILL.md`](assets/dsh-threejs/SKILL.md) | 路由正文：加载哪个条目、固定版本、展示流程与准入条件 |
@@ -100,6 +104,13 @@ kind: "package-reference"
 | [`assets/scenes/dsh-scene-laas/`](assets/scenes/dsh-scene-laas) | 固定的 LAAS 快照：上游源码树、其截图与比对工具、工作笔记与状态记录、简报、参考帧与门禁截图 |
 | [`assets/scenes/dsh-scene-laas/SNAPSHOT.md`](assets/scenes/dsh-scene-laas/SNAPSHOT.md) | 快照记录：上游仓库、固定提交、随包树、被排除的上游专用路径与重新同步流程 |
 | [`assets/scenes/dsh-scene-laas/LICENSE`](assets/scenes/dsh-scene-laas/LICENSE) | 上游 MIT 许可证声明，随副本一同传播 |
+| [`assets/dsh-img2threejs/SKILL.md`](assets/dsh-img2threejs/SKILL.md) | 重建路由正文：操作顺序、硬性规则与加载后的基目录契约 |
+| [`assets/dsh-img2threejs/forge/`](assets/dsh-img2threejs/forge) | 仅用标准库的重建管线、它的 profile 与随包 Python 套件 |
+| [`assets/dsh-img2threejs/plugin-home/`](assets/dsh-img2threejs/plugin-home) | 随包插件 home：角色插件、`img2_core` 子集，以及 registry 与 expected-domains 清单 |
+| [`assets/dsh-img2threejs/integrations/glb_character_pipeline/`](assets/dsh-img2threejs/integrations/glb_character_pipeline) | GLB 参考重建路线及其工作区本地依赖安装 |
+| [`assets/dsh-img2threejs/grimoire/`](assets/dsh-img2threejs/grimoire) | 重建路由与脚本在每个阶段读取的参考库 |
+| [`assets/dsh-img2threejs/docs/`](assets/dsh-img2threejs/docs) | 分阶段提示词、插件与安装说明，以及重建路由引用的材料 |
+| [`assets/dsh-img2threejs/LICENSE`](assets/dsh-img2threejs/LICENSE) | 重建快照的上游 Apache-2.0 许可证 |
 
 </details>
 
@@ -110,7 +121,7 @@ kind: "package-reference"
 
 - [技能子系统参考](../../../docs/subsystems/skills.zh.md) — 本包接入的注册表、提供方契约与目录渲染。
 - [skill](../skill/README.zh.md) — 注册表与调用策略类型。
-- [skill-img2threejs](../skill-img2threejs/README.zh.md) — 将成为该能力另一个条目的重建路线。
+- [img2threejs 上游](https://github.com/img2threejs/img2threejs) — 重建快照的固定来源及其发布历史。
 - [skill-rea](../skill-rea/README.zh.md) — 路由条目沿用其失败约定的同级上游提供方。
 
 -----
@@ -122,7 +133,7 @@ kind: "package-reference"
 
 #### KV Cache effect
 
-路由条目与每个场景行的描述从第一个请求起就进入会话目录，因此目录随随包场景数量增长。正文只在加载点进入对话：不涉及场景的会话只为那一行描述付出代价，而不是整份快照目录树。
+路由条目、重建条目与每个场景行的描述从第一个请求起就进入会话目录，因此目录随随包场景数量增长。正文只在加载点进入对话：不涉及场景的会话只为那一行描述付出代价，而不是整份快照目录树。重建正文很大，加载它是有意的上下文决定，而不是默认行为。
 
 ## 已知限制与后续工作
 
@@ -136,6 +147,9 @@ kind: "package-reference"
 - **不做渲染验证** — 本仓库测试覆盖副本完整性：目录条目、加载正文、基目录、清单一致性、路径契约与失败路径。场景的渲染由它自己的验证矩阵负责，本仓库既不重跑也不重新评判其门禁与下限。
 - **仅英文** — 路由正文与参考笔记是本产品的英文文本；插件元数据已本地化，但场景条目的描述与正文保持其清单行使用的语言。
 - **没有逐场景配置** — 提供方只暴露一个资产根目录，并只发布清单声明的行。
+- **重建包的依赖与域在用户侧** — GLB 路线所需的 `numpy` 与 `Pillow` 不随包；缺失时是点名 `integrations/glb_character_pipeline/setup_env.sh` 的 exit-2 拒绝，而不是跳过阶段。CS2 武器皮肤与私有环境插件仍需通过独立的 `img2` harness 安装；点名了未安装的域时运行会显式失败，而不是降级为 `generic`。
+- **重建快照需手工同步** — 三份上游快照（本体与集成、角色插件、`img2_core`）通过复制更新的提交并重放本 README 开发备注中记录的改法而来；没有构建步骤跟踪这些仓库。随包的 `plugin-home/expected-domains.json` 与 `plugin-home/plugins.json` 必须一起修改。
+- **重建管线门禁不在 Node 测试运行内** — 随包 `forge/tests` 套件在纯 Python 3.10+ 解释器上、从随包重建目录运行，是管线确定性门禁的权威；仓库的 Vitest 运行只覆盖目录条目、加载正文与随包树。
 
 <a id="dev-note"></a>
 ### 开发备注
@@ -148,5 +162,44 @@ kind: "package-reference"
 清单就是契约。改变场景条目发布什么，就是清单改动加上读取新字段的代码，且在同一提交内完成；包测试断言行字段、目录一致性与失败信息，因此新的必填字段会在到达用户之前就在测试中失败。
 
 新增场景：把快照复制到 `assets/scenes/<id>/`，在 `assets/scenes/manifest.json` 加一行，运行包测试，并在该场景自己的快照笔记里记录上游仓库与提交。不要为新场景改动路由正文。
+
+基础快照为上游提交 `0c0c49bc168e648dbaf9c8c080474de0b3a941b6`（skill-2.0.1 发布）；`integrations/glb_character_pipeline/` 快照来自同一提交，此前被排除。character 插件快照为 `img2threejs/plugin-character` 的提交 `377ddf870e64d976eafaa94920f7b94db6628a0c`（v0.2.0）；其运行时树与标签 `v0.2.0`（`796dd9caf3f299958cf75b2294f54b37dc23ada9`）一致，后续提交只增加了安装器与内部 OpenSpec 证据。`img2_core` 子集为 `img2threejs/img2` 的提交 `76c6fd99912e4964c6df55dcfa25305eeb3db020`（标签 `v0.5.0`）。随包改法为：
+
+1. Frontmatter `name` 改为 `dsh-img2threejs`；description、license 与 version 保持上游原样。
+2. 「Canonical shared checkout」一节改为加载后基础目录契约：给每个 `forge/`、`grimoire/`、`docs/`、`integrations/` 与 `plugin-home/` 路径前置报告的基础目录，并把状态与产物写入当前工作区。循环里「从技能根运行脚本」一句遵循同一规则。
+3. 「Forge Runtime Contracts」一节把 showcase checkout 命令替换为随包标准库套件命令。
+4. `stage5_rig` 的文档字符串改为指向随包绑定契约，而不再指向未发布的 `PLAN_1.5_ANIMATION_READY_RIGS.md`；`img2` harness 段落不再指向上游未随包的 README。
+5. 排除仅上游使用的树：安装器（`bin/`）、CI 与发布脚本（`scripts/`）、被 gitignore 的 showcase `runtime/` 树、赞助商图（`assets/`）、`README.md`、`CHANGELOG.md`、`ROADMAP.md`、`CONTRIBUTING.md`、`CLAUDE.md`、`LAB-FINDINGS.md`、`skills/` 安装器变体，以及除 `glb_character_pipeline/` 外的所有 `integrations/` 子树。
+6. 随包 Python 套件删除测试对象是已排除树的用例：`test_issue_triage.py`（`scripts/issue_triage.py`）、`test_release_metadata.py`（`scripts/release_metadata.py`）、一个 `.gitignore` 跟踪检查、两个 README/CHANGELOG 发布元数据检查，以及一个 `integrations/vision` 项目检查。记录的最低收集数从 1399 降到 1391；套件在纯 Python 3.10+ 解释器上以 `OK (skipped=64)` 通过，跳过项是需要 showcase 或可选适配器的检查。
+7. 每个随包入口脚本都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会在只读脚本旁留下字节码。
+8. 随包套件新增 `test_packaged_paths.py`，解析路由文本或随包脚本引用的每个 `grimoire/` 与 `docs/` 路径；新增 `test_packaged_run.py`，在临时工作区初始化状态并查询下一步，且断言技能目录未被改动。记录的最低收集数从 1391 升到 1395。
+9. 把 `plugin-character` 从上游快照复制到 `plugin-home/plugins/character/`，排除 npm 安装器（`cli/`）、CI（`.github/`）、内部 OpenSpec 记录（`.opencode/`）、`.gitignore`、`README.md`、`CHANGELOG.md` 与 `CLI_QUICKSTART.md`。`SKILL.md` 把安装句改为随包注册，并把套件命令指向随包 harness；`domain.json`、`gates.json`、`plugin.json`、`tools/`、`reference/` 与 `tests/` 保持上游字节。
+10. `plugin-home/harness/img2_core/` 携带上游 `img2_core` 子集（`__init__.py`、`paths.py`、`gate_runner.py`、`state.py`）及其 Apache-2.0 `LICENSE`；`plugin-home/plugins.json` 是本包自有的 registry，按记录的提交声明 `character` 插件；`plugin-home/expected-domains.json` 是本包自有的清单，声明该快照必须由该插件提供 `animated-character`。
+11. 五个导入 `img2_core` 的插件入口脚本（`gate_rigging`、`rig_glb_reference`、`rig_mesh_parity`、`anim_clip_features`、`anim_action_design`）在 `$IMG2_HOME` 指向没有 `harness/img2_core` 的 home 时回退到同目录的 `tools/_img2_local.py`；每个随包工具都在导入本地模块前设置 `sys.dont_write_bytecode = True`，`_img2_local.py` 相对自身解析随包 harness，而不是写死安装路径。
+12. `forge/_shared/domains/__init__.py` 除仓库内模块与选定的 `$IMG2_HOME` 外，还读取随包插件 home。域 id 重复时随包声明优先，因此已安装的同名插件不贡献内容，也不会让整个 registry 失败。
+13. `forge/stage3_build/run_gates.py` 先扫描随包 home，再扫描选定的 `$IMG2_HOME`；每个插件的 gate runner 与门禁子进程都收到其注册所在的 home，因此随包插件解析随包 harness。`emit_target.run_bounded` 接受相应的环境覆盖。
+14. 路由与安装文本的改法：`SKILL.md` 把 `animated-character` 列为内置，并删除「requires the installed plugin-character」措辞；`docs/PLUGINS.md`、`docs/INSTALL.md`、`docs/ARCHITECTURE.md`、三份 Stage R 文档与 `docs/standard-prompts/build.md` 说明 character 插件已随包、无需 `img2 add`。
+15. 随包套件新增 `test_packaged_plugin.py`：在隔离 `HOME` 且无 `$IMG2_HOME` 时 profile 从随包 home 注册，九步绑定步骤解析为随包绝对路径，已安装副本不会覆盖它，门禁在插件夹具上把全部十二项检查（G1-G12）评估为通过，终端门禁扫描运行随包插件，且一次 character 运行后技能树字节不变。记录的最低收集数从 1395 升到 1400；套件为 `Ran 1400 tests`、`OK (skipped=63)`。
+16. 插件自己的套件随包在 `plugin-home/plugins/character/tests/`；在该目录下用 `IMG2_HARNESS_DIR=<skill-base>/plugin-home/harness PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` 运行（纯 Python 3.10+ 解释器上 `OK (skipped=5)`）。
+17. 从基础快照复制 `integrations/glb_character_pipeline/`，并新增 `requirements.txt`、`setup_env.sh` 与 `python/check_dependencies.py`。依赖由用户侧提供：`setup_env.sh` 创建工作区本地 venv 并安装 numpy/Pillow；读者把 Node 脚本复制到可写目录并用 `IMG2THREEJS_GLB_NODE_DIR` 指过去。`build-character.sh` 在 Stage 2 与受门控的 UV bake 前运行依赖检查，每个导入 numpy/Pillow 的脚本都先调用 `python/dependency_support.require_modules`，因此缺包时以退出码 2 给出安装命令，而不是跳过阶段。集成的每个 Python 入口都在导入本地模块前设置 `sys.dont_write_bytecode = True`，因此以绝对路径运行不会改动只读技能树。
+18. 路由、提示词与安装文本改法：`SKILL.md` 增加基础目录路径、本地 GLB 指引与随包集成的依赖规则；`docs/GLB_CHARACTER_PROMPT.md` 与 `docs/GLB_CHARACTER_POLISH_PROMPT.md` 把 `uv sync`/checkout 命令替换为随包安装与工作区路径；`docs/INSTALL.md` 与 `docs/PLUGINS.md` 说明 GLB 参考集成已随包、依赖由用户侧提供；`docs/GLB_CHARACTER_ANIMATION_PROMPT.md` 增加基础目录规则。
+19. 随包套件新增 `test_packaged_glb_route.py`（8 个：probe → 共享 profile → 六通道比对的端到端路线；依赖检查拒绝；编排器拒绝；脚本级拒绝；三份提示词文档点名随包安装；measure 脚本保持技能树不变；安装脚本拒绝技能内 venv；集成快照清单）。记录的最低收集数为 1454；发现阶段收集 1454 个测试且无导入失败，运行器报告 `Ran 1417 tests`、`OK (skipped=63)`（37 个用例属于 `setUpClass` 跳过整个类的测试类）。
+
+20. `docs/INSTALL.md` 改为描述随包构建，而不是上游安装器：不需要安装或链接；第 1、2、4、5、7 节给出加载后基础目录、更新与手工复制的说明，第 3 节保留插件与用户侧 GLB 依赖步骤，排错表点名随包构建的失败模式。`docs/ARCHITECTURE.md` 与 `docs/TOKEN_COST.md` 把指向被排除的上游 README/roadmap 的引用改为上游 URL。
+
+21. 点名被 gitignore 的上游 `runtime/scripts/` 网格导出脚本的步骤，改为由宿主浏览器工具产出同样的 JSON：`SKILL.md`（第 7a 步）、`grimoire/scripts.md`、`docs/GLB_ANIMATED_CHARACTER_PROMPT.md` 与 `docs/STAGE_R_TEST_PLAN.md`；速查表中的 `scripts/character_audit.sh` 与 `integrations/mesh3d/generate_reference_mesh.py` 条目说明二者均未随包，参考网格改由本地工具产出。`forge/stage1_intake/run_vision_adapter.py` 报告用户侧 `integrations/vision` 边界，而不再给出快照无法运行的 `uv sync` 命令；`forge/stage4_review/vertex_region_gate.py` 的文档字符串改为描述该网格 JSON，不再点名缺失的脚本。
+
+22. `forge/state.py` 在 `--profile` 取值被拒绝时点名 registry 失败，而不是 argparse 的裸 "invalid choice"，因此损坏的随包 `plugins.json` 或 `domain.json` 会报出出错文件。`forge/tests/test_domain_registry.py` 增加该用例，`test_packaged_paths.py` 守护安装页；记录的最低收集数从 1445 升到 1447。
+
+23. `plugin-home/expected-domains.json` 声明随包 home 必须提供的域（`character` → `animated-character`）。`forge/_shared/domains/__init__.py` 读取它来校验随包 home：registry、其中对应的行、插件的 `domain.json` 任一缺失，或声明提供了别的域时，错误都会点名缺失路径；既没有 `plugins.json` 也没有该清单的 home 仍不贡献随包 profile。既有的 state CLI 保护让 `generic` 继续可用，并在拒绝 `animated-character` 时点名缺失文件。`test_domain_registry.py` 增加 6 个用例，`test_packaged_plugin.py` 增加 1 个清单/registry 一致性用例；记录的最低收集数从 1447 升到 1454，`Ran 1417 tests`、`OK (skipped=63)`。`docs/INSTALL.md` 的排障行现在说明运行时会点名缺失文件。
+
+24. 随包清单打印的命令现在能在用户工作区直接执行。所有基础步骤用 `{base}/forge/...` 或 `{base}/grimoire/...` 命名技能树，`new_state()` 在落盘时把占位符替换为运行中的技能目录，`_format_command()` 还会把第三方 `domain.json` 里遗留的相对 `forge/` 路径解析到技能树；`forge/_shared/domains/character.py` 与随包 `domain.json` 的 setup 步骤也改用该占位符。`spec-authoring` 不再无条件打印 `--augmentation spec-augmentation.json --domain <profile>`（这曾让 `generic`、`character` 与 `animated-character` 的“保证下一条命令”都以退出码 2 失败）：域 profile 只拿到 `--domain`，只有域 setup 步骤确实在工作区留下 `spec-augmentation.json` 时才追加 `--augmentation`。`orchestrate_passes.quality_first_material_gaps` 现在与严格校验器一样尊重 `textureless` 声明，因此能通过 `--strict-quality` 的平面漆材质也能继续构建 material-pass。`test_workflow_state.py` 增加 3 个用例、`test_textureless_material.py` 增加 1 个，`test_packaged_run.py` 改为期望绝对路径的首条命令，记录的最低收集数从 1454 升到 1458。
+
+
+图片转 GLB 插件于 2026-12-05 移除。`img2threejs/plugin-img2glb` 的 `plugin-img2glb` 在上游提交 `6f7b62a26ca7025a373f1579876ce8e8fff5bb00`（标签 `v0.1.1`）上，其唯一在线路径调用托管 TRELLIS Space，而该托管服务在此无法使用；因此 GLB 参考现在由本地工具（Blender、TripoSR、Hunyuan3D）生成或手工制作，再由 `forge/stage1_intake/probe_glb.py` 接入。插件树、它在 `plugin-home/plugins.json` 中的行、`forge/tests/test_packaged_img2glb.py` 以及 `gradio_client`/`huggingface_hub` 说明随之一并移除；随包 `img2_core` 与 `state.py` 保留，因为 character 插件解析该核心。要恢复该插件，从该提交把 `SKILL.md`、`LICENSE`、`plugin.json`、`gates.json`、`steps.json`、`tools/` 与 `tests/` 复制到 `plugin-home/plugins/img2glb/`，恢复 registry 行与图片转 GLB 的路由/安装文本，重新加入 `test_packaged_img2glb.py` 的测试对象，并把最低收集数提高 4。
+
+重新同步基础层时，从更新的上游提交复制 `SKILL.md`、`LICENSE`、`forge/`、`grimoire/`、`docs/` 与 `integrations/glb_character_pipeline/` 到 `packages/skill/skill-threejs/assets/dsh-img2threejs/`，重放改法 1–8、12–14 与 17–18，重新删除被排除的测试，在该目录下运行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s forge/tests`，并更新此处记录的提交与最低收集数。
+
+重新同步 character 插件时，从更新的 `plugin-character` 提交复制 `SKILL.md`、`LICENSE`、`plugin.json`、`domain.json`、`gates.json`、`tools/`、`reference/` 与 `tests/` 到 `packages/skill/skill-threejs/assets/dsh-img2threejs/plugin-home/plugins/character/`，重放改法 9、11 与 16，让 `plugin-home/plugins.json` 中的行与 `plugin-home/expected-domains.json` 中的声明保持一致（改法 23），并按上面的命令重跑插件套件。`tests/test_domain_declaration.py` 固定的 `reference/` 内容哈希会在上游副本不完整时失败。当 `img2` 的 core API 版本变化时，从更新的标签重新复制 `img2_core`，并更新此处记录的提交。
 
 </details>

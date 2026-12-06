@@ -680,7 +680,6 @@
       "@deepseek-ai/dsh-skill-engineering": ["./packages/skill/skill-engineering/src"],
       "@deepseek-ai/dsh-skill-fast-anything": ["./packages/skill/skill-fast-anything/src"],
       "@deepseek-ai/dsh-skill-filesystem": ["./packages/skill/skill-filesystem/src"],
-      "@deepseek-ai/dsh-skill-img2threejs": ["./packages/skill/skill-img2threejs/src"],
       "@deepseek-ai/dsh-skill-office": ["./packages/skill/skill-office/src"],
       "@deepseek-ai/dsh-skill-rea": ["./packages/skill/skill-rea/src"],
       "@deepseek-ai/dsh-skill-rust-anything": ["./packages/skill/skill-rust-anything/src"],
