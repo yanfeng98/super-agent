@@ -1,5 +1,7 @@
 # Ship three.js scene worlds as one built-in threejs skill with a scene library
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 This repository has no three.js capability of its own for scenes. The person wants the procedural open-world demo at `https://github.com/Braffolk/fable5-world-demo` (project LAAS) to be part of this project so that later work can reuse such a scene directly, show it to them as material, and study its drawing method to inform other modelling — all shipped as a built-in component like the existing ones, with no clone of the upstream repository.

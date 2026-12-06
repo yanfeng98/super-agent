@@ -15,8 +15,11 @@ The threejs capability is one workspace package, `@deepseek-ai/dsh-skill-threejs
 ## Alternatives considered
 
 **A sibling package, leaving the reconstruction provider where it is.** Cheapest to land, but it makes one three.js capability two unrelated packages whose shared three.js version, API notes and admission rules have no single home, and the person explicitly rejected treating them as separate things.
+
 **One skill entry that routes internally to both routes.** One catalog entry instead of several, but it costs both upstream attributions: the shared provider source carries exactly one upstream per provider, and a merged body must either drop the scene's attribution or the reconstruction project's, and it would re-introduce one large always-loaded body where loading is a deliberate context decision.
+
 **Moving the reconstruction pipeline into a subdirectory of the scene entry's body.** This nests one capability inside another's resource tree and makes the reconstruction base directory a scene-relative path, which changes the contract its own 1500-test suite and its recorded adaptations depend on.
+
 **Depending on the existing reconstruction package as a workspace dependency.** It keeps a package boundary without merging, but the bundled assets would then cross a package boundary at run time, and the Web bundle would need two mount rows for one capability.
 
 ## Consequences

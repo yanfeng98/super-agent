@@ -15,8 +15,11 @@ Ship a third-party three.js scene repository as one pinned, read-only, whole-tre
 ## Alternatives considered
 
 **A git submodule or a package dependency.** Both make the scene reachable without copying it, but neither ships it: a submodule requires a clone of the parent and leaves the content unfetchable in an installed package, and a dependency would mean publishing the scene as a package this repository does not own. Both also change what a session can do offline.
+
 **Skill text plus a link, keeping the checkout external.** This is the state the img2threejs work already rejected: it leaves the repository with no record of which upstream text a run followed and makes the capability unavailable to a session that has no checkout.
+
 **Curating a subset of the upstream tree.** A subset is cheaper to ship but breaks the copy's internal consistency — the scene's own verification tooling and working notes are part of how it is judged — and it forces a per-scene judgement about what matters.
+
 **One package per scene repository.** This isolates each scene's maintenance but multiplies mount rows, build entries and release surface, and makes every new scene a packaging decision rather than a data change.
 
 ## Consequences

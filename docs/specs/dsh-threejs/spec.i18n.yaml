@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/dsh-threejs/spec.md
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library:
+  en: 6502793801be0325
+  zh: d1fe86a4bda2c76c
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/problem-statement:
+  en: 9f1ac933de389c24
+  zh: 58397ed12c38dc29
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/solution:
+  en: be09e7d59ae51503
+  zh: 5fecd296b4e02613
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/user-stories:
+  en: f67f5fb1f5dff71b
+  zh: 76f1daf43e428dd8
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/implementation-decisions:
+  en: 148763680307d5f9
+  zh: 3da46b7d5c13aa4e
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/testing-decisions:
+  en: b07ef894f0f68a78
+  zh: 0eb0c61c459fffdb
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/out-of-scope:
+  en: 6c2c89fa278fe1a6
+  zh: 00c96e558f7ccad9
+/ship-three-js-scene-worlds-as-one-built-in-threejs-skill-with-a-scene-library/further-notes:
+  en: 291eb22e3c6ef4b7
+  zh: 4092702c69f84b8c
