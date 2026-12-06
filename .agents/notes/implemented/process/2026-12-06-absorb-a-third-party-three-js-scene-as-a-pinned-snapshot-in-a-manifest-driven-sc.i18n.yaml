@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-06-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-sc.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-06-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-sc.md
+/agent-note-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-scene-library:
+  en: 635301533dc218a2
+  zh: 4f1b4675821f457a
+/agent-note-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-scene-library/problem:
+  en: fe5b93039a40748f
+  zh: b0f836bd99b0bc79
+/agent-note-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-scene-library/decision:
+  en: 41a9ed1df5508469
+  zh: 9f56dc67f88a1dfb
+/agent-note-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-scene-library/alternatives-considered:
+  en: 647de6972fecc3a6
+  zh: ad8590bc308d40d1
+/agent-note-absorb-a-third-party-three-js-scene-as-a-pinned-snapshot-in-a-manifest-driven-scene-library/consequences:
+  en: 3c0725f79e581e26
+  zh: 02332e85e298133f
