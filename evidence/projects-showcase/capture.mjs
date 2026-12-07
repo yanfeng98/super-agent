@@ -12,11 +12,15 @@ if (url === undefined || out === undefined) {
 /** Scroll the page's own scroll container to its end, where the Showcase section sits. */
 async function scrollPageToEnd(page) {
   await page.evaluate(() => {
-    const scroller = [...document.querySelectorAll('*')].find((element) =>
-      element instanceof HTMLElement
-      && element.scrollHeight > element.clientHeight + 100
-      && getComputedStyle(element).overflowY === 'auto')
-    if (scroller instanceof HTMLElement) scroller.scrollTop = scroller.scrollHeight
+    const heading = [...document.querySelectorAll('h1')].find((element) => element.textContent === 'dsh-scene-laas')
+    let node = heading?.parentElement ?? null
+    while (node !== null) {
+      if (node.scrollHeight > node.clientHeight + 100 && getComputedStyle(node).overflowY === 'auto') {
+        node.scrollTop = node.scrollHeight
+        return
+      }
+      node = node.parentElement
+    }
   })
   await page.waitForTimeout(800)
 }
@@ -95,6 +99,26 @@ try {
     await page.getByRole('region', { name: 'Showcase' }).scrollIntoViewIfNeeded()
     await page.waitForTimeout(600)
     await page.screenshot({ path: `${out}/after-project-dark.png` })
+  }
+
+  if (mode === 'after') {
+    // The same section with the UI language set to Simplified Chinese.
+    const zhContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+      colorScheme: 'light',
+      locale: 'zh-CN',
+    })
+    const zhPage = await zhContext.newPage()
+    await zhPage.goto(url, { waitUntil: 'domcontentloaded' })
+    await zhPage.waitForTimeout(2000)
+    await zhPage.getByRole('button', { name: '项目', exact: true }).click()
+    await zhPage.waitForSelector('[aria-label="项目列表"]', { timeout: 30000 })
+    await zhPage.getByRole('button', { name: '打开 dsh-scene-laas', exact: true }).click()
+    await zhPage.getByRole('region', { name: '展示' }).scrollIntoViewIfNeeded()
+    await zhPage.waitForTimeout(800)
+    await zhPage.screenshot({ path: `${out}/after-project-zh.png` })
+    await zhContext.close()
   }
 
   console.log(`captured ${mode} into ${out}`)
