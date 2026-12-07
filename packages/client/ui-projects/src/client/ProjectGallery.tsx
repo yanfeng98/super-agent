@@ -1,11 +1,13 @@
 /**
- * One scene project's material: its identity, the reference frames, and the gate screenshots
- * grouped by phase directory.
+ * One scene project's material: its identity, the reference frames, the gate screenshots
+ * grouped by phase directory, and the Showcase section that carries the copyable trigger and
+ * its read-only display chain.
  *
  * Any thumbnail opens the shared full-screen viewer over the page, with its group's images as
  * the previous/next sequence. The viewer is rendered through the shared `ImageLightbox`, which
  * owns Escape, focus entry and restoration, and the reduced-motion treatment. The page never
- * links out, opens a browser tab, installs anything, or copies the snapshot.
+ * links out, opens a browser tab, installs anything, or copies the snapshot; the Showcase
+ * section's copy control writes the trigger phrase and nothing else.
  *
  * @module @deepseek-ai/dsh-client-ui-projects/src/client/ProjectGallery
  */
@@ -18,6 +20,7 @@ import {
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneProject } from '@deepseek-ai/dsh-skill-threejs/types'
 import { sceneImageUrl } from './scene-images.ts'
+import { ShowcaseSection } from './ShowcaseSection.tsx'
 import css from './ProjectsPage.module.css'
 
 /** Short form of a pinned commit, as the page's source line states it. */
@@ -224,6 +227,8 @@ export function ProjectGallery({ scene, onBack, t }: ProjectGalleryProps): React
               )}
             </section>
           )}
+
+          <ShowcaseSection sceneId={scene.id} displaySteps={scene.displaySteps} t={t} />
 
           {current === undefined || viewer === null ? null : (
             <ImageLightbox

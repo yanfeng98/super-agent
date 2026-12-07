@@ -29,6 +29,11 @@ export const zh = {
   'viewer.previous': '上一张',
   'viewer.next': '下一张',
   'viewer.position': '{index} / {total}',
+  'showcase.title': '展示',
+  'showcase.trigger': '展示 {name}',
+  'showcase.copy': '复制',
+  'showcase.copied': '已复制展示指令',
+  'showcase.steps': '展示步骤',
 } as const
 
 /** English dictionary, key-identical to the Chinese source of truth. */
@@ -57,6 +62,11 @@ export const en: Record<ProjectsKey, string> = {
   'viewer.previous': 'Previous image',
   'viewer.next': 'Next image',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Showcase',
+  'showcase.trigger': 'Show {name}',
+  'showcase.copy': 'Copy',
+  'showcase.copied': 'Trigger phrase copied',
+  'showcase.steps': 'Display steps',
 }
 
 /** Key domain of the `projects` namespace (zh is the source of truth). */
@@ -88,6 +98,11 @@ export const ja = {
   'viewer.previous': '前の画像',
   'viewer.next': '次の画像',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'ショーケース',
+  'showcase.trigger': '{name} を表示',
+  'showcase.copy': 'コピー',
+  'showcase.copied': '表示フレーズをコピーしました',
+  'showcase.steps': '表示手順',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -116,6 +131,11 @@ export const es = {
   'viewer.previous': 'Imagen anterior',
   'viewer.next': 'Imagen siguiente',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Presentación',
+  'showcase.trigger': 'Mostrar {name}',
+  'showcase.copy': 'Copiar',
+  'showcase.copied': 'Frase de activación copiada',
+  'showcase.steps': 'Pasos de visualización',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -144,6 +164,11 @@ export const fr = {
   'viewer.previous': 'Image précédente',
   'viewer.next': 'Image suivante',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Présentation',
+  'showcase.trigger': 'Afficher {name}',
+  'showcase.copy': 'Copier',
+  'showcase.copied': 'Phrase de déclenchement copiée',
+  'showcase.steps': 'Étapes d’affichage',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -172,6 +197,11 @@ export const de = {
   'viewer.previous': 'Vorheriges Bild',
   'viewer.next': 'Nächstes Bild',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Präsentation',
+  'showcase.trigger': '{name} anzeigen',
+  'showcase.copy': 'Kopieren',
+  'showcase.copied': 'Auslösephrase kopiert',
+  'showcase.steps': 'Anzeigeschritte',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -200,6 +230,11 @@ export const ru = {
   'viewer.previous': 'Предыдущее изображение',
   'viewer.next': 'Следующее изображение',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Демонстрация',
+  'showcase.trigger': 'Показать {name}',
+  'showcase.copy': 'Копировать',
+  'showcase.copied': 'Фраза показа скопирована',
+  'showcase.steps': 'Шаги показа',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -228,4 +263,9 @@ export const pt = {
   'viewer.previous': 'Imagem anterior',
   'viewer.next': 'Próxima imagem',
   'viewer.position': '{index} / {total}',
+  'showcase.title': 'Apresentação',
+  'showcase.trigger': 'Mostrar {name}',
+  'showcase.copy': 'Copiar',
+  'showcase.copied': 'Frase de acionamento copiada',
+  'showcase.steps': 'Etapas de exibição',
 } satisfies Record<keyof typeof en, string>

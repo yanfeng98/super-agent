@@ -23,7 +23,12 @@ const scene: SceneProject = {
   preview: 'reference/scene1.png',
   referenceFrames: ['reference/scene1.png'],
   gateShots: {},
-  displaySteps: { copy: 'cp -R "scene" ./laas', install: 'npm install', showcase: 'npm run dev', open: 'http://localhost:5173/' },
+  displaySteps: {
+    copy: 'cp -R "/opt/dsh/node_modules/@deepseek-ai/dsh-skill-threejs/assets/scenes/dsh-scene-laas" ./laas',
+    install: 'npm install',
+    showcase: 'npm run showcase',
+    open: 'http://127.0.0.1:5173/',
+  },
 }
 
 type Read = () => Promise<RemoteResult<SceneLibraryListing>>

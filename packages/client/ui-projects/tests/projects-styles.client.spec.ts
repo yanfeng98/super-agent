@@ -61,6 +61,14 @@ describe('ProjectsPage.module.css', () => {
       .toBe('repeat(2, minmax(0, 1fr))')
   })
 
+  it('wraps the trigger phrase and the display chain instead of overflowing the card', () => {
+    expect(declarationsIn(css, '.showcaseCard')?.get('border-radius')).toBe('var(--dsw-radius-xl)')
+    expect(declarationsIn(css, '.triggerPhrase')?.get('overflow-wrap')).toBe('anywhere')
+    expect(declarationsIn(css, '.stepText')?.get('white-space')).toBe('pre-wrap')
+    expect(declarationsIn(css, '.stepText')?.get('overflow-wrap')).toBe('anywhere')
+    expect(declarationsIn(css, '.step')?.get('grid-template-columns')).toBe('16px minmax(0, 1fr)')
+  })
+
   it('drops the hover and fold transitions under the reduced-motion preference', () => {
     const reduced = mediaBody('prefers-reduced-motion: reduce')
     for (const selector of ['.card', '.back', '.sectionToggle', '.thumb']) {

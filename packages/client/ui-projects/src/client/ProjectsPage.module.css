@@ -337,6 +337,71 @@
   overflow-wrap: anywhere;
 }
 
+/* The Showcase section: one instruction card groups the trigger phrase with its
+   copy control and the read-only display chain. The phrase and commands share the
+   code face so a pasted command reads exactly as the scene entry states it. */
+.showcaseCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+}
+
+.triggerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.triggerPhrase {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--ds-font-family-code);
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+/* Steps keep the display chain's own order, with the number beside the command
+   rather than inline so a wrapped path stays inside the card. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stepIndex {
+  font-size: 12px;
+  line-height: 20px;
+  text-align: end;
+  color: var(--dsw-alias-label-caption);
+}
+
+.stepText {
+  min-width: 0;
+  font-family: var(--ds-font-family-code);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-secondary);
+}
+
 /* A narrow window keeps two readable thumbnail columns inside the 20px
    page inset instead of collapsing to full-width rows. */
 @media (max-width: 767px) {

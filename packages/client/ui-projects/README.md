@@ -1,5 +1,5 @@
 ---
-description: "The sidebar Projects entry, its scene list, and each project's reference frames and gate screenshots with a full-screen image viewer."
+description: "The sidebar Projects entry, its scene list, each project's reference frames and gate screenshots with a full-screen image viewer, and its copyable showcase trigger."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and its pages in the main column. The list shows the packaged [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) scene library's projects in manifest order: one card per scene with its preview image, scene id, manifest description, and upstream repository with the short pinned commit. Selecting a card opens its material: reference frames as thumbnails and gate screenshots in a collapsible section grouped by phase directory; any thumbnail opens a full-screen viewer over the group it belongs to. Images are the shipped bytes served by the library's read-only endpoint.
+`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and its pages in the main column. The list shows the packaged [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) scene library's projects in manifest order: one card per scene with its preview image, scene id, manifest description, and upstream repository with the short pinned commit. Selecting a card opens its material: reference frames as thumbnails, gate screenshots in a collapsible section grouped by phase directory, and a Showcase section with a copyable localized trigger and the read-only display chain. Any thumbnail opens a full-screen viewer over its group. Images are the shipped bytes served by the library's read-only endpoint.
 
 ## Table of Contents
 
@@ -31,7 +31,7 @@ Both contributions exist only while the composition provides the `sceneLibrary` 
 
 The page reads the library when it opens, not per render. While that read is in flight it centers a loading spinner; a successful read with no scene shows a localized empty state; a failed or rejected read shows a localized error with a Retry button and no list. Retry reads the library again. Each successful card shows the declared preview through `api/scene-library/image?scene=<id>&image=<scene-relative path>`, with the scene id as the name, the manifest description clamped to three lines, and the source line built from the upstream repository and the first seven characters of the pinned commit.
 
-Selecting a card opens the project inside the same panel, with a back control to the list. The project page states the scene id, its full manifest description, and the same source line; below them the reference frames render as thumbnails, and one folded section groups the gate screenshots by their phase directory. Every thumbnail is a button that opens the shared full-screen viewer over the page for that group only. The viewer offers close, previous, and next controls and the ArrowLeft, ArrowRight, and Escape keys, moves focus into the dialog, returns it to the originating thumbnail on close, and drops its entry animation under the reduced-motion preference. Images load lazily, and the page and viewer keep their controls and two-column thumbnails usable in a narrow window. The panel never installs, copies, runs a command, opens a browser tab, or follows a link out of the GUI, and it reports no product analytics.
+Selecting a card opens the project inside the same panel, with a back control to the list. The project page states the scene id, its full manifest description, and the same source line; below them the reference frames render as thumbnails, and one folded section groups the gate screenshots by their phase directory. Every thumbnail is a button that opens the shared full-screen viewer over the page for that group only. The viewer offers close, previous, and next controls and the ArrowLeft, ArrowRight, and Escape keys, moves focus into the dialog, returns it to the originating thumbnail on close, and drops its entry animation under the reduced-motion preference. Images load lazily, and the page and viewer keep their controls and two-column thumbnails usable in a narrow window. Below the material, the Showcase section shows the localized one-line trigger phrase with the scene id fixed (展示 dsh-scene-laas in Chinese, Show dsh-scene-laas in English), a Copy control that writes exactly that phrase and shows a copied toast, and the four display steps from the listing as read-only text; the first step already carries the packaged base directory the scene entry renders. The section starts nothing: the panel never installs, copies a file, runs a command, opens a browser tab, or follows a link out of the GUI, and it reports no product analytics.
 
 -----
 
@@ -50,6 +50,7 @@ The read source loads on its first subscriber — the mounted page — and ignor
 | [`src/client/index.ts`](src/client/index.ts) | Sidebar entry, main page registration, access gate, and dictionaries |
 | [`src/client/ProjectsPage.tsx`](src/client/ProjectsPage.tsx) | The page: loading, list, empty, failure, and selected-project states |
 | [`src/client/ProjectGallery.tsx`](src/client/ProjectGallery.tsx) | The project material, its folded gate groups, and the viewer over the opened group |
+| [`src/client/ShowcaseSection.tsx`](src/client/ShowcaseSection.tsx) | The trigger phrase, its copy control and copied toast, and the read-only display chain |
 | [`src/client/projects-source.ts`](src/client/projects-source.ts) | One read per opening, its snapshot, and retry |
 | [`src/client/scene-images.ts`](src/client/scene-images.ts) | Document-relative image address for a declared scene image |
 | [`src/client/ProjectsIcon.tsx`](src/client/ProjectsIcon.tsx) | The sidebar entry glyph |

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The Projects page: its list, the project material, the image viewer, and its states. */
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   allowAllAccess, contextMenuHook, makeTranslate, responsiveHooks, themeHooks, workspaceSnapshot,
@@ -12,10 +12,18 @@ import { ProjectsPage, type ProjectsPageProps } from '../src/client/ProjectsPage
 import type { ProjectsSnapshot } from '../src/client/projects-source.ts'
 import { en, zh } from '../src/client/locales.ts'
 
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.useRealTimers()
+  if (originalClipboard === undefined) Reflect.deleteProperty(navigator, 'clipboard')
+  else Object.defineProperty(navigator, 'clipboard', originalClipboard)
 })
+
+/** The packaged base directory the listing substitutes into the copy step. */
+const PACKAGED_BASE = '/opt/dsh/node_modules/@deepseek-ai/dsh-skill-threejs/assets/scenes/dsh-scene-laas'
 
 type Dictionary = typeof en | typeof zh
 
@@ -32,7 +40,12 @@ const laas: SceneProject = {
     'phase-0': ['shots/phase-0/sanity.png', 'shots/phase-0/cmp_sanity_vs_scene1.png'],
     'phase-1': ['shots/phase-1/water.png'],
   },
-  displaySteps: { copy: 'cp -R "scene" ./laas', install: 'npm install', showcase: 'npm run dev', open: 'http://localhost:5173/' },
+  displaySteps: {
+    copy: `cp -R "${PACKAGED_BASE}" ./laas`,
+    install: 'npm install',
+    showcase: 'npm run showcase',
+    open: 'http://127.0.0.1:5173/',
+  },
 }
 
 const bare: SceneProject = {
@@ -247,18 +260,21 @@ describe('Projects page', () => {
     expect(within(single).getByRole('img').getAttribute('alt')).toBe('Gate screenshot 1 of 1 from phase-1')
   })
 
-  it('renders a project with no declared material without empty sections', () => {
+  it('renders a project with no declared material as the Showcase section alone', () => {
     render(<ProjectsPage {...pageProps({ status: 'ready', scenes: [bare] })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Open dsh-scene-bare' }))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(bare.id)
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([en['showcase.title']])
     expect(screen.queryAllByRole('button', { name: /^Open (reference frame|gate screenshot)/ })).toHaveLength(0)
   })
 
-  it('localizes the project page and viewer labels', () => {
+  it('localizes the project page, its Showcase trigger, and the viewer labels', () => {
     openLaas(zh)
     expect(screen.getByRole('button', { name: '返回项目' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: '参考帧' })).toBeTruthy()
+    const showcase = screen.getByRole('region', { name: zh['showcase.title'] })
+    expect(within(showcase).getByText(zh['showcase.trigger'].replace('{name}', laas.id))).toBeTruthy()
+    expect(within(showcase).getByRole('button', { name: zh['showcase.copy'] })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '打开参考帧 1/3' }))
     const dialog = screen.getByRole('dialog', { name: '图片查看器' })
     expect(within(dialog).getByRole('button', { name: '关闭图片查看器' })).toBeTruthy()
@@ -278,6 +294,70 @@ describe('Projects page', () => {
     expect(screen.getByText(zh['empty.body'])).toBeTruthy()
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('copies exactly the localized trigger phrase and shows the copied toast until it dismisses', async () => {
+    vi.useFakeTimers()
+    const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    openLaas()
+    const showcase = screen.getByRole('region', { name: en['showcase.title'] })
+    const copy = within(showcase).getByRole('button', { name: en['showcase.copy'] })
+
+    await act(async () => {
+      fireEvent.click(copy)
+      await Promise.resolve()
+    })
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith(en['showcase.trigger'].replace('{name}', laas.id))
+    expect(screen.getByRole('alert').textContent).toContain(en['showcase.copied'])
+
+    act(() => { vi.advanceTimersByTime(4000) })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // A later press reports success again instead of staying silent behind the first toast.
+    await act(async () => {
+      fireEvent.click(copy)
+      await Promise.resolve()
+    })
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('alert').textContent).toContain(en['showcase.copied'])
+    act(() => { vi.advanceTimersByTime(4000) })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows no copied toast when the clipboard refuses the write', async () => {
+    const writeText = vi.fn<Clipboard['writeText']>().mockRejectedValue(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    openLaas()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en['showcase.copy'] }))
+      await Promise.resolve()
+    })
+    expect(writeText).toHaveBeenCalledWith(en['showcase.trigger'].replace('{name}', laas.id))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('renders the four display steps verbatim as read-only text with no run, install, or open action', () => {
+    const openWindow = vi.spyOn(window, 'open')
+    openLaas()
+    const showcase = screen.getByRole('region', { name: en['showcase.title'] })
+    const stepList = within(showcase).getByRole('list', { name: en['showcase.steps'] })
+    const steps = within(stepList).getAllByRole('listitem')
+    expect(steps.map(step => step.querySelector('code')?.textContent)).toEqual([
+      laas.displaySteps.copy,
+      laas.displaySteps.install,
+      laas.displaySteps.showcase,
+      laas.displaySteps.open,
+    ])
+    // Step 1 carries the packaged base directory exactly as the scene entry renders it.
+    expect(steps[0]?.textContent).toContain(PACKAGED_BASE)
+
+    // The copy control is the section's only action: nothing starts, installs, or opens the scene.
+    expect(within(showcase).getAllByRole('button')).toHaveLength(1)
+    expect(within(showcase).getByRole('button').textContent).toBe(en['showcase.copy'])
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(openWindow).not.toHaveBeenCalled()
   })
 
   it('shows the localized error with Retry and no list after a failed read, and retries', () => {

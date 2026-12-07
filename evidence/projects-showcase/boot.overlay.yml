@@ -1,0 +1,6 @@
+# Keep the startup intro and welcome notice out of the project-page captures.
+- id: ui-boot-animation
+  disabled: true
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: '2026-09-28.1'
