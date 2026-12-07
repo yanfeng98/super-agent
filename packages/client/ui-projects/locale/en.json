@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Projects panel",
-    "description": "The sidebar Projects page, listing the scene projects this installation ships with their preview images, purpose, upstream repository, and pinned commit."
+    "description": "The sidebar Projects page, listing the scene projects this installation ships and opening each project's reference frames and gate screenshots in a full-screen viewer."
   }
 }

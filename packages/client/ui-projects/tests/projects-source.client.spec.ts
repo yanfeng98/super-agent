@@ -81,6 +81,16 @@ describe('Projects read source', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
+  it('does not publish a rejected read the page has left', async () => {
+    let reject: ((error: Error) => void) | undefined
+    const source = createProjectsSource(() => new Promise<RemoteResult<SceneLibraryListing>>((_resolve, fail) => { reject = fail }))
+    const stop = source.injected.hooks.projects.subscribe(() => {})
+    stop()
+    reject?.(new Error('carrier lost'))
+    await settle()
+    expect(source.injected.hooks.projects.getSnapshot()).toEqual({ status: 'loading' })
+  })
+
   it('does not publish a read the page has left and reads afresh when it reopens', async () => {
     const answers: Array<(result: RemoteResult<SceneLibraryListing>) => void> = []
     const read = vi.fn(() => new Promise<RemoteResult<SceneLibraryListing>>((resolve) => { answers.push(resolve) }))

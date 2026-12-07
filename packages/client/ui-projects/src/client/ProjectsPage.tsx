@@ -11,12 +11,14 @@
  * @module @deepseek-ai/dsh-client-ui-projects/src/client/ProjectsPage
  */
 
+import { useState } from 'react'
 import {
   Button, IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, IconWarningOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ProjectsInjected, ProjectsSnapshot } from './projects-source.ts'
+import { ProjectGallery } from './ProjectGallery.tsx'
 import { sceneImageUrl } from './scene-images.ts'
 import css from './ProjectsPage.module.css'
 
@@ -36,6 +38,13 @@ const SHORT_COMMIT_LENGTH = 7
  */
 export function ProjectsPage({ useProjects, retry, t }: ProjectsPageProps) {
   const state: ProjectsSnapshot = useProjects(snapshot => snapshot)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = state.status === 'ready'
+    ? state.scenes.find(scene => scene.id === selectedId)
+    : undefined
+  if (selected !== undefined) {
+    return <ProjectGallery scene={selected} onBack={() => { setSelectedId(null) }} t={t} />
+  }
   return (
     <section className={css.page} aria-busy={state.status === 'loading'}>
       <div className={css.pageScroll}>
@@ -86,7 +95,16 @@ export function ProjectsPage({ useProjects, retry, t }: ProjectsPageProps) {
                           decoding="async"
                         />
                         <div className={css.cardBody}>
-                          <h2 className={css.cardName}>{scene.id}</h2>
+                          <h2 className={css.cardName}>
+                            <button
+                              type="button"
+                              className={css.cardOpen}
+                              aria-label={t('card.open', { name: scene.id })}
+                              onClick={() => { setSelectedId(scene.id) }}
+                            >
+                              {scene.id}
+                            </button>
+                          </h2>
                           <p className={css.cardDescription}>{scene.description}</p>
                           <p className={css.cardSource}>
                             {t('card.source', { upstream: scene.upstream, commit: scene.commit.slice(0, SHORT_COMMIT_LENGTH) })}

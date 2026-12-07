@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The Projects page: its list, and its loading, empty, and failure states. */
+/** The Projects page: its list, the project material, the image viewer, and its states. */
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,10 @@ import { ProjectsPage, type ProjectsPageProps } from '../src/client/ProjectsPage
 import type { ProjectsSnapshot } from '../src/client/projects-source.ts'
 import { en, zh } from '../src/client/locales.ts'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 type Dictionary = typeof en | typeof zh
 
@@ -24,9 +27,19 @@ const laas: SceneProject = {
   upstream: 'mli/laas',
   commit: 'c55bf44bea20612140872224909b1a01a556dc15',
   preview: 'reference/scene1.png',
-  referenceFrames: ['reference/scene1.png', 'reference/scene2.png'],
-  gateShots: { 'phase-0': ['shots/phase-0/cmp_sanity_vs_scene1.png'] },
+  referenceFrames: ['reference/scene1.png', 'reference/scene2.png', 'reference/scene3.png'],
+  gateShots: {
+    'phase-0': ['shots/phase-0/sanity.png', 'shots/phase-0/cmp_sanity_vs_scene1.png'],
+    'phase-1': ['shots/phase-1/water.png'],
+  },
   displaySteps: { copy: 'cp -R "scene" ./laas', install: 'npm install', showcase: 'npm run dev', open: 'http://localhost:5173/' },
+}
+
+const bare: SceneProject = {
+  ...laas,
+  id: 'dsh-scene-bare',
+  referenceFrames: [],
+  gateShots: {},
 }
 
 const broadleaf: SceneProject = {
@@ -82,6 +95,24 @@ function cardParts(card: HTMLElement) {
   }
 }
 
+/**
+ * Open the LAAS project from the list.
+ * @returns the rendered page view.
+ */
+function openLaas(dictionary: Dictionary = en) {
+  const view = render(<ProjectsPage {...pageProps({ status: 'ready', scenes: [laas, broadleaf] }, dictionary)} />)
+  fireEvent.click(screen.getByRole('button', { name: dictionary['card.open'].replace('{name}', laas.id) }))
+  return view
+}
+
+/**
+ * Expand the gate-screenshot section.
+ * @param dictionary - copy the page renders.
+ */
+function expandGates(dictionary: Dictionary = en): void {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(dictionary['gallery.gates.title']) }))
+}
+
 describe('Projects page', () => {
   it('shows one card per scene in manifest order with its preview, description, and source line', () => {
     const state: ProjectsSnapshot = { status: 'ready', scenes: [laas, broadleaf] }
@@ -96,6 +127,7 @@ describe('Projects page', () => {
     expect(cardParts(first).name).toBe(laas.id)
     expect(first.textContent).toContain(laas.description)
     expect(first.textContent).toContain('From mli/laas · c55bf44')
+    expect(within(first).getByRole('button', { name: 'Open dsh-scene-laas' })).toBeTruthy()
     const image = cardParts(first).img
     expect(image.getAttribute('alt')).toBe('Preview of dsh-scene-laas')
     expect(image.getAttribute('loading')).toBe('lazy')
@@ -108,6 +140,130 @@ describe('Projects page', () => {
     expect(cardParts(second).name).toBe(broadleaf.id)
     expect(second.textContent).toContain('From example/broadleaf · 0123456')
     expect(new URL(cardParts(second).img.getAttribute('src') ?? '', document.baseURI).searchParams.get('image')).toBe(broadleaf.preview)
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('opens a project from its card and returns to the list with the back control', () => {
+    const openWindow = vi.spyOn(window, 'open')
+    openLaas()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(laas.id)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    expect(screen.getByText(laas.description)).toBeTruthy()
+    expect(screen.getByText(/From mli\/laas · c55bf44/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back to projects' })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: en['list.aria'] })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en['page.title'])
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(openWindow).not.toHaveBeenCalled()
+  })
+
+  it('renders reference thumbnails lazily and reveals gate groups grouped by phase directory', () => {
+    openLaas()
+    const referenceButtons = screen.getAllByRole('button', { name: /^Open reference frame/ })
+    expect(referenceButtons).toHaveLength(3)
+    expect(referenceButtons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Open reference frame 1 of 3',
+      'Open reference frame 2 of 3',
+      'Open reference frame 3 of 3',
+    ])
+    for (const button of referenceButtons) {
+      const image = button.querySelector('img')
+      expect(image?.getAttribute('loading')).toBe('lazy')
+      expect(image?.getAttribute('alt')).toBe('')
+    }
+
+    const gates = screen.getByRole('button', { name: /Gate screenshots/ })
+    expect(gates.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
+
+    fireEvent.click(gates)
+    expect(gates.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('heading', { level: 3, name: /phase-0/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: /phase-1/ })).toBeTruthy()
+    const gateButtons = screen.getAllByRole('button', { name: /^Open gate screenshot/ })
+    expect(gateButtons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Open gate screenshot 1 of 2 from phase-0',
+      'Open gate screenshot 2 of 2 from phase-0',
+      'Open gate screenshot 1 of 1 from phase-1',
+    ])
+    for (const button of gateButtons) {
+      expect(button.querySelector('img')?.getAttribute('loading')).toBe('lazy')
+    }
+  })
+
+  it('opens a thumbnail in the viewer, navigates its group with arrows, and restores focus on Escape', () => {
+    openLaas()
+    const origin = screen.getByRole('button', { name: 'Open reference frame 2 of 3' })
+    fireEvent.click(origin)
+
+    const dialog = screen.getByRole('dialog', { name: 'Image viewer' })
+    const close = within(dialog).getByRole('button', { name: 'Close image viewer' })
+    expect(document.activeElement).toBe(close)
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 2 of 3')
+    expect(new URL(within(dialog).getByRole('img').getAttribute('src') ?? '', document.baseURI).searchParams.get('image'))
+      .toBe('reference/scene2.png')
+    expect(within(dialog).getByText('2 / 3')).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 3 of 3')
+    expect(within(dialog).getByText('3 / 3')).toBeTruthy()
+    // The group wraps at both ends.
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 1 of 3')
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 3 of 3')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Previous image' }))
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 2 of 3')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next image' }))
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Reference frame 3 of 3')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(origin)
+  })
+
+  it('steps only through the gate group that was opened and hides navigation for a single image', () => {
+    openLaas()
+    expandGates()
+    fireEvent.click(screen.getByRole('button', { name: 'Open gate screenshot 1 of 2 from phase-0' }))
+    const dialog = screen.getByRole('dialog', { name: 'Image viewer' })
+    expect(within(dialog).getByText('1 / 2')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(within(dialog).getByRole('img').getAttribute('alt')).toBe('Gate screenshot 2 of 2 from phase-0')
+    expect(new URL(within(dialog).getByRole('img').getAttribute('src') ?? '', document.baseURI).searchParams.get('image'))
+      .toBe('shots/phase-0/cmp_sanity_vs_scene1.png')
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open gate screenshot 1 of 1 from phase-1' }))
+    const single = screen.getByRole('dialog', { name: 'Image viewer' })
+    expect(within(single).queryByRole('button', { name: 'Previous image' })).toBeNull()
+    expect(within(single).queryByRole('button', { name: 'Next image' })).toBeNull()
+    expect(within(single).queryByText(/1 \/ 1/)).toBeNull()
+    // Arrow keys stay inert for a single image rather than wrapping onto itself.
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(within(single).getByRole('img').getAttribute('alt')).toBe('Gate screenshot 1 of 1 from phase-1')
+  })
+
+  it('renders a project with no declared material without empty sections', () => {
+    render(<ProjectsPage {...pageProps({ status: 'ready', scenes: [bare] })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open dsh-scene-bare' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(bare.id)
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    expect(screen.queryAllByRole('button', { name: /^Open (reference frame|gate screenshot)/ })).toHaveLength(0)
+  })
+
+  it('localizes the project page and viewer labels', () => {
+    openLaas(zh)
+    expect(screen.getByRole('button', { name: '返回项目' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: '参考帧' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '打开参考帧 1/3' }))
+    const dialog = screen.getByRole('dialog', { name: '图片查看器' })
+    expect(within(dialog).getByRole('button', { name: '关闭图片查看器' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: '上一张' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: '下一张' })).toBeTruthy()
   })
 
   it('centers a loading indicator while the read is in flight', () => {

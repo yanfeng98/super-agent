@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Panel Proyectos",
-    "description": "La página Proyectos de la barra lateral, que lista los proyectos de escena incluidos en esta instalación con su imagen de vista previa, propósito y procedencia."
+    "description": "La página Proyectos de la barra lateral, que lista los proyectos de escena incluidos y abre los fotogramas de referencia y las capturas de verificación de cada proyecto en un visor a pantalla completa."
   }
 }

@@ -13,6 +13,18 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
+  animation: lightboxEnter var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+@keyframes lightboxEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    animation: none;
+  }
 }
 
 /* Shared dimming mask below the preview and its controls. */
@@ -34,15 +46,16 @@
   box-shadow: var(--dsw-elevation-prominent);
 }
 
-.close {
+/* Circular controls float over the mask; the close control is always
+   present, and the previous/next pair joins it for a grouped image. */
+.control {
   position: absolute;
-  top: 20px;
-  right: 20px;
   z-index: 1;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
+  padding: 0;
   border: 0.5px solid var(--dsw-alias-border-l2-darkmode-thin);
   border-radius: 999px;
   corner-shape: round;
@@ -51,4 +64,73 @@
   cursor: pointer;
 }
 
-.close:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 3px; }
+@media (hover: hover) {
+  .control:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.control:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 3px;
+}
+
+.close {
+  top: 20px;
+  right: 20px;
+}
+
+.previous {
+  top: 50%;
+  left: 20px;
+  transform: translateY(-50%);
+}
+
+.next {
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+}
+
+/* Group position sits at the preview's bottom edge, where the mask shows
+   through and it cannot hide image detail. */
+.position {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  z-index: 1;
+  padding: 2px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  transform: translateX(-50%);
+}
+
+/* A narrow window keeps the image between the side controls instead of
+   letting them cover it, and pulls the controls toward the edges. */
+@media (max-width: 767px) {
+  .stage {
+    padding: 56px 56px 64px;
+  }
+
+  .close {
+    top: 12px;
+    right: 12px;
+  }
+
+  .previous {
+    left: 12px;
+  }
+
+  .next {
+    right: 12px;
+  }
+
+  .position {
+    bottom: 16px;
+  }
+}

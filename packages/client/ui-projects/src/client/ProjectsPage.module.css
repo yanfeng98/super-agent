@@ -58,6 +58,7 @@
   font-size: 20px;
   font-weight: 500;
   line-height: 28px;
+  overflow-wrap: anywhere;
 }
 
 /* One card per scene in manifest order; a single column once the viewport can
@@ -72,8 +73,10 @@
 }
 
 /* An independent content card: the settings-card material at the R20 tier,
-   clipped so the flush preview rounds only its exposed top corners. */
+   clipped so the flush preview rounds only its exposed top corners. The
+   name button stretches its hit area over the whole card. */
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -81,6 +84,45 @@
   border: 0.5px solid var(--dsw-alias-settings-card-stroke);
   border-radius: var(--dsw-radius-xl);
   background: var(--dsw-alias-settings-card-fill);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--dsw-alias-border-l3);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.card:has(.cardOpen:focus-visible) {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.cardOpen {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The card button covers the card so a press anywhere opens the project,
+   including the preview. */
+.cardOpen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cardOpen:focus-visible {
+  outline: none;
 }
 
 .preview {
@@ -125,6 +167,195 @@
   line-height: 18px;
   overflow-wrap: anywhere;
   color: var(--dsw-alias-label-caption);
+}
+
+/* ── Project page ───────────────────────────────────────────────────────── */
+
+.detailHeading {
+  padding-top: 28px;
+  margin-bottom: 28px;
+}
+
+:global([data-platform='darwin']) .detailHeading {
+  padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px));
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 12px -4px;
+  padding: 4px 6px 4px 4px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+@media (hover: hover) {
+  .back:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.back:focus-visible,
+.sectionToggle:focus-visible,
+.thumb:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.pageTitle:focus {
+  outline: none;
+}
+
+.detailDescription {
+  max-width: 720px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Material sections: the reference frames, then the folded gate-shot
+   section. They share the heading step of the settings card groups. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section + .section {
+  margin-top: 32px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.sectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 -4px;
+  padding: 2px 6px 2px 4px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .sectionToggle:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.sectionCount {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--dsw-alias-label-caption);
+}
+
+/* Thumbnails keep a 16:9 cell so the reference frames and every phase group
+   align without measuring the source images. */
+.thumbGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .thumb:hover {
+    border-color: var(--dsw-alias-border-l3);
+  }
+}
+
+.thumbImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.gateGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.gateGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gateGroupTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A narrow window keeps two readable thumbnail columns inside the 20px
+   page inset instead of collapsing to full-width rows. */
+@media (max-width: 767px) {
+  .thumbGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .section + .section {
+    margin-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .back,
+  .sectionToggle,
+  .thumb {
+    transition: none;
+  }
 }
 
 /* The centered state the page shares for loading, empty, and failure. The

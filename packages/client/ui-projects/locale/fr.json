@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Panneau Projets",
-    "description": "La page Projets de la barre latérale, qui liste les projets de scène fournis avec cette installation, avec leur aperçu, leur usage, leur dépôt amont et leur commit épinglé."
+    "description": "La page Projets de la barre latérale, qui liste les projets de scène fournis et ouvre les images de référence et les captures de validation de chaque projet dans une visionneuse plein écran."
   }
 }

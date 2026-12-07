@@ -84,6 +84,12 @@ describe('ui-projects browser plugin', () => {
     expect(within(cards[0] as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe(scene.id)
     expect(within(cards[0] as HTMLElement).getByRole('img').getAttribute('alt')).toBe('dsh-scene-laas 的预览图')
 
+    // Selecting the card opens the project page inside the same panel, and back returns to the list.
+    fireEvent.click(within(cards[0] as HTMLElement).getByRole('button', { name: '打开 dsh-scene-laas' }))
+    expect(view.view.getByRole('heading', { level: 1 }).textContent).toBe(scene.id)
+    fireEvent.click(view.view.getByRole('button', { name: '返回项目' }))
+    expect(view.view.getByRole('heading', { level: 1 }).textContent).toBe('项目')
+
     // The collapsed rail renders the shared glyph at the size the sidebar asks for.
     const rail = runtime.renderSlot('sidebar.panellist', { size: 18, active: false })
     expect(rail.container.querySelector('svg')?.getAttribute('width')).toBe('18')

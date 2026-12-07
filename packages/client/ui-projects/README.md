@@ -1,5 +1,5 @@
 ---
-description: "The sidebar Projects entry and its page: one card per scene project the packaged scene library declares, with the preview image, scene id, manifest description, upstream repository, and pinned commit."
+description: "The sidebar Projects entry, its scene list, and each project's reference frames and gate screenshots with a full-screen image viewer."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and the page it opens in the main column. The page lists every scene project the packaged scene library of [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) has established, in manifest order: one card per scene with its preview image, scene id, the manifest description as its purpose and effect, and one small source line naming the upstream repository and the short pinned commit. Images are the shipped bytes served by the library's read-only image endpoint, so a person judges a scene without installing or running anything.
+`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and its pages in the main column. The list shows the packaged [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) scene library's projects in manifest order: one card per scene with its preview image, scene id, manifest description, and upstream repository with the short pinned commit. Selecting a card opens its material: reference frames as thumbnails and gate screenshots in a collapsible section grouped by phase directory; any thumbnail opens a full-screen viewer over the group it belongs to. Images are the shipped bytes served by the library's read-only endpoint.
 
 ## Table of Contents
 
@@ -29,7 +29,9 @@ Load the plugin through the Web bundle manifest. It registers the sidebar entry 
 
 Both contributions exist only while the composition provides the `sceneLibrary` Remote and the current Peer may call `sceneLibrary/list`. A composition without [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) mounts no such namespace, so the plugin registers no entry and no page.
 
-The page reads the library when it opens, not per render. While that read is in flight it centers a loading spinner; a successful read with no scene shows a localized empty state; a failed or rejected read shows a localized error with a Retry button and no list. Retry reads the library again. Each successful card shows the declared preview through `api/scene-library/image?scene=<id>&image=<scene-relative path>`, with the scene id as the name, the manifest description clamped to three lines, and the source line built from the upstream repository and the first seven characters of the pinned commit. The panel never installs, copies, runs a command, or opens a browser tab, and it reports no product analytics.
+The page reads the library when it opens, not per render. While that read is in flight it centers a loading spinner; a successful read with no scene shows a localized empty state; a failed or rejected read shows a localized error with a Retry button and no list. Retry reads the library again. Each successful card shows the declared preview through `api/scene-library/image?scene=<id>&image=<scene-relative path>`, with the scene id as the name, the manifest description clamped to three lines, and the source line built from the upstream repository and the first seven characters of the pinned commit.
+
+Selecting a card opens the project inside the same panel, with a back control to the list. The project page states the scene id, its full manifest description, and the same source line; below them the reference frames render as thumbnails, and one folded section groups the gate screenshots by their phase directory. Every thumbnail is a button that opens the shared full-screen viewer over the page for that group only. The viewer offers close, previous, and next controls and the ArrowLeft, ArrowRight, and Escape keys, moves focus into the dialog, returns it to the originating thumbnail on close, and drops its entry animation under the reduced-motion preference. Images load lazily, and the page and viewer keep their controls and two-column thumbnails usable in a narrow window. The panel never installs, copies, runs a command, opens a browser tab, or follows a link out of the GUI, and it reports no product analytics.
 
 -----
 
@@ -46,13 +48,14 @@ The read source loads on its first subscriber — the mounted page — and ignor
 | File | Role |
 |---|---|
 | [`src/client/index.ts`](src/client/index.ts) | Sidebar entry, main page registration, access gate, and dictionaries |
-| [`src/client/ProjectsPage.tsx`](src/client/ProjectsPage.tsx) | The page: loading, list, empty, and failure states |
+| [`src/client/ProjectsPage.tsx`](src/client/ProjectsPage.tsx) | The page: loading, list, empty, failure, and selected-project states |
+| [`src/client/ProjectGallery.tsx`](src/client/ProjectGallery.tsx) | The project material, its folded gate groups, and the viewer over the opened group |
 | [`src/client/projects-source.ts`](src/client/projects-source.ts) | One read per opening, its snapshot, and retry |
 | [`src/client/scene-images.ts`](src/client/scene-images.ts) | Document-relative image address for a declared scene image |
 | [`src/client/ProjectsIcon.tsx`](src/client/ProjectsIcon.tsx) | The sidebar entry glyph |
 | [`src/client/locales.ts`](src/client/locales.ts) | The `projects` namespace copy (zh source of truth) |
 
-The page shell reuses the sibling first-level pages: a 960px content column, the 20px/28px/500 title step, the 28px top inset plus the macOS frame clearance, and the shared R20 settings-card material for each independent card.
+The page shell reuses the sibling first-level pages: a 960px content column, the 20px/28px/500 title step, the 28px top inset plus the macOS frame clearance, and the shared R20 settings-card material for each independent card. The project page keeps that column; its selected-project state replaces the list inside the same main page, so opening and returning never navigates the browser. The viewer is `ImageLightbox` from [`dsh-client-ui-primitives`](../ui-primitives/README.md), extended with optional group navigation and an explicit return-focus target.
 
 </details>
 
@@ -80,9 +83,9 @@ None; the package never assembles or sends provider requests.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Cards are not selectable** — the page lists projects only, so opening a project's material is not available from the panel yet.
 - **No search, filter, or sort** — the list keeps manifest order, which is the order the library declares.
-- **No server-side image processing** — the endpoint serves the shipped image bytes, so a card shows the declared preview at its own resolution and format.
+- **No server-side image processing** — the endpoint serves the shipped image bytes, so a card or thumbnail shows the declared image at its own resolution and format.
+- **No zoom or download in the viewer** — the full-screen viewer steps through the opened group at the image's fitted size; it does not add pan, zoom, or a save action.
 
 <a id="dev-note"></a>
 ### Dev Note

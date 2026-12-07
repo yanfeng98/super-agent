@@ -73,6 +73,69 @@ it('leaves Escape to an open context menu before closing the image', () => {
   expect(onClose).toHaveBeenCalledOnce()
 })
 
+describe('ImageLightbox group navigation', () => {
+  const navigation = {
+    previous: '上一张',
+    next: '下一张',
+    position: '2 / 3',
+    onPrevious: vi.fn(),
+    onNext: vi.fn(),
+  }
+
+  it('steps with the arrow keys and cycles focus through the viewer controls', () => {
+    const view = render(
+      <ImageLightbox src="blob:original" alt="Image" labels={labels} onClose={vi.fn()} navigation={navigation} />,
+    )
+    const close = view.getByRole('button', { name: labels.close })
+    const previous = view.getByRole('button', { name: navigation.previous })
+    const next = view.getByRole('button', { name: navigation.next })
+    expect(document.activeElement).toBe(close)
+    expect(view.getByText('2 / 3')).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(previous)
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(next)
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(next)
+
+    // Shift+Tab from the first control wraps to the last control.
+    previous.focus()
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(close)
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(navigation.onPrevious).toHaveBeenCalledOnce()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(navigation.onNext).toHaveBeenCalledOnce()
+    // A modifier keeps the browser's own shortcut instead of stepping the group.
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
+      fireEvent.keyDown(window, { key: 'ArrowRight', [modifier]: true })
+    }
+    expect(navigation.onNext).toHaveBeenCalledOnce()
+    // Focus outside the controls (the document body) still enters at the first control.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(previous)
+    // The portaled image is not a tab stop, so Tab never leaves the dialog.
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(view.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  })
+
+  it('restores focus to the explicit opener when it is still in the document', () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    const view = render(
+      <ImageLightbox src="blob:original" alt="Image" labels={labels} onClose={vi.fn()} returnFocus={opener} />,
+    )
+    view.unmount()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+})
+
 it('leaves Tab and Escape to the search controls in a portaled image menu', () => {
   const onClose = vi.fn()
   function Preview() {
