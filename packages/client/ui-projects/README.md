@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and its pages in the main column. The list shows the packaged [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) scene library's projects in manifest order: one card per scene with its preview image, scene id, manifest description, and upstream repository with the short pinned commit. Selecting a card opens its material: reference frames as thumbnails, gate screenshots in a collapsible section grouped by phase directory, and a Showcase section with a copyable localized trigger and the read-only display chain. Any thumbnail opens a full-screen viewer over its group. Images are the shipped bytes served by the library's read-only endpoint.
+`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and its main page. The list shows the packaged [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) scene library's projects in manifest order: one card per scene with its preview image, scene id, manifest description, and upstream repository with the short pinned commit. Selecting a card opens its material: reference frames as thumbnails, gate screenshots in a collapsible section grouped by phase directory, and a Showcase section with a copyable localized trigger and the read-only display chain. Any thumbnail opens a full-screen viewer over its group.
 
 ## Table of Contents
 
