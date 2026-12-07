@@ -1,0 +1,95 @@
+---
+description: "The sidebar Projects entry and its page: one card per scene project the packaged scene library declares, with the preview image, scene id, manifest description, upstream repository, and pinned commit."
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-client-ui-projects
+
+English | [中文](README.zh.md)
+
+## Summary
+
+`dsh-client-ui-projects` adds the Projects entry to the Web sidebar and the page it opens in the main column. The page lists every scene project the packaged scene library of [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) has established, in manifest order: one card per scene with its preview image, scene id, the manifest description as its purpose and effect, and one small source line naming the upstream repository and the short pinned commit. Images are the shipped bytes served by the library's read-only image endpoint, so a person judges a scene without installing or running anything.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+Load the plugin through the Web bundle manifest. It registers the sidebar entry `projects` with a localized label (项目 in Chinese, Projects in English), the shared folder glyph, and the main page keyed `projects` that the entry opens; opening the entry starts at the list. The entry is an ordinary global panel: visible by default beside the other shipped panels, and unpinnable through the sidebar's standard panel list. The sidebar shows the label as the collapsed rail's tooltip, like every other panel row.
+
+Both contributions exist only while the composition provides the `sceneLibrary` Remote and the current Peer may call `sceneLibrary/list`. A composition without [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) mounts no such namespace, so the plugin registers no entry and no page.
+
+The page reads the library when it opens, not per render. While that read is in flight it centers a loading spinner; a successful read with no scene shows a localized empty state; a failed or rejected read shows a localized error with a Retry button and no list. Retry reads the library again. Each successful card shows the declared preview through `api/scene-library/image?scene=<id>&image=<scene-relative path>`, with the scene id as the name, the manifest description clamped to three lines, and the source line built from the upstream repository and the first seven characters of the pinned commit. The panel never installs, copies, runs a command, or opens a browser tab, and it reports no product analytics.
+
+-----
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
+
+<details>
+<summary>Implementation internals — click to expand</summary>
+
+`apply` registers the dictionaries and creates one read source, then keeps the two slot contributions installed inside `ctx.remoteAccess.whenAccess('sceneLibrary/list', ...)`: the keyed `main` page and the `sidebar.panellist` entry at order 20, after Plugins and Automation tasks. Injecting `remote.sceneLibrary` makes the plugin wait for the generated Remote namespace, so an absent namespace means the fiber never applies. Disposing the plugin removes both registrations and the dictionaries.
+
+The read source loads on its first subscriber — the mounted page — and ignores a late answer from a read the page has left. One generation counter decides which read may publish, so a retry or a remount supersedes an older answer instead of overwriting it.
+
+| File | Role |
+|---|---|
+| [`src/client/index.ts`](src/client/index.ts) | Sidebar entry, main page registration, access gate, and dictionaries |
+| [`src/client/ProjectsPage.tsx`](src/client/ProjectsPage.tsx) | The page: loading, list, empty, and failure states |
+| [`src/client/projects-source.ts`](src/client/projects-source.ts) | One read per opening, its snapshot, and retry |
+| [`src/client/scene-images.ts`](src/client/scene-images.ts) | Document-relative image address for a declared scene image |
+| [`src/client/ProjectsIcon.tsx`](src/client/ProjectsIcon.tsx) | The sidebar entry glyph |
+| [`src/client/locales.ts`](src/client/locales.ts) | The `projects` namespace copy (zh source of truth) |
+
+The page shell reuses the sibling first-level pages: a 960px content column, the 20px/28px/500 title step, the 28px top inset plus the macOS frame clearance, and the shared R20 settings-card material for each independent card.
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## Further Exploration
+
+- [`dsh-skill-threejs`](../../skill/skill-threejs/README.md) — the scene manifest, the `sceneLibrary` Remote, and the `GET /api/scene-library/image` endpoint this page consumes.
+- [`dsh-client-ui-sidebar`](../ui-sidebar/README.md) — the panel list, the collapsed rail, and the standard pinning behavior.
+- [`dsh-client-ui-layout`](../ui-layout/README.md) — the keyed `main` slot the page registers into.
+
+-----
+
+<a id="model-experience"></a>
+## Model Experience
+
+None, as the package renders a packaged library for a human and touches no prompt, message, schema, stream, or tool result.
+
+#### KV Cache effect
+
+None; the package never assembles or sends provider requests.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **Cards are not selectable** — the page lists projects only, so opening a project's material is not available from the panel yet.
+- **No search, filter, or sort** — the list keeps manifest order, which is the order the library declares.
+- **No server-side image processing** — the endpoint serves the shipped image bytes, so a card shows the declared preview at its own resolution and format.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

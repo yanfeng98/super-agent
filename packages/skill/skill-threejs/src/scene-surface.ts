@@ -1,7 +1,7 @@
 /**
  * Scene library presentation: the read-only records the GUI shows, built from validated manifest rows.
  *
- * One record carries what a person judges a scene by: its identity, purpose, provenance, preview
+ * One record carries what a person judges a scene by: its identity, purpose, upstream repository and pinned commit, preview
  * image, the reference frames and gate screenshots the library serves, and the four display steps
  * its catalog entry states. Paths are scene-relative, so a record never carries an absolute path
  * outside the scene directory and the image endpoint can resolve every one of them.

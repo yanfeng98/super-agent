@@ -212,6 +212,7 @@ flowchart TD
     pkg_client_ui_plugin_market["client-ui-plugin-market"]
     pkg_client_ui_plugin_recommendations["client-ui-plugin-recommendations"]
     pkg_client_ui_primitives["client-ui-primitives"]
+    pkg_client_ui_projects["client-ui-projects"]
     pkg_client_ui_reference["client-ui-reference"]
     pkg_client_ui_renderer["client-ui-renderer"]
     pkg_client_ui_responsive["client-ui-responsive"]
@@ -648,6 +649,7 @@ flowchart TD
   pkg_skill_rust_anything --> pkg_skill
   pkg_skill_superagent --> pkg_skill
   pkg_skill_threejs --> pkg_skill
+  pkg_skill_threejs --> pkg_typert_protocol
   pkg_spill_local --> pkg_spill
   pkg_session_log_export --> pkg_session
   pkg_session_log_export --> pkg_session_persistence
@@ -1826,6 +1828,7 @@ flowchart TD
 | [`client-ui-plugin-market`](../packages/client/ui-plugin-market) | `client` | — |
 | [`client-ui-plugin-recommendations`](../packages/client/ui-plugin-recommendations) | `client` | — |
 | [`client-ui-primitives`](../packages/client/ui-primitives) | `client` | — |
+| [`client-ui-projects`](../packages/client/ui-projects) | `client` | — |
 | [`client-ui-reference`](../packages/client/ui-reference) | `client` | — |
 | [`client-ui-renderer`](../packages/client/ui-renderer) | `client` | — |
 | [`client-ui-responsive`](../packages/client/ui-responsive) | `client` | — |
@@ -1968,7 +1971,7 @@ flowchart TD
 | [`skill-rea`](../packages/skill/skill-rea) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-rust-anything`](../packages/skill/skill-rust-anything) | `skill` | [`skill`](../packages/skill/skill) |
 | [`skill-superagent`](../packages/skill/skill-superagent) | `skill` | [`skill`](../packages/skill/skill) |
-| [`skill-threejs`](../packages/skill/skill-threejs) | `skill` | [`skill`](../packages/skill/skill) |
+| [`skill-threejs`](../packages/skill/skill-threejs) | `skill` | [`skill`](../packages/skill/skill), [`typert-protocol`](../packages/typert/protocol) |
 | [`spill-local`](../packages/spill/spill-local) | `spill` | [`spill`](../packages/spill/spill) |
 | [`session-log-export`](../packages/session-query/session-log-export) | `session-query` | [`session`](../packages/core/session), [`session-persistence`](../packages/session/session-persistence) |
 | [`deepseek-account`](../packages/account/deepseek-account) | `account` | [`authorization`](../packages/credentials/authorization), [`brand`](../packages/util/brand), [`credentials`](../packages/credentials/credentials), [`host-webserver`](../packages/host/webserver), [`typert-protocol`](../packages/typert/protocol), [`util-values`](../packages/util/values) |

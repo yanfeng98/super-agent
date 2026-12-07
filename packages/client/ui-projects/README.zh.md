@@ -1,0 +1,95 @@
+---
+description: "侧栏的项目入口及其页面：每个场景项目一张卡片，显示预览图、场景 id、清单描述和上游来源。"
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-client-ui-projects
+
+[English](README.md) | 中文
+
+## 简介
+
+`dsh-client-ui-projects` 在 Web 侧栏中加入“项目”入口，并在主区域打开对应页面。页面按清单顺序列出 [`dsh-skill-threejs`](../../skill/skill-threejs/README.zh.md) 内置场景库中已建立的每个场景项目：每个场景一张卡片，包含预览图、场景 id、作为用途与效果的清单描述，以及一行标明上游仓库和短固定提交的说明。图片是场景库只读图片端点提供的随包字节，因此无需安装或运行任何东西即可判断一个场景的样子。
+
+## 目录
+
+- [使用本包](#use-this-package)
+- [了解实现](#understand-the-implementation)
+- [进一步探索](#further-exploration)
+- [模型体验](#model-experience)
+- [已知限制与待办](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## 使用本包
+
+通过 Web 打包清单加载该插件。它注册侧栏入口 `projects`（中文标签为“项目”，英文为 Projects）、共享的文件夹图标，以及入口打开的主页面（键 `projects`）；打开该入口即从列表开始。该入口是普通的全局面板：默认显示在其他随包面板旁，并可通过侧栏标准面板列表取消固定。侧栏在折叠栏中把标签显示为提示，与其他面板行一致。
+
+仅当组合提供 `sceneLibrary` Remote 且当前 Peer 可以调用 `sceneLibrary/list` 时，这两个贡献才存在。未加载 [`dsh-skill-threejs`](../../skill/skill-threejs/README.zh.md) 的组合不会挂载该命名空间，因此插件不注册入口和页面。
+
+页面在打开时读取一次场景库，而不是每次渲染都读取。读取进行期间显示居中的加载指示器；读取成功但没有场景时显示本地化的空状态；读取失败或被拒绝时显示带“重试”按钮的本地化错误，且不显示列表。重试会重新读取场景库。每张成功渲染的卡片通过 `api/scene-library/image?scene=<id>&image=<场景相对路径>` 显示声明的预览图，以场景 id 作为名称，清单描述最多显示三行，来源说明由上游仓库和固定提交的前七个字符组成。面板从不安装、复制、运行命令或打开浏览器标签页，也不上报产品分析。
+
+-----
+
+<a id="understand-the-implementation"></a>
+## 了解实现
+
+<details>
+<summary>实现内部细节——点击展开</summary>
+
+`apply` 注册字典并创建一个读取源，然后在 `ctx.remoteAccess.whenAccess('sceneLibrary/list', ...)` 内保持两个插槽贡献：键控的 `main` 页面和 order 为 20 的 `sidebar.panellist` 入口（位于 Plugins 和“自动化任务”之后）。注入 `remote.sceneLibrary` 会让插件等待生成的 Remote 命名空间，因此命名空间缺失时插件不会激活。销毁插件会移除两个注册和字典。
+
+读取源在第一个订阅者（挂载的页面）出现时读取，并忽略页面已经离开的那次读取的迟到结果。一个代次计数器决定哪次读取可以发布，因此重试或重新挂载会取代旧结果，而不是覆盖它。
+
+| 文件 | 作用 |
+|---|---|
+| [`src/client/index.ts`](src/client/index.ts) | 侧栏入口、主页面注册、访问门控和字典 |
+| [`src/client/ProjectsPage.tsx`](src/client/ProjectsPage.tsx) | 页面：加载、列表、空状态和失败状态 |
+| [`src/client/projects-source.ts`](src/client/projects-source.ts) | 每次打开读取一次、快照以及重试 |
+| [`src/client/scene-images.ts`](src/client/scene-images.ts) | 已声明场景图片的文档相对地址 |
+| [`src/client/ProjectsIcon.tsx`](src/client/ProjectsIcon.tsx) | 侧栏入口图标 |
+| [`src/client/locales.ts`](src/client/locales.ts) | `projects` 命名空间文案（中文为键集来源） |
+
+页面外壳沿用同级的首个一级页面：960px 内容列、20px/28px/500 的标题层级、28px 顶部内边距加 macOS 边框余量，以及每张独立卡片使用的共享 R20 设置卡片材质。
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## 进一步探索
+
+- [`dsh-skill-threejs`](../../skill/skill-threejs/README.zh.md) — 本页面消费的场景清单、`sceneLibrary` Remote 和 `GET /api/scene-library/image` 端点。
+- [`dsh-client-ui-sidebar`](../ui-sidebar/README.zh.md) — 面板列表、折叠栏和标准固定行为。
+- [`dsh-client-ui-layout`](../ui-layout/README.zh.md) — 页面注册的键控 `main` 插槽。
+
+-----
+
+<a id="model-experience"></a>
+## 模型体验
+
+无。本包只为人渲染随包资源库，不涉及提示、消息、schema、流或工具结果。
+
+#### KV Cache effect
+
+无；本包从不组装或发送服务商请求。
+
+## 已知限制与待办
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **卡片不可选择** — 页面仅列出项目，因此目前无法从面板打开某个项目的素材。
+- **没有搜索、筛选或排序** — 列表保持清单顺序，也就是场景库声明的顺序。
+- **没有服务端图片处理** — 端点提供随包图片字节，因此卡片按预览图自身分辨率和格式显示。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>供维护者参考的工作上下文——点击展开</summary>
+
+无。
+
+</details>

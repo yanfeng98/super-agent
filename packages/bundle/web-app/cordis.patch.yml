@@ -558,6 +558,11 @@
     - id: ui-schedule
       name: '@deepseek-ai/dsh-client-ui-schedule'
 
+    # The Projects page over the scene library Remote the threejs skill row
+    # above mounts; without that Remote it registers no entry.
+    - id: ui-projects
+      name: '@deepseek-ai/dsh-client-ui-projects'
+
     # Session panel: the header toggle and the floating panel over the main
     # Conversation body, with the Environment section other plugins extend.
     - id: ui-session-panel
