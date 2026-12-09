@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "clip": "attack",
+  "contact": 0.44,
+  "joints": {
+    "root": "hips",
+    "torso": "chest",
+    "upperArm": "shoulder",
+    "forearm": "forearm",
+    "offArm": "leftArm"
+  },
+  "rotationTracks": [
+    "torso",
+    "upperArm",
+    "forearm"
+  ],
+  "minMixedVertices": 12,
+  "preview": {
+    "palmOffset": [
+      0,
+      -0.38,
+      0
+    ],
+    "target": [
+      1.19,
+      0.73,
+      0
+    ],
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "yaw": 0,
+    "reach": 0.32,
+    "verticalReach": 0.83,
+    "recoveryBlend": 0.18
+  }
+}

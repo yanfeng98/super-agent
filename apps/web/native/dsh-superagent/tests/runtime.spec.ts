@@ -47,7 +47,7 @@ type Section = { name: string; text: (context: { signal?: AbortSignal }) => stri
 let sections: Map<string, Section>
 type Guard = (execution?: { name: string; arguments: unknown }) => string | undefined
 let guards: Map<string, Guard>
-let restricts: Map<string, unknown[]>
+let restricts: Map<string, { allow: string[] }[]>
 type HttpHandler = (req: unknown, res: unknown) => Promise<void>
 let http: HttpHandler
 async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
@@ -180,7 +180,11 @@ async function acceptedTicket(trigger = feishu('1', '@bot 修一下回归')) {
   const ticket = runtime.store.tickets.get((result.ticket as { ticket_id: string }).ticket_id)!
   return { trigger, ticket, sessionId: `worker-${ticket.id}` }
 }
+let gameStudioToolAvailable: boolean
+let runtimeContext: Context
+
 beforeEach(async () => {
+  gameStudioToolAvailable = false
   directory = mkdtempSync(join(tmpdir(), 'orchestrator-runtime-'))
   vi.spyOn(Commands.prototype, 'git').mockResolvedValue('')
   vi.spyOn(Commands.prototype, 'run').mockResolvedValue('{"ok":true,"data":{}}')
@@ -197,7 +201,7 @@ beforeEach(async () => {
   setDshIm(im)
   // The Source reads the bot's account when it starts listening, which names it in the execution environment.
   await feishuBotFor(im, BOT_ID)
-  const ctx = new Context()
+  const ctx = runtimeContext = new Context()
   agents = new Map()
   tools = new Map()
   sections = new Map()
@@ -215,6 +219,7 @@ beforeEach(async () => {
       const preset = {}
       const inherited = ['bash', 'read', 'read_image', 'skill', 'job_output', 'job_list', 'job_kill', 'grep', 'web_search',
         'ask_user_question', 'plugin_manager', 'schedule_create', 'create_goal', 'session_create', 'session_send_message', 'feishu_doc_edit']
+      const inherits = (name: string) => inherited.includes(name) || gameStudioToolAvailable && ['game_studio_delegate', 'game_studio_artifacts', 'game_studio_checkpoint'].includes(name)
       const sessionTools = new Map<string, RegisteredTool>()
       tools.set(sessionId, sessionTools)
       agentCtx.reflect.provide('tools', { register: (tool: RegisteredTool) => { sessionTools.set(tool.name,
@@ -222,10 +227,10 @@ beforeEach(async () => {
         // Preset tools are inherited; subagent is registered on the agent itself and cannot be named by restrict.
         get: (name: string, scope?: object) => {
           const own = scope === agents.get(sessionId)
-          return (scope === preset || own) && inherited.includes(name) || own && name === 'subagent' ? { name } : undefined
+          return (scope === preset || own) && inherits(name) || own && name === 'subagent' ? { name } : undefined
         },
         restrict: vi.fn((rule: { allow: string[] }) => {
-          if (rule.allow.some(name => !inherited.includes(name))) throw new Error('Restriction names a non-inherited tool')
+          if (rule.allow.some(name => !inherits(name))) throw new Error('Restriction names a non-inherited tool')
           restricts.set(sessionId, [...restricts.get(sessionId) ?? [], rule]); return () => {}
         }),
         guard: vi.fn((check: Guard) => { guards.set(sessionId, check); return () => {} }) })
@@ -1749,6 +1754,35 @@ it('refuses an ended ticket\'s worker its tools, and restricts the main Session 
   // A worker keeps only the profile's work tools: none that ask a person, change the profile, schedule or start work outside
   // the worker slots, reach other Sessions or edit documents, whenever they were registered.
   expect(restricts.get(sessionId)).toEqual([{ allow: ['read', 'read_image', 'grep', 'bash', 'job_output', 'job_list', 'job_kill', 'web_search', 'skill'] }])
+})
+
+it('keeps the optional Game Studio role tool for workers while preserving the Ticket guard', async () => {
+  gameStudioToolAvailable = true
+  const { ticket, sessionId } = await acceptedTicket()
+  expect(restricts.get(sessionId)?.[0]?.allow).toContain('game_studio_delegate')
+  expect(restricts.get(sessionId)?.[0]?.allow).toContain('game_studio_artifacts')
+  expect(restricts.get(sessionId)?.[0]?.allow).toContain('game_studio_checkpoint')
+  expect(restricts.get(runtime.masterId)?.[0]?.allow).not.toContain('game_studio_delegate')
+  expect(restricts.get(runtime.masterId)?.[0]?.allow).not.toContain('game_studio_artifacts')
+  expect(restricts.get(runtime.masterId)?.[0]?.allow).not.toContain('game_studio_checkpoint')
+  expect(guards.get(sessionId)!()).toBeUndefined()
+  runtime.engine.stopTicket(ticket.id)
+  expect(guards.get(sessionId)!()).toBe('Ticket ended; new work needs a new authorized ticket')
+})
+
+it('admits Game Studio for a live worker when the profile publishes the optional tool', async () => {
+  const { sessionId } = await acceptedTicket()
+  expect(restricts.get(sessionId)?.at(-1)?.allow).not.toContain('game_studio_delegate')
+  gameStudioToolAvailable = true
+  runtimeContext.emit('tools/change')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).toContain('game_studio_delegate')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).toContain('game_studio_artifacts')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).toContain('game_studio_checkpoint')
+  gameStudioToolAvailable = false
+  runtimeContext.emit('tools/change')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).not.toContain('game_studio_artifacts')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).not.toContain('game_studio_checkpoint')
+  expect(restricts.get(sessionId)?.at(-1)?.allow).not.toContain('game_studio_delegate')
 })
 
 it('gives an explicit ticket\'s worker a prompt without the limits of an inferred Mandate, and keeps its work in the ticket directory', async () => {

@@ -22,3 +22,5 @@ Then propose the slices the loaded skill describes, and stop at this confirmatio
 
 This Ticket implements no product code: do not edit product files, commit implementation changes, or merge.
 The Ticket ends when the design work is done or the person stops it. If you cannot continue, report `blocked` or `failed` with the concrete missing fact instead of guessing.
+
+When an approved game design needs a brief, GDD or test plan, select its template through the `game_studio_artifacts` templates view. Submit the finished design through the normal design Ticket tools.

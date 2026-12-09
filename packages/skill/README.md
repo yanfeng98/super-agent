@@ -32,6 +32,7 @@ The skill family lets agents and users discover and load reusable task instructi
 | [`skill-rust-anything/`](skill-rust-anything/README.md) | Ships the bundled `dsh-rust-anything` skill: the verified, unit-by-unit migration loop to Rust | registers on `ctx.skills` |
 | [`skill-fast-anything/`](skill-fast-anything/README.md) | Ships the bundled `dsh-fast-anything` skill: the hot-path porting and verification loop to Rust | registers on `ctx.skills` |
 | [`skill-craft-anything/`](skill-craft-anything/README.md) | Ships the bundled `dsh-craft-anything` skill: evidence-first investigation of shipped software | registers on `ctx.skills` |
+| [`skill-game-studio/`](skill-game-studio/README.md) | Opt-in game creation, specialist delegation and playtest workflows | registers on `ctx.skills` |
 | [`skill-threejs/`](skill-threejs/README.md) | Ships the bundled three.js capability: a router entry for scenes, procedural worlds and technique, one entry per scene in the packaged scene library, and the `dsh-img2threejs` reconstruction entry | registers on `ctx.skills` |
 | [`tool-skill/`](tool-skill/README.md) | Publishes the session skill catalog and the model-facing `skill` loader tool | registers on `ctx.tools` |
 | [`tool-workspace-dependencies/`](tool-workspace-dependencies/README.md) | Reports bundled Office interpreter paths and versions for Desktop and SDK carriers | registers on `ctx.tools` |

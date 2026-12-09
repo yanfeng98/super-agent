@@ -1,0 +1,28 @@
+---
+name: game-studio
+description: "Plan, build, and verify game projects in DSH. Select the appropriate workflow for game design, playable prototypes, character animation, or playtests."
+user-invocable: true
+---
+
+Use the game workspace selected by the person. If the workspace or engine is ambiguous, ask before writing anything. Review existing project settings and preserve any existing source and configuration. Use the Game Studio workspace facts when present to locate an engine conflict, missing brief, or missing QA evidence. A recorded stage or evidence file still needs review against the current build.
+
+When resuming interrupted work, inspect the saved checkpoint with `game_studio_artifacts` using `view: resume`. Check it against the current Session and any active Ticket.
+
+Load the next workflow with the DSH skill tool:
+
+- `game-studio-start` for a new concept or an existing game that needs a brief.
+- `game-studio-prototype` to build a first playable game from an approved brief.
+- `game-studio-combat` to integrate a character's attack animation, controls, and hit timing.
+- `game-studio-verify` to launch a build and collect reproducible playtest evidence.
+
+For engine selection use game-studio-engine. For system design and implementation use game-studio-design and game-studio-story. Use game-studio-team for specialist delegation, game-studio-cut for scope review, and game-studio-release for release readiness.
+
+Use game-studio-content for art, audio, narrative, UI, accessibility and localization. Use game-studio-production for milestones, epics or retrospectives, game-studio-polish for balance and performance, and game-studio-grow to evolve a Web prototype.
+
+Use game-studio-review for architecture, controls, source and design reviews; game-studio-settings for configuration and skill quality; and game-studio-maintain for patches, notes and live operations.
+
+Load `game-studio-handoff` when approved game stories should run as Superagent Tickets.
+
+For authoring, call `game_studio_artifacts` with `view: templates`. Select the template by ID and request its heading with `section` when the tool returns an outline.
+
+Use DSH questions for decisions and Superagent tickets when the work is assigned through a Superagent project.

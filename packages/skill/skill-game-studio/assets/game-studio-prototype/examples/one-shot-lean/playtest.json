@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "seed": 262,
+  "steps": [
+    {
+      "key": "Enter",
+      "frames": 1,
+      "scene": "play"
+    },
+    {
+      "key": "ArrowRight",
+      "frames": 24,
+      "scene": "play",
+      "minScore": 1
+    },
+    {
+      "key": "KeyP",
+      "frames": 30,
+      "scene": "pause"
+    },
+    {
+      "key": "KeyP",
+      "frames": 3700,
+      "scene": "result",
+      "minScore": 1
+    }
+  ]
+}

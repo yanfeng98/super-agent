@@ -111,7 +111,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-plugin-market` | no | Discover tab of the dsh web Plugins page: browse configured plugin market indexes and install their bundles |
 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | no | Official plugin card body with catalog text and enabling |
 | `@deepseek-ai/dsh-client-ui-primitives` | no | Pure React atoms for the dsh web UI: controls, icons, markdown, and JSON inspectors (zero cordis) |
-| `@deepseek-ai/dsh-client-ui-projects` | no | The sidebar Projects page: one card per scene project the packaged scene library declares, with its preview image, purpose, upstream repository, and pinned commit |
+| `@deepseek-ai/dsh-client-ui-projects` | no | The sidebar Projects page: a scene list plus each project's reference frames and gate screenshots in a full-screen image viewer |
 | `@deepseek-ai/dsh-client-ui-reference` | no | Unified Web @file and @session reference source |
 | `@deepseek-ai/dsh-client-ui-renderer` | no | Browser UI renderer: React slot bindings, ctx.uiRenderer, and the assembled application root |
 | `@deepseek-ai/dsh-client-ui-responsive` | no | Window media-query answers and mobile-device detection for every Web Client Slot component |
@@ -500,6 +500,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-skill-engineering` | yes | Built-in engineering workflow skills: grilling, specs, tickets, TDD, code review, domain modeling, and writing |
 | `@deepseek-ai/dsh-skill-fast-anything` | yes | Built-in fast-anything skill: scan a slow app's hot functions, port them to Rust, and verify each port against recorded calls |
 | `@deepseek-ai/dsh-skill-filesystem` | yes | Local filesystem skill provider for the DeepSeek Harness |
+| `@deepseek-ai/dsh-skill-game-studio` | yes | DSH game development workflows and a pinned upstream reference |
 | `@deepseek-ai/dsh-skill-office` | yes | Bundled Word, PowerPoint, and Excel workflows and Office operation guidance |
 | `@deepseek-ai/dsh-skill-rea` | yes | Built-in rea skill: reverse engineer binaries, applications and runtime behavior from evidence |
 | `@deepseek-ai/dsh-skill-rust-anything` | yes | Built-in rust-anything skill: profile, plan, bridge, record, port, diff, bench, shadow and gate a verified migration to Rust |

@@ -136,6 +136,7 @@ describe('design handoff', () => {
     expect(allowed).not.toContain('write')
     expect(allowed).not.toContain('bash')
     expect(allowed).not.toContain('subagent')
+    expect(designToolNames(['game_studio_artifacts', 'game_studio_delegate', 'game_studio_checkpoint'])).toEqual(['game_studio_artifacts'])
   })
 
   it("removes write, edit, shell and subagent tools from a design session's installed tool view", async () => {

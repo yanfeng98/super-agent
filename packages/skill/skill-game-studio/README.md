@@ -1,0 +1,59 @@
+---
+description: "DSH game development workflows and a pinned upstream reference"
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-skill-game-studio
+
+English | [中文](README.zh.md)
+
+## Summary
+
+Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
+
+## Use this package
+
+Game Studio provides optional DSH workflows for game briefs, playable prototypes, attack-animation integration, and playtest evidence. Turn on Game Studio in the Web or Desktop Plugins page, open the game workspace, and invoke `/game-studio`. The studio uses the current DSH model, tools, and approval policy.
+
+Use `/game-studio-handoff` to turn approved game stories into Superagent Tickets. The skill prepares the spec and handoff manifest inside the selected game workspace. Superagent's existing import authorization, dependency checks, worktrees and review decide what starts and merges. The packaged Three.js combat example under the skill shows three linked Tickets and reproducible acceptance criteria.
+
+In a recognized game workspace, DSH and Superagent Executors get a short advisory with engine markers, any recorded project stage, and gaps in the game brief or playtest evidence. The check reads the Session's current directory and does not change approvals or stage records.
+
+Set the optional Cordis field `designReadMaxBytes` to tune the UTF-8 byte budget for default reads under `design/gdd/`. The bundle fallback is 40,000 bytes. A game's valid `features.read_guard` and `features.read_guard_kb` settings take precedence, including supported personal overrides. Read a section with an explicit line limit.
+
+In a working directory with `project.yaml`, the asset policy validates JSON under data folders within `assets/`, `Assets/`, and `Content/` after DSH `write` or `edit`. A malformed file returns a diagnostic after the write so the Executor can repair it. `assetJsonMaxBytes` caps the reopened file at 1 MiB by default and reports when validation is skipped.
+
+The packaged [Git asset check](assets/game-studio-verify/check-assets.mjs) can be copied to `scripts/game-studio/check-assets.mjs` in an approved game repository. Run it with `--staged` for the index or configure the Superagent Execution check `game-assets: node scripts/game-studio/check-assets.mjs --head` for the committed tree. It checks stored data assets even when they were changed by shell or patch tools. The same check reports advisory findings on system-design headings, hardcoded gameplay values and ownerless TODOs. Pass `--workflow minimal|standard|full` and `--code-root <relative-directory>` when the project's design depth or source root differs from the check's defaults. Run it from the game directory in a shared checkout.
+
+Use `game_studio_artifacts` to scan the pinned artifact catalog from the current Session or Ticket directory. The default scan resolves the project's workflow and stage. The settings view lists provenance and ignored local values. The design view resolves per-system heading requirements, and the QA view reports story evidence by type. The packaged [committed-artifact command](assets/game-studio-review/inspect-project.mjs) can enforce an explicitly approved artifact key as a named Superagent check. Copy it together with `artifact-scan.mjs` and `artifact-catalog.json`.
+
+To resume interrupted game work, view the current worktree checkpoint with `game_studio_artifacts` and `view: resume`. DSH displays only the bounded checkpoint fields. The workspace hint and recovery view honor `features.session_state`. Use the packaged [checkpoint template](assets/game-studio-maintain/checkpoint.md) when saving progress in an approved game workspace.
+
+The engine view inspects shared and legacy engine settings, validates paths in the active worktree, and lists the applicable OS-specific build, run, test and smoke commands and role presets. It also lists supported input methods and the committed performance budgets. Select the actual Executor OS for remote sessions. Run commands through the normal DSH and Superagent authorization paths.
+
+Use the gate view for the next phase or a named transition target. It distinguishes required missing evidence, recommendations and manual review for six transitions. A passing smoke report still needs to be matched to the current build. Record the user’s stage decision and any accepted concerns before editing project state.
+
+Open the templates view to browse 66 design, production, QA, and release resources. Select a template by ID. For longer resources pass the heading title with `section`. Superagent design and implementation Sessions can use the same read-only view.
+
+## Model Experience
+
+### Game development and document reads
+
+#### What the model sees
+
+The provider contributes nineteen catalog entries and loads their skill bodies on demand. The bundle adds the `game_studio_delegate` tool's 49 role choices. A delegated Session receives its selected role persona. The artifact tool returns catalog statuses and path patterns for the selected route. An oversized default read under design/gdd returns headings and a section-read instruction instead of the returned document window.
+
+#### Token effect
+
+The catalog descriptions and the role choices add tokens to an enabled Session. Skill bodies are loaded on demand. Artifact file bodies stay out of the model result. Replacing a large read with headings reduces that tool result. Recognized game workspaces add a short advisory per context snapshot. The upstream archive stays outside model context until a selected file is read.
+
+#### KV Cache effect
+
+The fixed descriptions and role choices remain stable across requests in an enabled Session. The selected persona enters the child Session's prompt. Workspace facts can change when the Session moves or artifacts are added. Skill and read results enter conversation history when their calls complete.
+
+## Known Limitations and Deferred Work
+
+- **No engine installers** — the bundle installs no engine or asset tool. Workflows use the game workspace's own engine, project files, and tools, and availability depends on the enabled profile and Session.
+- **Partial upstream port** — [Migration coverage](MIGRATION.md) identifies which upstream behaviors have a DSH route and which mappings remain partial. The shipped skills guide approvals and tests through the configured DSH tools.
+- **Engine runs need local toolchains** — the Three.js example runs in real Chromium. A Godot, Unity, or Unreal smoke needs that engine on the Executor, and a licensed editor or host toolchain run that was not performed is recorded as unverified.
+- **Reference snapshot only** — the [upstream archive](upstream/game-studios.tar.gz) is the original Git tree at the commit recorded in [upstream.json](upstream/upstream.json), with its [MIT license](upstream/LICENSE). Upstream changes arrive only when someone ports them; the snapshot is never executed in place.

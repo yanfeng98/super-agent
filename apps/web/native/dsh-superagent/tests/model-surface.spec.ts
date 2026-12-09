@@ -40,10 +40,11 @@ interface Skill { name: string; description: string; content: string }
  * orchestrator's limit from 62,500 to 63,500. The design session's read-only repository clone tool and its use
  * instructions raised that session's limit from 32,200 to 34,500. Making a merge remove the worktree and branch by
  * default raised the orchestrator's limit from 63,500 to 64,000 for the merge, queue and standing-merge descriptions
- * and the merge tool's `cleanup` schema text.
+ * and the merge tool's `cleanup` schema text. The optional Game Studio worker guidance raised the worker's limit from
+ * 32,200 to 33,600; an enabled Game Studio profile additionally registers the artifact, delegate and checkpoint tools.
  */
 // The worker budget includes the PR body contract: the report field and the report instructions it adds.
-const BUDGET: Record<Role, number> = { orchestrator: 64_000, worker: 32_200 }
+const BUDGET: Record<Role, number> = { orchestrator: 64_000, worker: 33_600 }
 // A design Ticket's Executor Session reads the design role and work with only the read-only tools plus the host's design
 // writer and read-only repository clone.
 const DESIGN_BUDGET = 34_500

@@ -80,6 +80,7 @@ flowchart TD
     pkg_skill_engineering["skill-engineering"]
     pkg_skill_fast_anything["skill-fast-anything"]
     pkg_skill_filesystem["skill-filesystem"]
+    pkg_skill_game_studio["skill-game-studio"]
     pkg_skill_office["skill-office"]
     pkg_skill_rea["skill-rea"]
     pkg_skill_rust_anything["skill-rust-anything"]
@@ -1490,6 +1491,15 @@ flowchart TD
   pkg_goal_round_driver --> pkg_llm
   pkg_goal_round_driver --> pkg_session
   pkg_goal_round_driver --> pkg_subagent
+  pkg_skill_game_studio --> pkg_fs
+  pkg_skill_game_studio --> pkg_sandbox_policy
+  pkg_skill_game_studio --> pkg_session
+  pkg_skill_game_studio --> pkg_skill
+  pkg_skill_game_studio --> pkg_subagent
+  pkg_skill_game_studio --> pkg_subprocess
+  pkg_skill_game_studio --> pkg_system_prompt
+  pkg_skill_game_studio --> pkg_tools
+  pkg_skill_game_studio --> pkg_working_directory
   pkg_subagent_acp --> pkg_agent
   pkg_subagent_acp --> pkg_llm
   pkg_subagent_acp --> pkg_session
@@ -2147,6 +2157,7 @@ flowchart TD
 | [`rea`](../packages/mcp/rea) | `mcp` | [`mcp-client`](../packages/mcp/mcp-client) |
 | [`rust-anything`](../packages/mcp/rust-anything) | `mcp` | [`mcp-client`](../packages/mcp/mcp-client) |
 | [`goal-round-driver`](../packages/goal/goal-round-driver) | `goal` | [`agent`](../packages/core/agent), [`goal`](../packages/goal/goal), [`llm`](../packages/llm/llm), [`session`](../packages/core/session), [`subagent`](../packages/subagent/subagent) |
+| [`skill-game-studio`](../packages/skill/skill-game-studio) | `skill` | [`fs`](../packages/fs/fs), [`sandbox-policy`](../packages/sandbox/sandbox-policy), [`session`](../packages/core/session), [`skill`](../packages/skill/skill), [`subagent`](../packages/subagent/subagent), [`subprocess`](../packages/subprocess/subprocess), [`system-prompt`](../packages/core/system-prompt), [`tools`](../packages/core/tools), [`working-directory`](../packages/session/working-directory) |
 | [`subagent-acp`](../packages/subagent/subagent-acp) | `subagent` | [`agent`](../packages/core/agent), [`llm`](../packages/llm/llm), [`session`](../packages/core/session), [`subagent`](../packages/subagent/subagent), [`subprocess`](../packages/subprocess/subprocess), [`timeout`](../packages/util/timeout) |
 | [`subagent-claude-code`](../packages/subagent/subagent-claude-code) | `subagent` | [`llm`](../packages/llm/llm), [`session`](../packages/core/session), [`subagent`](../packages/subagent/subagent), [`subprocess`](../packages/subprocess/subprocess), [`timeout`](../packages/util/timeout) |
 | [`subagent-codex`](../packages/subagent/subagent-codex) | `subagent` | [`llm`](../packages/llm/llm), [`session`](../packages/core/session), [`subagent`](../packages/subagent/subagent), [`subprocess`](../packages/subprocess/subprocess), [`timeout`](../packages/util/timeout) |

@@ -17,6 +17,7 @@
     "native/rust-anything/",
     ".dsh-superagent/pr/",
     "packages/skill/skill-threejs/assets/",
+    "packages/skill/skill-game-studio/assets/",
     "evidence/"
   ]
 }

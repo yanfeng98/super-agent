@@ -1,0 +1,9 @@
+# Unity combat smoke
+
+This example targets Unity 6.3 LTS, pinned to 6000.3.26f1. The two-bone arm uses an original skinned mesh with a blend-weighted elbow and an authored animation clip. The motion has anticipation, one timed contact, follow-through and recovery. [Unity editor release](https://unity.com/releases/editor/whats-new/6000.3.26f1)
+
+Copy the example to an approved writable workspace. Add the entries from `gitignore.example` to the project’s Git ignore rules. Commit the intended Unity project settings and asset metadata from the initial editor import before enabling the merge check. For visual play, open it in Unity and choose **Game Studio → Open Combat Preview**. Focus the Game view, then press Space or click **Attack**. Watch for the windup, a yellow target flash, recovery, and a second attack.
+
+From the copied Unity project root, run `node verify.mjs`. Set `UNITY_EDITOR` to the licensed editor executable if it is outside the execution environment's PATH. The batch check samples real animation curves and uses Unity's CPU mesh baking to check deformation. It verifies rejection of an overlapping input, exactly one hit per attack, recovery of the skin, and a second attack advanced across a long frame. [Unity command line](https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor) · [SkinnedMeshRenderer.BakeMesh](https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/skinnedmeshrenderer/bakemesh)
+
+For a Unity game repository that has adopted this check, run it from the Unity project root as an approved Superagent Execution check, such as `unity-combat: node verify.mjs`. A successful run prints the actual Unity version and assertions. A missing editor, import or licensing failure, a nonzero exit, or an absent success marker fails the check. Visual polish and physical input still need a Game view playtest.

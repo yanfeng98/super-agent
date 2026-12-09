@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/game-studio/spec.md
+/game-studio-in-dsh:
+  en: 64e484aec32403e1
+  zh: 974067954460f682
+/game-studio-in-dsh/product-behavior:
+  en: a583e5749ff7b3d9
+  zh: 91c6df2a31b5e744
+/game-studio-in-dsh/acceptance:
+  en: e81e282a049624c0
+  zh: b1c52a73b762c72c

@@ -4673,6 +4673,24 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-filesystem -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-game-studio -->
+<a id="deepseek-aidsh-skill-game-studio"></a>
+
+## `@deepseek-ai/dsh-skill-game-studio`
+
+- `source`: [`packages/skill/skill-game-studio/src/index.ts:17`](../packages/skill/skill-game-studio/src/index.ts)
+
+```ts config-catalog
+/** Game Studio policy configuration. */
+export interface Config {
+  /** Maximum UTF-8 byte count for default model reads of game design documents. */
+  designReadMaxBytes?: number
+  /** Maximum bytes to reopen when validating an edited JSON game asset. */
+  assetJsonMaxBytes?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-game-studio -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-office -->
 <a id="deepseek-aidsh-skill-office"></a>
 
@@ -4757,7 +4775,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-skill-threejs`
 
-- `source`: [`packages/skill/skill-threejs/src/index.ts:38`](../packages/skill/skill-threejs/src/index.ts)
+- `source`: [`packages/skill/skill-threejs/src/index.ts:44`](../packages/skill/skill-threejs/src/index.ts)
 
 ```ts config-catalog
 /** Bundled asset location. */
@@ -6594,6 +6612,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-plugin-market` | — | [`packages/client/ui-plugin-market/src/index.ts`](../packages/client/ui-plugin-market/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | — | [`packages/client/ui-plugin-recommendations/src/index.ts`](../packages/client/ui-plugin-recommendations/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-primitives` | — | [`packages/client/ui-primitives/src/index.js`](../packages/client/ui-primitives/src/index.js) |
+| `@deepseek-ai/dsh-client-ui-projects` | — | [`packages/client/ui-projects/src/index.ts`](../packages/client/ui-projects/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-read-aloud` | — | [`packages/experimental/client-ui-read-aloud/src/index.ts`](../packages/experimental/client-ui-read-aloud/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-reference` | — | [`packages/client/ui-reference/src/index.ts`](../packages/client/ui-reference/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-renderer` | — | [`packages/client/ui-renderer/src/index.ts`](../packages/client/ui-renderer/src/index.ts) |

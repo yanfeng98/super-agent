@@ -1,0 +1,59 @@
+---
+description: "DSH 游戏开发工作流与固定版本的上游参考"
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-skill-game-studio
+
+[English](README.md) | 中文
+
+## 概述
+
+游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
+
+## 使用本包
+
+游戏工作室提供可选的 DSH 游戏简报、可玩原型、攻击动画接入与试玩验证工作流。在 Web 或 Desktop 的插件页开启游戏工作室，打开游戏工作区并调用 `/game-studio`。工作室使用当前 DSH 模型、工具和审批策略。
+
+用 `/game-studio-handoff` 将已批准的游戏故事交给 Superagent。技能在选定的游戏工作区准备规格和交接清单。工单的启动和合并由现有导入授权、依赖检查、独立 worktree 与评审决定。技能内附 Three.js 普攻示例，展示三张有依赖关系的工单和可复现的验收项。
+
+在识别出的游戏工作区，DSH 和 Superagent 执行器会收到有关引擎标记、已记录的项目阶段、简报和试玩证据缺口的简短提示。检查以会话当前目录为准，审批和阶段记录由原流程管理。
+
+可通过 Cordis 的 `designReadMaxBytes` 设置 `design/gdd/` 默认读取的 UTF-8 字节预算，bundle 的后备值为 40,000 字节。游戏中的有效 `features.read_guard` 和 `features.read_guard_kb` 设置优先，包含允许的本地覆盖。读取具体章节时指定行数上限。
+
+当当前工作目录有 `project.yaml` 时，资产检查会在 DSH 的 `write` 或 `edit` 完成后校验 `assets/`、`Assets/` 和 `Content/` 下的数据 JSON。格式无效时，工具会在写入后报告原因，执行器可据此修复。`assetJsonMaxBytes` 默认将复查文件限制为 1 MiB，跳过校验时会说明原因。
+
+批准项目校验设置后，可把[Git 资产检查](assets/game-studio-verify/check-assets.mjs)复制到游戏仓库的 `scripts/game-studio/check-assets.mjs`。用 `--staged` 检查暂存区，或配置 Superagent 执行检查 `game-assets: node scripts/game-studio/check-assets.mjs --head` 检查已提交的文件。通过终端或补丁修改的数据资产也会被检查。同一个命令会提示设计稿缺少章节、源码写死的玩法数值和未标明负责人的 TODO。项目的设计深度或源码目录与默认设置不一致时，可传入 `--workflow minimal|standard|full` 和 `--code-root <relative-directory>`。在共享仓库中从各自的游戏目录运行。
+
+可调用 `game_studio_artifacts`，按固定版本的工件清单检查会话或工单当前目录。默认扫描依据项目当前的工作流和阶段。设置视图显示来源和被忽略的本地值，设计视图按系统检查章节，QA 视图按故事类型列出所需证据。随包提供的[已提交工件检查](assets/game-studio-review/inspect-project.mjs)可在 Superagent 中作为命名检查，验证明确批准的工件项。复制命令时一并复制 `artifact-scan.mjs` 与 `artifact-catalog.json`。
+
+继续中断的游戏工作时，可以调用 `game_studio_artifacts` 并选择 `view: resume`，查看当前工作树的检查点。DSH 只显示检查点内的有限字段。工作区提示和恢复视图都遵循 `features.session_state`。在已批准的游戏工作区保存进度时可使用随包的[检查点模板](assets/game-studio-maintain/checkpoint.md)。
+
+引擎视图读取共享配置和旧版引擎设置，核查当前工作树里的目录，并列出执行器系统对应的构建、运行、测试和冒烟命令以及角色预设。该视图也会列出支持的输入方式和已提交的性能预算。远程会话可指定执行器实际使用的操作系统。执行命令沿用 DSH 与 Superagent 的授权流程。
+
+阶段验收视图覆盖六个阶段转换，可以检查下一阶段，也可以指定目标阶段。报告区分必需但缺失的证据、建议项和人工核查项。通过的冒烟报告仍需和当前构建核对。更新项目阶段前，先记录用户的阶段决定和已接受的问题。
+
+模板视图提供 66 份设计、制作、QA 和发布资料。按模板 ID 选取，长文可用 `section` 按标题读取。Superagent 的设计和执行会话共用这个只读视图。
+
+## 模型体验
+
+### 游戏开发与文档读取
+
+#### 模型可见内容
+
+提供方公开十九个目录条目，按需加载技能正文。bundle 为委派工具添加 49 个角色选项，子会话收到选定角色的说明。工件工具返回选定路线的清单状态和路径模式。design/gdd 下的默认读取超过预算时，返回章节标题和分段读取提示。
+
+#### Token 影响
+
+启用后，目录描述和角色选项占用提示词 token。技能正文按需加载。工件工具的结果不含文件正文，章节导航能缩短过长的读取结果。识别出的游戏工作区会在上下文快照中增加一段简短的提示。上游归档中的文件仅在选中读取时进入上下文。
+
+#### KV Cache effect
+
+启用后，固定的描述与角色选项在请求之间保持稳定。角色说明进入子会话提示词，切换会话目录或新增工件时，工作区提示可随之更新。技能和读取结果在调用完成后进入对话历史。
+
+## 已知限制与后续工作
+
+- **不安装引擎** —— bundle 不安装引擎或资产工具。工作流使用游戏工作区自身的引擎、项目文件和工具，可用性取决于启用的 profile 和会话。
+- **上游移植尚不完整** —— [迁移覆盖](MIGRATION.md)列出哪些上游行为已有 DSH 路线、哪些映射仍是部分覆盖。随包技能通过已配置的 DSH 工具引导审批与测试。
+- **引擎运行需要本地工具链** —— Three.js 示例在真实 Chromium 中运行。Godot、Unity 或 Unreal 冒烟需要执行器上安装对应引擎；未实际执行的持证编辑器或宿主工具链运行会记为未验证。
+- **仅作参考的快照** —— [上游归档](upstream/game-studios.tar.gz)保留 [upstream.json](upstream/upstream.json) 记录的原始 Git 文件树，并随附 [MIT 许可证](upstream/LICENSE)。上游改动只在有人移植时进入本包；快照不会就地运行。

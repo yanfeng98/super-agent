@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for 2026-12-07-game-studio-runs-in-dsh.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-07-game-studio-runs-in-dsh.md
+/agent-note-game-studio-runs-in-dsh:
+  en: bc585d254d929029
+  zh: 642225831b931a52
+/agent-note-game-studio-runs-in-dsh/problem:
+  en: 1d44cb41c5c416a3
+  zh: becd98fe8090d4bc
+/agent-note-game-studio-runs-in-dsh/decision:
+  en: 86f7c740e7b34d58
+  zh: 1f73c52d01ba5920
+/agent-note-game-studio-runs-in-dsh/rationale:
+  en: e5994bf21126530c
+  zh: d3c868584f1bdf8c
+/agent-note-game-studio-runs-in-dsh/verification:
+  en: 957d6ee8b1e481ac
+  zh: 7b5612a9b1b34566
+/agent-note-game-studio-runs-in-dsh/alternatives-considered:
+  en: ab76d1afa2857c02
+  zh: 5190eb9691db7e44
+/agent-note-game-studio-runs-in-dsh/consequences:
+  en: 95ec22765592f070
+  zh: 12959f6fd4d53600

@@ -59,6 +59,10 @@ declare module '@deepseek-ai/cordis' {
     'agent-preset/selected'(sessionId: string, agentPreset: string): void
   }
 }
+const GAME_STUDIO_DELEGATE = 'game_studio_delegate'
+const GAME_STUDIO_ARTIFACTS = 'game_studio_artifacts'
+const GAME_STUDIO_CHECKPOINT = 'game_studio_checkpoint'
+const STUDIO_TOOLS: readonly string[] = [GAME_STUDIO_DELEGATE, GAME_STUDIO_ARTIFACTS, GAME_STUDIO_CHECKPOINT]
 /**
  * The DSH tools an Executor Session works with: files, search, the shell and its jobs, the web, skills, its todo list and
  * subagents. It gets no other tool the profile has, whenever it was registered: none that asks or shows a person something,
@@ -66,13 +70,13 @@ declare module '@deepseek-ai/cordis' {
  * messages other Sessions, or edits documents.
  */
 const WORK_TOOLS = ['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash', 'pwsh', 'job_output', 'job_list', 'job_kill', 'web_search',
-  'web_fetch', 'skill', 'todo_write', 'subagent', 'list_subagent_models', 'send_message', 'list_agents', 'interrupt_agent']
+  'web_fetch', 'skill', 'todo_write', 'subagent', ...STUDIO_TOOLS, 'list_subagent_models', 'send_message', 'list_agents', 'interrupt_agent']
 /**
  * The DSH tools a design session reads with. It writes no file and runs no shell or git: its documents come from
  * `orchestrator_design_submit`, which the host validates, writes at a fixed path and commits. A tool outside this list is
  * not offered, and a call naming one is refused.
  */
-const DESIGN_TOOLS = ['read', 'read_image', 'glob', 'grep', 'web_search', 'web_fetch', 'skill', 'todo_write']
+const DESIGN_TOOLS = ['read', 'read_image', 'glob', 'grep', 'web_search', 'web_fetch', 'skill', 'todo_write', GAME_STUDIO_ARTIFACTS]
 /**
  * The read-only tools a design session keeps from those a profile offers. Shell, shell-job, file-editing and subagent tools
  * are never in the result, so a design session cannot write a file or run git itself.
@@ -419,31 +423,48 @@ export class Sessions {
    * misses preset tools; the agent's own view also includes local tools such as subagent, which restrict refuses to name.
    */
   private workOnly(agent: Agent, ticketId: string): (() => void)[] {
-    const store = this.host.store
-    const parent = scopeParentOf(agent)
-    const allow = WORK_TOOLS.filter(name => agent.ctx.tools.get(name, parent))
-    return [agent.ctx.tools.restrict({ allow }), agent.ctx.tools.guard(() => {
-      const current = store.tickets.get(ticketId)
-      return !current || !liveTicket(current) ? 'Ticket ended; new work needs a new authorized ticket' : undefined
-    })]
+    return this.limitTicketTools(agent, ticketId, WORK_TOOLS)
   }
   /**
    * A design session's tools: only the profile's read-only tools, and none once its ticket ended. No shell, shell job,
    * subagent or file-editing tool is kept, and the design submission tool is the only path to a written document.
    */
   private designOnly(agent: Agent, ticketId: string): (() => void)[] {
+    return this.limitTicketTools(agent, ticketId, DESIGN_TOOLS)
+  }
+
+  /** Update optional Studio tools if the active profile publishes or removes them. */
+  private limitTicketTools(agent: Agent, ticketId: string, names: readonly string[]): (() => void)[] {
     const store = this.host.store
     const parent = scopeParentOf(agent)
-    const allow = designToolNames(WORK_TOOLS.filter(name => agent.ctx.tools.get(name, parent)))
-    return [agent.ctx.tools.restrict({ allow }), agent.ctx.tools.guard(() => {
+    const has = (name: string) => Boolean(agent.ctx.tools.get(name, parent))
+    const fixed = names.filter(name => !STUDIO_TOOLS.includes(name) && has(name))
+    const optional = names.filter(name => STUDIO_TOOLS.includes(name))
+    let studio = optional.filter(has)
+    let release = agent.ctx.tools.restrict({ allow: [...fixed, ...studio] })
+    const watch = this.ctx.on('tools/change', () => {
+      const next = optional.filter(has)
+      if (next.length === studio.length && next.every((name, index) => name === studio[index])) return
+      // Restrict also publishes tools/change. Record the next mask before installing it.
+      const previousStudio = studio
+      const previousRelease = release
+      studio = next
+      try {
+        release = agent.ctx.tools.restrict({ allow: [...fixed, ...studio] })
+      } catch (error) {
+        studio = previousStudio
+        throw error
+      }
+      previousRelease()
+    })
+    return [watch, () => release(), agent.ctx.tools.guard(() => {
       const current = store.tickets.get(ticketId)
       return !current || !liveTicket(current) ? 'Ticket ended; new work needs a new authorized ticket' : undefined
     })]
   }
   /**
-   * A subagent of an Executor Session, or of one of its subagents, which runs under DSH's `standard` preset with the worker's
-   * permissions, gets the same work tools as the worker, and none once the worker's ticket ended. Any other agent is left as
-   * it is.
+   * A worker's descendants retain the Ticket's tool restrictions and its end guard, whether they use the standard
+   * preset or a Game Studio role. Other Agents keep their own policy.
    */
   private limitSubagent(agent: Agent): void {
     let parent = agent.session.header.parentSession

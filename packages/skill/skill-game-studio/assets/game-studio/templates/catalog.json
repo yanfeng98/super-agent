@@ -1,0 +1,401 @@
+{
+  "revision": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+  "templates": [
+    {
+      "id": "accessibility-requirements",
+      "group": "content",
+      "file": "accessibility-requirements.md",
+      "upstream": ".claude/docs/templates/accessibility-requirements.md"
+    },
+    {
+      "id": "adoption-plan",
+      "group": "engine",
+      "file": "adoption-plan.md",
+      "upstream": ".claude/docs/templates/adoption-plan.md"
+    },
+    {
+      "id": "adoption-summary",
+      "group": "engine",
+      "file": "adoption-summary.md",
+      "upstream": ".claude/docs/templates/adoption-summary.md"
+    },
+    {
+      "id": "architecture-decision-record",
+      "group": "engine",
+      "file": "architecture-decision-record.md",
+      "upstream": ".claude/docs/templates/architecture-decision-record.md"
+    },
+    {
+      "id": "architecture-doc-from-code",
+      "group": "engine",
+      "file": "architecture-doc-from-code.md",
+      "upstream": ".claude/docs/templates/architecture-doc-from-code.md"
+    },
+    {
+      "id": "architecture-traceability",
+      "group": "engine",
+      "file": "architecture-traceability.md",
+      "upstream": ".claude/docs/templates/architecture-traceability.md"
+    },
+    {
+      "id": "art-bible",
+      "group": "content",
+      "file": "art-bible.md",
+      "upstream": ".claude/docs/templates/art-bible.md"
+    },
+    {
+      "id": "bug-closure-record",
+      "group": "qa",
+      "file": "bug-closure-record.md",
+      "upstream": ".claude/docs/templates/bug-closure-record.md"
+    },
+    {
+      "id": "bug-report",
+      "group": "qa",
+      "file": "bug-report.md",
+      "upstream": ".claude/docs/templates/bug-report.md"
+    },
+    {
+      "id": "certification-console",
+      "group": "release",
+      "file": "certification-console.md",
+      "upstream": ".claude/docs/templates/certification-console.md"
+    },
+    {
+      "id": "certification-itch",
+      "group": "release",
+      "file": "certification-itch.md",
+      "upstream": ".claude/docs/templates/certification-itch.md"
+    },
+    {
+      "id": "certification-none",
+      "group": "release",
+      "file": "certification-none.md",
+      "upstream": ".claude/docs/templates/certification-none.md"
+    },
+    {
+      "id": "certification-steam",
+      "group": "release",
+      "file": "certification-steam.md",
+      "upstream": ".claude/docs/templates/certification-steam.md"
+    },
+    {
+      "id": "certification-unknown",
+      "group": "release",
+      "file": "certification-unknown.md",
+      "upstream": ".claude/docs/templates/certification-unknown.md"
+    },
+    {
+      "id": "changelog-internal",
+      "group": "release",
+      "file": "changelog-internal.md",
+      "upstream": ".claude/docs/templates/changelog-internal.md"
+    },
+    {
+      "id": "changelog-template",
+      "group": "release",
+      "file": "changelog-template.md",
+      "upstream": ".claude/docs/templates/changelog-template.md"
+    },
+    {
+      "id": "concept-doc-from-prototype",
+      "group": "concept",
+      "file": "concept-doc-from-prototype.md",
+      "upstream": ".claude/docs/templates/concept-doc-from-prototype.md"
+    },
+    {
+      "id": "design-doc-from-implementation",
+      "group": "design",
+      "file": "design-doc-from-implementation.md",
+      "upstream": ".claude/docs/templates/design-doc-from-implementation.md"
+    },
+    {
+      "id": "difficulty-curve",
+      "group": "design",
+      "file": "difficulty-curve.md",
+      "upstream": ".claude/docs/templates/difficulty-curve.md"
+    },
+    {
+      "id": "economy-model",
+      "group": "design",
+      "file": "economy-model.md",
+      "upstream": ".claude/docs/templates/economy-model.md"
+    },
+    {
+      "id": "faction-design",
+      "group": "design",
+      "file": "faction-design.md",
+      "upstream": ".claude/docs/templates/faction-design.md"
+    },
+    {
+      "id": "game-brief",
+      "group": "concept",
+      "file": "game-brief.md",
+      "upstream": ".claude/docs/templates/game-brief.md"
+    },
+    {
+      "id": "game-concept",
+      "group": "concept",
+      "file": "game-concept.md",
+      "upstream": ".claude/docs/templates/game-concept.md"
+    },
+    {
+      "id": "game-design-document",
+      "group": "design",
+      "file": "game-design-document.md",
+      "upstream": ".claude/docs/templates/game-design-document.md"
+    },
+    {
+      "id": "game-pillars",
+      "group": "concept",
+      "file": "game-pillars.md",
+      "upstream": ".claude/docs/templates/game-pillars.md"
+    },
+    {
+      "id": "accessibility-requirements-guide",
+      "group": "guidance",
+      "file": "guidance/accessibility-requirements-guide.md",
+      "upstream": ".claude/docs/templates/guidance/accessibility-requirements-guide.md"
+    },
+    {
+      "id": "game-design-document-guide",
+      "group": "guidance",
+      "file": "guidance/game-design-document-guide.md",
+      "upstream": ".claude/docs/templates/guidance/game-design-document-guide.md"
+    },
+    {
+      "id": "hud-design-guide",
+      "group": "guidance",
+      "file": "guidance/hud-design-guide.md",
+      "upstream": ".claude/docs/templates/guidance/hud-design-guide.md"
+    },
+    {
+      "id": "interaction-pattern-library-guide-game-specific",
+      "group": "guidance",
+      "file": "guidance/interaction-pattern-library-guide-game-specific.md",
+      "upstream": ".claude/docs/templates/guidance/interaction-pattern-library-guide-game-specific.md"
+    },
+    {
+      "id": "interaction-pattern-library-guide-navigation-feedback",
+      "group": "guidance",
+      "file": "guidance/interaction-pattern-library-guide-navigation-feedback.md",
+      "upstream": ".claude/docs/templates/guidance/interaction-pattern-library-guide-navigation-feedback.md"
+    },
+    {
+      "id": "interaction-pattern-library-guide-standard-controls",
+      "group": "guidance",
+      "file": "guidance/interaction-pattern-library-guide-standard-controls.md",
+      "upstream": ".claude/docs/templates/guidance/interaction-pattern-library-guide-standard-controls.md"
+    },
+    {
+      "id": "interaction-pattern-library-guide",
+      "group": "guidance",
+      "file": "guidance/interaction-pattern-library-guide.md",
+      "upstream": ".claude/docs/templates/guidance/interaction-pattern-library-guide.md"
+    },
+    {
+      "id": "ux-spec-guide",
+      "group": "guidance",
+      "file": "guidance/ux-spec-guide.md",
+      "upstream": ".claude/docs/templates/guidance/ux-spec-guide.md"
+    },
+    {
+      "id": "hud-design",
+      "group": "content",
+      "file": "hud-design.md",
+      "upstream": ".claude/docs/templates/hud-design.md"
+    },
+    {
+      "id": "incident-response",
+      "group": "release",
+      "file": "incident-response.md",
+      "upstream": ".claude/docs/templates/incident-response.md"
+    },
+    {
+      "id": "interaction-pattern-library",
+      "group": "content",
+      "file": "interaction-pattern-library.md",
+      "upstream": ".claude/docs/templates/interaction-pattern-library.md"
+    },
+    {
+      "id": "launch-checklist",
+      "group": "release",
+      "file": "launch-checklist.md",
+      "upstream": ".claude/docs/templates/launch-checklist.md"
+    },
+    {
+      "id": "level-design-document",
+      "group": "design",
+      "file": "level-design-document.md",
+      "upstream": ".claude/docs/templates/level-design-document.md"
+    },
+    {
+      "id": "milestone-definition",
+      "group": "production",
+      "file": "milestone-definition.md",
+      "upstream": ".claude/docs/templates/milestone-definition.md"
+    },
+    {
+      "id": "narrative-character-sheet",
+      "group": "content",
+      "file": "narrative-character-sheet.md",
+      "upstream": ".claude/docs/templates/narrative-character-sheet.md"
+    },
+    {
+      "id": "patch-notes-brief",
+      "group": "release",
+      "file": "patch-notes-brief.md",
+      "upstream": ".claude/docs/templates/patch-notes-brief.md"
+    },
+    {
+      "id": "patch-notes-commentary",
+      "group": "release",
+      "file": "patch-notes-commentary.md",
+      "upstream": ".claude/docs/templates/patch-notes-commentary.md"
+    },
+    {
+      "id": "pitch-document",
+      "group": "concept",
+      "file": "pitch-document.md",
+      "upstream": ".claude/docs/templates/pitch-document.md"
+    },
+    {
+      "id": "player-journey",
+      "group": "content",
+      "file": "player-journey.md",
+      "upstream": ".claude/docs/templates/player-journey.md"
+    },
+    {
+      "id": "post-mortem",
+      "group": "production",
+      "file": "post-mortem.md",
+      "upstream": ".claude/docs/templates/post-mortem.md"
+    },
+    {
+      "id": "project-stage-report",
+      "group": "production",
+      "file": "project-stage-report.md",
+      "upstream": ".claude/docs/templates/project-stage-report.md"
+    },
+    {
+      "id": "prototype-report",
+      "group": "qa",
+      "file": "prototype-report.md",
+      "upstream": ".claude/docs/templates/prototype-report.md"
+    },
+    {
+      "id": "quick-design-change",
+      "group": "design",
+      "file": "quick-design-change.md",
+      "upstream": ".claude/docs/templates/quick-design-change.md"
+    },
+    {
+      "id": "quick-design-new-system",
+      "group": "design",
+      "file": "quick-design-new-system.md",
+      "upstream": ".claude/docs/templates/quick-design-new-system.md"
+    },
+    {
+      "id": "quick-design-tuning",
+      "group": "design",
+      "file": "quick-design-tuning.md",
+      "upstream": ".claude/docs/templates/quick-design-tuning.md"
+    },
+    {
+      "id": "release-checklist-template",
+      "group": "release",
+      "file": "release-checklist-template.md",
+      "upstream": ".claude/docs/templates/release-checklist-template.md"
+    },
+    {
+      "id": "release-notes",
+      "group": "release",
+      "file": "release-notes.md",
+      "upstream": ".claude/docs/templates/release-notes.md"
+    },
+    {
+      "id": "release-platform-requirements",
+      "group": "release",
+      "file": "release-platform-requirements.md",
+      "upstream": ".claude/docs/templates/release-platform-requirements.md"
+    },
+    {
+      "id": "risk-register-entry",
+      "group": "production",
+      "file": "risk-register-entry.md",
+      "upstream": ".claude/docs/templates/risk-register-entry.md"
+    },
+    {
+      "id": "soak-test-protocol",
+      "group": "qa",
+      "file": "soak-test-protocol.md",
+      "upstream": ".claude/docs/templates/soak-test-protocol.md"
+    },
+    {
+      "id": "sound-bible",
+      "group": "content",
+      "file": "sound-bible.md",
+      "upstream": ".claude/docs/templates/sound-bible.md"
+    },
+    {
+      "id": "sprint-plan",
+      "group": "production",
+      "file": "sprint-plan.md",
+      "upstream": ".claude/docs/templates/sprint-plan.md"
+    },
+    {
+      "id": "sprint-status",
+      "group": "production",
+      "file": "sprint-status.yaml",
+      "upstream": ".claude/docs/templates/sprint-status.yaml"
+    },
+    {
+      "id": "start-paths",
+      "group": "concept",
+      "file": "start-paths.md",
+      "upstream": ".claude/docs/templates/start-paths.md"
+    },
+    {
+      "id": "story",
+      "group": "production",
+      "file": "story.md",
+      "upstream": ".claude/docs/templates/story.md"
+    },
+    {
+      "id": "systems-index",
+      "group": "design",
+      "file": "systems-index.md",
+      "upstream": ".claude/docs/templates/systems-index.md"
+    },
+    {
+      "id": "technical-design-document",
+      "group": "engine",
+      "file": "technical-design-document.md",
+      "upstream": ".claude/docs/templates/technical-design-document.md"
+    },
+    {
+      "id": "test-evidence",
+      "group": "qa",
+      "file": "test-evidence.md",
+      "upstream": ".claude/docs/templates/test-evidence.md"
+    },
+    {
+      "id": "test-plan",
+      "group": "qa",
+      "file": "test-plan.md",
+      "upstream": ".claude/docs/templates/test-plan.md"
+    },
+    {
+      "id": "ux-spec",
+      "group": "content",
+      "file": "ux-spec.md",
+      "upstream": ".claude/docs/templates/ux-spec.md"
+    },
+    {
+      "id": "vertical-slice-report",
+      "group": "qa",
+      "file": "vertical-slice-report.md",
+      "upstream": ".claude/docs/templates/vertical-slice-report.md"
+    }
+  ]
+}

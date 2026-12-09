@@ -131,8 +131,9 @@ it('keeps each role\'s own instructions short', () => {
   // The design session's role and work are sized with its own budget in tests/model-surface.spec.ts.
   expect(designPrompt.length).toBeLessThan(1000)
   // The host-writer contract (validated kinds, fixed paths, committed artifacts and the importer's fields) is longer than the
-  // old direct-write text; the read-only repository clone instructions raised this from 5,400 to 5,900.
-  expect(designWorkPrompt.length).toBeLessThan(5900)
+  // old direct-write text; the read-only repository clone instructions raised this from 5,400 to 5,900, and the optional
+  // Game Studio design-template guidance raised it from 5,900 to 6,100.
+  expect(designWorkPrompt.length).toBeLessThan(6100)
 })
 
 const trigger: Trigger = { id: 'request-1', source: 'feishu', threads: [{ source: 'feishu', id: 'oc_team:om_42' }], actor: { source: 'feishu', id: 'ou_alice' }, human: true,

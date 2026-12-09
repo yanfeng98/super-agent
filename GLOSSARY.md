@@ -68,3 +68,7 @@ _Avoid_: gallery, repo collection
 The packaged record that states, for each scene snapshot, its identity, upstream repository, pinned commit, license, catalog entry, showcase command, toolchain requirements and reference material. Loading the skill validates the manifest against the shipped directories and fails loudly on a mismatch instead of serving a short scene list.
 随包记录，逐份场景快照写明其标识、上游仓库、固定提交、许可证、目录条目、展示命令、工具链要求与参考材料。加载技能时清单会与随包目录互相校验，不一致即显式失败，而不是悄悄给出更短的场景列表。
 _Avoid_: config file, index
+
+**Game Studio** (游戏工作室):
+The DSH capability for developing a game through design, playable prototypes, implementation, and verification. Its scope includes the workflows and specialist roles used across those stages.
+DSH 中覆盖游戏设计、可玩原型、实现与验证的能力，包含各阶段所需的工作流和专业角色。

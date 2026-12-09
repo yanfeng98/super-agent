@@ -1,0 +1,15 @@
+{
+  "name": "game-studio-combat-evidence",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.184.0"
+  },
+  "scripts": {
+    "start": "node verify-threejs.mjs --serve",
+    "smoke": "node verify-threejs.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1"
+  }
+}

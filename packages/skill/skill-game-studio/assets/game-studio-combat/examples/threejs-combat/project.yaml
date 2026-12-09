@@ -1,0 +1,10 @@
+engine:
+  name: Web
+  version: "Three.js 0.184.0"
+  language: JavaScript
+  code_root: .
+modes:
+  rigor: minimal
+commands:
+  run: npm start
+  smoke: npm run smoke

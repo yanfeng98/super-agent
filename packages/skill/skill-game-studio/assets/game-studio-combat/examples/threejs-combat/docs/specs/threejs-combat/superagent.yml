@@ -1,0 +1,21 @@
+feature: threejs-combat
+spec: docs/specs/threejs-combat/spec.md
+tickets:
+  - key: character
+    title: Verify the playable character rig
+    worktree_name: verify-character-rig
+    depends_on: []
+    acceptance:
+      - Use game-studio-combat to verify that the sample GLB loads with a skeleton and an attack animation.
+  - key: attack
+    title: Implement one playable practice attack
+    worktree_name: practice-attack
+    depends_on: [character]
+    acceptance:
+      - Use game-studio-combat to verify anticipation, a single game hit during contact, and recovery to idle.
+  - key: playtest
+    title: Retain reproducible combat review evidence
+    worktree_name: combat-review-evidence
+    depends_on: [attack]
+    acceptance:
+      - Use game-studio-verify to retain the launch recipe, repeatable input sequence, screenshots and remaining human-playtest checks.

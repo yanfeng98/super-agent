@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "F1",
+      "check": "movement-and-score",
+      "note": "Compare active and passive inputs and verify at least one collection."
+    },
+    {
+      "id": "M1",
+      "check": "start-and-pause",
+      "note": "Inspect the replay's play and pause scenes and its unchanged paused state."
+    },
+    {
+      "id": "C1",
+      "check": "result",
+      "note": "Inspect the score and final result in the replay."
+    },
+    {
+      "id": "L1",
+      "check": "figures",
+      "note": "The figure scene exposes a bright actor and a separate beacon. The screenshot supports visual review."
+    },
+    {
+      "id": "S1",
+      "check": "movement-and-score",
+      "note": "The seeded browser replay exercises the movement and scoring systems."
+    }
+  ]
+}

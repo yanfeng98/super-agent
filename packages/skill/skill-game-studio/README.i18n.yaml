@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/skill/skill-game-studio/README.md
+/:
+  en: 14cef326d4b49284
+  zh: 07b96f0e5671eba6
+/deepseek-ai-dsh-skill-game-studio:
+  en: fa217f3d2ebbd8ff
+  zh: 55638e35e82052a2
+/deepseek-ai-dsh-skill-game-studio/summary:
+  en: 2b1f3da7b541ca15
+  zh: e3f2ccf73d976ab9
+/deepseek-ai-dsh-skill-game-studio/use-this-package:
+  en: 8f95eaff5369ddd6
+  zh: 6e55e6da94488b89
+/deepseek-ai-dsh-skill-game-studio/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-skill-game-studio/model-experience/game-development-and-document-reads:
+  en: d15eac24d8b8447c
+  zh: 03cd7aace2a53533
+/deepseek-ai-dsh-skill-game-studio/model-experience/game-development-and-document-reads/what-the-model-sees:
+  en: 78b22a0cb16360d2
+  zh: 519d20050b107de8
+/deepseek-ai-dsh-skill-game-studio/model-experience/game-development-and-document-reads/token-effect:
+  en: ac8af57b86ec710d
+  zh: 98cea619dcd10576
+/deepseek-ai-dsh-skill-game-studio/model-experience/game-development-and-document-reads/kv-cache-effect:
+  en: db64268fd9402e2f
+  zh: 3c30689222eed92a
+/deepseek-ai-dsh-skill-game-studio/known-limitations-and-deferred-work:
+  en: 5ce222e24964f580
+  zh: 8a1214526fc4aa84

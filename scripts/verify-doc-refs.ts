@@ -14,10 +14,12 @@ const root = resolve(import.meta.dirname, '..')
 /** Repo-authored TypeScript that may cite docs in comments. */
 const PATTERNS = ['packages/**/*.ts']
 
-/** Paths excluded from the scan: built output, vendored upstream source, and the packaged scene snapshots. */
+/** Paths excluded from the scan: built output, vendored upstream source, and packaged game-relative references. */
 const isExcluded = (p: string): boolean =>
   p.includes('/lib/') || p.endsWith('.d.ts') || p.startsWith('vendor/')
   || p.startsWith('packages/skill/skill-threejs/assets/')
+  // Game Studio reads documents inside the selected game repository; those paths are not references to this repository.
+  || p.startsWith('packages/skill/skill-game-studio/')
 
 /** A non-first `lib` segment puts `/lib/` in every path below the directory, so the walker skips it. */
 const isExcludedDirectory = (dir: string): boolean => dir.split('/').slice(1).includes('lib')

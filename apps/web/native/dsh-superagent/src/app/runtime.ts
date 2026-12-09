@@ -426,6 +426,15 @@ export class Runtime extends Service implements SourceHost {
     const { setup: { deployment }, sources } = this
     return ticketEnvironment({ deployment, sources, settings: this.store.settings(), ticket, ...trigger ? { trigger } : {} })
   }
+  /** Gives named checks immutable revision inputs in addition to their normal execution environment. */
+  private workspaceCheckEnvironment(ticket: Ticket, base = ticket.execution?.base,
+    head = ticket.review?.head): Record<string, string> {
+    return {
+      ...Object.fromEntries(this.ticketEnvironment(ticket).map(variable => [variable.key, variable.value])),
+      DSH_SUPERAGENT_CHECK_BASE: base ?? '',
+      DSH_SUPERAGENT_CHECK_HEAD: head ?? '',
+    }
+  }
   /**
    * Reads a ticket workspace's committed diff since its recorded base, on demand from the panel.
    * @returns The diff, whether it was truncated, and why git could not provide it, if it could not.
@@ -1446,13 +1455,18 @@ export class Runtime extends Service implements SourceHost {
       }
     }
     const endedAt = this.mergeEnding(current)
-    const blocked = mergeBlockedByCheck(parseChecks(this.store.settings().executor.check).map(check => check.command).join(' && '),
-      this.store.tickets.get(id)?.checks, endedAt)
+    const checkSetting = this.store.settings().executor.check
+    const checkCommands = parseChecks(checkSetting).map(check => check.command)
+    const checkTicket = this.store.tickets.get(id)
+    const previousRuns = checkTicket?.checkRuns?.map(run => run.command) ?? [checkTicket?.checks?.command ?? '']
+    const sameChecks = checkCommands.length === previousRuns.length
+      && checkCommands.every((command, index) => command === previousRuns[index])
+    const blocked = mergeBlockedByCheck(checkCommands.join(' && '), sameChecks ? checkTicket?.checks : undefined, endedAt)
     if (blocked) {
       // An automatic attempt that already saw this ending's check fail waits for the code to change instead of running the
       // same minutes again on every retry; a person asking themselves gets a fresh run.
       const recorded = this.store.tickets.get(id)?.checks
-      const recent = origin === 'auto' && recorded && !recorded.ok && recorded.at >= endedAt
+      const recent = origin === 'auto' && sameChecks && recorded && !recorded.ok && recorded.at >= endedAt
         && Date.parse(recorded.at) > Date.now() - CHECK_REUSE_MS
       if (recent) {
         throw new Error(`The configured workspace check failed (exit ${recorded.exitCode ?? 'unknown'}) at ${recorded.at}; `
@@ -1473,6 +1487,7 @@ export class Runtime extends Service implements SourceHost {
     if (!latest) throw new Error('Unknown ticket')
     if (this.mergeEnding(latest) !== endedAt) throw new Error('The Ticket ended again while the merge gates ran; merge it again')
     const lateHead = await workspaceHead(this.ctx.subprocess, directory, this.stopped.signal)
+    if (this.store.settings().executor.check !== checkSetting) throw new Error('The configured checks changed during merge; merge again')
     // The commit gate checked and the merge lands must be the same one: a ref that moves again cannot be followed, and an
     // unreadable head cannot prove which commit was reviewed.
     if (!lateHead) throw new Error('The Ticket branch head cannot be read, so the merge cannot verify the reviewed commit; '
@@ -1538,7 +1553,7 @@ export class Runtime extends Service implements SourceHost {
       let targetRuns: TicketCheckRun[] | undefined
       try {
         const runs = await workspaceChecks(this.ctx.subprocess, result.root, configured, this.stopped.signal,
-          Object.fromEntries(this.ticketEnvironment(decided).map(variable => [variable.key, variable.value])))
+          this.workspaceCheckEnvironment(decided, result.base, result.head))
         targetCheck = runs.aggregate
         targetRuns = runs.runs
       } catch (error) { this.ctx.logger.warn('dsh-superagent: checking the merged target failed: %s', String(error)) }
@@ -2327,14 +2342,14 @@ export class Runtime extends Service implements SourceHost {
     if (!directory) throw new Error('This ticket has no workspace')
     const configured = parseChecks(this.store.settings().executor.check)
     if (!configured.length) throw new Error('No workspace check command is configured')
-    const env = Object.fromEntries(this.ticketEnvironment(ticket).map(variable => [variable.key, variable.value]))
+    const env = this.workspaceCheckEnvironment(ticket)
     const endedAt = ticket.ended.at
     const base = ticket.execution?.base
     const { aggregate, runs } = await workspaceChecks(this.ctx.subprocess, directory, configured, this.stopped.signal, env)
     const saved = this.store.atomic(() => {
       const current = this.store.tickets.get(id)
       if (!current?.ended || current.ended.at !== endedAt || current.merged || current.discarded || current.cleaned
-        || current.execution?.base !== base) return false
+        || current.execution?.base !== base || current.review?.head !== ticket.review?.head) return false
       this.recordCheck(current, aggregate, runs)
       return true
     })
@@ -2681,7 +2696,7 @@ export class Runtime extends Service implements SourceHost {
     if (configured.length && ticket.execution?.directory) {
       try {
         const runs = await workspaceChecks(ctx.subprocess, ticket.execution.directory, configured, this.stopped.signal,
-          Object.fromEntries(this.ticketEnvironment(ticket).map(variable => [variable.key, variable.value])))
+          this.workspaceCheckEnvironment(ticket, ticket.execution?.base, review?.head))
         checks = runs.aggregate
         checkRuns = runs.runs
       } catch (error) { ctx.logger.warn('dsh-superagent: running the workspace check failed: %s', String(error)) }
@@ -2690,7 +2705,8 @@ export class Runtime extends Service implements SourceHost {
         this.store.atomic(() => {
           const current = this.store.tickets.get(ticket.id)
           if (!current?.ended || current.ended.at !== ticket.ended?.at || current.merged || current.discarded
-            || current.cleaned || current.execution?.base !== ticket.execution?.base) return
+            || current.cleaned || current.execution?.base !== ticket.execution?.base
+            || current.review?.head !== (review?.head ?? ticket.review?.head)) return
           this.recordCheck(current, run, detail)
         })
       }

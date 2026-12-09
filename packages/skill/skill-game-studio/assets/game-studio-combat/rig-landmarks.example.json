@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "mesh": "UnboundCharacter",
+  "blendDistance": 0.1,
+  "joints": [
+    {
+      "name": "hips",
+      "parent": null,
+      "head": [
+        0,
+        0.9,
+        0
+      ],
+      "tail": [
+        0,
+        1.11,
+        0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "hips",
+      "head": [
+        0,
+        1.11,
+        0
+      ],
+      "tail": [
+        0,
+        1.8,
+        0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "chest",
+      "head": [
+        0,
+        1.8,
+        0
+      ],
+      "tail": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "name": "shoulder",
+      "parent": "chest",
+      "head": [
+        0.29,
+        1.55,
+        0
+      ],
+      "tail": [
+        0.29,
+        1.13,
+        0
+      ]
+    },
+    {
+      "name": "forearm",
+      "parent": "shoulder",
+      "head": [
+        0.29,
+        1.13,
+        0
+      ],
+      "tail": [
+        0.29,
+        0.75,
+        0
+      ]
+    },
+    {
+      "name": "leftArm",
+      "parent": "chest",
+      "head": [
+        -0.29,
+        1.54,
+        0
+      ],
+      "tail": [
+        -0.29,
+        0.87,
+        0
+      ]
+    },
+    {
+      "name": "leftLeg",
+      "parent": "hips",
+      "head": [
+        -0.13,
+        0.77,
+        0.12
+      ],
+      "tail": [
+        -0.13,
+        -0.01,
+        0.12
+      ]
+    },
+    {
+      "name": "rightLeg",
+      "parent": "hips",
+      "head": [
+        0.13,
+        0.77,
+        -0.12
+      ],
+      "tail": [
+        0.13,
+        -0.01,
+        -0.12
+      ]
+    }
+  ]
+}

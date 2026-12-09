@@ -265,6 +265,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-skill-engineering': ['assets'],
   '@deepseek-ai/dsh-skill-craft-anything': ['assets'],
   '@deepseek-ai/dsh-skill-threejs': ['assets'],
+  // The studio ships its engine starters and the pinned upstream reference for migration work.
+  '@deepseek-ai/dsh-skill-game-studio': ['assets', 'upstream', 'MIGRATION.md'],
   '@deepseek-ai/dsh-skill-superagent': ['assets'],
   '@deepseek-ai/dsh-skill-fast-anything': ['assets'],
   '@deepseek-ai/dsh-skill-rea': ['assets'],

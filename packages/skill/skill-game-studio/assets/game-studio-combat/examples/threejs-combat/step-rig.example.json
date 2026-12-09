@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "clip": "step-attack",
+  "contact": 0.44,
+  "joints": {
+    "root": "hips",
+    "torso": "chest",
+    "upperArm": "shoulder",
+    "forearm": "forearm",
+    "offArm": "leftArm",
+    "supportLeg": "leftLeg",
+    "leadLeg": "rightLeg",
+    "supportShin": "leftShin",
+    "leadShin": "rightShin"
+  },
+  "rotationTracks": [
+    "torso",
+    "upperArm",
+    "forearm",
+    "supportLeg",
+    "supportShin",
+    "leadLeg",
+    "leadShin"
+  ],
+  "minMixedVertices": 12,
+  "preview": {
+    "palmOffset": [
+      0,
+      -0.38,
+      0
+    ],
+    "target": [
+      1.6,
+      0.73,
+      0
+    ],
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "yaw": 0,
+    "reach": 0.23,
+    "verticalReach": 0.83,
+    "recoveryBlend": 0.18,
+    "displacementTolerance": 0.02,
+    "contactDisplacements": {
+      "root": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    "plantedFeet": {
+      "supportShin": {
+        "offset": [
+          0,
+          -0.45,
+          0
+        ],
+        "maxDrift": 0.01
+      }
+    }
+  },
+  "translationTracks": [
+    "root"
+  ]
+}

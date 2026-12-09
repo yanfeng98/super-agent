@@ -1,0 +1,496 @@
+{
+  "source": ".claude/docs/workflow-catalog.yaml",
+  "revision": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+  "phases": {
+    "concept": {
+      "label": "Concept",
+      "steps": [
+        {
+          "id": "brainstorm",
+          "name": "Brainstorm",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "game-concept",
+          "name": "Game Concept Document",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/gdd/game-concept.md"
+          }
+        },
+        {
+          "id": "engine-setup",
+          "name": "Engine Setup",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "any_of": [
+              {
+                "glob": "project.yaml",
+                "pattern": "name:[[:space:]]*\"?(Godot|Unity|Unreal|Web)"
+              },
+              {
+                "glob": ".claude/docs/technical-preferences.md",
+                "pattern": "\\*\\*Engine\\*\\*: [^[]"
+              }
+            ]
+          }
+        },
+        {
+          "id": "design-review-concept",
+          "name": "Concept Review",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "art-bible",
+          "name": "Art Bible",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/art/art-bible.md"
+          }
+        },
+        {
+          "id": "map-systems",
+          "name": "Systems Map",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/gdd/systems-index.md"
+          }
+        }
+      ]
+    },
+    "systems-design": {
+      "label": "Systems Design",
+      "steps": [
+        {
+          "id": "design-system",
+          "name": "System GDDs",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "note": "Check design/gdd/systems-index.md — each MVP system needs Status: Approved"
+          }
+        },
+        {
+          "id": "design-review",
+          "name": "Per-System Design Review",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "id": "review-all-gdds",
+          "name": "Cross-GDD Review",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/gdd/gdd-cross-review-*.md"
+          }
+        },
+        {
+          "id": "consistency-check",
+          "name": "Consistency Check",
+          "required": false,
+          "repeatable": true
+        }
+      ]
+    },
+    "technical-setup": {
+      "label": "Technical Setup",
+      "steps": [
+        {
+          "id": "create-architecture",
+          "name": "Architecture Document",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "docs/architecture/architecture.md"
+          }
+        },
+        {
+          "id": "architecture-decision",
+          "name": "Architecture Decisions (ADRs)",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "glob": "docs/architecture/adr-*.md",
+            "min_count": 3
+          }
+        },
+        {
+          "id": "architecture-review",
+          "name": "Architecture Review",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "docs/architecture/architecture-review-*.md"
+          }
+        },
+        {
+          "id": "control-manifest",
+          "name": "Control Manifest",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "docs/architecture/control-manifest.md"
+          }
+        },
+        {
+          "id": "accessibility-doc",
+          "name": "Accessibility Requirements",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/accessibility-requirements.md"
+          }
+        },
+        {
+          "id": "interaction-patterns",
+          "name": "Interaction Pattern Library",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/ux/interaction-patterns.md"
+          }
+        },
+        {
+          "id": "test-setup",
+          "name": "Test Framework Setup",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": ".github/workflows/tests.yml"
+          }
+        }
+      ]
+    },
+    "pre-production": {
+      "label": "Pre-Production",
+      "steps": [
+        {
+          "id": "entity-inventory",
+          "name": "Visual Entity & Screen Inventory",
+          "required": false,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/assets/entity-inventory.md"
+          }
+        },
+        {
+          "id": "asset-spec",
+          "name": "Asset Specs",
+          "required": false,
+          "repeatable": true,
+          "artifact": {
+            "glob": "design/assets/asset-manifest.md"
+          }
+        },
+        {
+          "id": "ux-design",
+          "name": "UX Specs (key screens)",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "glob": "design/ux/*.md",
+            "min_count": 3
+          }
+        },
+        {
+          "id": "ux-review",
+          "name": "UX Review",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "prototype",
+          "name": "Prototype",
+          "required": false,
+          "repeatable": false,
+          "artifact": {
+            "any_of": [
+              {
+                "glob": "prototypes/*-concept/REPORT.md"
+              },
+              {
+                "glob": "prototypes/*/REPORT.md",
+                "pattern": "^# Concept Prototype Report:"
+              }
+            ]
+          }
+        },
+        {
+          "id": "create-epics",
+          "name": "Create Epics",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "glob": "production/epics/*/EPIC.md",
+            "min_count": 1
+          }
+        },
+        {
+          "id": "create-stories",
+          "name": "Create Stories",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "glob": "production/epics/*/story-*.md",
+            "min_count": 1
+          }
+        },
+        {
+          "id": "sprint-plan",
+          "name": "First Sprint Plan",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "production/sprints/sprint-*.md",
+            "min_count": 1
+          }
+        },
+        {
+          "id": "vertical-slice",
+          "name": "Vertical Slice",
+          "required": false,
+          "repeatable": false,
+          "artifact": {
+            "glob": "prototypes/*-vertical-slice/REPORT.md",
+            "min_count": 1
+          }
+        }
+      ]
+    },
+    "production": {
+      "label": "Production",
+      "steps": [
+        {
+          "id": "sprint-plan",
+          "name": "Sprint Plan",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "glob": "production/sprints/sprint-*.md"
+          }
+        },
+        {
+          "id": "story-readiness",
+          "name": "Story Readiness Check",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "implement",
+          "name": "Implement Stories",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "note": "Check the code root (src/, Assets/ or Source/ by engine) for active code and production/epics/**/*.md for In Progress stories"
+          }
+        },
+        {
+          "id": "code-review",
+          "name": "Code Review",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "id": "story-done",
+          "name": "Story Done Review",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "id": "qa-plan",
+          "name": "QA Plan",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "id": "bug-report",
+          "name": "Bug Report / Triage",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "id": "retrospective",
+          "name": "Sprint Retrospective",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "id": "team-feature",
+          "name": "Team Orchestration (optional)",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "id": "scope-check",
+          "name": "Scope Check",
+          "required": false,
+          "repeatable": true,
+          "artifact": {
+            "glob": "production/sprints/sprint-*.md",
+            "note": "Run when stories are added mid-sprint, or before sprint retrospectives"
+          }
+        },
+        {
+          "id": "sprint-status",
+          "name": "Sprint Status",
+          "required": false,
+          "repeatable": false
+        }
+      ]
+    },
+    "polish": {
+      "label": "Polish",
+      "steps": [
+        {
+          "id": "perf-profile",
+          "name": "Performance Profile",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "balance-check",
+          "name": "Balance Check",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "asset-audit",
+          "name": "Asset Audit",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "playtest-polish",
+          "name": "Playtest Sessions (×3)",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "production/qa/playtests/*.md",
+            "min_count": 3
+          }
+        },
+        {
+          "id": "team-polish",
+          "name": "Polish Team Pass",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "security-audit",
+          "name": "Security Audit",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "production/security/security-audit-*.md"
+          }
+        },
+        {
+          "id": "localize-qa",
+          "name": "Localization QA",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "id": "release-checklist",
+          "name": "Release Checklist",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "changelog",
+          "name": "Changelog",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "patch-notes",
+          "name": "Patch Notes",
+          "required": false,
+          "repeatable": false
+        }
+      ]
+    },
+    "release": {
+      "label": "Release",
+      "steps": [
+        {
+          "id": "launch-checklist",
+          "name": "Launch Checklist",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "id": "team-release",
+          "name": "Coordinated Release",
+          "required": false,
+          "repeatable": false
+        }
+      ]
+    }
+  },
+  "paths": {
+    "minimal": {
+      "label": "Minimal path",
+      "steps": [
+        {
+          "id": "engine-setup",
+          "name": "Engine Setup",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "any_of": [
+              {
+                "glob": "project.yaml",
+                "pattern": "name:[[:space:]]*\"?(Godot|Unity|Unreal|Web)"
+              },
+              {
+                "glob": ".claude/docs/technical-preferences.md",
+                "pattern": "\\*\\*Engine\\*\\*: [^[]"
+              }
+            ]
+          }
+        },
+        {
+          "id": "game-brief",
+          "name": "Game Brief",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "design/game-brief.md"
+          }
+        },
+        {
+          "id": "create-stories",
+          "name": "Stories",
+          "required": true,
+          "repeatable": false,
+          "artifact": {
+            "glob": "production/epics/*/story-*.md"
+          }
+        },
+        {
+          "id": "implement",
+          "name": "Build the Next Story",
+          "required": true,
+          "repeatable": true,
+          "artifact": {
+            "note": "Each story's Status line (Ready / In Progress / Complete) is the record — story files are numbered in build order"
+          }
+        },
+        {
+          "id": "story-done",
+          "name": "Close the Story",
+          "required": true,
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}
