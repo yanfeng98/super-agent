@@ -27,6 +27,10 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 5. Populate the technical preferences the checks read, then verify the coherence view reports declared
    and actual values as matching.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## adopt
 
 1. Detect the project state: what template generation, documents and settings exist.

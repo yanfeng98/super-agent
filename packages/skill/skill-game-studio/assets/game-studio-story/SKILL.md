@@ -25,6 +25,10 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 5. Run the QA lead review over the set for gaps and duplicates.
 6. Show the set once and ask for the batch decision; then write the stories under the epic folder.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## dev-story
 
 1. Read the story and its acceptance criteria.
@@ -34,6 +38,10 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
    story's discipline needs.
 5. Hand out the work with the scope, the constraints and the evidence expected.
 6. Check the result against the story's criteria before calling it done.
+
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
 
 ## story-done
 

@@ -30,6 +30,10 @@ Old upstream name of `project-settings`. Keep it working as an alias that opens 
 5. After a write, read the resolved value back and show the diff, including any value the write
    displaced.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## skill-improve
 
 1. Take the named skill and its failing behaviour.

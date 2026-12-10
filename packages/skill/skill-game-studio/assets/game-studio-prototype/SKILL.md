@@ -27,6 +27,11 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 8. Run the creative-director review gate over the report.
 9. Summarise the next step: grow the prototype, change the design, or stop.
 
+Read `genre:chipsets` and the chipset for this game's genre (`genre:<slug>`) before fixing the
+prototype's defaults, and follow its camera, card and feel decisions; where the concept asks for a
+different choice, break the default on purpose and say why. A genre without a chipset is stated, not
+guessed silently.
+
 ## Upstream reference
 
 The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:

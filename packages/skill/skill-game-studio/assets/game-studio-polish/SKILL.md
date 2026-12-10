@@ -81,6 +81,10 @@ An unanswered section stays empty and is named in the summary; never invent an o
 5. Write the output under `production/qa/` together with the raw observations; a result without its
    protocol and observations is not evidence.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## test-evidence-review
 
 1. Load the stories in scope and locate their evidence files.
@@ -97,6 +101,10 @@ An unanswered section stays empty and is named in the summary; never invent an o
 3. Identify flaky tests by failure pattern, not by a single failure.
 4. Recommend the action per test: quarantine, fix, or remove with the reason.
 5. Write the report under `production/qa/` and update the suite manifest when a test is quarantined.
+
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
 
 ## test-setup
 
@@ -119,6 +127,10 @@ An unanswered section stays empty and is named in the summary; never invent an o
    framework is a finding, not a helper.
 
 An unused helper is not written.
+
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
 
 ## team-polish
 

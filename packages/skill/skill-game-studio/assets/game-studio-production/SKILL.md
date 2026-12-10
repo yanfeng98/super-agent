@@ -62,6 +62,10 @@ A requirement with no ADR is a finding; an ADR with no requirement is a finding;
    shippable in slices.
 5. Write each approved epic under `production/epics/<system>/`.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## estimate
 
 Estimate one named task, not a whole milestone. Read the task, scan the affected code and assets, and

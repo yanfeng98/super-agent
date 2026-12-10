@@ -58,3 +58,8 @@ The repository-wide type-aware lint (`run-oxlint.ts .`) does not complete on tha
 The one-shot browser replay needs a Playwright installation with a Chromium build; it runs with `DSH_STUDIO_PLAYWRIGHT` set to `playwright/index.mjs`, and skips with a stated reason otherwise. A skipped replay is never reported as a passing one.
 
 Unity and Unreal remain unverified: both need a licensed editor, which this environment does not have, so the shell and batch checks are the only executed evidence for those engines.
+## Genre and engine references in the flow
+
+Twelve workflows now read the pinned reference before deciding: `prototype` reads `genre:chipsets` and the chipset for the game's genre, and `setup-engine`, `dev-story`, `create-stories`, `create-control-manifest`, `review-all-gdds`, `create-epics`, `security-audit`, `soak-test`, `test-flakiness`, `test-helpers` and `project-settings` read `engine:<name>` (its VERSION.md) plus the module note the decision turns on. The reference view resolves those shorthands, and a test names every shorthand a skill uses and fails when the pinned tree has no such file.
+
+A stated read is still not a rehearsal: the Session has to actually load the reference, so this row stays partial until a real game run records it.

@@ -42,6 +42,44 @@ interface Catalog {
 /** Largest body returned in one result; a longer document returns its headings instead. */
 const INLINE_BYTES = 14_000
 
+
+/** Candidate paths one short reference can name, in the order they are tried. */
+function candidates(catalog: Catalog, reference: string): string[] {
+  if (reference.startsWith('workflow:')) {
+    const id = reference.slice('workflow:'.length)
+    const path = catalog.workflows.find(workflow => workflow.id === id)?.path
+    return path === undefined ? [] : [path]
+  }
+  if (reference.startsWith('genre:')) {
+    const slug = reference.slice('genre:'.length)
+    if (slug.includes('/')) return [`.claude/genres/${slug}`]
+    return [
+      `.claude/genres/chipsets/${slug}.md`,
+      `.claude/genres/${slug}.md`,
+      `.claude/genres/${slug}.yaml`,
+    ]
+  }
+  if (reference.startsWith('engine:')) {
+    const rest = reference.slice('engine:'.length)
+    return [`docs/engine-reference/${rest.includes('/') ? rest : `${rest}/VERSION.md`}`]
+  }
+  return [reference]
+}
+
+/**
+ * Resolve one reference to a path the catalog indexes.
+ * @param catalog - the generated index.
+ * @param reference - an indexed path, or a `workflow:`, `genre:` or `engine:` shorthand.
+ * @returns The indexed path, or `undefined` when nothing matches.
+ */
+function resolveReference(catalog: Catalog, reference: string): string | undefined {
+  for (const candidate of candidates(catalog, reference)) {
+    const found = catalog.entries.find(entry => entry.path === candidate)
+    if (found !== undefined) return found.path
+  }
+  return undefined
+}
+
 /**
  * Return the reference index, one upstream file, or one heading section of it.
  * @param assets - Root URL of the installed Game Studio assets.
@@ -56,14 +94,10 @@ export async function gameStudioReference(assets: URL, input: { reference?: stri
   const catalog = JSON.parse(await readFile(new URL('upstream-tree.catalog.json', assets), { encoding: 'utf8', signal })) as Catalog
   if (!input.reference) return summary(catalog)
 
-  const kind = input.reference.startsWith('workflow:') ? 'workflow' : 'path'
-  const id = kind === 'workflow' ? input.reference.slice('workflow:'.length) : input.reference
-  const path = kind === 'workflow'
-    ? catalog.workflows.find(workflow => workflow.id === id)?.path
-    : catalog.entries.find(entry => entry.path === id)?.path
+  const path = resolveReference(catalog, input.reference)
   if (path === undefined) {
-    throw new ToolArgsError([`Unknown Game Studio reference ${JSON.stringify(id)}. Use the reference view to list IDs, `
-      + 'pass a workflow id as `workflow:<name>`, or pass an indexed path such as `.claude/rules/engine-code.md`.'])
+    throw new ToolArgsError([`Unknown Game Studio reference ${JSON.stringify(input.reference)}. Use the reference view to list IDs, `
+      + 'pass `workflow:<name>`, `genre:<slug>`, `engine:<name>`, or an indexed path such as `.claude/rules/engine-code.md`.'])
   }
 
   const title = `Game Studio reference ${path} (upstream ${catalog.revision.slice(0, 12)}, ${catalog.license})`

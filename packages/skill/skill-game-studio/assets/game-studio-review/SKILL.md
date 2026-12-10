@@ -47,6 +47,10 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 4. Show the grouped summary (foundation, core, gameplay, presentation) and get approval.
 5. Write `docs/architecture/control-manifest.md`. A rule without an enforcing check is marked advisory.
 
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
+
 ## design-review
 
 1. Load the documents under review and their governing sources.
@@ -65,6 +69,10 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 4. Walk one cross-system scenario end to end and note where the design contradicts itself.
 5. Write the report and flag the GDDs that need edits.
 6. Hand off the design gaps; do not edit approved GDDs inside the review.
+
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
 
 ## gate-check
 
@@ -97,6 +105,10 @@ are readable with `view: reference`, `reference: workflow:<name>`.
    credentials and secrets, telemetry and privacy, anti-cheat assumptions, third-party dependencies.
 4. Classify findings `CRITICAL` / `HIGH` / `MEDIUM` / `LOW` with exploitability and impact.
 5. Report the executive summary first, then the findings with reproduction and fix direction.
+
+Read the pinned engine reference for the engine in scope (`engine:<name>`, which opens its VERSION.md)
+and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
+and say when the engine has no reference for the point at issue.
 
 ## propagate-design-change
 

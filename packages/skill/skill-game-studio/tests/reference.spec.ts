@@ -114,3 +114,41 @@ it.each([
   expect(ids.length).toBe(expected)
   for (const id of ids) expect(body, id).toMatch(new RegExp(`^## ${id}$`, 'mu'))
 })
+
+it('resolves the genre and engine shorthands to the pinned reference files', async () => {
+  const chipsets = await gameStudioReference(assets, { reference: 'genre:chipsets' }, signal)
+  expect(chipsets).toContain('.claude/genres/chipsets.yaml')
+  const genre = await gameStudioReference(assets, { reference: 'genre:action-roguelite' }, signal)
+  expect(genre).toContain('.claude/genres/chipsets/action-roguelite.md')
+  expect(genre).toContain('pick-a-boon')
+  const art = await gameStudioReference(assets, { reference: 'genre:art-direction' }, signal)
+  expect(art).toContain('.claude/genres/art-direction.md')
+  const engine = await gameStudioReference(assets, { reference: 'engine:godot' }, signal)
+  expect(engine).toContain('docs/engine-reference/godot/VERSION.md')
+  const module = await gameStudioReference(assets, { reference: 'engine:godot/modules/networking.md' }, signal)
+  expect(module).toContain('docs/engine-reference/godot/modules/networking.md')
+})
+
+it('names only genre and engine references that exist in the pinned tree', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../assets/upstream-tree.catalog.json', import.meta.url), 'utf8')) as {
+    workflows: { id: string }[]
+  }
+  const paths = new Set((catalog as unknown as { entries: { path: string }[] }).entries.map(entry => entry.path))
+  const skills = ['game-studio', 'game-studio-content', 'game-studio-production', 'game-studio-polish',
+    'game-studio-review', 'game-studio-start', 'game-studio-design', 'game-studio-engine',
+    'game-studio-verify', 'game-studio-release', 'game-studio-maintain', 'game-studio-prototype',
+    'game-studio-combat', 'game-studio-cut', 'game-studio-story', 'game-studio-settings']
+  const shorthands = new Set<string>()
+  for (const skill of skills) {
+    const body = await readFile(new URL(`../assets/${skill}/SKILL.md`, import.meta.url), 'utf8')
+    for (const match of body.matchAll(/`(genre:[a-z0-9/-]+|engine:[a-z0-9/._-]+)`/gu)) shorthands.add(match[1] as string)
+  }
+  expect(shorthands.size).toBeGreaterThan(0)
+  for (const shorthand of shorthands) {
+    const [kind, rest] = shorthand.split(/:(.+)/u) as [string, string]
+    const candidates = kind === 'genre'
+      ? (rest.includes('/') ? [`.claude/genres/${rest}`] : [`.claude/genres/chipsets/${rest}.md`, `.claude/genres/${rest}.md`, `.claude/genres/${rest}.yaml`])
+      : [`docs/engine-reference/${rest.includes('/') ? rest : `${rest}/VERSION.md`}`]
+    expect(candidates.some(candidate => paths.has(candidate)), shorthand).toBe(true)
+  }
+})
