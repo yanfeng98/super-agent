@@ -87,9 +87,12 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
 
       if (args.view === 'templates') return gameStudioTemplate(assets, args, signal)
       if (args.view === 'reference') return gameStudioReference(assets, args, signal)
+      // Bundle-level views read packaged data only, so they work in a Session without a game workspace.
+      if (args.view === 'parity') return workflowParity()
       if (args.role !== undefined && args.view !== 'roles') {
         throw new ToolArgsError(['Role applies to the roles view.'])
       }
+      if (args.view === 'roles') return rolePermissions(args.role === undefined ? {} : { role: args.role })
       if (args.template || args.section || args.reference) {
         throw new ToolArgsError(['Template, section and reference apply to the templates or reference view.'])
       }
@@ -135,10 +138,6 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
           }))
       } else if (args.view === 'rules') {
         result = await formatGameRules({ entries, text })
-      } else if (args.view === 'parity') {
-        result = await workflowParity()
-      } else if (args.view === 'roles') {
-        result = await rolePermissions(args.role === undefined ? {} : { role: args.role })
       } else if (args.view === 'registries') {
         const tree = { entries, text }
         const kind = REGISTRY_ID_KINDS.find(item => item === args.next_id)

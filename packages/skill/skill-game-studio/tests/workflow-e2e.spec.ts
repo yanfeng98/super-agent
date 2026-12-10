@@ -1,6 +1,7 @@
 /** Drive the packaged gate, smoke and prototype checks end to end in real workspaces. */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,9 +36,10 @@ function game(options: { brief?: boolean }): { dir: string; base: string } {
 }
 
 beforeAll(() => {
-  if (!existsSync(join(packageRoot, 'lib/types/checks.js'))) {
-    execFileSync('npx', ['tsc', '-b', '.'], { cwd: packageRoot, stdio: 'inherit' })
-  }
+  // Always rebuild the emitted checks: an incremental build is fast, and a stale lib/ would let these
+  // tests validate code that is no longer in src/.
+  const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
+  execFileSync(process.execPath, [tsc, '-b', packageRoot], { stdio: 'inherit' })
 })
 
 it('blocks a stage advance whose required brief is missing, then passes once it exists', () => {

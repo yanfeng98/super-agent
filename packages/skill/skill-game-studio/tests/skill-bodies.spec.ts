@@ -1,0 +1,38 @@
+/** Validate every bundled skill body with the parser the catalog uses. */
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, it } from 'vitest'
+import { strictSkillParser } from '@deepseek-ai/dsh-skill/bundled-provider'
+
+const assets = fileURLToPath(new URL('../assets/', import.meta.url))
+
+it('parses all nineteen skill bodies and keeps each frontmatter name equal to its directory', async () => {
+  const directories = (await readdir(assets, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && entry.name.startsWith('game-studio'))
+    .map(entry => entry.name)
+  expect(directories).toHaveLength(19)
+  const parse = strictSkillParser('skill-game-studio')
+  for (const directory of directories.sort()) {
+    const body = await readFile(join(assets, directory, 'SKILL.md'), 'utf8')
+    // The parser rejects a frontmatter name that differs from the directory.
+    const skill = parse(directory, body, `${directory}/SKILL.md`)
+    expect(skill.description.length, directory).toBeGreaterThan(20)
+    expect(skill.content.length, directory).toBeGreaterThan(200)
+    expect(skill.invocation.userInvocable, directory).toBe(true)
+  }
+})
+
+it('names every routed workflow in its own heading', async () => {
+  const catalog = JSON.parse(await readFile(join(assets, 'upstream-tree.catalog.json'), 'utf8')) as {
+    workflows: { id: string; dshSkill: string }[]
+  }
+  const bodies = new Map<string, string>()
+  for (const skill of new Set(catalog.workflows.map(workflow => workflow.dshSkill))) {
+    bodies.set(skill, await readFile(join(assets, skill, 'SKILL.md'), 'utf8'))
+  }
+  for (const workflow of catalog.workflows) {
+    const body = bodies.get(workflow.dshSkill) ?? ''
+    expect(body, `${workflow.dshSkill}:${workflow.id}`).toContain(`## ${workflow.id}\n`)
+  }
+})
