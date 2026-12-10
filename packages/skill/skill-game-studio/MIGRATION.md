@@ -48,3 +48,13 @@ Each preset now mounts `@deepseek-ai/dsh-skill-game-studio/role-policy` with the
 `assets/workflow-parity.json` compares every DSH workflow section with the pinned instruction it summarises: the upstream procedure headings, the ones the section reflects, and the report-section headings counted separately. Argument parsing and config resolution are excluded because a DSH tool call replaces them. `game_studio_artifacts` with `view: parity` reports the aggregate, each skill's share and the weakest workflows.
 
 The metric is a word-overlap heuristic, not a behavioural test: it shows where a procedure is missing steps, and it deliberately does not claim that a reflected heading behaves like the upstream step. Command names that upstream ships only as aliases (`changelog`, `settings`, `help`) carry no phases and score 1 by construction.
+
+## Verification environment
+
+The checks recorded above ran on one Linux host with 15 GB of memory. Package tests, the scoped lint and `build --scope typecheck` (5 gates) pass there, together with the repository's constraint, package-path, Markdown-link, documentation-reference, documentation-budget, locale-metadata, export-JSDoc, config-catalog and module-graph gates.
+
+The repository-wide type-aware lint (`run-oxlint.ts .`) does not complete on that host: the `tsgolint` worker is killed with `SIGKILL` after exhausting the available memory, and `--max-old-space-size=8192` does not change that. A passing scoped run is not evidence that the whole corpus lints clean; that gate needs a machine with more memory or CI, and this record says so instead of claiming the sweep passed.
+
+The one-shot browser replay needs a Playwright installation with a Chromium build; it runs with `DSH_STUDIO_PLAYWRIGHT` set to `playwright/index.mjs`, and skips with a stated reason otherwise. A skipped replay is never reported as a passing one.
+
+Unity and Unreal remain unverified: both need a licensed editor, which this environment does not have, so the shell and batch checks are the only executed evidence for those engines.
