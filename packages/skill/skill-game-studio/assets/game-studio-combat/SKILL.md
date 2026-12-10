@@ -19,16 +19,19 @@ the packaged Three.js starter under `assets/game-studio-combat/examples/` is the
 
 ## team-combat
 
-1. Agree one playable move and its acceptance criteria: impact frame, hit window, recovery, and what
+1. Resolve the configuration: rigor, review mode and the combat scope.
+2. Fix the team: gameplay-programmer, technical-artist, ai-programmer, sound-designer, qa-tester, with
+   the game-designer holding the design decision.
+3. Agree one playable move and its acceptance criteria: impact frame, hit window, recovery, and what
    the player must feel.
-2. Integrate idle, anticipation, contact and recovery with explicit state transitions, and configure
+4. Integrate idle, anticipation, contact and recovery with explicit state transitions, and configure
    blend durations independently of frame rate.
-3. Gate the hit event to the intended contact window and record one event per attack against a target.
-4. Audit the asset: named joints, skin weights, attack channels, root motion.
-5. Rehearse in the game camera: pose deformation, foot sliding, blend continuity, visible contact
+5. Gate the hit event to the intended contact window and record one event per attack against a target.
+6. Audit the asset: named joints, skin weights, attack channels, root motion.
+7. Rehearse in the game camera: pose deformation, foot sliding, blend continuity, visible contact
    against the hit event, re-entry after recovery, and range behaviour at close and far distance.
-6. Delegate the specialist passes through `game_studio_delegate` (gameplay-programmer, technical-artist,
-   qa-tester) and keep the evidence with the story.
+8. Delegate the specialist passes through `game_studio_delegate`, keeping one writer per shared file,
+   and write the evidence into the story's record.
 
 ## Upstream reference
 

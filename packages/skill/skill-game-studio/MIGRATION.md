@@ -42,3 +42,9 @@ Three rules whose verdict is decidable from the files are evaluated by `game_stu
 `assets/role-permissions.json` records one entry per upstream agent file: the `tools` and `disallowedTools` it declares, the DSH tools that grant admits, and the tools it withholds. `game_studio_artifacts` with `view: roles` lists the 49 roles and shows one grant on request, and a test keeps the record in sync with the pinned agents.
 
 Each preset now mounts `@deepseek-ai/dsh-skill-game-studio/role-policy` with the withheld tools as its `deny` list. The policy runs in the Agent the preset starts, so the restriction covers that Agent's inherited tools and disappears with it; a test starts a preset Agent, proves a withheld `bash` call is denied while the granted `read` still works, and the delegation test proves a real Game Studio delegation still starts.
+
+## Workflow parity
+
+`assets/workflow-parity.json` compares every DSH workflow section with the pinned instruction it summarises: the upstream procedure headings, the ones the section reflects, and the report-section headings counted separately. Argument parsing and config resolution are excluded because a DSH tool call replaces them. `game_studio_artifacts` with `view: parity` reports the aggregate, each skill's share and the weakest workflows.
+
+The metric is a word-overlap heuristic, not a behavioural test: it shows where a procedure is missing steps, and it deliberately does not claim that a reflected heading behaves like the upstream step. Command names that upstream ships only as aliases (`changelog`, `settings`, `help`) carry no phases and score 1 by construction.

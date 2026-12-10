@@ -24,11 +24,19 @@ maintain a second changelog format.
 
 ## write-changelog
 
-1. Establish the provenance of the range: the from-commit and to-commit, or the release tag.
-2. Gather the change data: commits, merged changes, closed issues and the recorded runs.
-3. Categorise each change (added, changed, fixed, removed, security) using the project's scheme.
-4. Write the changelog entry with the range, the date and the categories; every line traceable to a
-   change. Do not describe a change you cannot point at.
+1. Parse the request: the range (from and to), the audience, and whether a player-facing section is
+   wanted.
+2. Gather change data for the range: commits, merged changes, closed issues and recorded runs.
+3. Categorise each change: new features, improvements, bug fixes, balance changes, technical debt and
+   refactoring, miscellaneous.
+4. Generate the internal changelog with those categories, plus known issues and metrics.
+5. Generate the player-facing changelog from the same data: features, improvements, fixes, balance
+   changes and known issues, in player language.
+6. Output both versions, then offer to write the file rather than writing it unasked.
+7. Next steps: the release checklist, patch notes, or the milestone record.
+
+The provenance check comes before any of this: establish the range and the tag, and refuse to
+summarise history you cannot point at.
 
 ## patch-notes
 

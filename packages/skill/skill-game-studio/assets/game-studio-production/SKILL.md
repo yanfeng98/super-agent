@@ -20,10 +20,12 @@ templates, gates and protocols it cites (for example `.claude/docs/director-gate
 
 ## project-stage-detect
 
-Read-only diagnostic. Infer the project stage from the artifacts that exist — brief, GDD, architecture,
-epics, sprint plan, build and QA evidence — and report the completeness of each stage, the gaps that
-block the next one, and the recommended next step. Never write a stage; a stage change is a person's
-decision recorded through the gate view.
+Read-only diagnostic; it never writes a stage.
+
+1. Read the project: brief or concept, GDD set, architecture, epics, sprint plan, build and QA evidence.
+2. Compare what exists against each stage's requirements and report a completeness overview.
+3. List the gaps that block the next stage, naming the missing artifact for each.
+4. Recommend the next step, and the follow-up actions when several stages are incomplete at once.
 
 ## architecture-decision
 
@@ -85,10 +87,13 @@ without a person's decision.
 
 ## milestone-review
 
-Load the milestone definition, its epics and their stories, then scan the build's health: what is
-complete, what is partial, what is untested. Report feature completeness, quality evidence, open risks
-and the gate verdict from `pr-milestone`. A milestone is not complete because its stories are closed;
-it is complete when its acceptance evidence exists.
+1. Parse the milestone under review.
+2. Load the milestone data: its definition, epics, stories and their recorded evidence.
+3. Scan the build's health: build and tests, performance against budget, open defects, code health.
+4. Generate the review with overview, feature completeness, quality metrics, code health, risk
+   assessment, velocity analysis, scope recommendations, a go/no-go assessment and action items.
+5. Add the producer risk assessment for the decisions that need a person.
+6. Save the review beside the milestone record and report the next step.
 
 ## retrospective
 
@@ -109,24 +114,40 @@ deliverable.
 
 ## bug-report
 
-Capture one bug in the project's report format: summary, classification (severity, type, system),
-environment, reproduction steps, expected versus actual, technical context, and evidence such as logs,
-captures or the failing command. Write it under `production/qa/bugs/` with the next identifier. If the
-reproduction cannot be stated, say so and mark the report incomplete instead of inventing steps.
+Four modes, one per run:
+
+- `description` — capture a bug from a report: summary, classification (severity, type, system),
+  environment, reproduction steps, expected versus actual, technical context and evidence.
+- `analyze` — take an existing report and produce the same fields from the evidence it points at.
+- `verify` — re-run the reproduction on the current build and record whether the bug still reproduces.
+- `close` — record the resolution, the fixing change and the regression evidence.
+
+Then save the report under `production/qa/bugs/` with the next identifier, and name the next step: triage,
+fix, or a regression test.
+
+If the reproduction cannot be stated, say so and mark the report incomplete instead of inventing steps.
 
 ## bug-triage
 
-1. Load the bug backlog and each report's classification.
-2. Re-classify against the project's severity rules and note disagreements.
-3. Look for trends: clustered systems, regressions, repeat offenders.
-4. Write the triage report with P1/P2/P3 buckets, the reasoning, and what needs a person's decision.
+1. Parse the scope: the sprint, milestone or backlog window to triage.
+2. Load the bug backlog and each report's classification.
+3. Re-classify against the project's severity rules and note every disagreement with the reporter.
+4. Trend analysis: clustered systems, regressions, repeat offenders, and bugs that returned after a fix.
+5. Generate the triage report with a triage summary, P1 bugs to fix this sprint, P2 bugs to fix soon,
+   P3/P4 backlog or won't-fix, systemic issues flagged, the trend analysis and recommended actions.
+6. Write it under `production/qa/` and gate the merge on the P1 list.
 
 ## tech-debt
 
-Subcommands: `scan` finds debt in the code and records, `add` records one item with its location and
-cost, `prioritize` ranks the register by risk and payoff, `report` summarises the register. The
-register is `docs/tech-debt-register.md`; an entry names what is deferred, why, and what it will cost
-later. Never mark debt resolved without the change that resolved it.
+1. Parse the subcommand: `scan`, `add`, `prioritize` or `report`.
+2. `scan` — find debt in the code and records: duplicated systems, dead configuration, deferred work.
+3. `add` — record one item with its location, the reason it was deferred and what it will cost later.
+4. `prioritize` — rank the register by risk and payoff, and name the items that block the current stage.
+5. `report` — summarise the register for review, with the items that changed.
+6. Next steps: the items worth paying down now, and the owners.
+
+The register is `docs/tech-debt-register.md`; never mark an item resolved without the change that
+resolved it.
 
 ## Upstream reference
 

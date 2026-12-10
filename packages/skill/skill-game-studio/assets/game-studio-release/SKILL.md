@@ -27,12 +27,13 @@ also carries the checklist templates.
 ## launch-checklist
 
 1. Parse the scope: launch, store submission, or a platform certification pass.
-2. Gather the project context: release checklist result, marketing and store assets, support plan.
-3. Scan the codebase health for launch blockers: crash handling, telemetry consent, first-run flow,
-   localization completeness, accessibility baseline.
-4. Generate the launch checklist grouped by readiness area, with owners and evidence per item.
-5. A launch checklist item is `done` only when its evidence exists; otherwise it is `open` with the
-   gap named.
+2. Gather the project context: release checklist result, milestones, risks and QA plan.
+3. Scan the build's health for launch blockers.
+4. Generate the checklist grouped by readiness area, with owners and evidence per item:
+   code readiness, content readiness, quality assurance, store and distribution, infrastructure,
+   community and marketing, operations.
+5. Confirm what only a person can: dates, store commitments, support coverage and the go/no-go.
+6. An item is `done` only when its evidence exists; otherwise it is `open` with the gap named.
 
 ## team-release
 

@@ -21,12 +21,13 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 
 ## map-systems
 
-1. Read the approved concept and brief.
-2. Enumerate the systems the game needs, with the person: one list, then agreement.
+1. Parse the request and read the approved concept; without it, stop and ask for the concept.
+2. Enumerate the systems the game needs, with the person, until the list is agreed.
 3. Map dependencies between systems and identify the ones that must exist first.
-4. Assign priority tiers.
+4. Assign priority tiers and confirm the ordering with the person.
 5. Write `design/gdd/systems-index.md` with each system's identifier, purpose, dependencies and tier.
-6. Hand off per-system design to `game-studio-design`; this workflow stops at the index.
+6. Hand each system to `game-studio-design` for its own design session.
+7. Suggest the next steps: which system to design first, and what the index still lacks.
 
 ## create-architecture
 
@@ -67,14 +68,15 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 
 ## gate-check
 
-1. Resolve the target stage and apply the workflow-tier adjustment for this project.
-2. Run the phase criteria through `game_studio_artifacts` with `view: gate` for that transition.
-3. Assess collaboratively: required evidence, recommended evidence, and what needs a person's judgement.
-4. Emit one verdict — `PASS`, `CONCERNS` (with the accepted risks named), `NOT ASSESSED` (evidence
-   missing), or `FAIL` (a required item is absent) — per criterion group and overall.
-5. A stage advances only on `PASS`, or on `CONCERNS` the person explicitly accepts; record the accepted
-   risks with the advance. Never advance a stage on a `FAIL`, and never edit the recorded stage
-   directly — use the gate view's prepared step.
+1. Resolve the target stage and the phase gate definition for that transition.
+2. Apply the workflow-tier adjustment: which criteria the project's tier requires.
+3. Run the gate check through `game_studio_artifacts` with `view: gate`.
+4. Assess collaboratively: required evidence, recommended evidence, and what only a person can judge.
+5. Emit the verdict per criterion group and overall — `PASS`, `CONCERNS` with accepted risks named,
+   `NOT ASSESSED` when evidence is missing, `FAIL` when a required item is absent.
+6. On `PASS`, or on `CONCERNS` the person explicitly accepts, prepare the stage update; never edit the
+   recorded stage directly, and never advance on `FAIL`.
+7. Close with the next step: the stage work that follows, or the gaps that block it.
 
 ## code-review
 
@@ -98,19 +100,32 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 
 ## propagate-design-change
 
-1. Take the changed GDD and read the change itself.
-2. Summarise what changed in player-facing terms.
-3. List the ADRs in scope of the change.
-4. Analyse impact: systems, stories, assets, tests and any documented decision the change invalidates.
-5. Report the impact; updating the affected documents is a separate approved step, and the ADR that no
-   longer holds is superseded, not silently rewritten.
+1. Take the changed GDD path.
+2. Establish what changed in it, quoted.
+3. Write the change summary in player-facing terms.
+4. List the ADRs in scope of the change.
+5. Analyse impact: systems, stories, assets and tests the change touches.
+6. Report the impact and get the review decision before editing anything.
+7. Resolve each affected ADR: superseded, amended, or still valid, with the reason recorded.
+8. Update the traceability index so the change is visible against its requirements.
+9. Write the change impact document.
+10. Follow up on the work the change created.
+
+A recorded decision that no longer holds is superseded, never silently rewritten.
 
 ## reverse-document
 
-Read-only diagnostic. Analyse the implementation, ask the questions the code cannot answer, and check
-whether there is enough evidence to document the behaviour at all. Then draft the document from its
-template, marking every claim that rests on inference rather than code. Never present a reconstructed
-design as an approved one.
+Read-only diagnostic; it reconstructs documentation from implementation, never the reverse.
+
+1. Parse the request and the implementation in scope.
+2. Analyse the implementation: entry points, state, data formats and the behaviour the code enforces.
+3. Ask the questions the code cannot answer — intent, ownership, and what is deliberately unsupported.
+4. Sufficiency check: if the evidence cannot support the document, say so and stop instead of inventing.
+5. Present the findings, then select the template that fits (system design, architecture, or a spec).
+6. Draft the document, show it, and ask for approval.
+7. Write it with metadata recording the commit it describes, and flag the follow-up work it exposed.
+
+Every claim that rests on inference rather than code is marked as such.
 
 ## story-readiness
 

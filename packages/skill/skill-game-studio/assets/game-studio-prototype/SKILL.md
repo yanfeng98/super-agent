@@ -17,16 +17,15 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 
 ## prototype
 
-1. Choose the route: the dependency-free one-shot for a Web slice, or the engine starter for the
-   project's engine. State which and why.
-2. Bring the starter in: copy the packaged one-shot or scaffold into the workspace and keep the source
-   untouched.
-3. Write the brief down as testable claims: what the player does in the first minute, what must feel
-   right, what is out of scope.
-4. Build one slice of the loop, then stop and play it with the person.
-5. Record the run with a deterministic input sequence and capture the evidence the brief demands.
-6. Report what the prototype proved, what it did not, and the next decision; publishing and general
-   runtime migration are outside this workflow.
+1. Define the question the prototype must answer, in one sentence.
+2. Load the concept context: pillars, the approved brief, the riskiest unknown.
+3. Choose the prototype path: the dependency-free one-shot for a Web slice, or the engine starter.
+4. Plan the prototype: the slice of the loop, the files it touches, the evidence it must produce.
+5. Implement the slice, keeping input, simulation, rendering and content separable.
+6. Playtest it with the person and debrief: what worked, what did not, what the next slice is.
+7. Write the prototype report with the seeded replay, the captures and the answer to the question.
+8. Run the creative-director review gate over the report.
+9. Summarise the next step: grow the prototype, change the design, or stop.
 
 ## Upstream reference
 

@@ -43,19 +43,21 @@ re-author a complete section. Every section is written only after the person app
 
 ## asset-spec
 
-1. Build or refresh the entity and screen inventory at `design/assets/entity-inventory.md`
-   (entities, UI screens, HUD elements, audio), gathering candidates from the GDD and approved brief.
-2. Read the art bible rules that govern each asset; state which rules anchor the spec.
-3. Identify the assets for the requested target and assign stable `ASSET-[NNN]` identifiers from the
-   existing manifest.
-4. Draft one spec per asset: a 2–3 sentence visual description specific enough that two artists match,
+1. When no inventory exists, build the entity and screen inventory first at
+   `design/assets/entity-inventory.md`: entities, UI screens, HUD elements and audio, gathered from the
+   GDD and the approved brief.
+2. Load the context: art bible rules, systems design, entity registry and target platform.
+3. Identify the assets for the requested target and assign stable `ASSET-[NNN]` identifiers.
+4. Generate one spec per asset: a 2–3 sentence visual description specific enough that two artists match,
    a ready-to-use generation prompt with style keywords, composition, palette anchors, lighting and
-   negative prompts (audio: sonic character instead), and the art-bible sections that govern it.
-5. Present specs for approval, then write them into `design/assets/asset-manifest.md`.
+   negative prompts (audio: sonic character), and the art-bible sections that govern it.
+5. Compile the specs and review them with the art director lens; mark any asset whose technical
+   constraints were not validated.
+6. Write them into `design/assets/asset-manifest.md`.
+7. Close with the next step: implementation, or the asset that still needs a decision.
 
-Delegate the drafting through `game_studio_delegate` with the art-director preset; add the
-technical-artist preset when import constraints must be validated. Announce every skipped specialist
-by name in the output, and say when technical constraints were not validated.
+Delegate drafting through `game_studio_delegate` with the art-director preset; add the technical-artist
+preset when import constraints must be validated, and announce every skipped specialist by name.
 
 ## asset-audit
 
@@ -70,20 +72,26 @@ a file under `production/qa/`.
 
 ## content-audit
 
-Compare what the design specifies against what the implementation contains. Gather the systems index,
-the GDD summaries and the entity registry first; scan the code and data roots for implemented systems,
-assets and content; then report gaps: designed-but-missing, implemented-but-undesigned, and diverged.
-Rank by priority, give per-system detail, and end with a recommendation. State explicitly which source
-could not be read rather than assuming it exists.
+1. Context gathering: read the systems index, the GDD summaries and the entity registry.
+2. Implementation scan: walk the code and data roots for implemented systems, assets and content.
+3. Gap report: designed-but-missing, implemented-but-undesigned, and diverged content, ranked by priority.
+4. Output: the gap table, per-system breakdown and a recommendation, with the source of each claim.
+5. Next steps: which gap to close first, and which one needs a design decision rather than work.
 
 ## ux-design
 
-Author the UX documents under `design/ux/`: inventory, HUD, and interaction patterns, plus
-`design/accessibility-requirements.md` from its template. Work section by section: gather context,
-create the file skeleton from the template, author one section per approval, then cross-check that the
-HUD and pattern library agree with the systems index and the accessibility document. Every control
-states its keyboard and controller path, focus order, remapping and scaling behaviour; every pattern
-states when it applies and when it must not be used.
+1. Determine the mode: a new UX document set, or a section update on an existing one.
+2. Gather context: systems index, player journey, existing UX documents and accessibility requirements.
+3. Create the file skeleton from the template, with the sections this project needs.
+4. Author section by section, one approval per section: inventory, HUD, interaction patterns,
+   accessibility.
+5. Cross-reference check: HUD controls exist in the pattern library, focus order matches the journey,
+   accessibility requirements cover every control.
+6. Resume interrupted work from the session checkpoint rather than restarting.
+7. Route the specialist passes (UX designer, accessibility specialist) through `game_studio_delegate`.
+
+Every control states its keyboard and controller path, focus order, remapping and scaling behaviour;
+every pattern states when it applies and when it must not be used.
 
 ## ux-review
 
@@ -125,10 +133,16 @@ Build and evaluate one end-to-end slice:
 
 ## team-audio
 
-Delegate an audio pass through `game_studio_delegate` with the audio-director and sound-designer
-presets: the brief names the systems or levels in scope, the sound categories, the mix targets and the
-acceptance evidence. The upstream pipeline order and decision points are at
-`workflow:team-audio`.
+1. Resolve the configuration: rigor, review mode and the audio scope.
+2. Delegate through `game_studio_delegate` with the audio-director and sound-designer presets.
+3. The brief names the systems or levels in scope, the sound categories, the mix targets and the
+   acceptance evidence.
+4. Each delegate implements inside that scope and returns the assets, the mix changes and the evidence;
+   one writer per shared file.
+5. Write the results into the project's audio record, and hand failures back to the owning specialist
+   instead of fixing them in the conversation.
+
+Upstream pipeline and its decision points: `workflow:team-audio`.
 
 ## team-level
 

@@ -39,22 +39,27 @@ also carries the report templates and the engine-specific guidance these steps c
 
 ## perf-profile
 
-1. Resolve the budget enforcement mode from the project settings.
-2. Fix the scope: one system or the whole frame.
-3. Load the committed performance budgets (frame time, draw calls, memory, load time) for the target
-   platform.
-4. Analyse the code and the recorded captures for the costs that budget governs, naming the file and
-   the call site of each hot path.
-5. Report measured against budget, the headroom, and the highest-value fix. A profile without captures
-   states that it is static analysis only.
+1. Determine the scope: one system or the whole frame.
+2. Load the committed performance budgets for the target platform: frame time, draw calls, memory, load.
+3. Analyse the codebase for the costs the budget governs, naming the file and call site of each hot path.
+4. Generate the profiling report: measured against budget, the headroom, and the highest-value fix.
+5. Decide the scope and timeline of the fix with the person; a profile without captures states that it
+   is static analysis only.
+6. Next steps: the optimisation ticket, or the budget change if the target moves.
 
 ## playtest-report
 
-Two modes. `new` produces the empty report template for a session; `analyze <path>` turns existing
-playtest notes into structured findings. The report covers session info, test focus, first
-impressions, gameplay flow, usability and accessibility observations, bugs found, and quotes worth
-keeping. Write it under `production/qa/playtests/`. Never invent an observation: an unanswered section
-stays empty and is named in the summary.
+Two modes:
+
+- `new` — produce the empty report template for a session: session info, test focus, first impressions,
+  gameplay flow and the questions this session must answer.
+- `analyze <path>` — turn existing notes into structured findings.
+
+Then route each finding: a bug goes to `bug-report`, a design question to `design-review`, a usability
+finding to `ux-review`. Run the creative-director player-experience review over the session, save the
+report under `production/qa/playtests/`, and name the next step.
+
+An unanswered section stays empty and is named in the summary; never invent an observation.
 
 ## regression-suite
 
@@ -67,13 +72,14 @@ stays empty and is named in the summary.
 
 ## soak-test
 
-1. Load the build's run commands and the stability risks the project records.
-2. Define observation checkpoints: duration, sampling interval, the metrics to watch and the thresholds
-   that fail the run.
-3. Produce the protocol document: pre-session setup, the run, what to record at each checkpoint, and
+1. Load the context: the build's run commands and the stability risks the project records.
+2. Define the observation checkpoints: duration, sampling interval, metrics and the thresholds that
+   fail the run.
+3. Generate the soak test protocol: pre-session setup, the run, what to record at each checkpoint, and
    the stop conditions.
-4. A soak result is evidence only when the protocol, the raw observations and the verdict are kept
-   together under `production/qa/`.
+4. Generate the protocol document.
+5. Write the output under `production/qa/` together with the raw observations; a result without its
+   protocol and observations is not evidence.
 
 ## test-evidence-review
 
@@ -102,10 +108,17 @@ stays empty and is named in the summary.
 
 ## test-helpers
 
-Generate assertion helpers in the project's own test framework: engine-specific fixtures for the
-selected engine, plus domain helpers for the systems in scope. Never introduce a bare `assert()` or a
-second assertion library. Announce every helper's purpose and the file it lands in; helpers that no
-test uses are not added.
+1. Detect the engine and language, and the test framework the project already uses.
+2. Load the existing test patterns so a helper matches the suite's style.
+3. Generate engine-specific helpers: fixtures for the engine's objects, input simulation wrappers,
+   frame stepping, and scene setup that uses the framework's own runner.
+4. Generate system-specific helpers for the systems in scope: range assertions, signal expectations,
+   entity factories and minimal fixtures.
+5. Write the output into the project's test tree, announcing each helper's purpose and file.
+6. Refuse to introduce a second assertion library; a bare `assert()` or `assertEqual` beside the
+   framework is a finding, not a helper.
+
+An unused helper is not written.
 
 ## team-polish
 

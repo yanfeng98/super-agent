@@ -17,6 +17,7 @@ import { inspectSessionActivity } from './session-activity.ts'
 import { gameStudioReference } from './reference.ts'
 import { formatGameRules } from './rules-check.ts'
 import { rolePermissions } from './role-permissions.ts'
+import { workflowParity } from './parity.ts'
 import { gameStudioTemplate } from './templates.ts'
 import { workspaceRelativePath } from './workspace-path.ts'
 
@@ -34,7 +35,7 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
     name: 'game_studio_artifacts',
     description: 'Inspect Game Studio files, settings, story QA requirements, per-system design sections, saved checkpoints, activity, or the bundled authoring templates. By default use the project workflow and recorded stage. Reports evidence for review and leaves phase approvals to the user.',
     parameters: {
-      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates', 'reference', 'rules', 'roles'], description: 'Defaults to catalog artifacts. Use settings for where each value came from, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, templates for authoring references, reference for the pinned upstream instruction files, rules for the mechanically checkable Studio rules, or roles for the upstream tool grant of each role.' },
+      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates', 'reference', 'rules', 'roles', 'parity'], description: 'Defaults to catalog artifacts. Use settings for where each value came from, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, templates for authoring references, reference for the pinned upstream instruction files, rules for the mechanically checkable Studio rules, roles for the upstream tool grant of each role, or parity for how far each workflow reflects its upstream phases.' },
       template: { type: 'string', description: 'Template ID from the templates view catalog.' },
       section: { type: 'string', description: 'Exact heading title for a section of the selected template or upstream reference.' },
       reference: { type: 'string', description: 'Reference view: an indexed upstream path, or `workflow:<name>` for one upstream command instruction.' },
@@ -134,6 +135,8 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
           }))
       } else if (args.view === 'rules') {
         result = await formatGameRules({ entries, text })
+      } else if (args.view === 'parity') {
+        result = await workflowParity()
       } else if (args.view === 'roles') {
         result = await rolePermissions(args.role === undefined ? {} : { role: args.role })
       } else if (args.view === 'registries') {

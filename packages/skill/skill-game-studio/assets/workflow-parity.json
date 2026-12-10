@@ -1,0 +1,962 @@
+{
+  "revision": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+  "method": "Only substantive procedure headings are scored; argument parsing, config resolution and other harness phases are excluded because a DSH tool call replaces them. A heading counts as covered when at least 60% of its content words appear in the DSH section; report-section headings are counted separately.",
+  "totals": {
+    "workflows": 78,
+    "phases": 469,
+    "covered": 290
+  },
+  "workflows": [
+    {
+      "id": "adopt",
+      "dshSkill": "game-studio-engine",
+      "upstreamLines": 95,
+      "phases": 7,
+      "covered": 6,
+      "reportSections": 1,
+      "missing": [
+        "Phase 7: Offer First Action"
+      ]
+    },
+    {
+      "id": "architecture-decision",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 132,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 0,
+      "missing": [
+        "3. Gather context",
+        "4. Guide the decision collaboratively",
+        "5. Generate the ADR",
+        "6. Closing Next Steps"
+      ]
+    },
+    {
+      "id": "architecture-review",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 115,
+      "phases": 9,
+      "covered": 5,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Load Everything",
+        "Phase 7: Output the Review Report",
+        "Phase 8: Write and Update Traceability Index",
+        "Phase 9: Handoff"
+      ]
+    },
+    {
+      "id": "art-bible",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 412,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Framing",
+        "Phase 6: Close"
+      ]
+    },
+    {
+      "id": "asset-audit",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 189,
+      "phases": 5,
+      "covered": 3,
+      "reportSections": 10,
+      "missing": [
+        "Phase 3: Run Compliance Checks",
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "asset-spec",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 418,
+      "phases": 7,
+      "covered": 5,
+      "reportSections": 12,
+      "missing": [
+        "Phase 0b: Entity & Screen Inventory (runs when no arguments and no existing inventory)",
+        "Phase 2: Asset Identification"
+      ]
+    },
+    {
+      "id": "balance-check",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 209,
+      "phases": 6,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "Phase 4: Perform Analysis",
+        "Phase 5: Output the Analysis",
+        "Phase 6: Fix & Verify Cycle"
+      ]
+    },
+    {
+      "id": "brainstorm",
+      "dshSkill": "game-studio-start",
+      "upstreamLines": 112,
+      "phases": 0,
+      "covered": 0,
+      "reportSections": 1,
+      "missing": []
+    },
+    {
+      "id": "bug-report",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 209,
+      "phases": 7,
+      "covered": 6,
+      "reportSections": 9,
+      "missing": [
+        "Phase 1: Parse Arguments"
+      ]
+    },
+    {
+      "id": "bug-triage",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 269,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 8,
+      "missing": [
+        "1. Parse Arguments"
+      ]
+    },
+    {
+      "id": "changelog",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 24,
+      "phases": 0,
+      "covered": 0,
+      "reportSections": 0,
+      "missing": []
+    },
+    {
+      "id": "code-review",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 284,
+      "phases": 9,
+      "covered": 6,
+      "reportSections": 2,
+      "missing": [
+        "Phase 5: Architecture and SOLID",
+        "Phase 8: Output Review",
+        "Phase 9: Next Steps"
+      ]
+    },
+    {
+      "id": "consistency-check",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 381,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Parse Arguments and Load Registry",
+        "Phase 4: Deep Investigation (Conflicts Only)",
+        "Phase 5: Output Report",
+        "Phase 7: Session State and Closing"
+      ]
+    },
+    {
+      "id": "content-audit",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 325,
+      "phases": 5,
+      "covered": 4,
+      "reportSections": 7,
+      "missing": [
+        "Phase 3 — Gap Report"
+      ]
+    },
+    {
+      "id": "create-architecture",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 126,
+      "phases": 8,
+      "covered": 4,
+      "reportSections": 2,
+      "missing": [
+        "Phase 2: Module Ownership Map",
+        "Phase 5: ADR Audit + Traceability Check",
+        "Phase 7: Write the Master Architecture Document",
+        "Phase 8: Handoff"
+      ]
+    },
+    {
+      "id": "create-control-manifest",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 304,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 6,
+      "missing": [
+        "Phase 1: Load the inputs",
+        "Phase 6: Next steps"
+      ]
+    },
+    {
+      "id": "create-epics",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 269,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 5,
+      "missing": [
+        "Phase 2: Load the inputs",
+        "Phase 6: Close"
+      ]
+    },
+    {
+      "id": "create-stories",
+      "dshSkill": "game-studio-story",
+      "upstreamLines": 379,
+      "phases": 8,
+      "covered": 5,
+      "reportSections": 2,
+      "missing": [
+        "Phase 2: Load the inputs",
+        "Phase 7: Write",
+        "Phase 8: Close"
+      ]
+    },
+    {
+      "id": "cut",
+      "dshSkill": "game-studio-cut",
+      "upstreamLines": 160,
+      "phases": 5,
+      "covered": 4,
+      "reportSections": 1,
+      "missing": [
+        "Phase 4: The screen and the pick"
+      ]
+    },
+    {
+      "id": "day-one-patch",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 266,
+      "phases": 7,
+      "covered": 6,
+      "reportSections": 6,
+      "missing": [
+        "Phase 7: Next Steps"
+      ]
+    },
+    {
+      "id": "design-review",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 471,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 2,
+      "missing": [
+        "Phase 4: Output Review",
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "design-system",
+      "dshSkill": "game-studio-design",
+      "upstreamLines": 161,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 3,
+      "missing": [
+        "4. Section-by-Section Design",
+        "5. Post-Design Validation",
+        "6. Specialist Routing",
+        "7. Recovery & Resume"
+      ]
+    },
+    {
+      "id": "dev-story",
+      "dshSkill": "game-studio-story",
+      "upstreamLines": 366,
+      "phases": 7,
+      "covered": 5,
+      "reportSections": 1,
+      "missing": [
+        "Phase 4: Who implements it",
+        "Phase 7: Summary, files, checkpoint"
+      ]
+    },
+    {
+      "id": "estimate",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 151,
+      "phases": 5,
+      "covered": 2,
+      "reportSections": 1,
+      "missing": [
+        "Phase 1: Understand the Task",
+        "Phase 4: Generate the Estimate",
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "gate-check",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 159,
+      "phases": 7,
+      "covered": 2,
+      "reportSections": 3,
+      "missing": [
+        "1. Parse Arguments",
+        "2. Phase Gate Definitions",
+        "4. Collaborative Assessment",
+        "5. Output the Verdict",
+        "7. Closing Next-Step Widget"
+      ]
+    },
+    {
+      "id": "help",
+      "dshSkill": "game-studio",
+      "upstreamLines": 24,
+      "phases": 0,
+      "covered": 0,
+      "reportSections": 0,
+      "missing": []
+    },
+    {
+      "id": "hotfix",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 256,
+      "phases": 9,
+      "covered": 4,
+      "reportSections": 3,
+      "missing": [
+        "Phase 4b: Implement (only after approval)",
+        "Phase 5: Collect Approvals",
+        "Phase 5b: QA Re-Entry Gate",
+        "Phase 6: Update Bug Status and Deploy",
+        "Phase 7: Post-Deploy Verification"
+      ]
+    },
+    {
+      "id": "launch-checklist",
+      "dshSkill": "game-studio-release",
+      "upstreamLines": 390,
+      "phases": 14,
+      "covered": 11,
+      "reportSections": 1,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 5: Save Checklist",
+        "Phase 6: Next Steps"
+      ]
+    },
+    {
+      "id": "localize",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 467,
+      "phases": 11,
+      "covered": 6,
+      "reportSections": 12,
+      "missing": [
+        "Phase 2F: Cultural Review Mode",
+        "Phase 2G: VO Pipeline Mode",
+        "Phase 2H: RTL Check Mode",
+        "Phase 2J: QA Mode",
+        "Phase 3: Rules and Next Steps"
+      ]
+    },
+    {
+      "id": "map-systems",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 456,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 3,
+      "missing": [
+        "Phase 1: Read Concept (Required Context)",
+        "Phase 2: Systems Enumeration (Collaborative)",
+        "Phase 3: Dependency Mapping (Collaborative)",
+        "Phase 4: Priority Assignment (Collaborative)"
+      ]
+    },
+    {
+      "id": "milestone-review",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 252,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 10,
+      "missing": [
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "next-step",
+      "dshSkill": "game-studio",
+      "upstreamLines": 468,
+      "phases": 0,
+      "covered": 0,
+      "reportSections": 15,
+      "missing": []
+    },
+    {
+      "id": "onboard",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 144,
+      "phases": 5,
+      "covered": 2,
+      "reportSections": 11,
+      "missing": [
+        "Phase 2: Scan Relevant Area",
+        "Phase 4: Save Document",
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "patch-notes",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 250,
+      "phases": 9,
+      "covered": 5,
+      "reportSections": 8,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 3: Categorize and Translate",
+        "Phase 5: Review Output",
+        "Phase 7: Next Steps"
+      ]
+    },
+    {
+      "id": "perf-profile",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 236,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 3,
+      "missing": [
+        "Phase 3: Analyze Codebase"
+      ]
+    },
+    {
+      "id": "playtest-report",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 175,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 9,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 3: Action Routing",
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "project-settings",
+      "dshSkill": "game-studio-settings",
+      "upstreamLines": 491,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 1,
+      "missing": [
+        "Phase 1: Load Helper",
+        "Phase 1b: Reserved-setting detection",
+        "Phase 4: Set-yaml Mode",
+        "Phase 6: Usage"
+      ]
+    },
+    {
+      "id": "project-stage-detect",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 295,
+      "phases": 1,
+      "covered": 0,
+      "reportSections": 6,
+      "missing": [
+        "Workflow"
+      ]
+    },
+    {
+      "id": "propagate-design-change",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 264,
+      "phases": 10,
+      "covered": 9,
+      "reportSections": 3,
+      "missing": [
+        "Phase 5: Impact analysis"
+      ]
+    },
+    {
+      "id": "prototype",
+      "dshSkill": "game-studio-prototype",
+      "upstreamLines": 163,
+      "phases": 9,
+      "covered": 7,
+      "reportSections": 10,
+      "missing": [
+        "Phase 7: Generate Prototype Report",
+        "Phase 9: Summary and Next Steps"
+      ]
+    },
+    {
+      "id": "qa-plan",
+      "dshSkill": "game-studio-verify",
+      "upstreamLines": 353,
+      "phases": 5,
+      "covered": 2,
+      "reportSections": 7,
+      "missing": [
+        "Phase 1: Parse Scope",
+        "Phase 2: Load Inputs",
+        "Phase 5: Write Output"
+      ]
+    },
+    {
+      "id": "quick-design",
+      "dshSkill": "game-studio-design",
+      "upstreamLines": 315,
+      "phases": 5,
+      "covered": 3,
+      "reportSections": 16,
+      "missing": [
+        "4. Approval and Filing",
+        "5. Handoff"
+      ]
+    },
+    {
+      "id": "regression-suite",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 338,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 6,
+      "missing": [
+        "1. Parse Arguments",
+        "2. Load Context",
+        "7. Write Output"
+      ]
+    },
+    {
+      "id": "release-checklist",
+      "dshSkill": "game-studio-release",
+      "upstreamLines": 323,
+      "phases": 6,
+      "covered": 3,
+      "reportSections": 1,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 3: Scan Codebase",
+        "Phase 6: Next Steps"
+      ]
+    },
+    {
+      "id": "retrospective",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 288,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 1b: Check for Existing Retrospective",
+        "Phase 4: Generate the Retrospective",
+        "Phase 6: Next Steps"
+      ]
+    },
+    {
+      "id": "reverse-document",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 390,
+      "phases": 10,
+      "covered": 5,
+      "reportSections": 3,
+      "missing": [
+        "Workflow",
+        "Phase 1: Parse Arguments",
+        "Phase 2: Analyze Implementation",
+        "Phase 3: Ask Clarifying Questions",
+        "Phase 3b: Sufficiency Check — is there enough here to document?"
+      ]
+    },
+    {
+      "id": "review-all-gdds",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 143,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Load Everything",
+        "Phase 5: Output the Review Report",
+        "Phase 7: Handoff"
+      ]
+    },
+    {
+      "id": "scope-check",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 166,
+      "phases": 5,
+      "covered": 4,
+      "reportSections": 1,
+      "missing": [
+        "Phase 5: Next Steps"
+      ]
+    },
+    {
+      "id": "security-audit",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 440,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 10,
+      "missing": [
+        "Phase 1: Parse Arguments and Scope",
+        "Phase 5: Generate Report",
+        "Phase 6: Write Report",
+        "Phase 7: Gate Integration"
+      ]
+    },
+    {
+      "id": "settings",
+      "dshSkill": "game-studio-settings",
+      "upstreamLines": 24,
+      "phases": 0,
+      "covered": 0,
+      "reportSections": 0,
+      "missing": []
+    },
+    {
+      "id": "setup-engine",
+      "dshSkill": "game-studio-engine",
+      "upstreamLines": 154,
+      "phases": 12,
+      "covered": 5,
+      "reportSections": 4,
+      "missing": [
+        "1. Parse Arguments",
+        "2. Guided Mode (No Arguments)",
+        "6. Determine Knowledge Gap",
+        "8. Verify the CLAUDE.md Import",
+        "10. Refresh Subcommand",
+        "11. Upgrade Subcommand",
+        "12. Output Summary"
+      ]
+    },
+    {
+      "id": "skill-improve",
+      "dshSkill": "game-studio-settings",
+      "upstreamLines": 189,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 0,
+      "missing": [
+        "Phase 1: Parse Argument",
+        "Phase 5: Write and Retest",
+        "Phase 7: Next Steps"
+      ]
+    },
+    {
+      "id": "skill-test",
+      "dshSkill": "game-studio-settings",
+      "upstreamLines": 617,
+      "phases": 6,
+      "covered": 3,
+      "reportSections": 0,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 2B: Spec Mode — Behavioral Verifier",
+        "Phase 3: Recommended Next Steps"
+      ]
+    },
+    {
+      "id": "smoke-check",
+      "dshSkill": "game-studio-verify",
+      "upstreamLines": 100,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 1,
+      "missing": [
+        "Phase 2: Run Automated Tests",
+        "Phase 5: Generate Report"
+      ]
+    },
+    {
+      "id": "soak-test",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 334,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 7,
+      "missing": [
+        "1. Parse Arguments"
+      ]
+    },
+    {
+      "id": "sprint-plan",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 405,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 12,
+      "missing": [
+        "Phase 2: Generate Output",
+        "Phase 6: Next Steps"
+      ]
+    },
+    {
+      "id": "sprint-status",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 266,
+      "phases": 6,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "4. Burndown Assessment",
+        "5. Output",
+        "6. Fast Escalation Rules"
+      ]
+    },
+    {
+      "id": "start",
+      "dshSkill": "game-studio-start",
+      "upstreamLines": 319,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 0,
+      "missing": [
+        "Phase 2: Ask where the user is",
+        "Phase 6: Show the path",
+        "Phase 7: Hand off"
+      ]
+    },
+    {
+      "id": "story-done",
+      "dshSkill": "game-studio-story",
+      "upstreamLines": 412,
+      "phases": 8,
+      "covered": 7,
+      "reportSections": 1,
+      "missing": [
+        "Phase 8: Next story, checkpoint, close"
+      ]
+    },
+    {
+      "id": "story-readiness",
+      "dshSkill": "game-studio-review",
+      "upstreamLines": 304,
+      "phases": 6,
+      "covered": 6,
+      "reportSections": 2,
+      "missing": []
+    },
+    {
+      "id": "team-audio",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 252,
+      "phases": 1,
+      "covered": 1,
+      "reportSections": 3,
+      "missing": []
+    },
+    {
+      "id": "team-combat",
+      "dshSkill": "game-studio-combat",
+      "upstreamLines": 267,
+      "phases": 3,
+      "covered": 1,
+      "reportSections": 4,
+      "missing": [
+        "Team Composition",
+        "Pipeline"
+      ]
+    },
+    {
+      "id": "team-level",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 278,
+      "phases": 1,
+      "covered": 1,
+      "reportSections": 3,
+      "missing": []
+    },
+    {
+      "id": "team-live-ops",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 243,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 5,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "team-narrative",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 244,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 4,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "team-polish",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 241,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 4,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "team-qa",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 388,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 4,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "team-release",
+      "dshSkill": "game-studio-release",
+      "upstreamLines": 305,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 4,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "team-ui",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 305,
+      "phases": 3,
+      "covered": 2,
+      "reportSections": 5,
+      "missing": [
+        "Team Composition"
+      ]
+    },
+    {
+      "id": "tech-debt",
+      "dshSkill": "game-studio-production",
+      "upstreamLines": 219,
+      "phases": 6,
+      "covered": 4,
+      "reportSections": 1,
+      "missing": [
+        "Phase 2B: Add Mode",
+        "Phase 2D: Report Mode"
+      ]
+    },
+    {
+      "id": "test-evidence-review",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 361,
+      "phases": 7,
+      "covered": 4,
+      "reportSections": 2,
+      "missing": [
+        "1. Parse Arguments",
+        "6. Build the Review Report",
+        "7. Write Output (Optional)"
+      ]
+    },
+    {
+      "id": "test-flakiness",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 249,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "1. Parse Arguments",
+        "2. Locate CI Log Data",
+        "6. Generate Reports",
+        "7. Update Regression Suite + Optional Report File"
+      ]
+    },
+    {
+      "id": "test-helpers",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 474,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 30,
+      "missing": [
+        "1. Parse Arguments"
+      ]
+    },
+    {
+      "id": "test-setup",
+      "dshSkill": "game-studio-polish",
+      "upstreamLines": 68,
+      "phases": 6,
+      "covered": 5,
+      "reportSections": 1,
+      "missing": [
+        "Phase 6: Post-Setup Summary"
+      ]
+    },
+    {
+      "id": "ux-design",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 193,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "1. Parse Arguments & Determine Mode",
+        "4. Section-by-Section Authoring",
+        "7. Recovery & Resume",
+        "8. Specialist Agent Routing"
+      ]
+    },
+    {
+      "id": "ux-review",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 334,
+      "phases": 7,
+      "covered": 3,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 3B: HUD Validation Checklist",
+        "Phase 4: Output the Verdict",
+        "Phase 5: Collaborative Protocol"
+      ]
+    },
+    {
+      "id": "vertical-slice",
+      "dshSkill": "game-studio-content",
+      "upstreamLines": 428,
+      "phases": 8,
+      "covered": 5,
+      "reportSections": 2,
+      "missing": [
+        "Phase 1: Resolve Review Mode and Load Context",
+        "Phase 6: Generate Vertical Slice Report",
+        "Phase 8: Summary and Next Steps"
+      ]
+    },
+    {
+      "id": "write-changelog",
+      "dshSkill": "game-studio-maintain",
+      "upstreamLines": 264,
+      "phases": 9,
+      "covered": 7,
+      "reportSections": 14,
+      "missing": [
+        "Phase 1: Parse Arguments",
+        "Phase 3: Categorize Changes"
+      ]
+    }
+  ]
+}
