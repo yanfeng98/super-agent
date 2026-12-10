@@ -128,6 +128,16 @@ it('scans the current DSH game only and returns observations without artifact te
     }
     expect((await scanSecond({ view: 'registries', next_id: 'tr', id_scope: 'combat' }))?.value).toContain('Next tr ID: TR-combat-001')
     expect((await scanFirst({ view: 'registries', next_id: 'story', id_scope: '../combat' }))?.isError).toBe(true)
+    for (const stray of [
+      { view: 'templates', role: 'game-studio-art-director' },
+      { view: 'reference', role: 'game-studio-art-director' },
+      { view: 'parity', role: 'game-studio-art-director' },
+      { view: 'roles', reference: '.claude/rules/engine-code.md' },
+      { view: 'artifacts', template: 'map-systems' },
+      { view: 'artifacts', section: 'Overview' },
+    ] as const) {
+      expect((await scanFirst(stray))?.isError, JSON.stringify(stray)).toBe(true)
+    }
     const rulesReport = (await scanFirst({ view: 'rules' }))?.value
     expect(rulesReport).toContain('Game Studio rule checks:')
     const roles = (await scanFirst({ view: 'roles' }))?.value

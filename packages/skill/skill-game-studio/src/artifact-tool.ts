@@ -85,17 +85,26 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
         throw new ToolArgsError(['Pass one observed version line only to the coherence view.'])
       }
 
-      if (args.view === 'templates') return gameStudioTemplate(assets, args, signal)
-      if (args.view === 'reference') return gameStudioReference(assets, args, signal)
-      // Bundle-level views read packaged data only, so they work in a Session without a game workspace.
-      if (args.view === 'parity') return workflowParity()
+      // Arguments belong to one view only; reject a combination before any view returns, so a stray argument
+      // is never silently ignored.
       if (args.role !== undefined && args.view !== 'roles') {
         throw new ToolArgsError(['Role applies to the roles view.'])
       }
-      if (args.view === 'roles') return rolePermissions(args.role === undefined ? {} : { role: args.role })
-      if (args.template || args.section || args.reference) {
-        throw new ToolArgsError(['Template, section and reference apply to the templates or reference view.'])
+      if (args.template !== undefined && args.view !== 'templates') {
+        throw new ToolArgsError(['Template applies to the templates view.'])
       }
+      if (args.section !== undefined && args.view !== 'templates' && args.view !== 'reference') {
+        throw new ToolArgsError(['Section applies to the templates or reference view.'])
+      }
+      if (args.reference !== undefined && args.view !== 'reference') {
+        throw new ToolArgsError(['Reference applies to the reference view.'])
+      }
+
+      // Views that read packaged data alone run before the Session's working directory is required.
+      if (args.view === 'templates') return gameStudioTemplate(assets, args, signal)
+      if (args.view === 'reference') return gameStudioReference(assets, args, signal)
+      if (args.view === 'parity') return workflowParity()
+      if (args.view === 'roles') return rolePermissions(args.role === undefined ? {} : { role: args.role })
 
       const cwd = await ctx.workingDirectory.ensure(agent, signal)
       const options = { cwd, signal }
