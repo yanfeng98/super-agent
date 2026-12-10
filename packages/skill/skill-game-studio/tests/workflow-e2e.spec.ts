@@ -228,3 +228,28 @@ it('prepares the approved stage edit, applies it, and blocks when the evidence i
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('fails the rule check on a committed violation and passes once the files comply', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-studio-rules-'))
+  try {
+    git(dir, 'init', '-q', '.')
+    committed(dir, {
+      'assets/sprites/data/PlayerStats.json': '{"hp": 10}\n',
+      'src/player.ts': '// TODO refactor\n',
+    })
+    const check = join(packageRoot, 'assets/game-studio-maintain/check-rules.mjs')
+    const blocked = spawnSync(process.execPath, [check, '--head'], { cwd: dir, encoding: 'utf8' })
+    expect(blocked.status).toBe(1)
+    expect(blocked.stderr).toContain('data-files assets/sprites/data/PlayerStats.json')
+    expect(blocked.stderr).toContain('ai-code src/player.ts:1')
+    expect(blocked.stderr).toContain('GAME_STUDIO_RULES_BLOCKED 2 rule finding(s)')
+
+    execFileSync('git', ['mv', 'assets/sprites/data/PlayerStats.json', 'assets/sprites/data/player_stats.json'], { cwd: dir })
+    committed(dir, { 'src/player.ts': '// TODO(owner) refactor\n' })
+    const clean = spawnSync(process.execPath, [check, '--head'], { cwd: dir, encoding: 'utf8' })
+    expect(clean.status).toBe(0)
+    expect(clean.stdout).toContain('GAME_STUDIO_RULES_OK')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

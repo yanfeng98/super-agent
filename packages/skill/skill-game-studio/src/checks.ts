@@ -2,3 +2,4 @@
 export { checkCommittedEngineCoherence } from './engine-coherence.ts'
 export { checkCommittedGamePhase, prepareGamePhase } from './phase-check.ts'
 export { checkCommittedGameRegistries } from './registry-check.ts'
+export { formatGameRules, inspectGameRules } from './rules-check.ts'
