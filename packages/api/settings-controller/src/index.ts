@@ -1,11 +1,12 @@
 /**
  * Host Remote owner for the configuration surfaces over the settings-domain
- * seams. Three namespaces: `settings`, the redacted reads and writes of
- * `ctx.settings`, owned by the class below; `credentials`, the reference half of
- * the credential store; and `authorization`, the browser half of a sign-in flow.
- * Both of the latter are mounted from here as their own plugins, so a
- * composition that mounts no credential or authorization service still answers
- * with an actionable diagnostic instead of a missing method.
+ * seams. The `settings` namespace, the redacted reads and writes of
+ * `ctx.settings`, is owned by the class below; its sibling controllers expose
+ * `credentials` (the reference half of the credential store), `authorization`
+ * (the browser half of a sign-in flow), and `models` (the model catalog). They
+ * are mounted from here as their own plugins, so a composition that mounts no
+ * credential, authorization, or LLM service still answers with an actionable
+ * diagnostic instead of a missing method.
  *
  * @module @deepseek-ai/dsh-api-settings-controller
  */
@@ -23,10 +24,12 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { z } from 'zod'
 import { AuthorizationController } from './authorization.ts'
 import { CredentialsController } from './credentials.ts'
+import { ModelController } from './models.ts'
 import type { SettingsDocumentOpenValue } from './types.ts'
 
 export { AuthorizationController } from './authorization.ts'
 export { CredentialsController } from './credentials.ts'
+export { ModelController } from './models.ts'
 export type * from './types.ts'
 
 const settingsNamespaceRequestSchema = z.object({ ns: z.string().min(1) })
@@ -82,9 +85,11 @@ export class SettingsController extends TypertRemoteService {
   private readonly openTextFile: (path: string, signal: AbortSignal) => Promise<void>
 
   /**
-   * Register the settings namespace and mount the credentials namespace beside
-   * it. Both namespaces stay registered when a provider is absent so calls can
-   * return the configuration API's actionable missing-provider diagnostic.
+   * Register the settings namespace and mount the credentials, authorization,
+   * and models namespaces beside it. Settings and credentials stay registered when a
+   * provider is absent so calls can return the configuration API's actionable
+   * missing-provider diagnostic; models is registered only while the LLM
+   * registry and the Agent default-model service are present.
    * @param ctx - Host context where settings and credential providers may be mounted.
    */
   constructor(ctx: Context, internals: SettingsControllerInternals = {}) {
@@ -92,6 +97,7 @@ export class SettingsController extends TypertRemoteService {
     this.openTextFile = internals.openTextFile ?? openNativeTextFile
     ctx.plugin(CredentialsController)
     ctx.plugin(AuthorizationController)
+    ctx.plugin(ModelController)
   }
 
   /**

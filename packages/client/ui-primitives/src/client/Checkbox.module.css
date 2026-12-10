@@ -45,32 +45,24 @@
   color: var(--dsw-alias-label-primary-foreground);
 }
 
-.checkbox input:checked + .check {
+.checkbox input:checked:not(:indeterminate) + .mark {
   visibility: visible;
 }
 
-.checkbox input:checked ~ .dash {
-  visibility: hidden;
-}
-
-.checkbox input:indeterminate + .check {
-  visibility: hidden;
-}
-
-.checkbox input:indeterminate ~ .dash {
-  visibility: visible;
-}
-
-/* Mixed state: a flat rule, since the artwork ancestors share the mark box. */
-.dash::before {
-  content: '';
+.dash {
   position: absolute;
   inset: 0;
   margin: auto;
   width: 8px;
   height: 2px;
   border-radius: 1px;
-  background: currentColor;
+  visibility: hidden;
+  pointer-events: none;
+  background: var(--dsw-alias-label-primary-foreground);
+}
+
+.checkbox input:indeterminate ~ .dash {
+  visibility: visible;
 }
 
 @media (forced-colors: active) {
@@ -78,10 +70,7 @@
     appearance: auto;
   }
 
-  .checkbox input:checked + .check {
-    visibility: hidden;
-  }
-
+  .checkbox input:checked:not(:indeterminate) + .mark,
   .checkbox input:indeterminate ~ .dash {
     visibility: hidden;
   }

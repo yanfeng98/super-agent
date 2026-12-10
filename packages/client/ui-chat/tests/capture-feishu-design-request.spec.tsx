@@ -86,7 +86,7 @@ it('writes the before/after production captures', () => {
     SessionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   } as unknown as PropsRenderSlots<'conversation.chat.user.before'>
   const afterView = render(<UserMessageNodeView {...{ node: relay, t, loadImage: unusedImageLoader, renderFactorySlot } as ChatNodeViewProps<'user'>}
-    {...slots} renderSlotChain={() => null} />)
+    {...slots} renderSlot={() => null} renderSlotChain={() => null} />)
   writeFileSync(resolve(process.cwd(), 'evidence/feishu-design-request/capture-after.html'),
     page('Feishu design request after', cssFor(afterView.container,
       'packages/client/ui-chat/src/client/chat/MessageIconActions.module.css',

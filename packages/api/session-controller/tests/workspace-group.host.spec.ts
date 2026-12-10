@@ -2,8 +2,11 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionSeq } from '@deepseek-ai/dsh-session'
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { SessionWorkspaceGroup } from '../src/types.ts'
 import { appendWorkspaceGroup, workspaceGroupOf, workspaceGroupProjectionDefinition } from '../src/workspace-group.ts'
@@ -14,6 +17,19 @@ function grouped(path: string, role?: 'orchestrator' | 'ticket', seq = SessionSe
     type: 'session/workspace-group', seq, time: Number(seq),
     data: { path, ...(role === undefined ? {} : { role }), ...(merged === undefined ? {} : { merged }) },
   }
+}
+
+function liveSession(ctx: Context, id: string): ReturnType<Context['sessions']['prepare']> {
+  const sessionId = brandString<SessionId>(id)
+  const session = ctx.sessions.prepare(
+    new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot')),
+    { mode: 'create' },
+  )
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'workspace-group.host.spec.liveSession()')
+  return session
 }
 
 /** Contexts this suite must dispose so the registry and store release their effects. */
@@ -56,7 +72,7 @@ describe('session workspace group projection', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.sessionProjections.register(workspaceGroupProjectionDefinition)
-    const session = ctx.sessions.create()
+    const session = liveSession(ctx, 'workspace-group')
     expect(workspaceGroupOf(ctx, session)).toBeNull()
     appendWorkspaceGroup(session, { path: '/projects/super-agent', role: 'orchestrator' })
     expect(workspaceGroupOf(ctx, session)).toEqual({ path: '/projects/super-agent', role: 'orchestrator' })

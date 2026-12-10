@@ -4,6 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 
 import { resolveCommand, vendoredBinary } from '../src/binary.ts'
 import { apply, Config } from '../src/index.ts'
@@ -27,6 +28,7 @@ describe('fast-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'eager' }))
     const names = ctx.tools.getAll().map(tool => tool.name)
     // The vendored crate's surface at `v0.8.6`; a new upstream tool fails here so
@@ -44,6 +46,7 @@ describe('fast-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ command: '/nonexistent/fast-anything' }))
     expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
@@ -54,6 +57,7 @@ describe('fast-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'on-demand' }))
     expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__fast-anything__load_tools'])
     await ctx.fiber.dispose()

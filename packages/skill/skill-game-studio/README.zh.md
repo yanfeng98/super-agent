@@ -1,16 +1,29 @@
 ---
 description: "DSH 游戏开发工作流与固定版本的上游参考"
-kind: "package-reference"
+kind: "package-bundle"
 ---
 
 # @deepseek-ai/dsh-skill-game-studio
 
 [English](README.md) | 中文
 
+<a id="summary"></a>
 ## 概述
 
 游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
 
+## 目录
+
+- [概述](#summary)
+- [快速上手](#quick-start)
+- [使用本包](#use-this-package)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
+
+<a id="quick-start"></a>
 ## 快速上手
 
 1. 开启本包：Web 或 Desktop 的插件页，或执行 `dsh plugin --profile <名称> add @deepseek-ai/dsh-skill-game-studio`。它默认关闭，未启用的 profile 行为与之前一致。
@@ -20,6 +33,7 @@ kind: "package-reference"
 5. 用随包检查做合并门禁：`assets/` 下的 `check-phase.mjs --head`、`check-registries.mjs --head`、`check-coherence.mjs --head --platform <系统>`、`check-assets.mjs --head`、`check-rules.mjs --head`、`inspect-project.mjs --head --require <route:step>`。Superagent 会注入 `DSH_SUPERAGENT_CHECK_BASE` 与 `DSH_SUPERAGENT_CHECK_HEAD`；`prepare-phase.mjs --base <提交> --to "<阶段>"` 预览两处阶段文件修改，只有加 `--apply` 才真正写入。
 6. 用 `/game-studio-handoff` 把已批准的故事交给 Superagent，它在游戏工作区内写出规格与交接清单。
 
+<a id="use-this-package"></a>
 ## 使用本包
 
 游戏工作室提供可选的 DSH 游戏简报、可玩原型、攻击动画接入与试玩验证工作流。在 Web 或 Desktop 的插件页开启游戏工作室，打开游戏工作区并调用 `/game-studio`。工作室使用当前 DSH 模型、工具和审批策略。
@@ -52,6 +66,7 @@ kind: "package-reference"
 
 用 `game_studio_artifacts` 的 `view: parity` 查看每条流程与固定上游指令的对应程度：报告总体比例、各技能份额与最弱的工作流，并说明这是词重合启发式，不是行为证明。
 
+<a id="model-experience"></a>
 ## 模型体验
 
 ### 游戏开发与文档读取
@@ -70,7 +85,23 @@ kind: "package-reference"
 
 ## 已知限制与后续工作
 
+<a id="known-limitations-and-deferred-work"></a>
+
 - **不安装引擎** —— bundle 不安装引擎或资产工具。工作流使用游戏工作区自身的引擎、项目文件和工具，可用性取决于启用的 profile 和会话。
 - **上游移植尚不完整** —— [迁移覆盖](MIGRATION.md)列出哪些上游行为已有 DSH 路线、哪些映射仍是部分覆盖。随包技能通过已配置的 DSH 工具引导审批与测试。
 - **引擎运行需要本地工具链** —— Three.js 示例在真实 Chromium 中运行。Godot、Unity 或 Unreal 冒烟需要执行器上安装对应引擎；未实际执行的持证编辑器或宿主工具链运行会记为未验证。
 - **仅作参考的快照** —— [上游归档](upstream/game-studios.tar.gz)保留 [upstream.json](upstream/upstream.json) 记录的原始 Git 文件树，并随附 [MIT 许可证](upstream/LICENSE)。上游改动只在有人移植时进入本包；快照不会就地运行。
+
+-----
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>给维护者的工作上下文 — 点击展开</summary>
+
+固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。
+
+用 `scripts/` 下的脚本重新生成派生目录（`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
+
+</details>

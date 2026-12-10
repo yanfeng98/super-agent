@@ -40,7 +40,7 @@ afterEach(() => {
 
 const t: ChatNodeViewProps['t'] = makeTranslate(zh, commonZh)
 const renderUserImages: Parameters<ReturnType<typeof createUserContentFixture>>[1] = () => null
-const userSlots: PropsRenderSlots<'conversation.chat.user.before'> = {
+const userSlots: PropsRenderSlots<'conversation.chat.user.before' | 'conversation.chat.user-actions'> = {
   renderSlot: () => null,
   renderSlotChain: (_key, _owner, opts) => opts?.fallback ?? null,
   SessionProvider: ({ children }) => <>{children}</>,
@@ -133,7 +133,7 @@ function MessageItem({
         {...editUserMessage === undefined ? {} : { editUserMessage }}
         {...editMessageAccess === undefined ? {} : { editMessageAccess }} />
     case 'steering':
-      return <UserMessageNodeView {...props as ChatNodeViewProps<'steering'>} renderSlotChain={() => null}
+      return <UserMessageNodeView {...props as ChatNodeViewProps<'steering'>} renderSlotChain={() => null} renderSlot={() => null}
         {...editUserMessage === undefined ? {} : { editUserMessage }}
         {...editMessageAccess === undefined ? {} : { editMessageAccess }} />
     case 'context':

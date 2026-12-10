@@ -1,16 +1,29 @@
 ---
 description: "DSH game development workflows and a pinned upstream reference"
-kind: "package-reference"
+kind: "package-bundle"
 ---
 
 # @deepseek-ai/dsh-skill-game-studio
 
 English | [中文](README.zh.md)
 
+<a id="summary"></a>
 ## Summary
 
 Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
 
+## Table of Contents
+
+- [Summary](#summary)
+- [Quick start](#quick-start)
+- [Use this package](#use-this-package)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="quick-start"></a>
 ## Quick start
 
 1. Switch the bundle on: the Web or Desktop Plugins page, or `dsh plugin --profile <name> add @deepseek-ai/dsh-skill-game-studio`. It ships switched off, so a profile that never enables it behaves as before.
@@ -20,6 +33,7 @@ Game Studio is an optional DSH bundle for planning, prototyping, implementing, a
 5. Gate a merge with the packaged checks: `check-phase.mjs --head`, `check-registries.mjs --head`, `check-coherence.mjs --head --platform <os>`, `check-assets.mjs --head`, `check-rules.mjs --head` and `inspect-project.mjs --head --require <route:step>` under `assets/`. Superagent supplies `DSH_SUPERAGENT_CHECK_BASE` and `DSH_SUPERAGENT_CHECK_HEAD`; `prepare-phase.mjs --base <sha> --to "<stage>"` previews the two stage edits and applies them only with `--apply`.
 6. Hand approved stories to Superagent with `/game-studio-handoff`, which writes the spec and handoff manifest inside the game workspace.
 
+<a id="use-this-package"></a>
 ## Use this package
 
 Game Studio provides optional DSH workflows for game briefs, playable prototypes, attack-animation integration, and playtest evidence. Turn on Game Studio in the Web or Desktop Plugins page, open the game workspace, and invoke `/game-studio`. The studio uses the current DSH model, tools, and approval policy.
@@ -52,6 +66,7 @@ Inspect each role's tool grant with `game_studio_artifacts` and `view: roles`, o
 
 Check how far each workflow reflects the pinned instruction with `game_studio_artifacts` and `view: parity`: it reports the aggregate ratio, each skill, and the weakest workflows, and states that the metric is a word-overlap heuristic rather than behavioural proof.
 
+<a id="model-experience"></a>
 ## Model Experience
 
 ### Game development and document reads
@@ -70,7 +85,23 @@ The fixed descriptions and role choices remain stable across requests in an enab
 
 ## Known Limitations and Deferred Work
 
+<a id="known-limitations-and-deferred-work"></a>
+
 - **No engine installers** — the bundle installs no engine or asset tool. Workflows use the game workspace's own engine, project files, and tools, and availability depends on the enabled profile and Session.
 - **Partial upstream port** — [Migration coverage](MIGRATION.md) identifies which upstream behaviors have a DSH route and which mappings remain partial. The shipped skills guide approvals and tests through the configured DSH tools.
 - **Engine runs need local toolchains** — the Three.js example runs in real Chromium. A Godot, Unity, or Unreal smoke needs that engine on the Executor, and a licensed editor or host toolchain run that was not performed is recorded as unverified.
 - **Reference snapshot only** — the [upstream archive](upstream/game-studios.tar.gz) is the original Git tree at the commit recorded in [upstream.json](upstream/upstream.json), with its [MIT license](upstream/LICENSE). Upstream changes arrive only when someone ports them; the snapshot is never executed in place.
+
+-----
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+The pinned upstream commit ships as read-only reference material under `assets/upstream-tree/` and `upstream/`, indexed by the generated `assets/upstream-tree.catalog.json`; the `game_studio_artifacts` `reference` view reads it, and `MIGRATION.md` records which DSH route carries which upstream workflow. A test asserts the catalog matches the extracted tree and that every packaged workflow name is routed.
+
+Regenerate the derived catalogs with the scripts under `scripts/` (`generate-upstream-catalog.mjs`, `generate-artifact-catalog.mjs`, `generate-workflow-parity.mjs`, `generate-role-permissions.mjs`), then run this package's tests. Adding a workflow or role is a catalog-plus-skill change in one commit; a gap stays recorded in `MIGRATION.md` instead of being described as covered.
+
+</details>

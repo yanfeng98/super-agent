@@ -276,6 +276,14 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
   renderFactorySlot: PropsRenderFactories['renderFactorySlot']
   t: ChatViewSlotProps['t']
 } & Pick<ChatNodeOwnerProps, 'loadImage'>): ReactNode {
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -284,14 +292,7 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
       renderFactorySlot={renderFactorySlot}
       loadImage={loadImage}
       pending
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 }
@@ -329,6 +330,15 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       : { type: 'file', file: attachment.value }),
     [submission.attachments],
   )
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      time={submission.time}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [submission.time, t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -339,15 +349,46 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       loadImage={loadImage}
       pending={submission.placement === 'steering'}
       echo
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={submission.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
+    />
+  )
+}
+
+/**
+ * Icon actions below one durable user bubble. The edit handler is memoized per
+ * message text so the actions row keeps its callback identity.
+ */
+function UserMessageActionRow({
+  text, time, editAction, editUnavailable, extraActions, relay, t,
+}: {
+  text: string
+  time: number
+  editAction: ((text: string) => void) | undefined
+  editUnavailable: string | undefined
+  extraActions: ReactNode
+  relay: { origin: string; raw: string } | undefined
+  t: ChatViewSlotProps['t']
+}): ReactNode {
+  const onEdit = useMemo(
+    () => editAction === undefined ? undefined : (): void => { editAction(text) },
+    [editAction, text],
+  )
+  return (
+    <MessageIconActions
+      text={text}
+      time={time}
+      clock="start"
+      className={css.actions}
+      onEdit={onEdit}
+      editUnavailable={editUnavailable}
+      extraActions={extraActions}
+      {...relay === undefined ? {} : { source: (
+        <span data-user-origin={relay.origin} data-user-origin-badge>
+          {relay.origin === 'feishu' ? t('message.origin.feishu')
+            : relay.origin === 'local' ? t('message.origin.local') : relay.origin}
+        </span>
+      ) }}
+      t={t}
     />
   )
 }
@@ -360,10 +401,12 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
  * bubble without asking for it.
  */
 export const UserMessageNodeView = memo(function UserMessageNodeView({
-  node, renderFactorySlot, loadImage, renderSlotChain, editUserMessage, editMessageAccess, t,
+  node, renderFactorySlot, loadImage, renderSlotChain, renderSlot, editUserMessage, editMessageAccess, t,
 }: ChatNodeViewProps<'user' | 'steering'> & {
   /** Bound by the `user` keyed registration, the only entry that declares the seat. */
   renderSlotChain: PropsRenderSlots<'conversation.chat.user.before'>['renderSlotChain']
+  /** Bound by the `user` keyed registration, the only entry that declares the action list. */
+  renderSlot: PropsRenderSlots<'conversation.chat.user-actions'>['renderSlot']
 }) {
   const data = node.data
   const relay = 'origin' in data && typeof data.origin === 'string'
@@ -388,7 +431,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
   const editUnavailable = turn?.start === undefined
     ? t('message.editUnavailable.location')
     : textOnly ? undefined : t('message.editUnavailable.text')
-  const editAction = editUserMessage === undefined || !editAllowed
+  const editAction = useMemo(() => (editUserMessage === undefined || !editAllowed
     ? undefined
     : (text: string): void => {
       editUserMessage({
@@ -396,7 +439,22 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
         runningTurn,
         ...boundarySeq === undefined ? {} : { boundarySeq },
       })
-    }
+    }), [boundarySeq, editAllowed, editUserMessage, runningTurn])
+  // A steering row shares the renderer without the action list; a synthetic projection names no durable message.
+  const userActions = node.kind === 'user' && data.messageId !== undefined
+    ? renderSlot('conversation.chat.user-actions', { messageId: data.messageId })
+    : null
+  const renderActions = useCallback((text: string) => (
+    <UserMessageActionRow
+      text={text}
+      time={data.time}
+      editAction={editAction}
+      editUnavailable={editUnavailable}
+      extraActions={userActions}
+      relay={relay}
+      t={t}
+    />
+  ), [data.time, t, userActions, editAction, editUnavailable, relay])
   return (
     <>
       <UserStyleBubble
@@ -409,23 +467,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
         batchStart={node.kind === 'steering' && node.data.batchStart === true}
         {...data.referenceLabels === undefined ? {} : { referenceLabels: data.referenceLabels }}
         {...data.skillNames === undefined ? {} : { skillNames: data.skillNames }}
-        actions={text => (
-          <MessageIconActions
-            text={text}
-            time={data.time}
-            clock="start"
-            className={css.actions}
-            onEdit={editAction === undefined ? undefined : () => { editAction(text) }}
-            editUnavailable={editUnavailable}
-            {...relay === undefined ? {} : { source: (
-              <span data-user-origin={relay.origin} data-user-origin-badge>
-                {relay.origin === 'feishu' ? t('message.origin.feishu')
-                  : relay.origin === 'local' ? t('message.origin.local') : relay.origin}
-              </span>
-            ) }}
-            t={t}
-          />
-        )}
+        actions={renderActions}
       />
       {relay !== undefined && (
         <details className={css.relayDetails} data-user-relay-details>
@@ -503,12 +545,13 @@ export const TurnMaxTokensNodeView = memo(function TurnMaxTokensNodeView({ t }: 
 /** Explicit unknown-surface keyed Chat renderer. */
 export const UnknownNodeView = memo(function UnknownNodeView({ node, t }: ChatNodeViewProps<'unknown'>) {
   const data = node.data
+  const truncatedLabel = useCallback((total: number) => t('json.truncated', { total }), [t])
   return (
     <div className={css.contextRow}>
       <JsonBlock
         label={t('message.unknownSurface', { type: data.type })}
         payload={data.data}
-        truncatedLabel={total => t('json.truncated', { total })}
+        truncatedLabel={truncatedLabel}
       />
     </div>
   )

@@ -4,6 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 
 import { resolveCommand, vendoredBinary } from '../src/binary.ts'
 import { apply, Config } from '../src/index.ts'
@@ -40,6 +41,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'eager' }))
     const names = ctx.tools.getAll().map(tool => tool.name)
     // The vendored workspace's surface at `v0.6.1`; a new upstream initial tool
@@ -53,6 +55,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ command: '/nonexistent/craft-anything-cli' }))
     expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
@@ -63,6 +66,7 @@ describe('craft-anything MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'on-demand' }))
     expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__craft-anything__load_tools'])
     await ctx.fiber.dispose()

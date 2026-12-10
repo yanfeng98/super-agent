@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/scene-projects-panel/spec.md
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images:
+  en: 6283af61f5c370a1
+  zh: 10ad879481fe3570
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/problem-statement:
+  en: ecc1b0b3dff5d8b1
+  zh: 15579759ed3933cb
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/solution:
+  en: a98c7166856a6635
+  zh: 17bcfe5a619946b9
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/user-stories:
+  en: 9c8a3b3fddef9696
+  zh: ba32fedcc8394697
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/implementation-decisions:
+  en: 1996d69976de4909
+  zh: 5b383d9b5e77b3e3
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/testing-decisions:
+  en: 8e7fe53a10a8711c
+  zh: e904b6321c00830d
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/out-of-scope:
+  en: 7364da47a13ecf7b
+  zh: ee1e53ef061b7691
+/show-established-scene-projects-in-the-left-sidebar-with-directly-viewable-preview-images/further-notes:
+  en: b7481e65947291f0
+  zh: 3c2f3982f60dea6f

@@ -10,7 +10,7 @@ mockups: `before.png` is `ContextInjectionRow` fed the baseline `notice` source,
 `UserMessageNodeView` fed the changed `relay` source, via
 `packages/client/ui-chat/tests/capture-feishu-design-request.spec.tsx`.
 
-- Baseline: the Ticket's branch point (`34b12fe37b`), where `eventNotice` returned the receipt as an injected notice.
+- Baseline: the Ticket's branch point, where `eventNotice` returned the receipt as an injected notice.
 - Changed: this Ticket's branch, where `designRelay` relays the person's message with `origin` and `summary`.
 
 | | Source | Rendered |

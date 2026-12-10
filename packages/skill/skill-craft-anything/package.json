@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-skill-craft-anything",
   "description": "Built-in craft-anything skill: investigate shipped programs, bundles, firmware and captures with recorded evidence and durable notes",
-  "version": "0.2.3-alpha.3",
+  "version": "0.2.3-alpha.4",
   "publishConfig": {
     "access": "public"
   },

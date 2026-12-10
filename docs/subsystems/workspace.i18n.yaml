@@ -9,8 +9,8 @@
   en: d61a7e78bbc1fb56
   zh: 8397869f70cd5b28
 /workspaces/the-workspace-entity:
-  en: 357186856d743fb5
-  zh: 89e98d2944314e1c
+  en: ce5b65fb4d0b0c7b
+  zh: aa332a17810d583a
 /workspaces/the-registry-ctx-workspaceregistry:
   en: 73b54ccf836b7f46
   zh: 7ee93ba8bb0a616a
@@ -20,9 +20,12 @@
 /workspaces/session-pinning:
   en: 3f5ab940adbfab1e
   zh: f759cd34e3b06ca1
-/workspaces/archive-and-deletion-admission:
-  en: 542a5dddb15ba433
-  zh: 9b3aeebc63b6871d
+/workspaces/archive-admission:
+  en: 30c0c069e043311e
+  zh: 7c8ea5c07e9eb741
 /workspaces/consumers:
   en: 6b592294ff18b4d3
   zh: a48bec961b8182a9
+/workspaces/desktop-file-actions:
+  en: c36c4bcf16380d7d
+  zh: 64b4405477dcc8b4

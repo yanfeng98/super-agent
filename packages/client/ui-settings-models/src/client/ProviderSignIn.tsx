@@ -7,9 +7,11 @@
  * without losing a flow the host is still running.
  */
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { AuthorizationFlowView, AuthorizationPromptView } from '@deepseek-ai/dsh-api-remotes/client'
+import type {
+  AuthorizationFlowView, AuthorizationPromptOptionView, AuthorizationPromptView,
+} from '@deepseek-ai/dsh-api-remotes/client'
 import type { ProviderSignInState } from './sign-in.ts'
 import type { en } from './locales.ts'
 import css from './ProviderSignIn.module.css'
@@ -51,6 +53,24 @@ function withProvider(copy: string, provider: string): string {
   return copy.replace('{provider}', () => provider)
 }
 
+/** One select option's button; its click submits the option id. */
+function OptionButton({ option, submit, disabled }: {
+  option: AuthorizationPromptOptionView
+  submit: (value: string) => void
+  disabled: boolean
+}) {
+  const onClick = useCallback((): void => { submit(option.id) }, [option.id, submit])
+  return (
+    <Button
+      variant="outline"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {option.description === undefined ? option.label : `${option.label} — ${option.description}`}
+    </Button>
+  )
+}
+
 /**
  * One question's answer control. Mounted with the question's id as its key, so
  * a replacement question starts from an empty field instead of carrying the
@@ -67,14 +87,12 @@ function PromptAnswer({ prompt, submit, submitLabel, disabled }: {
     return (
       <div className={css['options']} role="group" aria-label={prompt.message}>
         {prompt.options.map(option => (
-          <Button
+          <OptionButton
             key={option.id}
-            variant="outline"
+            option={option}
+            submit={submit}
             disabled={disabled}
-            onClick={() => { submit(option.id) }}
-          >
-            {option.description === undefined ? option.label : `${option.label} — ${option.description}`}
-          </Button>
+          />
         ))}
       </div>
     )
@@ -105,6 +123,30 @@ function PromptAnswer({ prompt, submit, submitLabel, disabled }: {
 }
 
 /**
+ * The attempt's pending question and its answer control; mounted only while a
+ * prompt exists, so the submit handler closes over a present prompt.
+ */
+function PromptQuestion({ prompt, disabled, submitLabel, signIn }: {
+  prompt: AuthorizationPromptView
+  disabled: boolean
+  submitLabel: string
+  signIn: ProviderSignInView
+}) {
+  const submit = useCallback((value: string): void => {
+    signIn.answer(prompt.promptId, value)
+  }, [prompt.promptId, signIn])
+  return (
+    <PromptAnswer
+      key={prompt.promptId}
+      prompt={prompt}
+      disabled={disabled}
+      submitLabel={submitLabel}
+      submit={submit}
+    />
+  )
+}
+
+/**
  * Render the current attempt of one provider's sign-in flow.
  * @param props - the flow, the attempt, the page's sign-in actions, and section copy.
  * @returns the dialog, portaled by {@link Modal}.
@@ -115,10 +157,13 @@ export function ProviderSignIn({ open, displayName, flow, signIn, onClose, t, cl
   const busy = attempt.phase === 'starting'
   const working = attempt.phase === 'starting' || attempt.phase === 'running'
   const title = withProvider(t('signInTitle'), displayName)
-  const close = (): void => {
+  const close = useCallback((): void => {
     if (working) signIn.cancel()
     onClose()
-  }
+  }, [onClose, signIn, working])
+  const retry = useCallback((): void => {
+    signIn.begin(flow.key, flow.methods[0]?.id)
+  }, [flow, signIn])
   return (
     <Modal
       open={open}
@@ -130,7 +175,7 @@ export function ProviderSignIn({ open, displayName, flow, signIn, onClose, t, cl
         <>
           <Button variant="outline" onClick={close}>{working ? t('cancel') : t('close')}</Button>
           {attempt.phase === 'failed'
-            ? <Button onClick={() => { signIn.begin(flow.key, flow.methods[0]?.id) }}>{t('signInRetry')}</Button>
+            ? <Button onClick={retry}>{t('signInRetry')}</Button>
             : null}
         </>
       )}
@@ -156,12 +201,11 @@ export function ProviderSignIn({ open, displayName, flow, signIn, onClose, t, cl
           : (
             <div className={css['question']}>
               <p className={css['questionText']}>{prompt.message}</p>
-              <PromptAnswer
-                key={prompt.promptId}
+              <PromptQuestion
                 prompt={prompt}
                 disabled={attempt.phase !== 'running'}
                 submitLabel={t('signInSubmit')}
-                submit={(value) => { signIn.answer(prompt.promptId, value) }}
+                signIn={signIn}
               />
             </div>
           )}

@@ -1,6 +1,6 @@
 /** Modal editor for one sent user message that will be resent in a new branch. */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatViewSlotProps, EditUserMessageRequest } from '../contract/slots.ts'
 import css from './EditMessageDialog.module.css'
@@ -46,7 +46,7 @@ export function EditMessageDialog({ request, onClose, onSubmit, t }: EditMessage
     node.setSelectionRange(node.value.length, node.value.length)
   }, [request])
 
-  const submit = async (): Promise<void> => {
+  const submit = useCallback(async (): Promise<void> => {
     if (busy || text.trim() === '') return
     setBusy(true)
     setError(null)
@@ -56,7 +56,8 @@ export function EditMessageDialog({ request, onClose, onSubmit, t }: EditMessage
       setError(t('message.edit.failed', { message: failureText(failure) }))
       setBusy(false)
     }
-  }
+  }, [busy, onSubmit, t, text])
+  const submitClick = useCallback((): void => { void submit() }, [submit])
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key !== 'Enter' || event.shiftKey || (!event.metaKey && !event.ctrlKey)) return
@@ -78,7 +79,7 @@ export function EditMessageDialog({ request, onClose, onSubmit, t }: EditMessage
       footer={(
         <>
           <Button variant="outline" disabled={busy} onClick={onClose}>{t('cancel')}</Button>
-          <Button variant="primary" disabled={busy || text.trim() === ''} onClick={() => { void submit() }}>
+          <Button variant="primary" disabled={busy || text.trim() === ''} onClick={submitClick}>
             {t('message.edit.submit')}
           </Button>
         </>

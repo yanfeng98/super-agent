@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/session-bulk-delete/spec.md
+/sidebar-session-management-mode-and-batch-delete:
+  en: d4baddd6b845088b
+  zh: ca4a6fd0a6fdbef9
+/sidebar-session-management-mode-and-batch-delete/problem-statement:
+  en: 972a147d25144355
+  zh: b75725b5eda4cc33
+/sidebar-session-management-mode-and-batch-delete/solution:
+  en: 1438134da48d5be7
+  zh: fde939d26bf71279
+/sidebar-session-management-mode-and-batch-delete/user-stories:
+  en: a53f7d61eabe7894
+  zh: 61dedf8592dd3da7
+/sidebar-session-management-mode-and-batch-delete/implementation-decisions:
+  en: 7404a3edc3e3bbe7
+  zh: f29cc590ba60dda6
+/sidebar-session-management-mode-and-batch-delete/testing-decisions:
+  en: 2d49de8605b75858
+  zh: 8e2be72a3a259d41
+/sidebar-session-management-mode-and-batch-delete/out-of-scope:
+  en: 2a7b96fa177a621f
+  zh: af5e941c3720230c
+/sidebar-session-management-mode-and-batch-delete/further-notes:
+  en: df1aba66541f78b7
+  zh: fbf1bc3aa54e02c9

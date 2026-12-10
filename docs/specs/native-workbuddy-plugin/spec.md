@@ -1,5 +1,7 @@
 # Native WorkBuddy plugin
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 This fork of DeepSeek Harness ships its Web and Desktop surfaces with native plugins built from the repository itself, but the WorkBuddy connection is still an external npm bundle that each profile has to install by hand. The person uses WorkBuddy's domestic and international models daily and relies on the plugin's model catalog, credit readings, account pool, settings page and diagnostic commands. They want that connection to be part of this build like the other native plugins: present in the repository, compiled with the Web application, mounted by default in the Web composition, visible in Settings and switchable through plugin management, and kept current as upstream improves. They also need it to keep working across this fork's DSH upgrades and to preserve every existing feature, because the plugin is the only way they reach these models.

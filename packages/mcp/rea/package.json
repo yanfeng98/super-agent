@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-rea",
   "description": "Mounts the rea MCP server (evidence-based reverse engineering of binaries, apps and runtime behavior) from the source vendored at native/rea",
-  "version": "0.2.3-alpha.3",
+  "version": "0.2.3-alpha.4",
   "publishConfig": {
     "access": "public"
   },
@@ -40,6 +40,7 @@
     "@deepseek-ai/dsh-mcp-client": "workspace:*",
     "@deepseek-ai/dsh-session-projection": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*"
+    "@deepseek-ai/dsh-tools": "workspace:*",
+    "@deepseek-ai/dsh-tool-registry-native": "workspace:*"
   }
 }

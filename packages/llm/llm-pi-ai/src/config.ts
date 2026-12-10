@@ -16,7 +16,7 @@
  */
 import type { Volatile } from '@deepseek-ai/cordis'
 
-import type { CacheRetention, ChatTemplateKwargValue, ModelThinkingLevel, Provider, ThinkingBudgets, Transport } from '@earendil-works/pi-ai'
+import type { CacheRetention, ModelThinkingLevel, Provider, ThinkingBudgets, Transport } from '@earendil-works/pi-ai'
 import z from '@deepseek-ai/schemastery'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
@@ -38,6 +38,7 @@ import {
   THINKING_TOKEN_BUDGET_FIELDS,
 } from './catalog.ts'
 import type {
+  PiAiChatTemplateKwarg,
   PiAiCompatProfile,
   PiAiModality,
   PiAiModelOverride,
@@ -293,7 +294,7 @@ const thinkingBudgets = z.object({
  * thinking state, which makes a template-driven gateway configurable without
  * restating its template.
  */
-const chatTemplateKwarg: z<ChatTemplateKwargValue> = z.union([
+const chatTemplateKwarg: z<PiAiChatTemplateKwarg> = z.union([
   z.string(),
   z.number(),
   z.boolean(),

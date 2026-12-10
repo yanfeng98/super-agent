@@ -10,12 +10,14 @@ import type { WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
 import type {} from '@deepseek-ai/dsh-client-modules'
 import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
+import type {} from '@deepseek-ai/dsh-typert-registry'
 
-/** Observed Loader entries, registered plugin instances, loaded modules, and delivered Client entries. */
+/** Observed Loader entries, registered plugins, loaded modules, Remote endpoints, and delivered Client entries. */
 export interface RuntimeRoster {
   entries: Array<{ id: string; name: string; state: number | undefined }>
   plugins: Array<{ name: string; owner: string | undefined; state: number; modules: string[] }>
   modules: string[]
+  hostRemoteEndpoints: string[]
   client: WebBootGraph
   /** The WorkBuddy connector's runtime mount; present only on a command that asks for it. */
   workbuddy?: WorkbuddyMount
@@ -109,7 +111,7 @@ export function modulePackage(url: string): string | undefined {
 }
 
 /**
- * Collect the settled process's actual Loader, Cordis registry, and Node module cache.
+ * Collect the settled Web process's Loader entries, registries, loaded modules, and Client graph.
  * @param ctx - observer context inside the shipped Web profile.
  * @returns independently inspectable runtime records; unavailable module introspection fails the smoke.
  */
@@ -143,6 +145,7 @@ export function runtimeRoster(ctx: Context): RuntimeRoster {
       modules: callbacks.get(runtime.callback) ?? [],
     }))),
     modules: [...modules].sort(),
+    hostRemoteEndpoints: ctx.typert.local.list().map(({ namespace, method }) => `${namespace}/${method}`).sort(),
     client: ctx.clientModules.graph(),
   }
 }

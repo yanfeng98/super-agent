@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-client-ui-projects/src/client/ShowcaseSection
  */
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Button, IconCopyOutlineRegular, Toast, writeClipboard,
@@ -42,12 +42,13 @@ export function ShowcaseSection({ sceneId, displaySteps, t }: ShowcaseSectionPro
     { key: 'showcase', text: displaySteps.showcase },
     { key: 'open', text: displaySteps.open },
   ] as const
-  const copy = (): void => {
+  const copy = useCallback((): void => {
     void writeClipboard(trigger).then((accepted) => {
       // A refused write leaves the clipboard unchanged, so only an accepted one reports success.
       if (accepted) setToastSeq(seq => (seq ?? 0) + 1)
     })
-  }
+  }, [trigger])
+  const dismissToast = useCallback((): void => { setToastSeq(null) }, [])
   return (
     <section className={css.section} aria-label={t('showcase.title')}>
       <h2 className={css.sectionTitle}>{t('showcase.title')}</h2>
@@ -77,7 +78,7 @@ export function ShowcaseSection({ sceneId, displaySteps, t }: ShowcaseSectionPro
           key={toastSeq}
           text={t('showcase.copied')}
           tone="success"
-          onDone={() => { setToastSeq(null) }}
+          onDone={dismissToast}
         />
       )}
     </section>

@@ -4,6 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 
 import { apply, Config } from '../src/index.ts'
 import { resolveLauncher, vendoredLauncher } from '../src/launcher.ts'
@@ -23,6 +24,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'eager' }))
     const names = ctx.tools.getAll().map(tool => tool.name)
     // The upstream hot-cold advertisement at `6.10.1`; a new initial tool fails
@@ -42,6 +44,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({}))
     expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__rea__load_tools'])
     await ctx.fiber.dispose()
@@ -52,6 +55,7 @@ describe('rea MCP server mount', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
     await apply(ctx, Config({ command: '/nonexistent/node' }))
     expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()

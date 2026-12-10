@@ -11,7 +11,7 @@
  * @module @deepseek-ai/dsh-client-ui-projects/src/client/ProjectsPage
  */
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   Button, IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, IconWarningOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -42,8 +42,9 @@ export function ProjectsPage({ useProjects, retry, t }: ProjectsPageProps) {
   const selected = state.status === 'ready'
     ? state.scenes.find(scene => scene.id === selectedId)
     : undefined
+  const back = useCallback((): void => { setSelectedId(null) }, [])
   if (selected !== undefined) {
-    return <ProjectGallery scene={selected} onBack={() => { setSelectedId(null) }} t={t} />
+    return <ProjectGallery scene={selected} onBack={back} t={t} />
   }
   return (
     <section className={css.page} aria-busy={state.status === 'loading'}>

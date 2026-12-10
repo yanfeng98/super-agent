@@ -1,5 +1,7 @@
 # Show established scene projects in the left sidebar with directly viewable preview images
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 The bundled scene library reaches people only through the model-facing skill catalog. To judge a scene, a person must either ask a session to run the four-step display chain (copy the snapshot into a workspace, install its toolchain, start the showcase, open the loopback page in the right-Sidebar browser) or open the reference frames and gate screenshots by their file paths. Neither tells a person, at a glance in the GUI, which scene projects the installation has established, what each is for, or what it looks like; and the phrase that triggers the display chain is buried in the skill entry. The person asked for a block in the left menu that says which projects have been established, their main purpose and effect, and for a scene project its preview images, viewable directly without installing anything. The person also asked to keep a way to trigger the showcase, not through a button, but through a phrase they can copy into a session.

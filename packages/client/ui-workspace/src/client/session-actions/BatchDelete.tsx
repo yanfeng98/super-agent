@@ -1,4 +1,5 @@
 /** One batch of selected Sessions: its confirmation, progress, and refusal report. */
+import { useCallback, useMemo } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceBrowserProps } from '../contract/slots.ts'
@@ -59,6 +60,15 @@ export function BatchDeleteDialog({ run, onClose, onConfirm, t }: {
   onConfirm: (targets: readonly BatchDeleteTarget[], offFilter: number) => void
   t: WorkspaceBrowserProps['t']
 }) {
+  const running = run.phase === 'running'
+  const close = useCallback((): void => {
+    if (running) return
+    onClose()
+  }, [onClose, running])
+  const confirm = useMemo(
+    () => run.phase === 'failed' ? undefined : (): void => { onConfirm(run.targets, run.offFilter) },
+    [onConfirm, run],
+  )
   if (run.phase === 'failed') {
     return (
       <Modal
@@ -84,13 +94,8 @@ export function BatchDeleteDialog({ run, onClose, onConfirm, t }: {
     )
   }
   const count = run.targets.length
-  const running = run.phase === 'running'
   const listed = run.targets.slice(0, LISTED_TITLES)
   const more = count - listed.length
-  const close = (): void => {
-    if (running) return
-    onClose()
-  }
   return (
     <Modal
       open
@@ -105,7 +110,7 @@ export function BatchDeleteDialog({ run, onClose, onConfirm, t }: {
             variant="outline"
             className={browserCss.deleteAction}
             disabled={running}
-            onClick={() => { onConfirm(run.targets, run.offFilter) }}
+            onClick={confirm}
           >
             {t(count === 1 ? 'manage.delete.action.one' : 'manage.delete.action.other', { n: count })}
           </Button>

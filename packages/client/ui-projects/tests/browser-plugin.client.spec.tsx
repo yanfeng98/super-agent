@@ -19,7 +19,7 @@ const scene: SceneProject = {
   id: 'dsh-scene-laas',
   description: 'A procedural open world.',
   upstream: 'mli/laas',
-  commit: 'c55bf44bea20612140872224909b1a01a556dc15',
+  commit: 'fd75fdb718996908aad3d22b59dfa297dc94298d',
   preview: 'reference/scene1.png',
   referenceFrames: ['reference/scene1.png'],
   gateShots: {},

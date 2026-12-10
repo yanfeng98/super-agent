@@ -14,7 +14,8 @@ import css from './Checkbox.module.css'
  * @param props.title - optional localized hover text.
  * @param props.className - extra class for the label's placement.
  * @param props.modalAutofocus - designate the input for the owning Modal's initial focus without React autoFocus.
- * @param props.indeterminate - show and expose the mixed state for a control whose members are partly selected.
+ * @param props.indeterminate - show the mixed state of a group toggle whose members are partly checked; native
+ * semantics expose it as `mixed` to assistive technology.
  * @param props.hideLabel - keep the label as the accessible name while hiding its visible text.
  * @param props.description - optional localized explanation referenced by the input's accessible description.
  * @returns the label containing its checkbox.
@@ -50,8 +51,8 @@ export function Checkbox({
             ref={(node) => { if (node !== null) node.indeterminate = indeterminate }}
             onChange={(event) => { onChange(event.target.checked) }}
           />
-          <span className={clsx(css.mark, css.check)} aria-hidden="true"><IconCheckOutlineRegular size={12} /></span>
-          <span className={clsx(css.mark, css.dash)} aria-hidden="true" />
+          <span className={css.mark} aria-hidden="true"><IconCheckOutlineRegular size={12} /></span>
+          <span className={css.dash} aria-hidden="true" />
         </span>
         <span className={hideLabel ? css.visuallyHidden : undefined}>{label}</span>
       </label>

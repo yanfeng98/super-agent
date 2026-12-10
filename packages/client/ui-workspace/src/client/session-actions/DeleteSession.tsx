@@ -1,5 +1,5 @@
 /** Permanent Session deletion: the row button and its confirmation. */
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   Button, IconTrashOutlineRegular, Modal, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -69,11 +69,11 @@ function DeleteConfirmForm({ request, deleteSession, onSettle, t }: {
 }) {
   const [deleting, setDeleting] = useState(false)
   const [refusal, setRefusal] = useState<DeleteRefusal | null>(null)
-  const close = () => {
+  const close = useCallback((): void => {
     if (deleting) return
     onSettle()
-  }
-  const confirm = () => {
+  }, [deleting, onSettle])
+  const confirm = useCallback((): void => {
     setDeleting(true)
     setRefusal(null)
     deleteSession(request.sessionId).then(() => {
@@ -83,7 +83,7 @@ function DeleteConfirmForm({ request, deleteSession, onSettle, t }: {
       setDeleting(false)
       setRefusal(deleteRefusal(reason))
     })
-  }
+  }, [deleteSession, onSettle, request.sessionId])
   return (
     <Modal
       open

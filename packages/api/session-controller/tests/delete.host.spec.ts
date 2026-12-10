@@ -2,8 +2,9 @@
 // artifact removal, and Workspace reference cleanup.
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import SessionStore, { SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
-import type { SessionHeader } from '@deepseek-ai/dsh-session'
+import { checkSessionLog, SESSION_FORMAT_VERSION, type Session, type SessionHeader, type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { SessionPersistenceBusyError, SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
@@ -25,6 +26,17 @@ function header(id: string, origin?: 'subagent'): SessionHeader {
     cwd: '/workspace',
     ...(origin === undefined ? {} : { origin }),
   }
+}
+
+function liveSession(ctx: Context, id: string): Session {
+  const sessionId = brandString<SessionId>(id)
+  const data = new ArraySessionData(checkSessionLog(sessionId, header(id), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'delete.host.spec.liveSession()')
+  return session
 }
 
 interface FixtureOptions {
@@ -86,7 +98,7 @@ describe('session deletion', () => {
 
   it('releases the live Agent before removing storage and does not announce twice', async () => {
     const f = await fixture({ stored: [header('live')], liveAgent: true, disposeAgent: true })
-    const session = f.ctx.sessions.create(brandString<SessionId>('live'), { meta: { cwd: '/workspace' } })
+    const session = liveSession(f.ctx, 'live')
 
     await expect(f.deletion.delete({ sessionId: session.id })).resolves.toEqual({ deleted: true })
 
@@ -103,7 +115,7 @@ describe('session deletion', () => {
       disposeAgent: true,
       remove: async (sessionId: SessionId) => { throw new SessionPersistenceNotFoundError(sessionId) },
     })
-    const session = f.ctx.sessions.create(brandString<SessionId>('blank'), { meta: { cwd: '/workspace' } })
+    const session = liveSession(f.ctx, 'blank')
 
     await expect(f.deletion.delete({ sessionId: session.id })).resolves.toEqual({ deleted: true })
     expect(f.forget).toHaveBeenCalledExactlyOnceWith('blank')
@@ -171,7 +183,7 @@ describe('session deletion', () => {
 
   it('refuses a Session still attached to the store without a releasable Agent', async () => {
     const f = await fixture({ stored: [header('attached')] })
-    const session = f.ctx.sessions.create(brandString<SessionId>('attached'), { meta: { cwd: '/workspace' } })
+    const session = liveSession(f.ctx, 'attached')
 
     await expect(f.deletion.delete({ sessionId: session.id })).rejects.toMatchObject({
       code: 'session/in-use',

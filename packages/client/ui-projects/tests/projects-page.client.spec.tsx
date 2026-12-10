@@ -33,7 +33,7 @@ const laas: SceneProject = {
   id: 'dsh-scene-laas',
   description: 'A 4x4 km procedural open world with CSM shadows, volumetric light, and water.',
   upstream: 'mli/laas',
-  commit: 'c55bf44bea20612140872224909b1a01a556dc15',
+  commit: 'fd75fdb718996908aad3d22b59dfa297dc94298d',
   preview: 'reference/scene1.png',
   referenceFrames: ['reference/scene1.png', 'reference/scene2.png', 'reference/scene3.png'],
   gateShots: {
@@ -139,7 +139,7 @@ describe('Projects page', () => {
     const first = cards[0] as HTMLElement
     expect(cardParts(first).name).toBe(laas.id)
     expect(first.textContent).toContain(laas.description)
-    expect(first.textContent).toContain('From mli/laas · c55bf44')
+    expect(first.textContent).toContain('From mli/laas · fd75fdb')
     expect(within(first).getByRole('button', { name: 'Open dsh-scene-laas' })).toBeTruthy()
     const image = cardParts(first).img
     expect(image.getAttribute('alt')).toBe('Preview of dsh-scene-laas')
@@ -162,7 +162,7 @@ describe('Projects page', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(laas.id)
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
     expect(screen.getByText(laas.description)).toBeTruthy()
-    expect(screen.getByText(/From mli\/laas · c55bf44/)).toBeTruthy()
+    expect(screen.getByText(/From mli\/laas · fd75fdb/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to projects' })).toBeTruthy()
     expect(screen.queryByRole('list', { name: en['list.aria'] })).toBeNull()
 

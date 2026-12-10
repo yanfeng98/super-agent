@@ -1,0 +1,55 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/native-workbuddy-plugin/spec.md
+/native-workbuddy-plugin:
+  en: b965ab113eb54a44
+  zh: 8788a8f9da52581f
+/native-workbuddy-plugin/problem-statement:
+  en: 7ab163ff788e20e5
+  zh: 5de2f431b9f7b354
+/native-workbuddy-plugin/solution:
+  en: c05fdd385ae6ee92
+  zh: 84b44532d1f8a2c3
+/native-workbuddy-plugin/user-stories:
+  en: 30b2be7f3788033f
+  zh: cee2d8e8b94465be
+/native-workbuddy-plugin/implementation-decisions:
+  en: 7b2c833d55c71f88
+  zh: 3f332c126b7ab187
+/native-workbuddy-plugin/implementation-decisions/placement-and-identity:
+  en: 40e2f6e5e96daa37
+  zh: 787e76e32eb114ac
+/native-workbuddy-plugin/implementation-decisions/default-composition:
+  en: 021714f394c5a137
+  zh: 27c5f5463643998e
+/native-workbuddy-plugin/implementation-decisions/build-type-and-test-wiring:
+  en: 68212ee64504991c
+  zh: a3973d673b79b11b
+/native-workbuddy-plugin/implementation-decisions/runtime-compatibility:
+  en: dc0475882cac6b48
+  zh: feeb31307a8f6584
+/native-workbuddy-plugin/implementation-decisions/feature-parity-and-defaults:
+  en: 7fabcb6b0c0e4fbb
+  zh: af07ea24afd40d0a
+/native-workbuddy-plugin/implementation-decisions/upstream-sync:
+  en: 7d7e4f5d9396e924
+  zh: f743b91f83f85af4
+/native-workbuddy-plugin/implementation-decisions/migration-and-coexistence:
+  en: 221562cdb1ef55f2
+  zh: cb1dd282309fdc26
+/native-workbuddy-plugin/implementation-decisions/risk-licensing-and-privacy:
+  en: 13a7d5cdcc9c94ce
+  zh: 40bbd78dc81abb56
+/native-workbuddy-plugin/implementation-decisions/documentation:
+  en: 5d7f68314adf29eb
+  zh: 99e565321f0310f7
+/native-workbuddy-plugin/testing-decisions:
+  en: fe6b88cc7340964b
+  zh: 71e796a3da4daa26
+/native-workbuddy-plugin/out-of-scope:
+  en: 27690904ff932527
+  zh: c811cae8a138d67e
+/native-workbuddy-plugin/further-notes:
+  en: 8b23e39033d65309
+  zh: 4aed50e33ef04b03

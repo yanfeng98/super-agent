@@ -1,5 +1,7 @@
 # Sidebar session management mode and batch delete
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 Sessions accumulate in the left sidebar of the Web client. Deleting one Session today requires opening that row's menu, choosing the delete item, and confirming a dialog that names that Session. Cleaning up dozens of old Sessions therefore repeats the same pointer work dozens of times, with no way to select several rows and no select-all control.

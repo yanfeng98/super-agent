@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { runtimeRoster, WORKBUDDY_ROW_ID, workbuddyMount } from '../runtime-roster.ts'
 
 /** Services whose live state the observer reads. */
-export const inject = ['loader', 'clientModules']
+export const inject = ['loader', 'clientModules', 'typert']
 
 const WORKBUDDY_COMMANDS = new Set(['workbuddy', 'workbuddy-off', 'workbuddy-on'])
 

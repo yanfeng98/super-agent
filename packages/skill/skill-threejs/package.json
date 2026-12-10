@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-skill-threejs",
   "description": "Built-in three.js skill family: a router entry for scenes, procedural worlds and technique, one entry per scene in the packaged scene library, and the image-to-3D reconstruction entry",
-  "version": "0.2.3-alpha.3",
+  "version": "0.2.3-alpha.4",
   "publishConfig": {
     "access": "public"
   },

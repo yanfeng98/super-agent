@@ -8,7 +8,7 @@ source the changed host produces (`{"kind":"dsh-superagent","form":"relay","orig
 
 - Baseline: the branch point of this Ticket's branch, before the change (`reportRelay` returned no display, so the Web
   chat rendered the relay as an opaque injected-context row with no readable text).
-- Changed: this Ticket's branch (`reportRelay` returns the question as display provenance and the Executor report passes
+- Changed: this Ticket's branch (`reportRelay` returns the question as display source and the Executor report passes
   it to `Sessions.relay`; the chat renders it as a message carrying the Ticket's source).
 
 The question is a synthetic multi-part design-interview question (the incident's Q1–Q3 shape, including its line
