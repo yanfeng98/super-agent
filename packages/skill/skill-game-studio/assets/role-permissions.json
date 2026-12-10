@@ -1,0 +1,1275 @@
+{
+  "source": ".claude/agents",
+  "revision": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+  "roles": {
+    "game-studio-accessibility-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ai-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-analytics-engineer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "WebSearch"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "web_search"
+      ],
+      "denied": [
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-art-director": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-audio-director": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-community-manager": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-creative-director": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-devops-engineer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-economy-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-engine-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-game-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-gameplay-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-godot-csharp-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-godot-gdextension-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-godot-gdscript-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-godot-shader-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-godot-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "Agent"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "game_studio_delegate"
+      ],
+      "denied": [
+        "web_search"
+      ]
+    },
+    "game-studio-lead-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-level-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-live-ops-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-localization-lead": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-narrative-director": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-network-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-performance-analyst": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-producer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "WebSearch"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "web_search"
+      ],
+      "denied": [
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-prototyper": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-qa-lead": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-qa-tester": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-release-manager": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-security-engineer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-sound-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-systems-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-technical-artist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-technical-director": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "WebSearch"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "web_search"
+      ],
+      "denied": [
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-tools-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ue-blueprint-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ue-gas-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ue-replication-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ue-umg-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-ui-programmer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-unity-addressables-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-unity-dots-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-unity-shader-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-unity-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "Agent"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "game_studio_delegate"
+      ],
+      "denied": [
+        "web_search"
+      ]
+    },
+    "game-studio-unity-ui-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "denied": [
+        "web_search",
+        "game_studio_delegate"
+      ]
+    },
+    "game-studio-unreal-specialist": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "Bash",
+          "Agent"
+        ],
+        "disallowed": []
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "bash",
+        "game_studio_delegate"
+      ],
+      "denied": [
+        "web_search"
+      ]
+    },
+    "game-studio-ux-designer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit",
+          "WebSearch"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search"
+      ],
+      "denied": [
+        "bash",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-world-builder": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    },
+    "game-studio-writer": {
+      "upstream": {
+        "tools": [
+          "Read",
+          "Glob",
+          "Grep",
+          "Write",
+          "Edit"
+        ],
+        "disallowed": [
+          "Bash"
+        ]
+      },
+      "allowed": [
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit"
+      ],
+      "denied": [
+        "bash",
+        "web_search",
+        "game_studio_delegate"
+      ],
+      "memory": "project"
+    }
+  }
+}

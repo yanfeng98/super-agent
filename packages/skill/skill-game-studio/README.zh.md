@@ -39,6 +39,8 @@ kind: "package-reference"
 
 用 `game_studio_artifacts` 的 `view: rules` 检查可机械判定的规则：数据资产命名、测试里的裸 `assert()`、无主的 TODO 标记。每条发现给出文件、行号与应做的修改；没有命中的规则显示 PASS；它读取会话所在的游戏工作区，并跳过 vendored 目录。
 
+用 `game_studio_artifacts` 的 `view: roles` 查看各角色的工具授权，或用 `role: <id>` 看单个角色：它列出上游 agent 的工具清单、映射后的 DSH 工具，以及被排除的工具。
+
 ## 模型体验
 
 ### 游戏开发与文档读取

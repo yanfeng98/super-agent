@@ -36,3 +36,9 @@ Eight checks run end to end in the package suite: a `gate-check` transition is r
 ## Enforced rules
 
 Three rules whose verdict is decidable from the files are evaluated by `game_studio_artifacts` with `view: rules`: data asset names must be lowercase words separated by underscores, a test must assert through its project framework rather than a bare `assert()`, and a TODO must name its owner. The remaining rules stay guidance that the reference view makes readable; a rule moves into this list only when a check can decide it without a person's judgement.
+
+## Role grants
+
+`assets/role-permissions.json` records one entry per upstream agent file: the `tools` and `disallowedTools` it declares, the DSH tools that grant admits, and the tools it withholds. `game_studio_artifacts` with `view: roles` lists the 49 roles and shows one role's grant on request, and a test keeps the record in sync with the pinned agents.
+
+The record is evidence, not enforcement. Denying a withheld tool inside an Agent preset needs a preset-scoped policy that calls the tool restriction API in the delegated Agent's scope; wiring that into 49 presets before it is proven in a delegated Agent would risk breaking every Game Studio delegation, so the composition gap stays open and named here.

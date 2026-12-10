@@ -39,6 +39,8 @@ Open the reference view to read the pinned upstream text a workflow, role, rule,
 
 Check the mechanically decidable rules with `game_studio_artifacts` and `view: rules`: data asset names, bare `assert()` in tests, and unowned TODO markers. Each finding names the file, its line and the change; the report says PASS for a rule that fired nowhere, and it reads the same workspace the Session is in, skipping vendored directories.
 
+Inspect each role's tool grant with `game_studio_artifacts` and `view: roles`, or pass `role: <id>` for one role: it shows the upstream agent's tool list, the DSH tools that grant admits, and the tools it withholds.
+
 ## Model Experience
 
 ### Game development and document reads
