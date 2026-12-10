@@ -26,7 +26,11 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./roles.patch.yml": "./roles.patch.yml"
+    "./roles.patch.yml": "./roles.patch.yml",
+    "./role-policy": {
+      "types": "./lib/types/role-policy.d.ts",
+      "default": "./lib/types/role-policy.js"
+    }
   },
   "files": [
     "icon.svg",

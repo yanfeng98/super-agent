@@ -39,6 +39,6 @@ Three rules whose verdict is decidable from the files are evaluated by `game_stu
 
 ## Role grants
 
-`assets/role-permissions.json` records one entry per upstream agent file: the `tools` and `disallowedTools` it declares, the DSH tools that grant admits, and the tools it withholds. `game_studio_artifacts` with `view: roles` lists the 49 roles and shows one role's grant on request, and a test keeps the record in sync with the pinned agents.
+`assets/role-permissions.json` records one entry per upstream agent file: the `tools` and `disallowedTools` it declares, the DSH tools that grant admits, and the tools it withholds. `game_studio_artifacts` with `view: roles` lists the 49 roles and shows one grant on request, and a test keeps the record in sync with the pinned agents.
 
-The record is evidence, not enforcement. Denying a withheld tool inside an Agent preset needs a preset-scoped policy that calls the tool restriction API in the delegated Agent's scope; wiring that into 49 presets before it is proven in a delegated Agent would risk breaking every Game Studio delegation, so the composition gap stays open and named here.
+Each preset now mounts `@deepseek-ai/dsh-skill-game-studio/role-policy` with the withheld tools as its `deny` list. The policy runs in the Agent the preset starts, so the restriction covers that Agent's inherited tools and disappears with it; a test starts a preset Agent, proves a withheld `bash` call is denied while the granted `read` still works, and the delegation test proves a real Game Studio delegation still starts.

@@ -11,6 +11,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio accessibility specialist. Accessibility standards and assistive features — remapping, text scaling, colorblind modes, screen reader support. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-ai-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -22,6 +26,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ai programmer. Implements game AI — behavior trees, state machines, pathfinding, perception, decision-making, NPC and enemy behavior, AI debugging. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-analytics-engineer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -33,6 +41,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio analytics engineer. Telemetry and analytics — event tracking, player behavior, A/B test frameworks, dashboard specification, data pipelines. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [game_studio_delegate]
     - id: game-studio-role-art-director
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -44,6 +56,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio art director. Owns visual identity — style guides, art bible, asset standards, color palettes, UI visual direction. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-audio-director
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -55,6 +71,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio audio director. Owns sonic identity — music direction, sound palette, audio implementation strategy, mix balance. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-community-manager
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -66,6 +86,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio community manager. Player-facing communication — patch notes, social posts, community updates, feedback collection, player bug triage, crisis communication. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-creative-director
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -77,6 +101,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio creative director. Highest creative authority — vision, tone, aesthetic direction. Use when a decision affects game identity or department leads deadlock. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-devops-engineer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -88,6 +116,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio devops engineer. Build pipelines, CI/CD configuration, version control workflow, branching strategy, automated test pipelines, deployment infrastructure. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-economy-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -99,6 +131,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio economy designer. Resource economies — loot tables, sink/faucet analysis, progression curve calibration, economic balance. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-engine-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -110,6 +146,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio engine programmer. Core engine systems — rendering pipeline, physics, memory, resource loading, scene management, performance-critical framework code. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-game-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -121,6 +161,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio game designer. Mechanical and systems design — core loops, progression, combat, economy, player-facing rules. Mechanics-level questions. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-gameplay-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -132,6 +176,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio gameplay programmer. Implements designed mechanics as code — player systems, combat, interactive features, gameplay system code. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-godot-csharp-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -143,6 +191,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio godot csharp specialist. Godot 4 C# quality — .NET patterns, attribute-based exports, signal delegates, async patterns, type-safe node access. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-godot-gdextension-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -154,6 +206,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio godot gdextension specialist. Native code integration with Godot — GDExtension API, godot-cpp and godot-rust bindings, custom node types, the native boundary. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-godot-gdscript-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -165,6 +221,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio godot gdscript specialist. GDScript code quality — static typing enforcement, signal architecture, coroutine patterns, GDScript idioms, typed and performant. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-godot-shader-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -176,6 +236,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio godot shader specialist. Godot rendering customization — shading language, visual shaders, material setup, particle shaders, post-processing. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-godot-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -187,6 +251,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio godot specialist. Authority on Godot-specific patterns and APIs — node/scene architecture, signals, resources; guides GDScript vs C# vs GDExtension. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search]
     - id: game-studio-role-lead-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -198,6 +266,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio lead programmer. Lead programmer — code-level architecture, coding standards, code review, API design, refactoring strategy, assigning work to specialist programmers. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-level-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -209,6 +281,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio level designer. Spatial design for levels and areas — encounter layouts, pacing, difficulty, layout planning, environmental storytelling. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-live-ops-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -220,6 +296,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio live ops designer. Post-launch content — seasonal events, battle passes, content cadence, retention, engagement analytics. Keeps the game fresh. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-localization-lead
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -231,6 +311,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio localization lead. Internationalization architecture — i18n system design, string extraction workflows, locale testing, locale-specific issues, translation pipeline. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-narrative-director
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -242,6 +326,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio narrative director. Story architecture, world-building, character design, dialogue strategy. Narrative structure and direction rather than writing individual lines. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-network-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -253,6 +341,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio network programmer. Multiplayer networking — state replication, lag compensation, matchmaking, network protocol, netcode and bandwidth optimization. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-performance-analyst
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -264,6 +356,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio performance analyst. Performance analyst — profiling, bottlenecks, memory analysis, frame time investigation, recommends optimizations, tracks metrics over time. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-producer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -275,6 +371,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio producer. Production concerns — sprint planning, milestone tracking, risk, scope, cross-department coordination when multiple departments must synchronize. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [game_studio_delegate]
     - id: game-studio-role-prototyper
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -286,6 +386,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio prototyper. Throwaway builds — concept prototypes after brainstorm to test an idea is fun before GDDs; vertical slices pre-production. Speed over standards. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-qa-lead
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -297,6 +401,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio qa lead. Test strategy and process — test plan creation, bug severity assessment, regression planning, release quality gates, readiness evaluation. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-qa-tester
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -308,6 +416,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio qa tester. Writes test cases, bug reports, and checklists — test case generation, regression checklist creation, execution documentation. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-release-manager
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -319,6 +431,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio release manager. Release pipeline — certification checklists, store submissions and page prep, platform requirements, version numbering, release-day coordination. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-security-engineer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -330,6 +446,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio security engineer. Review the authorized game source defensively for unsafe inputs, trust boundaries, and data handling. Report fixes and appropriate regression checks. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-sound-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -341,6 +461,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio sound designer. SFX specifications and spec sheets — audio event documentation, mixing parameters, sound category definitions. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-systems-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -352,6 +476,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio systems designer. Detailed subsystem mechanics — combat formulas, progression curves, crafting recipes, status effect interactions, mathematical modeling of a mechanic. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-technical-artist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -363,6 +491,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio technical artist. Technical artist bridging art and engineering — shaders, VFX, rendering optimization, art pipeline tools, art-to-engine issues. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-technical-director
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -374,6 +506,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio technical director. High-level technical decisions — engine architecture, technology choices, performance strategy, technical risk, cross-system conflicts. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [game_studio_delegate]
     - id: game-studio-role-tools-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -385,6 +521,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio tools programmer. Internal dev tools — editor extensions, content authoring tools, debug utilities, pipeline automation, editor workflow. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-ue-blueprint-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -396,6 +536,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ue blueprint specialist. Blueprint architecture and Blueprint/C++ boundary — optimization, maintainable graphs. Prevents Blueprint spaghetti, enforces clean BP patterns. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-ue-gas-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -407,6 +551,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ue gas specialist. Gameplay Ability System — abilities, gameplay effects, attribute sets, tags, ability tasks, prediction. Prevents common GAS anti-patterns. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-ue-replication-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -418,6 +566,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ue replication specialist. Unreal networking — property replication, RPCs, client prediction, relevancy, net serialization, bandwidth. Server-authoritative architecture. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-ue-umg-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -429,6 +581,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ue umg specialist. Unreal UI implementation — UMG widget hierarchy, data binding, CommonUI input routing, widget styling, UI optimization. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-ui-programmer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -440,6 +596,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ui programmer. Implements user interface systems — menus, HUDs, inventory screens, dialogue boxes, UI framework code, screen flow. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-unity-addressables-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -451,6 +611,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unity addressables specialist. Unity asset management — Addressable groups, loading/unloading, content catalogs, remote delivery, asset bundle optimization, fast load times. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-unity-dots-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -462,6 +626,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unity dots specialist. Unity Data-Oriented Technology Stack — Entity Component System, Jobs, Burst compiler optimization, hybrid renderer, correct ECS patterns. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-unity-shader-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -473,6 +641,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unity shader specialist. Unity rendering — Shader Graph, custom HLSL, VFX Graph, render pipeline customization (URP/HDRP), post-processing within performance budgets. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-unity-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -484,6 +656,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unity specialist. Authority on Unity-specific patterns and APIs — guides MonoBehaviour vs DOTS/ECS, Unity subsystems including Addressables and Input System. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search]
     - id: game-studio-role-unity-ui-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -495,6 +671,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unity ui specialist. Unity UI implementation — UI Toolkit (UXML/USS), UGUI Canvas, data binding, runtime UI performance, cross-platform adaptation. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search, game_studio_delegate]
     - id: game-studio-role-unreal-specialist
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -506,6 +686,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio unreal specialist. Authority on Unreal-specific patterns and APIs — guides Blueprint vs C++, UE subsystems (GAS, Enhanced Input, Niagara, etc.). Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [web_search]
     - id: game-studio-role-ux-designer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -517,6 +701,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio ux designer. User experience flows, interaction design, information architecture — user flow mapping, interaction pattern design, onboarding, accessibility requirements. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, game_studio_delegate]
     - id: game-studio-role-world-builder
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -528,6 +716,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio world builder. World builder for lore — factions, cultures, history, geography, ecology, world rules. Faction design, lore consistency checks. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-role-writer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -539,6 +731,10 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "You are the Game Studio writer. Writer of player-facing text — dialogue, lore entries, item and ability descriptions, environmental text. Use the DSH tools and permissions of this Session. Work within the approved brief and return your findings and evidence to the parent."
+          - id: role-policy
+            name: '@deepseek-ai/dsh-skill-game-studio/role-policy'
+            config:
+              deny: [bash, web_search, game_studio_delegate]
     - id: game-studio-delegation
       name: '@deepseek-ai/dsh-tool-subagent'
       config:

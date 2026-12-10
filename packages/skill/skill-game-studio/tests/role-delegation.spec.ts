@@ -21,6 +21,7 @@ import * as FileTools from '@deepseek-ai/dsh-tool-fs'
 import * as DelegationTool from '@deepseek-ai/dsh-tool-subagent'
 import { expect, it } from 'vitest'
 import * as GameStudio from '../src/index.ts'
+import * as RolePolicy from '../src/role-policy.ts'
 import { mountSessionGit } from './fixtures/session-git.ts'
 import { MockAdapter, textResponse, toolCallResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
@@ -37,6 +38,7 @@ it('starts the selected Game Studio role in the caller workspace and delivers it
       ['@deepseek-ai/dsh-agent-preset', { default: AgentPreset }],
       ['@deepseek-ai/dsh-persona', Persona],
       ['@deepseek-ai/dsh-tool-subagent', DelegationTool],
+      ['@deepseek-ai/dsh-skill-game-studio/role-policy', RolePolicy],
     ])
     ctx.loader.internal = {
       version: 'v2',
