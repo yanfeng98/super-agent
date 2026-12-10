@@ -11,6 +11,15 @@ English | [中文](README.zh.md)
 
 Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
 
+## Quick start
+
+1. Switch the bundle on: the Web or Desktop Plugins page, or `dsh plugin --profile <name> add @deepseek-ai/dsh-skill-game-studio`. It ships switched off, so a profile that never enables it behaves as before.
+2. Open the game workspace and invoke `/game-studio`. The router picks the workflow for the recorded stage, and each workflow reads `game_studio_artifacts` with `view: settings` before it decides anything.
+3. Inspect before deciding: `view: gate` for a stage transition, `view: stage` for the observed phase, `view: engine` and `view: coherence` for engine settings, `view: registries` and `view: design` for identifiers and section coverage, `view: qa` for story evidence, `view: rules` for the mechanically checkable rules, `view: roles` for one role's tool grant and `view: parity` for how a workflow tracks its upstream text.
+4. Read the upstream text behind a step: `view: reference` with `reference: workflow:<name>`, `reference: genre:<slug>` for a genre chipset, or `reference: engine:<name>` for that engine's VERSION note and module documents.
+5. Gate a merge with the packaged checks: `check-phase.mjs --head`, `check-registries.mjs --head`, `check-coherence.mjs --head --platform <os>`, `check-assets.mjs --head`, `check-rules.mjs --head` and `inspect-project.mjs --head --require <route:step>` under `assets/`. Superagent supplies `DSH_SUPERAGENT_CHECK_BASE` and `DSH_SUPERAGENT_CHECK_HEAD`; `prepare-phase.mjs --base <sha> --to "<stage>"` previews the two stage edits and applies them only with `--apply`.
+6. Hand approved stories to Superagent with `/game-studio-handoff`, which writes the spec and handoff manifest inside the game workspace.
+
 ## Use this package
 
 Game Studio provides optional DSH workflows for game briefs, playable prototypes, attack-animation integration, and playtest evidence. Turn on Game Studio in the Web or Desktop Plugins page, open the game workspace, and invoke `/game-studio`. The studio uses the current DSH model, tools, and approval policy.

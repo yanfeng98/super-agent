@@ -11,6 +11,15 @@ kind: "package-reference"
 
 游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
 
+## 快速上手
+
+1. 开启本包：Web 或 Desktop 的插件页，或执行 `dsh plugin --profile <名称> add @deepseek-ai/dsh-skill-game-studio`。它默认关闭，未启用的 profile 行为与之前一致。
+2. 打开游戏工作区并调用 `/game-studio`。路由技能按已记录阶段选择流程，每条流程在任何判断之前先读 `game_studio_artifacts` 的 `view: settings`。
+3. 先看再决定：`view: gate` 看阶段推进判据，`view: stage` 看推断阶段，`view: engine` 与 `view: coherence` 看引擎设置与实际值，`view: registries` 与 `view: design` 看标识符与章节覆盖，`view: qa` 看故事验收证据，`view: rules` 看可机械判定的规则，`view: roles` 看单个角色的工具授权，`view: parity` 看流程与上游阶段的对应。
+4. 读某一步背后的上游原文：`view: reference` 配 `reference: workflow:<名称>`；`reference: genre:<题材>` 打开题材芯片集；`reference: engine:<引擎>` 打开该引擎的 VERSION 说明与模块文档。
+5. 用随包检查做合并门禁：`assets/` 下的 `check-phase.mjs --head`、`check-registries.mjs --head`、`check-coherence.mjs --head --platform <系统>`、`check-assets.mjs --head`、`check-rules.mjs --head`、`inspect-project.mjs --head --require <route:step>`。Superagent 会注入 `DSH_SUPERAGENT_CHECK_BASE` 与 `DSH_SUPERAGENT_CHECK_HEAD`；`prepare-phase.mjs --base <提交> --to "<阶段>"` 预览两处阶段文件修改，只有加 `--apply` 才真正写入。
+6. 用 `/game-studio-handoff` 把已批准的故事交给 Superagent，它在游戏工作区内写出规格与交接清单。
+
 ## 使用本包
 
 游戏工作室提供可选的 DSH 游戏简报、可玩原型、攻击动画接入与试玩验证工作流。在 Web 或 Desktop 的插件页开启游戏工作室，打开游戏工作区并调用 `/game-studio`。工作室使用当前 DSH 模型、工具和审批策略。
