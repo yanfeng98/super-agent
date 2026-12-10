@@ -41,6 +41,8 @@ kind: "package-reference"
 
 用 `game_studio_artifacts` 的 `view: roles` 查看各角色的工具授权，或用 `role: <id>` 看单个角色：它列出上游 agent 的工具清单、映射后的 DSH 工具，以及被排除的工具。
 
+用 `game_studio_artifacts` 的 `view: parity` 查看每条流程与固定上游指令的对应程度：报告总体比例、各技能份额与最弱的工作流，并说明这是词重合启发式，不是行为证明。
+
 ## 模型体验
 
 ### 游戏开发与文档读取

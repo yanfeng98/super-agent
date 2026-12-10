@@ -29,3 +29,20 @@ it('lists the roles and shows one role grant with the tools it withholds', async
 it('refuses an unknown role id', async () => {
   await expect(rolePermissions({ role: 'game-studio-nope' })).rejects.toThrow(ToolArgsError)
 })
+
+it('matches every preset policy to the recorded grant', async () => {
+  const catalog = JSON.parse(await readFile(map, 'utf8')) as {
+    roles: Record<string, { denied: string[] }>
+  }
+  const patch = await readFile(new URL('../roles.patch.yml', import.meta.url), 'utf8')
+  const entries = patch.split('    - id: game-studio-role-').slice(1)
+  expect(entries).toHaveLength(49)
+  for (const entry of entries) {
+    const role = /^([a-z0-9-]+)/u.exec(entry)?.[1] ?? ''
+    const preset = `game-studio-${role}`
+    const deny = /deny: \[([^\]]*)\]/u.exec(entry)?.[1]?.split(', ').filter(Boolean) ?? []
+    const recorded = catalog.roles[preset]
+    if (recorded === undefined) throw new Error(`No recorded grant for ${preset}`)
+    expect(deny.sort(), preset).toEqual([...recorded.denied].sort())
+  }
+})

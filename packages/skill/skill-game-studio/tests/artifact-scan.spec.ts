@@ -128,6 +128,15 @@ it('scans the current DSH game only and returns observations without artifact te
     }
     expect((await scanSecond({ view: 'registries', next_id: 'tr', id_scope: 'combat' }))?.value).toContain('Next tr ID: TR-combat-001')
     expect((await scanFirst({ view: 'registries', next_id: 'story', id_scope: '../combat' }))?.isError).toBe(true)
+    const rulesReport = (await scanFirst({ view: 'rules' }))?.value
+    expect(rulesReport).toContain('Game Studio rule checks:')
+    const roles = (await scanFirst({ view: 'roles' }))?.value
+    expect(roles).toContain('Game Studio roles (49)')
+    expect((await scanFirst({ view: 'roles', role: 'game-studio-art-director' }))?.value).toContain('DSH tools withheld: bash')
+    expect((await scanFirst({ view: 'artifacts', role: 'game-studio-art-director' }))?.isError).toBe(true)
+    const parityReport = (await scanFirst({ view: 'parity' }))?.value
+    expect(parityReport).toContain('Workflow parity:')
+    expect(parityReport).toContain('Weakest workflows:')
     const referenceIndex = (await scanFirst({ view: 'reference' }))?.value
     expect(referenceIndex).toContain('Workflows (78) by DSH skill:')
     expect((await scanFirst({ view: 'reference', reference: 'workflow:setup-engine' }))?.value)

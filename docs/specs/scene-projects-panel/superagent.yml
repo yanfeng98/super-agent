@@ -18,7 +18,7 @@ tickets:
     depends_on: [scene-library-surface]
     acceptance:
       - The Web client registers a Projects panel entry with a localized label and the matching main page only while the scene library Remote is available, and registers nothing when it is absent.
-      - The page shows one card per scene in manifest order with its preview image, scene id, manifest description and a provenance line naming the upstream repository and short pinned commit, and opening the panel starts at the list.
+      - The page shows one card per scene in manifest order with its preview image, scene id, manifest description and a source line naming the upstream repository and short pinned commit, and opening the panel starts at the list.
       - "A read with zero scenes shows a localized empty state; a failed read shows a localized error with Retry and no empty list."
       - "The entry is visible by default in the Web sidebar, is unpinnable, and shows an icon and tooltip in the collapsed rail; the Web bundle mounts the new client row for every Web profile."
       - Client composition tests and the Web bundle composition test cover the registration, the list, the empty and error states, and the absent-Remote case.

@@ -41,6 +41,8 @@ Check the mechanically decidable rules with `game_studio_artifacts` and `view: r
 
 Inspect each role's tool grant with `game_studio_artifacts` and `view: roles`, or pass `role: <id>` for one role: it shows the upstream agent's tool list, the DSH tools that grant admits, and the tools it withholds.
 
+Check how far each workflow reflects the pinned instruction with `game_studio_artifacts` and `view: parity`: it reports the aggregate ratio, each skill, and the weakest workflows, and states that the metric is a word-overlap heuristic rather than behavioural proof.
+
 ## Model Experience
 
 ### Game development and document reads
