@@ -128,6 +128,12 @@ it('scans the current DSH game only and returns observations without artifact te
     }
     expect((await scanSecond({ view: 'registries', next_id: 'tr', id_scope: 'combat' }))?.value).toContain('Next tr ID: TR-combat-001')
     expect((await scanFirst({ view: 'registries', next_id: 'story', id_scope: '../combat' }))?.isError).toBe(true)
+    const referenceIndex = (await scanFirst({ view: 'reference' }))?.value
+    expect(referenceIndex).toContain('Workflows (78) by DSH skill:')
+    expect((await scanFirst({ view: 'reference', reference: 'workflow:setup-engine' }))?.value)
+      .toContain('Sets up and pins the engine version')
+    expect((await scanFirst({ view: 'reference', reference: 'workflow:no-such-command' }))?.isError).toBe(true)
+    expect((await scanFirst({ view: 'artifacts', reference: 'workflow:setup-engine' }))?.isError).toBe(true)
     const recordedStage = (await scanFirst({ view: 'stage' }))?.value
     expect(recordedStage).toContain('Recorded stage: Polish (project.yaml)')
     expect(recordedStage).toContain('Observed stage: Pre-Production')

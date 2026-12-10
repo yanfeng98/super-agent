@@ -7,7 +7,8 @@
   "ignore": [
     "**/tests/**",
     "**/tsdown.config.ts",
-    "packages/skill/skill-threejs/assets/**"
+    "packages/skill/skill-threejs/assets/**",
+    "packages/skill/skill-game-studio/assets/**"
   ],
   "ignorePattern": [
     "(?s)/\\* jscpd:ignore-start \\*/.*?/\\* jscpd:ignore-end \\*/"

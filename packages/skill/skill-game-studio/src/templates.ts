@@ -1,6 +1,7 @@
 /** Load one bundled Studio authoring template on demand. */
 import { readFile } from 'node:fs/promises'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { outline as documentOutline, section as documentSection } from './markdown-outline.ts'
 
 interface Catalog {
   revision: string
@@ -8,21 +9,6 @@ interface Catalog {
 }
 
 const INLINE_BYTES = 14_000
-
-function headings(lines: string[]) {
-  let fence: string | undefined
-  return lines.flatMap((line, index) => {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line)
-    if (marker?.[1]) {
-      if (!fence) fence = marker[1]
-      else if (marker[1].startsWith(fence) && !marker[2]?.trim()) fence = undefined
-      return []
-    }
-    if (fence) return []
-    const header = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/u.exec(line)
-    return header?.[1] && header[2] ? [{ index, level: header[1].length, title: header[2] }] : []
-  })
-}
 
 /**
  * Return the catalog, a selected template, or one exact Markdown section.
@@ -58,16 +44,13 @@ export async function gameStudioTemplate(assets: URL, input: { template?: string
   if (!input.section && Buffer.byteLength(body) <= INLINE_BYTES) return `${title}\n\n${body}`
 
   const lines = body.split(/\r?\n/u)
-  const outline = headings(lines)
+  const outline = documentOutline(lines)
   const sectionList = [title, 'Select a heading title with the section parameter.',
     ...outline.filter(entry => entry.level > 1).map(entry => `- ${entry.title}`)].join('\n')
   if (!input.section) return sectionList
 
-  const requested = input.section.trim().toLowerCase()
-  const heading = outline.find(entry => entry.title.toLowerCase() === requested)
-  if (!heading) return `Heading unavailable.\n${sectionList}`
-  const next = outline.find(entry => entry.index > heading.index && entry.level <= heading.level)
-  const section = lines.slice(heading.index, next?.index ?? lines.length).join('\n')
+  const section = documentSection(lines, outline, input.section)
+  if (section === undefined) return `Heading unavailable.\n${sectionList}`
   if (Buffer.byteLength(section) > INLINE_BYTES) return `Select a narrower heading.\n${sectionList}`
   return `${title}\n\n${section}`
 }

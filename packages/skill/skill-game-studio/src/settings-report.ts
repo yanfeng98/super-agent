@@ -4,7 +4,7 @@ import type { ProjectSettings } from './project-settings.ts'
 
 /**
  * Format the settings which influence a Studio workflow in the current workspace.
- * @param settings - Resolved, validated values and their provenance.
+ * @param settings - Resolved, validated values and where each one came from.
  * @returns A report without arbitrary YAML content or credentials.
  */
 export function formatProjectSettings(settings: ProjectSettings): string {

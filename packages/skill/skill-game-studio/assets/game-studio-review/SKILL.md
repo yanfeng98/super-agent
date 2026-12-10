@@ -1,44 +1,141 @@
 ---
 name: game-studio-review
-description: "Review game source, system designs, controls and phase readiness with concrete evidence."
+description: "Review game design, architecture, code and build readiness in DSH."
 user-invocable: true
 ---
 
-Use the approved brief, design documents, input bindings, game source and latest playable build. Produce file or section references, player impact, a way to observe the issue, and a proposed fix or decision. Scope phase review to the declared release or production criteria.
+Review documents and code against what the project already committed to — its ADRs, control manifest,
+requirement registry and stage criteria — and report findings with evidence, never with reassurance.
 
-For stage readiness, call `game_studio_artifacts` with `view: gate` in the current game Session or Ticket worktree. Resolve required missing evidence and manually assess all required unverified items before proposing advancement. The default gate target follows the recorded stage. If the user requests a different target, report the source-stage mismatch. Use the artifact view for catalog inventory. Inspect `view: design` for per-system section coverage and `view: qa` for test evidence requirements. Treat these observations as inventory and open the files that affect the decision. Report manual and unverified steps separately. A catalog-required flag reflects the pinned catalog. Apply the approved workflow tier, phase criteria and recorded exceptions before a verdict. Show the evidence and proposed verdict, then ask for an explicit stage decision before editing `project.yaml` through the normal DSH tools. Record the reviewed build and any accepted concerns in the stage decision. Superagent Tickets report the evidence through their existing review and merge flow.
+## Before any review
 
-For a shell or Superagent check, copy `inspect-project.mjs`, `committed-artifacts.mjs`, `artifact-scan.mjs` and `artifact-catalog.json` from this skill to the same directory under `scripts/game-studio/` in the game repo. Scan locally with `node scripts/game-studio/inspect-project.mjs --path minimal`. When the approved acceptance names an artifact, add a named check like `game-brief: node scripts/game-studio/inspect-project.mjs --head --path minimal --require minimal:game-brief`. `--head` scopes observations to committed files in the current game directory. The check enforces only artifact keys explicitly passed with `--require`.
+Load the basis first: the approved brief and GDDs, `docs/architecture/architecture.md`, the ADRs,
+`docs/architecture/control-manifest.md`, `docs/architecture/tr-registry.yaml` and the recorded stage.
+A review that cannot read its basis reports `NOT ASSESSED` rather than a pass. Read files by section
+when they are long; quote the line you are judging.
 
-For architecture and systems mapping, trace ownership of game state, dependencies, data flows, engine entry points and test fixtures. Reverse-document behavior from inspected code and observed runs, marking assumptions. For input manifests, list actions by platform or device, defaults, mapping conflicts and accessibility coverage. When a design changes, list affected documents, source owners, tests and follow-up decisions.
+`game_studio_artifacts` supplies the facts: `view: artifacts` for what exists, `view: registries` for
+entity and requirement identifiers, `view: coherence` for declared versus actual engine settings,
+`view: gate` for the phase criteria of a transition. The pinned upstream procedure and its checklists
+are readable with `view: reference`, `reference: workflow:<name>`.
 
-For a defensive security review, inspect authorized source for input validation, trust boundaries, save handling and accidental exposure. Report remediation and verification through ordinary regression tests. Keep the review in the selected workspace.
+## map-systems
 
-For phase transitions, open [Phase assessment](phase-assessment.md) to collect the requested quality and director observations, rerun the gate, and record the stage decision in the Superagent Ticket.
+1. Read the approved concept and brief.
+2. Enumerate the systems the game needs, with the person: one list, then agreement.
+3. Map dependencies between systems and identify the ones that must exist first.
+4. Assign priority tiers.
+5. Write `design/gdd/systems-index.md` with each system's identifier, purpose, dependencies and tier.
+6. Hand off per-system design to `game-studio-design`; this workflow stops at the index.
 
-## Prepare an approved stage advance
+## create-architecture
 
-Use `game_studio_artifacts` with `view: stage` to compare the recorded phase with the phase suggested by workspace files. The report keeps unresolved code roots visible. Use `view: gate` to assess the next transition and record any accepted concerns in the phase assessment.
+1. Load the systems index, the GDDs, the ADRs and the engine constraints.
+2. Map systems onto layers (foundation, core, gameplay, presentation, tooling).
+3. Give every module an owner and a boundary; no module owns two responsibilities.
+4. Describe the data flow and the API boundaries between layers, including what must not cross.
+5. Audit the ADRs against the architecture and list what has no governing decision.
+6. List the missing ADRs as candidates for `architecture-decision`.
+7. Write `docs/architecture/architecture.md` once the mapping is approved.
 
-Run the bundled helper from the selected game worktree after the owner approves the phase transition. Pass the approved Ticket base object ID when working in Superagent.
+## create-control-manifest
 
-```sh
-node "/path/to/skill-game-studio/assets/game-studio-review/prepare-phase.mjs" --base "$TICKET_BASE" --to production
-node "/path/to/skill-game-studio/assets/game-studio-review/prepare-phase.mjs" --base "$TICKET_BASE" --to production --apply
-```
+1. Load every ADR and the architecture document.
+2. Extract the rules each ADR implies, in the ADR's own words where it states a rule.
+3. Add the global rules: naming, layering, dependency direction, error handling, logging, data ownership.
+4. Show the grouped summary (foundation, core, gameplay, presentation) and get approval.
+5. Write `docs/architecture/control-manifest.md`. A rule without an enforcing check is marked advisory.
 
-The first command previews the required changes. The second updates `project.yaml` and `production/stage.txt` after evidence and accepted risks pass. Review the diff and commit through the existing Ticket workflow. The phase check reruns the gate on the committed candidate against its recorded base.
+## design-review
 
-## Review game registries
+1. Load the documents under review and their governing sources.
+2. Check completeness: required sections present and substantive, not placeholder.
+3. Check consistency and implementability: identifiers match the registry, numbers match the data, and
+   each rule can be implemented as written.
+4. In full mode, run an adversarial specialist review: each specialist argues the weakest part of the
+   design from its own discipline.
+5. Report findings by document with severity, the quoted basis, and what would close each finding.
 
-Use `game_studio_artifacts` with `view: registries` to inspect the candidate entity, technical requirement and architecture registries. Keep existing entity names and requirement IDs in their original sections. Deprecate an obsolete entity or requirement. For a requirement with a replacement, retain its original ID and set a quoted status such as `"superseded-by: TR-combat-002"`.
+## review-all-gdds
 
-Use the registries view with a registry_lookup value of an entity name, TR ID or game-relative file path to locate its registry records and story citations. For an unused number, pass next_id as tr, adr, bug, asset, td, story, sprint or season. Supply id_scope as the system slug for tr or epic folder slug for story. The DSH write and edit tools report removed entity names and requirement IDs after saving. Repair the saved change before requesting review. Recheck the worktree before using the suggested number when several Tickets touch the same registry.
+1. Load every GDD, the systems index and the registry.
+2. Cross-GDD consistency: names, units, ranges and ownership of shared values.
+3. Design holism: does the set cover the loop the concept promises, with no orphans and no duplicates?
+4. Walk one cross-system scenario end to end and note where the design contradicts itself.
+5. Write the report and flag the GDDs that need edits.
+6. Hand off the design gaps; do not edit approved GDDs inside the review.
 
-When registry checking is in the approved scope, add a named Superagent Execution check pointing to the bundled script.
+## gate-check
 
-```text
-studio-registries: node "/path/to/skill-game-studio/assets/game-studio-review/check-registries.mjs"
-```
+1. Resolve the target stage and apply the workflow-tier adjustment for this project.
+2. Run the phase criteria through `game_studio_artifacts` with `view: gate` for that transition.
+3. Assess collaboratively: required evidence, recommended evidence, and what needs a person's judgement.
+4. Emit one verdict — `PASS`, `CONCERNS` (with the accepted risks named), `NOT ASSESSED` (evidence
+   missing), or `FAIL` (a required item is absent) — per criterion group and overall.
+5. A stage advances only on `PASS`, or on `CONCERNS` the person explicitly accepts; record the accepted
+   risks with the advance. Never advance a stage on a `FAIL`, and never edit the recorded stage
+   directly — use the gate view's prepared step.
 
-The script uses the Ticket base and reviewed commit. It reports removed identifiers, duplicates, invalid statuses, malformed sections, missing registry paths and unknown TR IDs cited in story and epic Markdown. A game without registry files can continue. Investigate unsupported custom sections or legacy layouts before enabling the check for an existing game.
+## code-review
+
+1. Load the target files.
+2. Identify the engine specialists whose concerns apply (rendering, physics, gameplay, networking, UI).
+3. Check ADR compliance: every deviation is a finding with the ADR quoted.
+4. Check the standards the project records: naming, structure, error handling, logging, tests.
+5. Check architecture and dependency direction against the control manifest.
+6. Check game-specific concerns: frame budget on hot paths, determinism, save/load integrity, input
+   latency, and asset loading on the critical path.
+7. Check engine idioms and testability, then report findings by severity with file and line.
+
+## security-audit
+
+1. Fix the scope: the code and data the audit covers.
+2. Delegate to a security engineer through `game_studio_delegate`.
+3. Audit the categories that apply to a game: untrusted save data, network input, mod or asset loading,
+   credentials and secrets, telemetry and privacy, anti-cheat assumptions, third-party dependencies.
+4. Classify findings `CRITICAL` / `HIGH` / `MEDIUM` / `LOW` with exploitability and impact.
+5. Report the executive summary first, then the findings with reproduction and fix direction.
+
+## propagate-design-change
+
+1. Take the changed GDD and read the change itself.
+2. Summarise what changed in player-facing terms.
+3. List the ADRs in scope of the change.
+4. Analyse impact: systems, stories, assets, tests and any documented decision the change invalidates.
+5. Report the impact; updating the affected documents is a separate approved step, and the ADR that no
+   longer holds is superseded, not silently rewritten.
+
+## reverse-document
+
+Read-only diagnostic. Analyse the implementation, ask the questions the code cannot answer, and check
+whether there is enough evidence to document the behaviour at all. Then draft the document from its
+template, marking every claim that rests on inference rather than code. Never present a reconstructed
+design as an approved one.
+
+## story-readiness
+
+1. Scope the stories under review.
+2. Read the facts once for the run: brief, architecture, control manifest, requirement registry, the
+   story's own acceptance criteria.
+3. Apply the readiness checklist per story: outcome stated, dependencies resolved, acceptance testable,
+   assets identified, governing ADRs cited, no open design question.
+4. Give a verdict per story — ready, ready with conditions (named), or not ready (with the blocker).
+5. Run the QA lead review over the set, then report and close.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `code-review` → `workflow:code-review`
+- `create-architecture` → `workflow:create-architecture`
+- `create-control-manifest` → `workflow:create-control-manifest`
+- `design-review` → `workflow:design-review`
+- `gate-check` → `workflow:gate-check`
+- `map-systems` → `workflow:map-systems`
+- `propagate-design-change` → `workflow:propagate-design-change`
+- `reverse-document` → `workflow:reverse-document`
+- `review-all-gdds` → `workflow:review-all-gdds`
+- `security-audit` → `workflow:security-audit`
+- `story-readiness` → `workflow:story-readiness`

@@ -25,7 +25,7 @@ In a working directory with `project.yaml`, the asset policy validates JSON unde
 
 The packaged [Git asset check](assets/game-studio-verify/check-assets.mjs) can be copied to `scripts/game-studio/check-assets.mjs` in an approved game repository. Run it with `--staged` for the index or configure the Superagent Execution check `game-assets: node scripts/game-studio/check-assets.mjs --head` for the committed tree. It checks stored data assets even when they were changed by shell or patch tools. The same check reports advisory findings on system-design headings, hardcoded gameplay values and ownerless TODOs. Pass `--workflow minimal|standard|full` and `--code-root <relative-directory>` when the project's design depth or source root differs from the check's defaults. Run it from the game directory in a shared checkout.
 
-Use `game_studio_artifacts` to scan the pinned artifact catalog from the current Session or Ticket directory. The default scan resolves the project's workflow and stage. The settings view lists provenance and ignored local values. The design view resolves per-system heading requirements, and the QA view reports story evidence by type. The packaged [committed-artifact command](assets/game-studio-review/inspect-project.mjs) can enforce an explicitly approved artifact key as a named Superagent check. Copy it together with `artifact-scan.mjs` and `artifact-catalog.json`.
+Use `game_studio_artifacts` to scan the pinned artifact catalog from the current Session or Ticket directory. The default scan resolves the project's workflow and stage. The settings view lists where each value came from and the ignored local values. The design view resolves per-system heading requirements, and the QA view reports story evidence by type. The packaged [committed-artifact command](assets/game-studio-review/inspect-project.mjs) can enforce an explicitly approved artifact key as a named Superagent check. Copy it together with `artifact-scan.mjs` and `artifact-catalog.json`.
 
 To resume interrupted game work, view the current worktree checkpoint with `game_studio_artifacts` and `view: resume`. DSH displays only the bounded checkpoint fields. The workspace hint and recovery view honor `features.session_state`. Use the packaged [checkpoint template](assets/game-studio-maintain/checkpoint.md) when saving progress in an approved game workspace.
 
@@ -34,6 +34,8 @@ The engine view inspects shared and legacy engine settings, validates paths in t
 Use the gate view for the next phase or a named transition target. It distinguishes required missing evidence, recommendations and manual review for six transitions. A passing smoke report still needs to be matched to the current build. Record the user’s stage decision and any accepted concerns before editing project state.
 
 Open the templates view to browse 66 design, production, QA, and release resources. Select a template by ID. For longer resources pass the heading title with `section`. Superagent design and implementation Sessions can use the same read-only view.
+
+Open the reference view to read the pinned upstream text a workflow, role, rule, genre or engine note comes from: pass an indexed path such as `.claude/rules/engine-code.md`, or `workflow:<name>` for one upstream command instruction. Every workflow of the pinned commit resolves, so a step this bundle summarises is still readable in its original form. Long documents return their headings; pass the heading title with `section` for one part.
 
 ## Model Experience
 

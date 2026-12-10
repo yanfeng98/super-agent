@@ -1,37 +1,46 @@
 ---
 name: game-studio-engine
-description: "Select or adopt a Web, Godot, Unity, or Unreal game project in the current DSH workspace."
+description: "Choose, pin and verify the game engine, and adopt an existing project safely."
 user-invocable: true
 ---
 
-Use `game_studio_artifacts` with `view: engine` to inspect configured roots, commands and the default review presets. For remote work pass the Executor OS explicitly. Resolve an invalid root before conducting any source check. Inspect the workspace to detect the engine and exact version. Use package metadata and installed engine commands as evidence. For Web check package.json, Godot check project.godot, Unity check ProjectSettings/ProjectVersion.txt, and Unreal check the .uproject and its engine association. Ask the user when markers conflict or when creating a new project.
+Own the engine decision and the compatibility facts that follow from it. The engine version is recorded
+once, read everywhere, and checked against the build rather than remembered.
 
-After approval, record engine and launch information in workspace project.yaml. Preserve unrelated YAML keys and existing setup. Check for the matching build tools. Report missing dependencies with the observed command failure. Do not mark an engine available until it has actually run.
+## Before any workflow
 
-For a new Web game, generate the approved Canvas, Phaser, PixiJS or Three.js scaffold into a fresh directory within the selected workspace. The variants share TypeScript game rules and the deterministic input hook.
+Read `game_studio_artifacts` with `view: engine` for the resolved engine values, code and test roots,
+the OS-aware commands and the committed performance budgets, and `view: coherence` for the declared
+versus actual engine settings. The bundle installs no engine: every command it prints needs the
+project's own toolchain.
 
-```sh
-node "/path/to/skill-game-studio/assets/game-studio-engine/web-starter/create-web-starter.mjs" --renderer three --title "Forest & Field" --output forest-field
-```
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
-In the new game directory, run `npm ci`, `npm run build` and `npm test`. Use the generated README for Chromium setup and the Superagent check of the reviewed commit. The starter smoke verifies boot and seeded movement. Use the separate combat fixture when a story requires a skinned character and attack timing.
+## setup-engine
 
-For Godot, the packaged examples/godot-combat project demonstrates an original weighted mesh on Skeleton3D and an AnimationPlayer attack. Copy the example into an approved writable game workspace before running it. On a compatible installed Godot editor, `godot --headless --path <copied-workspace> -- --verify-studio` verifies a pose change, one hit per input and recovery. For a named Superagent check, use its `node verify.mjs --head` from the game root and set `GODOT_BIN` when needed. Compare the engine version, commit ID and success marker against the run you actually observed.
+1. Parse the request: choose an engine, pin a version, refresh, or upgrade between versions.
+2. Guided mode, when no engine is named: present the supported options with what each implies for the
+   project's platforms, input methods and performance budgets.
+3. Look up the pinned version and record it in the project settings; the resolved value must come from
+   the settings file, not from a comment.
+4. Update the technology-stack section of the project instructions to match.
+5. Populate the technical preferences the checks read, then verify the coherence view reports declared
+   and actual values as matching.
 
-For Unity, copy the packaged `examples/unity-combat` project into an approved writable workspace. It targets Unity 6.3 LTS and includes a two-bone skinned arm, an attack preview, and a batch check. Run `node verify.mjs` from the Unity project directory with a compatible licensed editor on PATH or set `UNITY_EDITOR`. Use the emitted editor version and marker as batch evidence and run the Game view preview for player-visible evidence. Follow the example README to use the check in Superagent.
+## adopt
 
-For Unreal, copy `examples/unreal-combat` into an approved writable game workspace. It targets Unreal 5.8 and includes a two-joint CPU-skinned arm. Set `UNREAL_ENGINE_ROOT` on the Executor and run `node verify.mjs` from the project directory to compile the exact worktree and run its commandlet. Record the emitted editor version, review the preview separately, and follow the example README to gate a Superagent Ticket on the batch result.
+1. Detect the project state: what template generation, documents and settings exist.
+2. Audit the format of each existing artifact against the current template — compliance, not existence.
+3. Classify the gaps by cost and risk, then prioritise them.
+4. Build the migration plan as ordered steps, each with the file it touches and its verification.
+5. Present the summary and ask before writing anything; adoption never rewrites an approved document
+   without that approval.
 
-## Check engine settings against the game
+## Upstream reference
 
-Use `game_studio_artifacts` with `view: coherence` to compare `project.yaml` with engine files. Pass the Executor OS to select its configured commands. If an approved engine probe ran, pass its observed output as `installed_version`. A result marked NOT CHECKED needs evidence before it can support review.
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
 
-The checker compares version series from Godot project features, the Unity ProjectVersion file, a numeric Unreal EngineAssociation or a Web bundler's npm lock. It also checks Godot's explicit renderer and physics settings, named export preset and literal script runner. For Web, it checks literal `npm run` and `npm test` script names.
-
-Add only the approved, reproducible requirements to a named Superagent Execution check.
-
-```text
-engine-coherence: node "/path/to/skill-game-studio/assets/game-studio-engine/check-coherence.mjs" --head --require-match version.project --require-match godot.rendering
-```
-
-Use `--require-match` once for each selected comparison. A contradiction or missing evidence for a selected comparison blocks the check. Without required comparisons the command reports observations for review. Keep the engine's real build and smoke checks in the handoff.
+- `adopt` → `workflow:adopt`
+- `setup-engine` → `workflow:setup-engine`

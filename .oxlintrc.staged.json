@@ -16,6 +16,7 @@
     "apps/web/native/**", // Vendored native plugins keep upstream style for syncs.
     "native/**",
     "packages/skill/skill-threejs/assets/**", // The packaged LAAS snapshot keeps upstream style and toolchain for source syncs.
+    "packages/skill/skill-game-studio/assets/**", // The pinned Game Studio tree keeps upstream text and scaffolding verbatim for syncs.
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts",

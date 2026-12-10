@@ -1,7 +1,34 @@
 ---
 name: game-studio-cut
-description: "Review a game milestone and propose scope cuts and polish priorities before release."
+description: "Cut scope deliberately: what leaves the release, what it costs, and who decides."
 user-invocable: true
 ---
 
-Read the game brief, current playable build, outstanding work, and playtest evidence. Ask which milestone or delivery date to prioritize if unclear. Propose a cut list and a short polish list with effects on player experience and verification. Keep reversibility and dependencies explicit. Submit the decision for approval before removing features, deleting assets or changing the release scope.
+Reduce scope on purpose. A cut is a recorded decision with a stated consequence, not a quiet omission.
+
+## Before any workflow
+
+Read `game_studio_artifacts` with `view: settings` for the workflow tier and the project's release
+goal, and `view: artifacts` for the epics, stories and milestones that exist. Read the milestone or
+release definition the cut applies to.
+
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:cut`.
+
+## cut
+
+1. Read what exists: the scope under pressure, its epics and their state.
+2. Propose the cuts with their effect: what the player loses, what the schedule gains, and what breaks
+   if the cut is reversed later.
+3. For a commercial goal (sell, early access, publisher), state the dates the cut makes possible and
+   the ones it does not.
+4. Present the options and let the person pick; the pick is the decision.
+5. Record the cut in the milestone or release definition with the reason and the reversibility, then
+   commit it. Never remove the cut items from the record — mark them cut.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `cut` → `workflow:cut`

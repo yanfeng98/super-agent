@@ -1,11 +1,51 @@
 ---
 name: game-studio-release
-description: "Prepare a game release candidate and record launch readiness."
+description: "Release and launch readiness: checklists, gates and the release team pass."
 user-invocable: true
 ---
 
-Open `game_studio_artifacts` with `view: gate` and `phase: release` to inventory release prerequisites, then check the unresolved items against the candidate build. Identify the release target and supported builds. Run the workspace's build and smoke steps, check asset attribution and expected runtime data, and collect the version, build commands and resulting artifacts. Use the worktree and review policy already selected for the project.
+Prove the build is ready before it ships: the checklists read the project's own evidence, and a
+checklist item without evidence is reported as unproven, never assumed.
 
-Use the templates view's `release-checklist-template` when preparing a release review.
+## Before any workflow
 
-Write a readiness report with verified results, unresolved blockers and human playtest status. Publishing, tag creation and store submission require separate explicit user authorization.
+Read `game_studio_artifacts` with `view: settings` for the release workflow tier and version scheme,
+`view: artifacts` for the evidence the project recorded, `view: coherence` for the declared versus
+actual engine and build settings, and `view: gate` for the release transition criteria.
+
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
+also carries the checklist templates.
+
+## release-checklist
+
+1. Fix the version and the platform set under review.
+2. Load the project context: stage, milestones, QA plan and open risks.
+3. Scan the build's health for the platform: build and packaging result, configuration per platform,
+   save-data compatibility, performance against budget.
+4. Produce the checklist with each item's verdict and evidence path. Save it beside the release record.
+
+## launch-checklist
+
+1. Parse the scope: launch, store submission, or a platform certification pass.
+2. Gather the project context: release checklist result, marketing and store assets, support plan.
+3. Scan the codebase health for launch blockers: crash handling, telemetry consent, first-run flow,
+   localization completeness, accessibility baseline.
+4. Generate the launch checklist grouped by readiness area, with owners and evidence per item.
+5. A launch checklist item is `done` only when its evidence exists; otherwise it is `open` with the
+   gap named.
+
+## team-release
+
+Delegate a release pass through `game_studio_delegate` with the producer, technical-director and QA
+presets: the brief names the version, the platforms, the certification deadlines, the evidence each
+gate needs and who signs off. Upstream pipeline: `workflow:team-release`.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `launch-checklist` → `workflow:launch-checklist`
+- `release-checklist` → `workflow:release-checklist`
+- `team-release` → `workflow:team-release`

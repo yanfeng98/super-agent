@@ -31,7 +31,7 @@ interface FileData {
   note?: string
 }
 
-/** Resolved project preferences and the provenance of each value. */
+/** Resolved project preferences and where each value came from. */
 export interface ProjectSettings {
   rigor: Setting<WorkflowTier>
   workflow: Setting<WorkflowTier>

@@ -26,7 +26,9 @@ pre-commit:
       stage_fixed: true
 
     - name: whitespace (staged)
-      run: git diff --cached --check
+      # The pinned third-party snapshots keep upstream whitespace; their copies are verified by
+      # catalog and path tests rather than by rewriting the source they were taken from.
+      run: git diff --cached --check -- ':(exclude)packages/skill/skill-game-studio/assets/upstream-tree'
 
     - name: pi-ai provider metadata
       glob: '{pnpm-lock.yaml,packages/llm/llm-pi-ai/package.json,packages/llm/llm-pi-ai/scripts/gen-provider-data.ts,packages/llm/llm-pi-ai/src/provider-data.generated.ts}'

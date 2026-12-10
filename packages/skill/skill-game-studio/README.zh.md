@@ -25,7 +25,7 @@ kind: "package-reference"
 
 批准项目校验设置后，可把[Git 资产检查](assets/game-studio-verify/check-assets.mjs)复制到游戏仓库的 `scripts/game-studio/check-assets.mjs`。用 `--staged` 检查暂存区，或配置 Superagent 执行检查 `game-assets: node scripts/game-studio/check-assets.mjs --head` 检查已提交的文件。通过终端或补丁修改的数据资产也会被检查。同一个命令会提示设计稿缺少章节、源码写死的玩法数值和未标明负责人的 TODO。项目的设计深度或源码目录与默认设置不一致时，可传入 `--workflow minimal|standard|full` 和 `--code-root <relative-directory>`。在共享仓库中从各自的游戏目录运行。
 
-可调用 `game_studio_artifacts`，按固定版本的工件清单检查会话或工单当前目录。默认扫描依据项目当前的工作流和阶段。设置视图显示来源和被忽略的本地值，设计视图按系统检查章节，QA 视图按故事类型列出所需证据。随包提供的[已提交工件检查](assets/game-studio-review/inspect-project.mjs)可在 Superagent 中作为命名检查，验证明确批准的工件项。复制命令时一并复制 `artifact-scan.mjs` 与 `artifact-catalog.json`。
+可调用 `game_studio_artifacts`，按固定版本的工件清单检查会话或工单当前目录。默认扫描依据项目当前的工作流和阶段。设置视图显示每个值的来源和被忽略的本地值，设计视图按系统检查章节，QA 视图按故事类型列出所需证据。随包提供的[已提交工件检查](assets/game-studio-review/inspect-project.mjs)可在 Superagent 中作为命名检查，验证明确批准的工件项。复制命令时一并复制 `artifact-scan.mjs` 与 `artifact-catalog.json`。
 
 继续中断的游戏工作时，可以调用 `game_studio_artifacts` 并选择 `view: resume`，查看当前工作树的检查点。DSH 只显示检查点内的有限字段。工作区提示和恢复视图都遵循 `features.session_state`。在已批准的游戏工作区保存进度时可使用随包的[检查点模板](assets/game-studio-maintain/checkpoint.md)。
 
@@ -34,6 +34,8 @@ kind: "package-reference"
 阶段验收视图覆盖六个阶段转换，可以检查下一阶段，也可以指定目标阶段。报告区分必需但缺失的证据、建议项和人工核查项。通过的冒烟报告仍需和当前构建核对。更新项目阶段前，先记录用户的阶段决定和已接受的问题。
 
 模板视图提供 66 份设计、制作、QA 和发布资料。按模板 ID 选取，长文可用 `section` 按标题读取。Superagent 的设计和执行会话共用这个只读视图。
+
+参考视图提供固定提交里的上游原文：按索引路径（如 `.claude/rules/engine-code.md`）读取角色、规则、题材、引擎笔记，或用 `workflow:<名称>` 打开某条上游命令的完整说明。固定提交中的每条命令都可寻址，因此本包摘要略过的步骤仍能读到原文。长文返回标题列表，可用 `section` 读取其中一节。
 
 ## 模型体验
 

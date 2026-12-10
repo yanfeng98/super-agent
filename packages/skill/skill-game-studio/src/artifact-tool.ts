@@ -14,6 +14,7 @@ import { nextRegistryId, REGISTRY_ID_KINDS } from './registry-next-id.ts'
 import { resumeGameCheckpoint } from './recovery.ts'
 import { inspectDetectedStage } from './stage-detection.ts'
 import { inspectSessionActivity } from './session-activity.ts'
+import { gameStudioReference } from './reference.ts'
 import { gameStudioTemplate } from './templates.ts'
 import { workspaceRelativePath } from './workspace-path.ts'
 
@@ -31,9 +32,10 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
     name: 'game_studio_artifacts',
     description: 'Inspect Game Studio files, settings, story QA requirements, per-system design sections, saved checkpoints, activity, or the bundled authoring templates. By default use the project workflow and recorded stage. Reports evidence for review and leaves phase approvals to the user.',
     parameters: {
-      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates'], description: 'Defaults to catalog artifacts. Use settings for provenance, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, or templates for authoring references.' },
+      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates', 'reference'], description: 'Defaults to catalog artifacts. Use settings for where each value came from, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, templates for authoring references, or reference for the pinned upstream instruction files.' },
       template: { type: 'string', description: 'Template ID from the templates view catalog.' },
-      section: { type: 'string', description: 'Exact heading title for a section of the selected template.' },
+      section: { type: 'string', description: 'Exact heading title for a section of the selected template or upstream reference.' },
+      reference: { type: 'string', description: 'Reference view: an indexed upstream path, or `workflow:<name>` for one upstream command instruction.' },
       platform: { type: 'string', enum: ['linux', 'windows', 'macos'], description: 'Executor OS for the engine or coherence view. Specify for a remote Executor.' },
       system: { type: 'string', description: 'Optional design filename stem for the design view.' },
       installed_version: { type: 'string', description: 'Observed Executor version output for the coherence view.' },
@@ -80,7 +82,10 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
       }
 
       if (args.view === 'templates') return gameStudioTemplate(assets, args, signal)
-      if (args.template || args.section) throw new ToolArgsError(['Template and section apply to the templates view.'])
+      if (args.view === 'reference') return gameStudioReference(assets, args, signal)
+      if (args.template || args.section || args.reference) {
+        throw new ToolArgsError(['Template, section and reference apply to the templates or reference view.'])
+      }
 
       const cwd = await ctx.workingDirectory.ensure(agent, signal)
       const options = { cwd, signal }

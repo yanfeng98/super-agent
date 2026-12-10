@@ -120,7 +120,7 @@ function engineName(value: unknown): Engine | undefined {
  * Map shared YAML and legacy engine values to native Studio metadata.
  * @param get - Read one dotted key from the parsed shared YAML map.
  * @param legacy - Optional technical preferences markdown.
- * @returns Values and provenance for engine inspection.
+ * @returns Values and where each one came from for engine inspection.
  */
 export function enginePreferences(get: (key: string) => unknown, legacy?: string): EnginePreferences {
   const oldEngine = /^\s*-\s*\*\*Engine\*\*:\s*([^\r\n]+)$/mu.exec(legacy ?? '')?.[1]

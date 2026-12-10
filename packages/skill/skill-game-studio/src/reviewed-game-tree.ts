@@ -1,5 +1,6 @@
 /** Open scoped Git snapshots for Superagent named checks. */
 import { execFileSync } from 'node:child_process'
+import { assetUrl } from './asset-root.ts'
 import type { ArtifactReader } from '../assets/game-studio-review/artifact-scan.mjs'
 
 /**
@@ -28,7 +29,7 @@ const revision = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u
  */
 export async function openReviewedGameHead(cwd: string, head: string | undefined): Promise<ArtifactReader & { readonly head: string }> {
   if (head !== undefined && !revision.test(head)) throw new Error('Use the complete Git object ID for the reviewed head.')
-  const module = new URL('../assets/game-studio-review/committed-artifacts.mjs', import.meta.url).href
+  const module = assetUrl('game-studio-review/committed-artifacts.mjs').href
   const { committedArtifacts } = await import(module) as typeof import('../assets/game-studio-review/committed-artifacts.mjs')
   const after = committedArtifacts('HEAD', cwd)
   if (head !== undefined && after.head !== head) throw new Error('The worktree HEAD differs from the reviewed commit.')
@@ -46,7 +47,7 @@ export async function openReviewedGameTree(options: { cwd: string; base: string;
 }> {
   const { cwd, base, head } = options
   if (!revision.test(base)) throw new Error('Use the complete Git object ID for the Ticket base.')
-  const module = new URL('../assets/game-studio-review/committed-artifacts.mjs', import.meta.url).href
+  const module = assetUrl('game-studio-review/committed-artifacts.mjs').href
   const { committedArtifacts } = await import(module) as typeof import('../assets/game-studio-review/committed-artifacts.mjs')
   const before = committedArtifacts(base, cwd)
   const after = await openReviewedGameHead(cwd, head)

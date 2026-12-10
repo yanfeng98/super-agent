@@ -1,19 +1,44 @@
 ---
 name: game-studio-verify
-description: "Run a playable game build, exercise inputs, and collect reproducible evidence of player-visible behavior."
+description: "Plan QA coverage and run the smoke gate before a QA hand-off."
 user-invocable: true
 ---
 
-Open `game_studio_artifacts` with `view: qa` to resolve the required story evidence and review policy. Read `view: engine` for the Executor OS, configured run and smoke commands, and the supported input methods. Exercise the input methods required by the story. Launch the approved workspace build. Record the build and tool versions, exact launch command, input sequence, expected outcomes, and any random seed. Capture player-visible screenshots and browser or engine errors. Repeat the same sequence after changes.
+Decide what must be tested and prove that it ran. A smoke gate that cannot run is a rejection, and a
+plan whose stories have no classification is not a plan.
 
-Use the templates view's `test-evidence` for story verification and `test-plan` for QA planning.
+## Before any workflow
 
-For a Three.js combat check, record first render, attack initiation, visible motion, one intended hit event, recovery, and whether a second attack works. Save artifacts under the workspace's `production/qa/evidence/` when approved. Mark each assertion passed, failed, or unverified and distinguish automated observations from human playtesting.
+Read `game_studio_artifacts` with `view: settings` for the QA tier, `view: engine` for the exact test
+and smoke commands of the target platform, and `view: artifacts` for the evidence already recorded. The
+bundle ships no test runner: the project's own commands are the only ones that count.
 
-For a Unity workspace that has adopted the Studio combat example, run its `node verify.mjs` check from the Unity project directory. Confirm that the run reports the real editor version, two bound bones, two completed attacks and two hits. Check the Game view separately for keyboard input, target feedback and visual motion.
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
-For an Unreal workspace that has adopted the Studio combat example, use its `node verify.mjs` to build the Editor target and verify the procedural skin, contact and recovery. Record the commandlet result and separately play the sample with Space in the editor viewport.
+## qa-plan
 
-## Game data in Git
+1. Fix the scope: the sprint, milestone or feature under test.
+2. Load its stories, their acceptance criteria and the classification rules.
+3. Classify each story: logic, integration, visual/feel, UI, performance, accessibility — the class
+   decides the evidence type.
+4. Generate the plan: per story the checks, the platform, the evidence to keep and the owner. Save it
+   under `production/qa/`.
 
-The `check-assets.mjs` resource beside this skill checks JSON from Git objects. When game check setup is within the approved scope, copy it to the game repository as `scripts/game-studio/check-assets.mjs`. Run `node scripts/game-studio/check-assets.mjs --staged` before a commit to check exactly the staged data assets. Add `game-assets: node scripts/game-studio/check-assets.mjs --head` to Superagent's approved Execution checks to validate the committed tree on each Ticket and gate merge. Keep existing project checks in place. The check scopes to its current game directory inside the Git checkout. Use `--workflow minimal|standard|full` to match the approved design depth, and `--code-root <relative-directory>` when engine markers do not identify the source directory. Reports on missing headings, hardcoded tuning values and ownerless TODOs are advisory. A repo with its own pre-commit hook can add the staged command there after approval. Repair malformed JSON on the Ticket branch and obtain a new review for the corrected commit.
+## smoke-check
+
+1. Parse the requested scope and platform.
+2. Detect the test setup the project has: runner, command, and whether it can run here.
+3. Run the automated suite and record the exact command, the result and the failures.
+4. Check coverage against the critical paths the plan names.
+5. Run the manual smoke checks the build needs, capturing evidence for each.
+6. Emit the gate verdict: `PASS` only when the suite ran and the critical paths passed, `FAIL` when the
+   suite could not run or a critical path fails. A skipped check is not a pass.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `qa-plan` → `workflow:qa-plan`
+- `smoke-check` → `workflow:smoke-check`

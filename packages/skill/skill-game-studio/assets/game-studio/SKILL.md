@@ -25,4 +25,33 @@ Load `game-studio-handoff` when approved game stories should run as Superagent T
 
 For authoring, call `game_studio_artifacts` with `view: templates`. Select the template by ID and request its heading with `section` when the tool returns an outline.
 
+The original upstream text ships with the bundle. `game_studio_artifacts` with `view: reference` reads one
+indexed file: `reference: workflow:<name>` opens an upstream workflow instruction, and a path such as
+`.claude/rules/engine-code.md` opens a rule, role, genre or engine note. Adapt those steps to DSH tools and
+approval; the reference text is read-only.
+
 Use DSH questions for decisions and Superagent tickets when the work is assigned through a Superagent project.
+
+## help
+
+Old upstream name of `next-step`. Keep it working as an alias that runs that workflow; it must not
+carry its own separate guidance.
+
+## next-step
+
+1. Read the workflow catalog through `game_studio_artifacts` and the project's current stage through
+   `view: stage`.
+2. List the skills that exist but are not in the catalog, so an unlisted capability is found rather
+   than missed.
+3. Read the session context: what was just done, what evidence exists, what is missing.
+4. Recommend the single next step with the reason and the command that starts it, not a menu of every
+   possibility.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `help` → `workflow:help`
+- `next-step` → `workflow:next-step`

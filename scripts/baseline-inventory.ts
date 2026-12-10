@@ -65,6 +65,9 @@ export function isInventorySource(file: string): boolean {
     // The packaged LAAS snapshot keeps the upstream scene's own sources verbatim; this repository gates the
     // copy's integrity, not the third-party code it never compiles.
     && !file.startsWith('packages/skill/skill-threejs/assets/')
+    // The pinned Game Studio tree keeps upstream scaffolding verbatim; this repository gates the copy's
+    // integrity, not the third-party code it never compiles.
+    && !file.startsWith('packages/skill/skill-game-studio/assets/')
     && !file.startsWith('.agents/notes/archived/')
 }
 

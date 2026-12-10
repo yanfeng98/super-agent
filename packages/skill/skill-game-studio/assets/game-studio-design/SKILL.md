@@ -1,11 +1,47 @@
 ---
 name: game-studio-design
-description: "Write or revise a game system design and testable game rules."
+description: "Design a game system or a small change, section by section, with approval."
 user-invocable: true
 ---
 
-Check `game_studio_artifacts` with `view: design` and the optional system filename stem for the effective tier and missing sections. Read the approved brief and existing related systems before proposing changes. Draft the player experience, game state, inputs, outputs, formulas or timing, failure cases, dependencies and acceptance checks. For a long design file, list headings first and read only the sections relevant to the change. Keep data tuning separate from game rules where the project already supports it.
+Write the design before the implementation: a full system design for new mechanics, a quick design
+spec for a small change. Both are approved section by section, and neither invents a decision the
+person has not made.
 
-When authoring a GDD, retrieve `game-design-document` through the templates view. Read the matching guidance heading when a section needs more detail.
+## Before any workflow
 
-Ask the user to approve the proposed scope. Document accepted decisions in the game's design directory. If a change affects another system, list the affected system and concrete test or follow-up needed.
+Read `game_studio_artifacts` with `view: settings` for the workflow tier and `docs.density` (terse,
+balanced or thorough) and `view: design` for which sections the existing documents already cover. Read
+the concept, the systems index and the governing ADRs before writing a word.
+
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
+also carries the section templates.
+
+## design-system
+
+1. Parse the request and validate the system against the systems index; a system that is not in the
+   index is added there first, as a decision.
+2. Gather context: concept, pillars, governing ADRs, dependent systems, entity registry.
+3. Create the file skeleton from the template with its required sections.
+4. Author one section per approval: overview, core loop, rules and formulas, data model, edge cases,
+   tuning knobs, dependencies, acceptance. State values as ranges with the intent behind them.
+5. Validate after the last section: cross-references resolve, tuning knobs are listed where the balance
+   workflow will look for them, and no section contradicts another.
+
+## quick-design
+
+1. Classify the change: tuning, feature, content, or structural — the class decides how much design is
+   needed.
+2. Scan the context the change touches: the system's design, its data, its tests.
+3. Draft the quick design spec: the change, the reason, the affected systems and values, the risk, the
+   acceptance, and what is deliberately out of scope.
+4. A structural change is escalated to `design-system`; quick-design does not carry a new system.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `design-system` → `workflow:design-system`
+- `quick-design` → `workflow:quick-design`

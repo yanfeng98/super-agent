@@ -1,23 +1,77 @@
 ---
 name: game-studio-maintain
-description: "Plan and verify post-launch game fixes, release notes and live operations."
+description: "Changelogs, patch notes, hotfixes and live operations after a game ships."
 user-invocable: true
 ---
 
-Start from the deployed version, target platforms, incident or release goal, and approved scope. For a fix, record reproduction and impact, choose the smallest patch, verify the fix and regression in the matching build. Identify affected save data and rollback constraints before preparing a release.
+Keep the shipped game honest: record what changed, ship fixes without losing the record, and describe
+changes to players in their own language. Every workflow here depends on the contribution history
+being trustworthy, so confirm provenance before writing any history claim.
 
-For change notes, follow the game's version format and distinguish player-visible changes and known issues. Match claims to verified artifacts. For live operations, document schedule, ownership, telemetry, and how to resume or stop safely. Use the DSH release-workspace policy for approvals. Require explicit authorization before publishing, tagging, or changing a live service.
+## Before any workflow
 
-For interrupted work, call `game_studio_artifacts` with `view: resume`. Compare the checkpoint with the actual branch, current scope and live Superagent Ticket before taking an action. Start from the current Ticket when its status, scope or recorded results differ. For an approved workspace checkpoint, use the packaged `checkpoint.md` as a template for `production/session-state/active.md` and update its bounded block through the normal DSH file tools. Record the observed run result and one concrete next step.
+Read `game_studio_artifacts` with `view: settings` for the workflow tier and version scheme, and
+`view: activity` for the recorded runs in this worktree. Confirm the provenance of the history you are
+about to summarise: the commit range, the tag, or the release record. If the range cannot be
+established, say so — an unverified changelog is worse than none.
 
-## Resume a game Ticket
+The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
-Before handing back unfinished work, use `game_studio_checkpoint` with `action: save`, `current_task`, and `next_step`. Include the branch, the last verified result, and any blocker when they matter. The tool updates the marked checkpoint in `production/session-state/active.md` while retaining the surrounding notes. On resume, use `game_studio_artifacts` with `view: resume` and compare the checkpoint with the current Superagent Ticket and Git branch.
+## changelog
 
-Use `action: append` with `note` for narrative history. Use `rotation-preview` to see the archive destination, then `rotate` when asked to archive the narrative. Rotation saves a content-addressed copy under `production/session-logs/` before trimming the active file. The checkpoint remains in the worktree. Both tools honor `features.session_state: off`.
+Old upstream name of `write-changelog`. Keep it working as an alias that runs that workflow; do not
+maintain a second changelog format.
 
-Keep `production/session-state/` and `production/session-logs/` local to the worktree. Add both paths to the game’s ignore rules when initializing its session-state layout. Put durable acceptance evidence in the Ticket report or under the game’s approved QA evidence directory.
+## write-changelog
 
-When the DSH Executor has Git and the archive path is ignored, changed checkpoints are also archived at turn end. The automatic archive leaves the active file available for the next session.
+1. Establish the provenance of the range: the from-commit and to-commit, or the release tag.
+2. Gather the change data: commits, merged changes, closed issues and the recorded runs.
+3. Categorise each change (added, changed, fixed, removed, security) using the project's scheme.
+4. Write the changelog entry with the range, the date and the categories; every line traceable to a
+   change. Do not describe a change you cannot point at.
 
-Use `game_studio_artifacts` with `view: activity` to inspect the worktree’s archived activity. The log records recent commit subjects, tracked file status, and started and terminal states for local DSH Game Studio specialists. The report counts each run once and shows incomplete receipts separately from terminal results. Git activity and changed checkpoints are archived at turn end. Delegation events are archived when the native DSH runtime reports them.
+## patch-notes
+
+1. Run the provenance check before reading any history.
+2. Gather the same change data as the changelog, plus the player-facing context of the patch.
+3. Detect the project's tone guide and template.
+4. Categorise and translate technical changes into player language: what the player notices, not which
+   module changed.
+5. Write the patch notes; keep the order by player impact, and name anything the player can act on.
+
+## hotfix
+
+1. Assess severity: what is broken, for whom, and whether the game can wait for the normal release.
+2. Create the hotfix record with the symptom, the suspected cause, the affected build and the owner.
+3. Branch from the released tag, never from unreleased mainline.
+4. Investigate and propose the smallest fix; record the alternative fixes rejected.
+5. Verify on the released build's own configuration, then ship with the record updated.
+
+## day-one-patch
+
+1. Load the release context: the build, the platform set, the certification deadlines and the known
+   issues list.
+2. Scope the patch to what blocks launch or breaks the first session; everything else waits.
+3. Write the rollback plan before implementing: what reverts to what, and who decides.
+4. Implement the fixes inside that scope.
+5. Run the patch QA gate over exactly the changed surface, then update the release record.
+
+## team-live-ops
+
+Delegate a live-operations pass through `game_studio_delegate` with the live-ops-designer,
+community-manager and producer presets: the brief names the season or event scope, the telemetry it
+relies on, the player-facing calendar and the approval chain. Upstream pipeline:
+`workflow:team-live-ops`.
+
+## Upstream reference
+
+The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
+`view: reference`, `reference: workflow:<name>`. Read it when the guidance above does not settle a step — it
+carries the original procedure, checklists, thresholds and tool commands, mapped onto DSH tools and approval.
+
+- `changelog` → `workflow:changelog`
+- `day-one-patch` → `workflow:day-one-patch`
+- `hotfix` → `workflow:hotfix`
+- `patch-notes` → `workflow:patch-notes`
+- `team-live-ops` → `workflow:team-live-ops`
+- `write-changelog` → `workflow:write-changelog`

@@ -18,3 +18,18 @@ The registries view validates entity, technical-requirement and architecture rec
 | Godot | The packaged combat smoke runs on Godot 4.7.2 and checks registered weighted skin, pose, and attack timing in a real engine process. A native Superagent rehearsal blocks a late-contact regression and verifies the repaired commit before merge. [Evidence](../../../evidence/game-studio-godot/README.md). |
 | Unity | A packaged Unity 6.3 LTS example adds a skinned two-bone attack, Game view preview, and a batch check usable by Superagent. The shell runner was tested. A real-editor run requires a licensed editor. [Evidence](../../../evidence/game-studio-unity/README.md). |
 | Unreal | The Unreal 5.8 example adds a two-joint procedural attack, editor preview, and a worktree build plus commandlet check usable by Superagent. A real-editor run remains open. [Evidence](../../../evidence/game-studio-unreal/README.md). |
+
+## Reference coverage
+
+The pinned commit's text ships with the bundle, not only as an archive: `assets/upstream-tree/` holds the extracted tree, and `game_studio_artifacts` with `view: reference` reads any indexed file. Every one of the 78 upstream workflow instructions resolves through `workflow:<name>`, and the role, rule, genre, engine-reference, script, engine-starter and studio-test areas are addressable by path, so a step a DSH skill summarises is readable in its original wording. The generated `assets/upstream-tree.catalog.json` is the index; a test asserts the catalog matches the extracted tree and that every skill names the workflows it routes.
+
+Reading the upstream text does not change a mapping's status: a `partial` row still means no native DSH route carries the whole procedure, and the reading Session adapts the upstream steps to DSH tools and approval as it goes.
+
+## Native procedure coverage
+
+All sixteen skills of this bundle now carry a native procedure for each of the 78 upstream workflows: when the workflow applies, the ordered steps, the document it writes, the specialist delegation it needs and the verdict or acceptance it ends on. A test asserts every routed workflow of every skill has its own section, so a missing procedure fails the suite instead of shipping silently.
+
+Procedure coverage is not behavioural parity: the inventory keeps every workflow row `partial` until that workflow has been run end to end against the pinned text with its evidence recorded, and the three engine samples remain the only executed proof of capture and smoke behaviour. The reference view stays the place to check a detail the procedure summarises.
+## Executed workflow evidence
+
+Eight checks run end to end in the package suite: a `gate-check` transition is refused with the missing required item named and then passes once a game brief exists; a registry edit that keeps a tracked requirement is accepted while dropping it is refused; engine coherence reports a declared version that differs from the project file and refuses a required match; a required committed artifact passes when present and fails when absent; the project's declared smoke command runs; the packaged prototype passes its brief and tuning checks while its share check refuses outside Git; the asset check refuses invalid JSON data and passes once it validates; and phase preparation previews both stage files, applies the edit, and refuses to prepare when the required evidence is missing. Those runs also caught a packaging defect — the compiled check resolved its assets from `lib/assets/` — which now resolves from either the source or the built layout.
