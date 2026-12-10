@@ -37,6 +37,8 @@ Open the templates view to browse 66 design, production, QA, and release resourc
 
 Open the reference view to read the pinned upstream text a workflow, role, rule, genre or engine note comes from: pass an indexed path such as `.claude/rules/engine-code.md`, or `workflow:<name>` for one upstream command instruction. Every workflow of the pinned commit resolves, so a step this bundle summarises is still readable in its original form. Long documents return their headings; pass the heading title with `section` for one part.
 
+Check the mechanically decidable rules with `game_studio_artifacts` and `view: rules`: data asset names, bare `assert()` in tests, and unowned TODO markers. Each finding names the file, its line and the change; the report says PASS for a rule that fired nowhere, and it reads the same workspace the Session is in, skipping vendored directories.
+
 ## Model Experience
 
 ### Game development and document reads
