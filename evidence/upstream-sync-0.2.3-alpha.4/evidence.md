@@ -2,8 +2,8 @@
 
 Two captures of the Web application, same page, viewport, theme and isolated state, on the two revisions the sync joins:
 
-- **Before:** the shared checkout on its pre-merge revision, the `dsh-v0.2.3-alpha.3` line (2026-11-28 upstream merge). Sidebar build marker: `0.2.3-alpha.3-7c9aaf0`.
-- **After:** this branch's merge commit. Sidebar build marker: `0.2.3-alpha.4-3b947f9`.
+- **Before:** the shared checkout on its pre-merge revision, the `dsh-v0.2.3-alpha.3` line (2026-11-28 upstream merge). Sidebar build marker: `0.2.3-alpha.3` with the pre-merge revision suffix.
+- **After:** this branch's merge commit. Sidebar build marker: `0.2.3-alpha.4` with the merge-commit suffix.
 
 Scenario: a fresh isolated `DSH_HOME`, the shipped Web profile launched from the checkout, the startup intro disabled with an evidence-only Loader overlay (the intro is an interactive local feature present on both revisions), the one-time Preview Notice dismissed, then the sidebar entry **Projects**. Both captures are 1440x900 at 1x device scale, default light theme, after the same wait and clicks.
 
