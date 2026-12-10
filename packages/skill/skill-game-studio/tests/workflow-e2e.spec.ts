@@ -253,3 +253,23 @@ it('fails the rule check on a committed violation and passes once the files comp
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+/**
+ * The one-shot replay needs a Playwright installation with a browser; point
+ * DSH_STUDIO_PLAYWRIGHT at `playwright/index.mjs` to run it. Without it the test is skipped rather
+ * than pretending the replay passed.
+ */
+const playwright = process.env.DSH_STUDIO_PLAYWRIGHT ?? ''
+
+it.skipIf(playwright === '')('replays the one-shot prototype in real Chromium', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'dsh-studio-playtest-'))
+  try {
+    execFileSync('cp', ['-R', `${prototype}/.`, copy], { encoding: 'utf8' })
+    const replay = spawnSync('node', ['verify-playtest.mjs', '--playwright', playwright], { cwd: copy, encoding: 'utf8' })
+    expect(replay.stderr).not.toContain('Error')
+    expect(replay.stdout).toContain('GAME_STUDIO_WEB_PLAYTEST_OK')
+    expect(replay.stdout).toContain('"scene":"result"')
+  } finally {
+    rmSync(copy, { recursive: true, force: true })
+  }
+})
