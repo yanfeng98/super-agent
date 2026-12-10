@@ -1,0 +1,87 @@
+# Plan and build a game with Game Studio
+
+English | [中文](game-studio.zh.md)
+
+Game Studio is an optional bundle that turns DSH into a game-development studio: nineteen workflows for a concept, a playable prototype, system design, stories, production tracking, review, QA, release and live operations, three tools, and roles a Session can delegate to. It ships switched off, so a profile that never enables it behaves exactly as before.
+
+## What ships
+
+| Surface | Contents |
+|---|---|
+| Workflows | `game-studio` (router), `-start`, `-design`, `-story`, `-content`, `-engine`, `-production`, `-polish`, `-review`, `-verify`, `-release`, `-maintain`, `-combat`, `-cut`, `-team`, `-handoff`, `-grow`, `-settings`, `-prototype` |
+| Tools | `game_studio_artifacts` (sixteen read-only views), `game_studio_checkpoint`, `game_studio_delegate` |
+| Roles | 49 presets taken from the pinned upstream studio, each with the tool grant its source declares |
+| References | The pinned upstream tree: 78 workflow instructions, 61 genre chipsets, engine notes for Godot, Unity, Unreal and Web |
+
+## Enable it
+
+Turn Game Studio on in the Web or Desktop **Plugins** page, or add it to a profile:
+
+```sh
+dsh plugin --profile <name> add @deepseek-ai/dsh-skill-game-studio
+```
+
+Reload the page so the catalog is current; a Session that was already open keeps the skills it started with.
+
+## First session
+
+Open the game workspace — the directory that holds `project.yaml`, or the engine project — and start a Session there. Type `/` and pick `game-studio`, or simply describe the work; the router chooses the workflow for the recorded stage. For example:
+
+- "We have an idea for a ten-minute score chase; write the brief."
+- "Build the first playable slice from the approved brief."
+- "Design the combat system section by section."
+- "Break this epic into stories a reviewer can check."
+- "Is the design ready to move to production?"
+
+Every workflow reads the project settings first (`rigor`, `docs.density`, local overrides), and a document section is written only after you approve it.
+
+## Inspect before deciding
+
+One tool carries the facts:
+
+| View | Answers |
+|---|---|
+| `gate` | Is the evidence enough to advance a stage? `PASS`, `CONCERNS`, `NOT ASSESSED` or `FAIL` |
+| `stage` | Which stage the files actually show |
+| `engine`, `coherence` | Resolved engine settings, OS-aware commands, declared versus actual versions |
+| `registries`, `design`, `qa` | Identifiers, GDD section coverage, story evidence |
+| `rules` | The mechanically checkable rules: asset naming, bare `assert()`, unowned `TODO` |
+| `roles` | Which tools one role may and may not use |
+| `parity` | How far each workflow reflects its upstream instruction |
+| `reference` | The pinned upstream text behind any step: `workflow:<name>`, `genre:<slug>`, `engine:<name>` |
+
+## Read the original
+
+A genre chipset or an engine note is one call away: `view: reference` with `reference: genre:action-roguelite`, or `reference: engine:godot` for that engine's VERSION note. A workflow that summarises a step points at the same text, so nothing is lost between this bundle and the pinned source.
+
+## Gate a merge
+
+The packaged checks run against a reviewed commit and can gate a Superagent merge:
+
+```text
+game-phase:      node <base>/assets/game-studio-review/check-phase.mjs --head
+game-registries: node <base>/assets/game-studio-review/check-registries.mjs --head
+game-coherence:  node <base>/assets/game-studio-engine/check-coherence.mjs --head --platform linux
+game-assets:     node <base>/assets/game-studio-verify/check-assets.mjs --head
+game-rules:      node <base>/assets/game-studio-maintain/check-rules.mjs --head
+game-artifacts:  node <base>/assets/game-studio-review/inspect-project.mjs --head --require concept:engine-setup
+```
+
+Superagent supplies the base and reviewed head; `prepare-phase.mjs --base <sha> --to "<stage>"` previews the two stage edits and writes them only with `--apply`.
+
+## Hand work over
+
+`/game-studio-handoff` turns approved stories into a spec and a handoff manifest inside the game workspace; Superagent's own import, dependency, worktree and review rules decide what starts and merges. Specialists are delegated through `game_studio_delegate`, and each starts with the tool grant its upstream role declares.
+
+## Limits
+
+- The bundle installs no engine: build, run and test commands use the workspace's own toolchain.
+- Unity and Unreal examples ship with shell and batch checks; a real editor run was not performed.
+- Roles carry no turn cap or memory scope, because the runtime offers neither.
+- The three decidable rules are enforced; the other eleven upstream rules remain readable guidance.
+
+## Continue
+
+- [Use the built-in engineering skills](./engineering-skills.md)
+- [Package README](../../../packages/skill/skill-game-studio/README.md)
+- [Migration coverage](../../../packages/skill/skill-game-studio/MIGRATION.md)

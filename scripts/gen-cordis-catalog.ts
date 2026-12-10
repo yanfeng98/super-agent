@@ -1216,6 +1216,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   CliAccountHandle: 'registered account handle is owned by packages/connector/cli-account/README.md',
   UpstreamSkillsRegistration: 'entry skill and pinned upstream files registration is owned by packages/connector/upstream-skills/README.md',
   UpstreamSkillsHandle: 'registered upstream files handle is owned by packages/connector/upstream-skills/README.md',
+  SceneLibraryListing: 'scene library listing returned by the threejs Remote is owned by packages/skill/skill-threejs/README.md',
   ActionCardDecision: 'packages/interaction/action-cards/README.md',
   ActionCardId: 'packages/interaction/action-cards/README.md',
   ActionCardKind: 'packages/interaction/action-cards/README.md',

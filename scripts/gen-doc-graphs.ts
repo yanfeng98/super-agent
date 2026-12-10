@@ -784,6 +784,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Durably checkpoints projection unit states per session (throttled + turn/end/detach mandatory points), serves cached projection views, and accelerates prepared-Session projection hydration.',
   },
   {
+    key: 'sceneLibrary',
+    pkg: 'skill-threejs',
+    title: 'Packaged scene library',
+    mode: 'service',
+    note: 'Lists the pinned three.js scene snapshots with their preview, reference frames, gate screenshots and display chain, and serves the declared images read-only; it answers without an Agent or workspace.',
+  },
+  {
     key: 'skills',
     pkg: 'skill',
     title: 'Skill provider registry',

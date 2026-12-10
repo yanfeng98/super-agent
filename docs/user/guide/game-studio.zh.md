@@ -1,0 +1,87 @@
+# 用 Game Studio 规划并制作游戏
+
+[English](game-studio.md) | 中文
+
+Game Studio 是一个可选 bundle，把 DSH 变成一间游戏工作室：19 条工作流覆盖概念、可玩原型、系统设计、故事、制作跟踪、评审、QA、发布与线上运营，另有 3 个工具和可供会话委派的角色。它默认关闭，未启用的 profile 行为与之前完全一致。
+
+## 随包内容
+
+| 形态 | 内容 |
+|---|---|
+| 工作流 | `game-studio`（路由）、`-start`、`-design`、`-story`、`-content`、`-engine`、`-production`、`-polish`、`-review`、`-verify`、`-release`、`-maintain`、`-combat`、`-cut`、`-team`、`-handoff`、`-grow`、`-settings`、`-prototype` |
+| 工具 | `game_studio_artifacts`（16 个只读视图）、`game_studio_checkpoint`、`game_studio_delegate` |
+| 角色 | 49 个来自固定上游工作室的 preset，每个都带上其来源声明的工具授权 |
+| 参考 | 固定的上游整树：78 条工作流说明、61 份题材芯片集、Godot/Unity/Unreal/Web 的引擎笔记 |
+
+## 开启
+
+在 Web 或 Desktop 的**插件**页打开 Game Studio，或把它加入 profile：
+
+```sh
+dsh plugin --profile <name> add @deepseek-ai/dsh-skill-game-studio
+```
+
+刷新页面让目录生效；已经在运行的会话仍保留它启动时的技能。
+
+## 第一次会话
+
+打开游戏工作区——含 `project.yaml` 的目录或引擎工程目录——并在那里开会话。输入 `/` 选 `game-studio`，或直接描述要做的事；路由技能按已记录阶段选择工作流。例如：
+
+- 「我们有个十分钟计分追逐的点子，先写 brief。」
+- 「按已批准的 brief 做出第一个可玩切片。」
+- 「逐节设计战斗系统。」
+- 「把这个 epic 拆成评审能逐条核对的故事。」
+- 「设计可以进入制作阶段了吗？」
+
+每条工作流都先读项目设置（`rigor`、`docs.density`、本地覆盖），且文档的每一节都要你批准后才落笔。
+
+## 先看再决定
+
+事实集中在一个工具里：
+
+| 视图 | 回答什么 |
+|---|---|
+| `gate` | 证据是否够推进一个阶段？结论为 `PASS`、`CONCERNS`、`NOT ASSESSED` 或 `FAIL` |
+| `stage` | 文件实际显示处于哪个阶段 |
+| `engine`、`coherence` | 解析后的引擎设置、按系统的命令、声明值与实际值 |
+| `registries`、`design`、`qa` | 标识符、GDD 章节覆盖、故事验收证据 |
+| `rules` | 可机械判定的规则：资产命名、裸 `assert()`、无主 `TODO` |
+| `roles` | 某个角色可用与不可用的工具 |
+| `parity` | 每条流程与其上游说明的对应程度 |
+| `reference` | 任一步骤背后的上游原文：`workflow:<名称>`、`genre:<题材>`、`engine:<引擎>` |
+
+## 读原文
+
+题材芯片集或引擎笔记只差一次调用：`view: reference` 配 `reference: genre:action-roguelite`，或 `reference: engine:godot` 打开该引擎的 VERSION 说明。摘要了某一步的工作流都指向同一份原文，本包与固定上游之间不会丢信息。
+
+## 做合并门禁
+
+随包检查针对被评审的提交运行，可作为 Superagent 的合并门禁：
+
+```text
+game-phase:      node <base>/assets/game-studio-review/check-phase.mjs --head
+game-registries: node <base>/assets/game-studio-review/check-registries.mjs --head
+game-coherence:  node <base>/assets/game-studio-engine/check-coherence.mjs --head --platform linux
+game-assets:     node <base>/assets/game-studio-verify/check-assets.mjs --head
+game-rules:      node <base>/assets/game-studio-maintain/check-rules.mjs --head
+game-artifacts:  node <base>/assets/game-studio-review/inspect-project.mjs --head --require concept:engine-setup
+```
+
+Superagent 会提供基线与被评审头；`prepare-phase.mjs --base <提交> --to "<阶段>"` 预览两处阶段文件修改，只有加 `--apply` 才写入。
+
+## 交接工作
+
+`/game-studio-handoff` 把已批准的故事变成规格与交接清单，写到游戏工作区内；启动与合并仍由 Superagent 自己的导入、依赖、worktree 与评审规则决定。专家通过 `game_studio_delegate` 委派，每个专家都从上游角色声明的工具授权起步。
+
+## 限制
+
+- 本包不安装引擎：构建、运行、测试命令都使用工作区自己的工具链。
+- Unity 与 Unreal 只随包提供 shell 与批处理检查，未做真编辑器运行。
+- 角色没有轮次上限与记忆作用域，因为运行时没有这两项能力。
+- 3 条可判定规则会被强制；其余 11 条上游规则仍是可读指引。
+
+## 继续阅读
+
+- [使用内置工程技能](./engineering-skills.zh.md)
+- [包的 README](../../../packages/skill/skill-game-studio/README.zh.md)
+- [迁移覆盖](../../../packages/skill/skill-game-studio/MIGRATION.md)

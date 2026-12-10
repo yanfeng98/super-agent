@@ -29,6 +29,7 @@ The composer keeps the newest 100 accepted inputs for the current workspace fold
 ## Continue
 
 - [Use the built-in engineering skills](./engineering-skills.md)
+- [Plan and build a game with Game Studio](./game-studio.md)
 - [Port code to Rust with rust-anything](./rust-anything.md)
 - [Make the slow part fast with fast-anything](./fast-anything.md)
 - [Configure models](./providers.md)

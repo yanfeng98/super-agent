@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for game-studio.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/user/guide/game-studio.md
+/plan-and-build-a-game-with-game-studio:
+  en: 9745175ffe51c3d2
+  zh: 231c28beba9122bd
+/plan-and-build-a-game-with-game-studio/what-ships:
+  en: 183d335927e2e05e
+  zh: b84a80077a2f0c98
+/plan-and-build-a-game-with-game-studio/enable-it:
+  en: d33a2982a18a0e4f
+  zh: 4ccec9e06b2b2f49
+/plan-and-build-a-game-with-game-studio/first-session:
+  en: 79226e2df8a7d50c
+  zh: bcfe7a831018faab
+/plan-and-build-a-game-with-game-studio/inspect-before-deciding:
+  en: 52bf2e2a5b2343c3
+  zh: f51ce9eae5f3b418
+/plan-and-build-a-game-with-game-studio/read-the-original:
+  en: 54a852a57c41f465
+  zh: b13980c6197bae3b
+/plan-and-build-a-game-with-game-studio/gate-a-merge:
+  en: bb0e75445b091ea7
+  zh: 0ebb48e2ea3fec2e
+/plan-and-build-a-game-with-game-studio/hand-work-over:
+  en: 290de49d378138d1
+  zh: cc8c0e67961923e4
+/plan-and-build-a-game-with-game-studio/limits:
+  en: a341121a108caa0e
+  zh: 2119668f10ca7404
+/plan-and-build-a-game-with-game-studio/continue:
+  en: 9acf8d00a341a355
+  zh: dcb23362c17a4053
