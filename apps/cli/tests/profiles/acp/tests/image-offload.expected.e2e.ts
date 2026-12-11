@@ -9,6 +9,15 @@ import {
   type InputScript,
 } from '@deepseek-ai/dsh-session-snapshot'
 
+/** The fork ships its engineering skills in every base profile; that catalog reminder is outside this scenario's subject. */
+function withoutSkillCatalog(content: unknown): unknown {
+  return Array.isArray(content)
+    ? content.filter(block => !(typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'text'
+      && typeof (block as { text?: unknown }).text === 'string' && (block as { text: string }).text.includes('<available_skills>')))
+    : content
+}
+
+
 const AGENT = {
   binScript: fileURLToPath(new URL('../../../../src/bin.ts', import.meta.url)),
   configPath: fileURLToPath(new URL('../../../../../../snapshots/acp/escalation-approved/cordis.yml', import.meta.url)),
@@ -151,7 +160,7 @@ it('pins Messages Files offload and inline fallback in assembled requests', asyn
       + 'Use list_agents({}) to find your collaborator agents and their names.\n</system-reminder>'
     const messages = requests[0]?.messages as { content?: unknown }[] | undefined
     const offloaded = messages?.find(message => JSON.stringify(message.content).includes('[image omitted'))
-    expect(offloaded?.content).toEqual([
+    expect(withoutSkillCatalog(offloaded?.content)).toEqual([
       { type: 'text', text: 'Compare the older image ' },
       { type: 'text', text: offloadedImage },
       { type: 'text', text: ' with the newer image ' },
@@ -203,7 +212,7 @@ it('pins Messages Files offload and inline fallback in assembled requests', asyn
     const fallbackMessages = requests[2]?.messages as { content?: unknown }[] | undefined
     const fallbackInput = fallbackMessages?.find(message => JSON.stringify(message.content).includes('[image omitted'))
     const fallbackAccess = accessText(fallback.cwd)
-    expect(fallbackInput?.content).toEqual([
+    expect(withoutSkillCatalog(fallbackInput?.content)).toEqual([
       { type: 'text', text: 'Compare the older image ' },
       { type: 'text', text: `[image omitted to fit request image limits; ${attachmentId}.${fallbackAccess}]` },
       { type: 'text', text: ' with the newer image ' },

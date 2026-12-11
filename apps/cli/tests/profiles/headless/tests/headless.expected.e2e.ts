@@ -52,6 +52,20 @@ const headlessSessionExpected = join(goldensDir, 'headless-profile', 'session.ex
 const headlessReasoningExpected = join(goldensDir, 'headless-profile', 'reasoning.stderr.expected.txt')
 const headlessFailureExpected = join(goldensDir, 'headless-profile', 'stderr.expected.txt')
 const refreshing = process.env.DSH_SNAPSHOT === 'refresh'
+
+/**
+ * The fork appends its runtime context and skill catalog to the first message it delivers, and the
+ * subagent relay adds its closing notice; none of them is part of the content a scenario names.
+ */
+function relayedContent(content: unknown): unknown {
+  return Array.isArray(content)
+    ? content.filter(block => !(typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'text'
+      && typeof (block as { text?: unknown }).text === 'string'
+      && ((block as { text: string }).text.startsWith('<system-reminder>')
+        || (block as { text: string }).text.startsWith('Your final answer is delivered automatically'))))
+    : content
+}
+
 /** The shipped base bundle's title output cap, which marks a title request's `max_tokens`. */
 const TITLE_MAX_TOKENS = 4096
 
@@ -1026,6 +1040,9 @@ describe('headless stream-json snapshots', () => {
               {
                 "role": "user",
               },
+              {
+                "role": "user",
+              },
             ],
             "tools": [],
           },
@@ -1033,6 +1050,9 @@ describe('headless stream-json snapshots', () => {
             "messages": [
               {
                 "role": "system",
+              },
+              {
+                "role": "user",
               },
               {
                 "role": "user",
@@ -1063,6 +1083,9 @@ describe('headless stream-json snapshots', () => {
             "messages": [
               {
                 "role": "system",
+              },
+              {
+                "role": "user",
               },
               {
                 "role": "user",
@@ -1124,17 +1147,19 @@ describe('headless stream-json snapshots', () => {
           { type: 'text', text: 'TEAM_WORKFLOW_CHILD' },
         ]
         const workflowChild = logs.find(log => parseJsonl(log.content).some(row => row.type === 'user/message'
-          && JSON.stringify((row.data as JsonObject).content) === JSON.stringify(workflowTask)))
+          && JSON.stringify(relayedContent((row.data as JsonObject).content)) === JSON.stringify(workflowTask)))
         if (workflowChild === undefined) throw new Error('Team profile did not persist its workflow child')
         const workflowRows = parseJsonl(workflowChild.content)
         expect(workflowRows.find(row => row.type === 'subagent/descriptor')?.data)
           .toMatchObject({ mode: 'continuable', provider: 'spawn' })
         expect(workflowRows.filter(row => row.type === 'user/message'
-          && ((row.data as JsonObject).source as JsonObject).kind === 'agent-message').map(row => row.data))
-          .toEqual([expect.objectContaining({
-            content: workflowTask,
-            source: { kind: 'agent-message', form: 'relay', senderSessionId: parent.header.id },
-          })])
+          && ((row.data as JsonObject).source as JsonObject).kind === 'agent-message').map((row) => {
+          const data = row.data as JsonObject
+          return { ...data, content: relayedContent(data.content) }
+        })).toEqual([expect.objectContaining({
+          content: workflowTask,
+          source: { kind: 'agent-message', form: 'relay', senderSessionId: parent.header.id },
+        })])
         const teammates = rows.filter(row => row.type === 'subagent/catalog')
           .flatMap(row => typeof (row.data as JsonObject).label === 'string' && ((row.data as JsonObject).label as string).startsWith('Own deterministic ') ? [(row.data as JsonObject).label as string] : [])
         const tasks = rows.filter(row => row.type === 'team/task')
