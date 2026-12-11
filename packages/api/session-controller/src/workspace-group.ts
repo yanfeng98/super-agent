@@ -41,7 +41,10 @@ export const workspaceGroupProjectionDefinition = {
  * @returns the latest grouping override, or null when its cwd decides the group.
  */
 export function workspaceGroupOf(ctx: Context, session: Session): SessionWorkspaceGroup | null {
-  return ctx.sessionProjections.snapshot(session, ['workspaceGroup']).values.workspaceGroup ?? null
+  const snapshot = ctx.sessionProjections.getProjections(session, ['workspaceGroup'])
+  // A unit stopped by a failed transition fails the read as its own fold did.
+  if ('error' in snapshot) throw snapshot.error
+  return snapshot.values.workspaceGroup ?? null
 }
 
 /**

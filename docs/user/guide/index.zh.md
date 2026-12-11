@@ -33,6 +33,7 @@ Agent（智能体）可以读取和编辑工作区文件、运行命令、委派
 - [使用 rust-anything 迁移到 Rust](./rust-anything.zh.md)
 - [用 fast-anything 让慢的部分变快](./fast-anything.zh.md)
 - [配置模型](./providers.zh.md)
+- [导入 DeepSeek 对话](./deepseek-chat-import.zh.md)
 - [在 Session 之间发送消息](../session-control.zh.md)
 - [使用 Python SDK](./python-sdk.zh.md)
 - [在反向代理之后发布 Web UI](./public-deployments.zh.md)

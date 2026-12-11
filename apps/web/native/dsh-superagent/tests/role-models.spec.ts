@@ -4,7 +4,8 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { agentEvents, type Agent, type ModelSelection } from '@deepseek-ai/dsh-agent'
 import { buildSessionHeader, checkSessionLog, type Session as SessionInterface, type SessionId } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
-import { Session } from '@deepseek-ai/dsh-session-store'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { initializeRoleModel } from '../src/app/role-models.ts'
@@ -14,13 +15,15 @@ async function fixture() {
   const ctx = new Context(); contexts.push(ctx)
   ctx.reflect.provide('sessionProjections', { register: async () => () => {} } as never)
   await ctx.plugin(SystemPrompt)
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionStore)
   const resolve = vi.fn(async value => value)
   const flush = vi.fn(async () => {})
   ctx.reflect.provide('llm', { resolveCallConfig: resolve })
   ctx.reflect.provide('sessionPersistence', { flush })
   const id = brandString<SessionId>('role-model')
   const session: SessionInterface = Session.fromData(
-    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot')),
+    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'), ctx.sessionData),
     { mode: 'create' },
   )
   const agent = { ctx, session } as Agent

@@ -43,7 +43,7 @@ it('denies the withheld tools inside the Agent, keeps the granted ones, and lift
         return plugin
       },
     }
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(FileTools)
     await ctx.plugin(AgentPresets, {})
     const patch = parseEntryYaml(`

@@ -69,6 +69,8 @@ export function isInventorySource(file: string): boolean {
     // integrity, not the third-party code it never compiles.
     && !file.startsWith('packages/skill/skill-game-studio/assets/')
     && !file.startsWith('.agents/notes/archived/')
+    // Evidence seeders and fixtures reproduce ticket captures; no compiler face builds them.
+    && !file.startsWith('evidence/')
 }
 
 /**

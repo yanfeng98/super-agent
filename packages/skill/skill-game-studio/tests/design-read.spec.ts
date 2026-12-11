@@ -23,7 +23,7 @@ it('keeps the profile budget, respects the game-local read guard, and permits a 
       await writeFile(file, ['# Combat', '~~~', '# example', '~~~', '## Recovery', 'BODY'.repeat(100)].join('\n'))
     }
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(FileTools)
     const plugin = ctx.plugin(GameStudio, { designReadMaxBytes: 40 })
     await plugin

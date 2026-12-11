@@ -30,7 +30,7 @@ function header(id: string, origin?: 'subagent'): SessionHeader {
 
 function liveSession(ctx: Context, id: string): Session {
   const sessionId = brandString<SessionId>(id)
-  const data = new ArraySessionData(checkSessionLog(sessionId, header(id), undefined, undefined, 'snapshot'))
+  const data = new ArraySessionData(checkSessionLog(sessionId, header(id), undefined, undefined, 'snapshot'), ctx.sessionData)
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)

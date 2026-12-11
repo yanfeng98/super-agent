@@ -55,7 +55,7 @@ it('starts the selected Game Studio role in the caller workspace and delivers it
     }
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(FileTools)
     await ctx.plugin(GameStudio, {})
     await writeFile(join(root, 'project.godot'), '; fixture engine marker\n')

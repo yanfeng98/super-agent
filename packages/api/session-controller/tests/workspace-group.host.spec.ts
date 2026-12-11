@@ -6,6 +6,7 @@ import { buildSessionHeader, checkSessionLog, SessionSeq } from '@deepseek-ai/ds
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { SessionWorkspaceGroup } from '../src/types.ts'
@@ -22,7 +23,7 @@ function grouped(path: string, role?: 'orchestrator' | 'ticket', seq = SessionSe
 function liveSession(ctx: Context, id: string): ReturnType<Context['sessions']['prepare']> {
   const sessionId = brandString<SessionId>(id)
   const session = ctx.sessions.prepare(
-    new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot')),
+    new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'), ctx.sessionData),
     { mode: 'create' },
   )
   ctx.effect(function* () {
@@ -69,6 +70,7 @@ describe('session workspace group projection', () => {
   it('reads back the group an append records and rejects a relative path', async () => {
     const ctx = new Context()
     contexts.add(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.sessionProjections.register(workspaceGroupProjectionDefinition)

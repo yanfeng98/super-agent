@@ -21,6 +21,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { buildSessionHeader, checkSessionLog, type SessionId } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
@@ -35,6 +36,7 @@ let context: Context | undefined
 beforeEach(async () => {
   const ctx = new Context()
   context = ctx
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   // The host unit's own dependencies are irrelevant to its projection
   // registration; the stubs keep this test off the filesystem and the prompt
@@ -59,7 +61,7 @@ let sessionOrdinal = 0
 function createSession(cwd: string): Session {
   const id = brandString<SessionId>(`workbuddy-projection-${++sessionOrdinal}`)
   return Session.fromData(
-    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id, { cwd }), undefined, undefined, 'snapshot')),
+    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id, { cwd }), undefined, undefined, 'snapshot'), context!.sessionData),
     { mode: 'create' },
   )
 }

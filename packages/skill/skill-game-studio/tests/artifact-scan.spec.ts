@@ -58,7 +58,7 @@ it('scans the current DSH game only and returns observations without artifact te
     }
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     const studio = ctx.plugin(GameStudio, {})
     await studio
 

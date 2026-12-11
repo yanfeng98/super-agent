@@ -36,7 +36,7 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
     await put(web, 'production/stage.txt', 'Technical Setup\n')
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     const studio = ctx.plugin(GameStudio, {})
     await studio
 
