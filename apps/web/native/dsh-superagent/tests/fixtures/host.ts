@@ -3,6 +3,7 @@
  * allowed member Alice (`ou_alice`), listened chat `oc_team`, and `auto` eval mode. Stop it with `stop()`.
  */
 import { Context } from '@deepseek-ai/cordis'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Workspace, WorkspaceId, WorkspaceWorktree } from '@deepseek-ai/dsh-workspace'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -316,6 +317,8 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   const deliveries = vi.fn<(request: Delivery) => void>()
   let http!: HttpHandler
   const resolveDefault = async (id: string) => agents.has(id) ? { agent: agents.get(id) } : { error: { code: 'session/not-found' } }
+  const modelController = { catalog: vi.fn(async (): Promise<ModelCatalog> => (
+    { default: { provider: 'p', model: 'm1' }, routableProviders: ['p'], groups: [], failures: [] })) }
   const controller = {
     // The sidebar group a Session carries: tests set it to simulate an orchestration fork, whose row shows the orchestrator.
     workspaceGroupOf: vi.fn((_session: { id?: string }) => null as { path: string; role?: string } | null),
@@ -395,7 +398,7 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   const webServer = { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }
   const jobs = jobRegistry(id => agents.get(id))
   const subagents = subagentRuntime(agents)
-  const services = { agents, llm: { resolveCallConfig: vi.fn(async (value: unknown) => value) }, sessionController: controller,
+  const services = { agents, llm: { resolveCallConfig: vi.fn(async (value: unknown) => value) }, sessionController: controller, modelController,
     sessionPersistence: persistence, workspaceRegistry: workspaceRegistryStub(), permissionPresets: { set: () => {} }, subprocess, webServer,
     jobs: jobs.service, subagents: subagents.service,
     // Ticket worker Sessions of chosen sessions start with no sidebar group override; appends are recorded on their fake Sessions.
@@ -467,7 +470,7 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   const claim = (sessionId: string) => { claims.get(sessionId)!() }
   /** The rendered system prompt a managed Session registered, for tests that check which role it read. */
   const prompt = (sessionId: string): string | undefined => promptSections.get(sessionId)?.text({})
-  return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, persistence, subprocess, hooks, resolveDefault, stop,
+  return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, modelController, persistence, subprocess, hooks, resolveDefault, stop,
     jobs, subagents, userMessage, lastInjected, step, claim, replies, bindings, suppressions, skills, prompt, workspaces: ctx.get('workspaceRegistry')! }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>

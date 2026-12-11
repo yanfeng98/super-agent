@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { agentEvents, type Agent, type ModelSelection } from '@deepseek-ai/dsh-agent'
-import { buildSessionHeader, checkSessionLog, type SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, type Session as SessionInterface, type SessionId } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -19,7 +19,7 @@ async function fixture() {
   ctx.reflect.provide('llm', { resolveCallConfig: resolve })
   ctx.reflect.provide('sessionPersistence', { flush })
   const id = brandString<SessionId>('role-model')
-  const session = Session.fromData(
+  const session: SessionInterface = Session.fromData(
     new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot')),
     { mode: 'create' },
   )

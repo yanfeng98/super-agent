@@ -1,5 +1,5 @@
 /** Type-only management API contract between the web panel and host routes, imported by the panel without bundling host code. */
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { HandoffSource, TicketCheck, TicketNote } from '../core/index.ts'
 import type { DiffFile } from './review.ts'
 import type { MergeQueueView } from './merge-queue.ts'
