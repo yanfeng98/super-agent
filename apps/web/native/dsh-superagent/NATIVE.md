@@ -43,7 +43,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
 
 1. **Workspace package.** `package.json` is private, declares the `@deepseek-ai/*` peer packages as `workspace:*`
    dependencies, pins the repository's `typescript`, `tsdown`, `vitest`, `react` and `jsdom` ranges, and drops the
-   `dsh.bundle` declaration (the Web bundle mounts the rows instead). The client `inject` list names the 0.2.3-alpha.3 client
+   `dsh.bundle` declaration (the Web bundle mounts the rows instead). The client `inject` list names the 0.3.0-alpha.1 client
    packages the panel needs.
 2. **Default state directory.** `src/deployment.ts` defaults `stateDir` to `<DSH_HOME>/state/superagent` through
    `defaultStateDir()`, so the plugin starts in a fresh profile without configuration; the absolute-path check accepts POSIX
@@ -654,3 +654,9 @@ rewriting its test idioms.
   such profile; `docs/006-deployment.md` starts with the built-in path.
 - The management API follows the Web server's bind address. On a non-loopback bind it is reachable from that network;
   DSH's Web authentication and the same-origin request check remain the boundary.
+
+47. **DSH 0.3.0-alpha.1 API adaptation.** Session construction now takes its `SessionData` service, and
+    `Session.requestHeader()` reads a state definition that `SessionStore` registers. `tests/role-models.spec.ts` mounts
+    `MemorySessionDataService` and `SessionStore` (a `@deepseek-ai/dsh-agent-loop-testkit` devDependency) and builds its
+    Session data over `ctx.sessionData`, and Game Studio's tests call `ctx.plugin(AgentLoop, {})` because the deprecated
+    `agents` seed is gone; a re-sync must keep both.
