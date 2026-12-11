@@ -474,7 +474,7 @@ async function cleanupScaffoldWorld(ctx: Context, workspaceCwd: string, persiste
  */
 /** Rows this fork adds on top of upstream; the shared web e2e scaffold runs upstream surfaces. */
 const FORK_ONLY_ROWS = ['ui-boot-animation', 'dsh-superagent', 'dsh-superagent-feishu',
-  'dsh-superagent-local'] as const
+  'dsh-superagent-local', 'dsh-connect-workbuddy'] as const
 
 export async function launchWebScaffold(options: LaunchOptions = {}): Promise<WebScaffold> {
   requireDist()
