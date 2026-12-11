@@ -598,8 +598,9 @@ describe('dsh-im Feishu recovery and identity', () => {
 
   it('records a topic before the chat cursor moves past the message that named it', async () => {
     let stop: (() => void) | undefined
+    const recent = new Date(Date.now() - 60_000).toISOString()
     const im = service({
-      chatHistoryChecked: async () => chatPage([event({ messageId: 'om_root', reply: { messageId: 'om_root',
+      chatHistoryChecked: async () => chatPage([event({ messageId: 'om_root', at: recent, reply: { messageId: 'om_root',
         conversationId: 'oc_team', actorId: 'ou_alice', threadId: 'omt_9', rootId: 'om_root' } })]),
       threadHistoryChecked: async () => { stop?.(); throw new Error('stopped') },
     })
@@ -670,8 +671,9 @@ describe('dsh-im Feishu recovery and identity', () => {
   it('reads a topic whose subscribed Thread is past its polling horizon', async () => {
     const started = new Date(Date.now() - 30 * 86_400_000).toISOString()
     const asked: unknown[][] = []
+    const recent = new Date(Date.now() - 60_000).toISOString()
     const im = service({
-      chatHistoryChecked: async () => chatPage([event({ messageId: 'om_root', reply: { messageId: 'om_root',
+      chatHistoryChecked: async () => chatPage([event({ messageId: 'om_root', at: recent, reply: { messageId: 'om_root',
         conversationId: 'oc_team', actorId: 'ou_alice', threadId: 'omt_1', rootId: 'om_root' } })]),
       threadHistoryChecked: async (...args: unknown[]) => {
         asked.push(args)

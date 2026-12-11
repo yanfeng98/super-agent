@@ -19,7 +19,10 @@
  * silently emptying the readout or pinning the CLI to a stale directory.
  */
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { type Session } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, type SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
@@ -32,7 +35,6 @@ let context: Context | undefined
 beforeEach(async () => {
   const ctx = new Context()
   context = ctx
-  await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   // The host unit's own dependencies are irrelevant to its projection
   // registration; the stubs keep this test off the filesystem and the prompt
@@ -51,9 +53,15 @@ afterEach(async () => {
   context = undefined
 })
 
-/** A live Session whose immutable header records the creation directory. */
+let sessionOrdinal = 0
+
+/** A Session whose immutable header records the creation directory. */
 function createSession(cwd: string): Session {
-  return context!.get('sessions')!.create(undefined, { meta: { cwd } })
+  const id = brandString<SessionId>(`workbuddy-projection-${++sessionOrdinal}`)
+  return Session.fromData(
+    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id, { cwd }), undefined, undefined, 'snapshot')),
+    { mode: 'create' },
+  )
 }
 
 describe('workingDirectory projection', () => {

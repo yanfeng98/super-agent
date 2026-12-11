@@ -85,6 +85,9 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-brand": "workspace:*",
+    "@deepseek-ai/dsh-session-data": "workspace:*",
+    "@deepseek-ai/dsh-session-store": "workspace:*",
     "@deepseek-ai/dsh-tool-registry-native": "workspace:*",
     "@types/jsdom": "28.0.3",
     "@types/node": "^22.20.1",

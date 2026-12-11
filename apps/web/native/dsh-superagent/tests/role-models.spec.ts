@@ -2,7 +2,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { agentEvents, type Agent, type ModelSelection } from '@deepseek-ai/dsh-agent'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, type SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { initializeRoleModel } from '../src/app/role-models.ts'
 const contexts: Context[] = []
@@ -15,7 +18,11 @@ async function fixture() {
   const flush = vi.fn(async () => {})
   ctx.reflect.provide('llm', { resolveCallConfig: resolve })
   ctx.reflect.provide('sessionPersistence', { flush })
-  const session = Session.create(SessionId('role-model'))
+  const id = brandString<SessionId>('role-model')
+  const session = Session.fromData(
+    new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot')),
+    { mode: 'create' },
+  )
   const agent = { ctx, session } as Agent
   // The loop routes a request by the header it last persisted, or by the host default before the first one.
   const hostRoute = (): ModelSelection => session.requestHeader()?.config
