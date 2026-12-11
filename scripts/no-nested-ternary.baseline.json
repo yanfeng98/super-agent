@@ -29,6 +29,10 @@
     "800753867c959513e68b5ec34404099ec9e981c190629ee57288e2829df974f7": 1,
     "dad89df368d549d6d978632bd474512e8495ef93c9b39e1b31049e3c668ab83a": 1
   },
+  "apps/cli/tests/profiles/web/tests/runtime-roster.ts": {
+    "996792117276aaf5b9e9a5eb09df57b6ff6dffbfa2ed7a57132c7bc52489a0d3": 1,
+    "b614e32f443af0895c1839b485cb788024130194ac2a947baa9de1244271a1d6": 2
+  },
   "apps/cli/tests/profiles/web/tests/web-failure-matrix.expected.e2e.ts": {
     "b3c0424bc873307072ccf232cd7abbb0a1ece1788c21ef2118f3c2d2fa779a67": 1
   },
@@ -319,6 +323,12 @@
     "2439a1f61f46e336fec148d380f6dce4d809e635df5affbe01fef264fed4b350": 1,
     "e4ba403a6e27cbe63e1fbcd3910d50dc8a5ff60ccd20379e2998e276de72d2a9": 1
   },
+  "evidence/design-host-writes-qa.mjs": {
+    "9bf487029bb6c46517b539e88657c97062717534efd631dd6707e7add6bc2fe5": 1,
+    "dad038f59098b0679ed09bc47a4f8150cfa2e4572b14e32f3f5515d40e810f6e": 1,
+    "eb020e27835a62205deaba0f0cca31d2ca3af95485224955cfbaa06bdff4e9c3": 1,
+    "f8df426173270d7b8a8cf41cfd4c5403d4824c013b44a688fdb7641253790670": 1
+  },
   "native/system/scripts/build.ts": {
     "072ec97caa8fcfca463bbae1e181295b15b56ce1d3b5a36ddfdae122365b409b": 1
   },
@@ -607,6 +617,24 @@
     "b511ec54d56ddd6082b56fc1958a228ef1e63d83fc184239bffeb225c0eef920": 1,
     "f2eecf3d3de3be1ff64804a0709c5dbd329328732ea6394fdb194eeac3573fea": 1
   },
+  "packages/client/ui-boot-animation/src/client/api.ts": {
+    "fdbfadfa319e614e72837adf74aa8ac372801eabf6f88d0116057c787cf95628": 1
+  },
+  "packages/client/ui-boot-animation/src/client/index.ts": {
+    "f3ffc92afaaf0a6921928a558bd1525aef65d6f7227dbcedf07541d9b488c496": 1
+  },
+  "packages/client/ui-boot-animation/src/client/IntroOverlay.tsx": {
+    "052171257573e110c8318500c4e2354bd68ac4f95378929f6b091c77bd643b4a": 1
+  },
+  "packages/client/ui-boot-animation/src/client/SettingsSection.tsx": {
+    "6b72c6319e07f4f97764b4e4c33b317f6283d26b56da2f70c7c02c57af69d9af": 1
+  },
+  "packages/client/ui-boot-animation/src/index.ts": {
+    "92f0d4ed40472c136b3b8f1007cb22f5ab82bfb92310cddf17b9ad7a97ffeca0": 1
+  },
+  "packages/client/ui-boot-animation/tests/harness.host.ts": {
+    "481d2a0791e2527fae796041f950178344af59ba4a138b9ab464cd3a025f9eef": 1
+  },
   "packages/client/ui-chat/src/client/chat/ChatFlow.tsx": {
     "8430f1e9e5df11e2e5bfb0573dd18679c038044ab2948e26ad01d44fe3874220": 1
   },
@@ -616,7 +644,7 @@
     "9848f63e0eca131887ec975e9f75f692d116b89bf8ba485b4896d2815c53a3e2": 1
   },
   "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx": {
-    "60322f2a511f75029b4518cb7b1fa54f982495ab4dae41b020b19eb104eac5ca": 1,
+    "845fb4b966cc414fd5b285da6421a8c02c8eaa46037c3e4630cc2fd8c2b2369a": 1,
     "eb1302dc1942aab1d7b2907a799f41b921a7c43b52f37193cabf0dd1b2dea81a": 1
   },
   "packages/client/ui-chat/src/client/chat/ChatView.tsx": {
@@ -641,12 +669,18 @@
     "f52e421ab79c335adbaf446ab023cb4142d236d98f4b5227757ecf2995b36cb2": 1
   },
   "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx": {
-    "aba663618a7fb5cc415342c9f9852fbc8726faefddf6f9f9f1ef3feca188dc9d": 1
+    "26534792bf0e48c09ed7215e6ba3a889e2653d8243e7b1be01307afa55d82129": 1,
+    "aba663618a7fb5cc415342c9f9852fbc8726faefddf6f9f9f1ef3feca188dc9d": 1,
+    "b92c4a81b873943839f2e792238c109b1b045bd73581925bdf1e4ddf45425b65": 1
   },
   "packages/client/ui-chat/src/client/chat/MessageItem.tsx": {
+    "045cb98f9072ebac4b939479e8b801f1d887bd85385a679e4844148b1ea9eb7f": 1,
     "0dbdc05673c60df929c68a95f32539452ea08569d2b4673ce7636154214aab2b": 1,
     "24e50379d99a801288a81a40b8b3b6798558840a5c6098d4442ad9679b3c767f": 1,
-    "b11b9bdcf943eca0a64e1710a2878a2ccabfb3e2c1026d3b4ea6f38b63adcda7": 1
+    "9fc02ede8aeb59fe4cd6dafb467afa7722c5eef74bb55404d339bf829fcb60fb": 1,
+    "b11b9bdcf943eca0a64e1710a2878a2ccabfb3e2c1026d3b4ea6f38b63adcda7": 1,
+    "c9a60633577daaf10583d72637c6741b6d02700b43839362dc1f9334e823361e": 1,
+    "f0ebbaf885eaa32181efad4d026c9027ed4475dcf4efe0e2cc5259509a5ab397": 1
   },
   "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx": {
     "af7cbfce7042499b0ec20f5e491b889aca69cca91ca61e021c8fd2e3a1a1ec07": 1
@@ -663,8 +697,8 @@
     "e2f97a59883533b749c32ed1c452d4afe42f58eef1863a83ccf1cfa36ddcae8d": 1
   },
   "packages/client/ui-chat/src/client/conversation-nodes/message.ts": {
-    "7dbb36bc79218d84e6fbb38ddadaa049dfc1c23bb17da8157833b68583929f98": 1,
-    "7ffe98fd046fed3e5ce082f08a69fc7453de1a11cc4f31984696daa45aebcf90": 1
+    "7ffe98fd046fed3e5ce082f08a69fc7453de1a11cc4f31984696daa45aebcf90": 1,
+    "dd66b5c7c1c2dc1110893ee2dd3ebae7dc3836e37991b058a2f2fd352eba67e1": 1
   },
   "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts": {
     "bf7e9660851a03d5121748fd8045dedf86801180969caad7e9da8dc3321cea73": 1
@@ -703,6 +737,9 @@
     "1b18a67196646ece621e0669cb43008ecb7ce69f4268a473c03de7bd00ba5a01": 1,
     "49d9d655b246dcf26ebcc58032b1cc1e1e7e6b01759bfbcaa8ac17aaf33eb761": 1,
     "892248edce833742a3a10aff274d23170d538974d23ed79284ccc3f770fcebcb": 1
+  },
+  "packages/client/ui-chat/tests/edit-resend.client.spec.ts": {
+    "1f7ae4c4f5c2d0ce19f168f496363c0210f0d98bbbddc2b9c1ee474cc64429b5": 1
   },
   "packages/client/ui-chat/tests/tool-preparation.client.spec.ts": {
     "4a9b7f334ac2425ab6b9793e4cc32afae6e2468a3f8ab55556983349027d27ab": 1
@@ -1043,6 +1080,9 @@
   "packages/client/ui-primitives/src/client/DiffBlock.tsx": {
     "7f2e25153a009e01a4eeb5867101330428b3fd9a4748e92ec511fa33cdfad0ba": 1
   },
+  "packages/client/ui-primitives/src/client/ImageLightbox.tsx": {
+    "e416a988a1f91aed323270a499bdbfd1e6f9978edd7f8c3521d8db0897b5d60f": 1
+  },
   "packages/client/ui-primitives/src/client/JsonTree.tsx": {
     "23e38a2183232b8aefa3db225d92ebf0d480bee9a9299bf8979efe0f77941083": 1,
     "630b6382c8735d2f281cc6ef9cc6b209d7a715327e32987c22c76ca6019f15a4": 1,
@@ -1101,6 +1141,14 @@
   },
   "packages/client/ui-primitives/tests/menu-submenu.client.spec.tsx": {
     "2b9c02f48292c000dfc7730f1de1bc42dc846f5b996ba64bda309bd812991719": 1
+  },
+  "packages/client/ui-projects/src/client/ProjectGallery.tsx": {
+    "0cb67a0d7eee325a916f2a1d90b736de32b8928365aa0be5c1b9721bec49a6d7": 1,
+    "8e6cb3a7d70aecab3723b2142025658c8c4e571b41aabae662d94f27929fb54a": 1
+  },
+  "packages/client/ui-projects/src/client/ProjectsPage.tsx": {
+    "ac57250d3424a06ae9f22060ff66842ab4f16a35997c5bb5502529d3f9c0ede0": 1,
+    "bc93d4af7109082d9379f0909eb95a606623b6fb11cd357cc7168058e2efaafb": 1
   },
   "packages/client/ui-reference/src/client/index.ts": {
     "0c065c3645da849b75bea411b21ad224991e140ef2467f844fc7f34ab4ff0981": 1
@@ -1286,8 +1334,8 @@
     "1f3f785dbe29b628599baa9fee2cad0898effbec0e381e281c18b8f91fb3c669": 1,
     "64ea1dc5f05f4fbe57e1aacdad0c70f45662266a79997b27a44eb6d4fc65bd3f": 1,
     "681259ce0176aade88ad3d9d09268ce7a22f54bdebc7d29b2af687de59c5b0ae": 1,
-    "9aec543d2b5ca2aedffd211f6192cb20a082674e17930a2a3a71ceb02ee602de": 1,
-    "b09ebba57eee88928cc3ad563d5f5dd42f2826a1f4a9b7c3845d1b8ed093835e": 1
+    "8b7f3da4838a132b01b02b7558ac1eaa9d219a90273f44fd30fc44f6c18daa33": 1,
+    "9aec543d2b5ca2aedffd211f6192cb20a082674e17930a2a3a71ceb02ee602de": 1
   },
   "packages/client/ui-settings-models/src/client/ProviderEditor.tsx": {
     "0674c44cb37003199ba33e114260176144c7924f8f54d817cdb55a5c04d0f279": 1,
@@ -1303,7 +1351,12 @@
     "bf2f06e1fc148e5a23115f4167188a212243240d3566a85e2b9d60b4f97ed935": 1,
     "bf759204b73a82bd90aea678b077b6e689f7fcb5316e0f7793e7d0e1eb519086": 1,
     "d007bdd9af581f10b48e9181491f78910e7feb6027de9670ae884736b6485c85": 1,
+    "e563b8a16476ca120e600900dcb320ca83e5b12e1594ecb74abbc7895938499e": 1,
     "fa86851649474bd7e7e34f3eefbed2474059ad814c6701c9d2885a1c76616632": 1
+  },
+  "packages/client/ui-settings-models/src/client/ProviderSignIn.tsx": {
+    "3c20ce8f6d4d829341def3f5899e72d0c0a380929afced63a965b17cedbb2c91": 1,
+    "e59b7ec5a981ac24d1dade122c06ab3a66245d7a4bfd2e889da3fb92eaf9a0e3": 1
   },
   "packages/client/ui-settings-models/src/client/RetryPolicyEditor.tsx": {
     "b04b067747d2907cf7b3f0133cc18d81b8140093f288ae1b9386a183cd18a081": 1
@@ -1643,10 +1696,16 @@
     "93cf54611f64d157fb8e8097a44ba923ff6530341afb7f93bfc9d7be38398a8f": 1
   },
   "packages/client/ui-workspace/src/client/rows/Rows.tsx": {
+    "679171c1b325f7e4076e97a4aa0dd5f4c53b8c9efc1c0a87989ac2c3194a7109": 1,
+    "6d4db49b74380551dd19d140344d758af6c62b21108699a777c0b4eb75a74fc9": 1,
+    "c8f40b533d94d23ffa7d3be54499d0b970faf0d9411d1c7444d2fc18358aed1c": 1,
     "fde78e769f964612eb4f5e91ff3ca300c529a4fcf3f436ce3881ace325a4274e": 1
   },
   "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx": {
-    "1308b5e9551d7399937b7c61170a83b62604a3ad761f46d80fb45813dcef4780": 1
+    "5ca81b14eb67cd96038a396341bcfbb3fe7f307285dec157b44621f50296be76": 1,
+    "aeb564e7f5ce450125cb599e85a9e84f54120e2934cbeecb128c7e83aaca8077": 1,
+    "bd33f591c307827682d3735518e679981fb69be71ca544add84e94bcc9d0decb": 1,
+    "d2b18dd1bad5412791f38603fc21d7583f78806dcf06f3e7736bbb3bc696ace5": 1
   },
   "packages/client/ui-workspace/src/client/shortcuts.ts": {
     "63271365f9dcd17b79f852a69fc9a4d91416962466b86453d11d78cfa95a1225": 1
@@ -2916,6 +2975,70 @@
     "ec0c142d61989d9cec0efdbfa6958f320823f73ba42dd4cca381b631dea09f1d": 3,
     "f5bfc0eadd16dcfa5c3074015f34d60a28e9ad5fdecd914735605c2057c5a1ab": 1
   },
+  "packages/skill/skill-game-studio/src/artifact-tool.ts": {
+    "6f42845e4988321bd11ce1cec560769a327c249b62be08543d781a5e4e5247a5": 1,
+    "802935557ab5b6a5a2fd01890bb7831209b3baebb20346297df2799b16eac112": 1,
+    "837444949a36a22b0d7a1fd9aaacf02137541d6a10392189766fc6791efcb2b7": 1,
+    "98bed68277efed99f4316ef92b7909cee8e1bd6abbf47c443d141d4c3694bb44": 1
+  },
+  "packages/skill/skill-game-studio/src/design-coverage.ts": {
+    "86c0a8c90844186de0c2a9c031cf04519e7e7bba1b389e7e80a9c5b91feaccde": 1
+  },
+  "packages/skill/skill-game-studio/src/engine-coherence.ts": {
+    "47a6f64c74f9b2e4c2d2e22136935ed7326fb9ba3bb1c5bac1fbecdfaf92e88b": 1,
+    "7bc00d312785747a9575f1cd2a6f4617e5aeb92f965c4848f8dbb1c4ac4e3f61": 1,
+    "bdf8af3a45068f288c2afb652c207f2b72fa6d7f6495b03bd0ca7eaff81344aa": 1
+  },
+  "packages/skill/skill-game-studio/src/engine-profile.ts": {
+    "3bcf4fc030d9a5c43d91a777f70cbf64df7e2cab33065cb88004e91512e3e3ab": 1,
+    "3f66aa8e449bf75d88fbc5a4f39db1dbd95fca3be17440db2ed35c5cf2b35fb7": 1,
+    "6b71f3994b95785cdabdf19a20834d618c859a66f22beb85198097dd5ad06170": 1,
+    "894598b463e3ed46fc313461dadc909147b194a558bc86ac712965a6c403a7ef": 1,
+    "91655b0020d86ec57116091a661192dbd1e74bcc7bd404c6f478d61cae6790d7": 1,
+    "bae5c6230e7d731191d5170c8476804b68b83eb39f70e30014f3956d1009c7e8": 1,
+    "d86b9505f36800684fce8343f479b310a7607c2d25f1db892566b0f913e7ef46": 1,
+    "edbafea118e2f124c58702d7ec3cee1208b79412d6f5df11b86d768af6266550": 1
+  },
+  "packages/skill/skill-game-studio/src/phase-check.ts": {
+    "85ab4d5e2ef80977c423e332f6d387e1988e8db0ed330a9cb9138e5cca44c0fc": 1,
+    "9dcd259461eda04bffb0be0fedebef188c7e73dd247bc396e20e46c2e4e2afd5": 1
+  },
+  "packages/skill/skill-game-studio/src/phase-gate.ts": {
+    "07db4f09620b21cc839b133dbd0f62784b9fccd54f2fea69bc64eb4536af09aa": 1,
+    "2233bb273ccc922dbdb51f21a61816bad2d95c823993b5dffd684e972f979145": 1,
+    "6b6626a497ca6d2063d76e4bc0b6ac372ef24716b3f345cdea0fcc5bd26dcce3": 1,
+    "7bd0aff352b79251e4a62cbac4022fc67d8fc9bf782e602efac6d4a3e603dac7": 1,
+    "99d66fa5a117f6fe407849796a502db6925e052f3e63268597bb8b9c3f4b61ab": 1,
+    "b6d5fc18d4c29545e5325525483e10bbe0729f23324035c4d3700a2f6b76a571": 1,
+    "bde83bf4f3fc5ecf1ca980a99b68295892e671633d1a35142cca3b376fc2a5e2": 1,
+    "c7ef2e368865b73b84ca8fa1895b35172d3a19061738ef10672d4bc314e02cda": 1,
+    "dcbe9f8762fc2b23aafbbb712568253e4140c01ab0fda1e8842617ab2afa7de6": 1,
+    "e32856033b342d7759be20db2e7da702cc24f1757b178509ad3dc2522c5d5f81": 1
+  },
+  "packages/skill/skill-game-studio/src/phase-state.ts": {
+    "612978ac93dc4c79cde3450d4f67749fcd6d13124fdc0a0d8d35c22182b81898": 1
+  },
+  "packages/skill/skill-game-studio/src/project-settings.ts": {
+    "8b0dbbd59bef93ca46e08dda731b48566348e3afb91eff2f6a1401f873e8c1fb": 1
+  },
+  "packages/skill/skill-game-studio/src/registry-check.ts": {
+    "79b8b049e6ca3732f72f1cb7ce3701fbeac376487b8bf3d91b3a5e53479a0941": 1
+  },
+  "packages/skill/skill-game-studio/src/settings-report.ts": {
+    "c921471952d6c0cab23a3ab6cd5ace4e73ed58d2e423d2f19b2d2488c8073910": 1,
+    "fc237db0ee1e746876546483696c5d9e6e07a2a5b3f537e32cd1447a23b6a33e": 4
+  },
+  "packages/skill/skill-game-studio/src/stage-detection.ts": {
+    "3a0021522d3c3225abd65542fcf538ea1a1289677d9317630c7a02ca38059521": 1,
+    "9fe5d80a9a69e28230434d51a338772d831b8cb3bb80e02d5a67f2a642510944": 1,
+    "eacf4197713942e81d68c4bda4b92602a50cdd093088fb240cfccfc2f9f0378e": 1
+  },
+  "packages/skill/skill-game-studio/tests/reference.spec.ts": {
+    "fe8d22ee938815c27641dad43428766ec50445ccaecbe96281a92f81b4e41423": 1
+  },
+  "packages/skill/skill-game-studio/tests/rules.spec.ts": {
+    "2ff2220da3379ae4ddf8cb03e8331ef03f74d8ef2243801ecbab981a5c585cd8": 1
+  },
   "packages/skill/skill-office/tests/fixtures/real-office.ts": {
     "4ba26bdfcffc9a9b6db339d16a11b9034752a81df20d5952c6a3d2f30d0ff979": 1
   },
@@ -2924,6 +3047,9 @@
   },
   "packages/skill/skill-office/tests/xlsx-validation.e2e.ts": {
     "e50760cfa7230231a51e801b424e2620e47a7c809f8a3e2c91ec38ec7a940b45": 1
+  },
+  "packages/skill/skill-threejs/tests/scene-library.spec.ts": {
+    "c4971aa10b6e46198b07a78e8bf30418a12361173f3ceca1722dc2028cd10816": 1
   },
   "packages/skill/tool-skill/src/index.ts": {
     "93da9471ae02056ee5b7f7cb81fc7d171fdccc1723eb91973f37310f184d8e0b": 1

@@ -73,6 +73,24 @@ export const ADMITTED_LAUNCHERS: ReadonlyMap<string, { readonly compiler: TypeSc
   }],
 ])
 
+/**
+ * Vendored trees keep their upstream scripts verbatim; each tree's own NATIVE.md owns how its build
+ * starts a compiler. The rest of the repository must use the compiler entry below.
+ */
+const VENDORED_PREFIXES: readonly string[] = [
+  'native/craft-anything/',
+  'native/fast-anything/',
+  'native/rea/',
+  'native/rust-anything/',
+  'packages/skill/skill-craft-anything/assets/',
+  'packages/skill/skill-fast-anything/assets/',
+  'packages/skill/skill-game-studio/assets/',
+  'packages/skill/skill-game-studio/upstream/',
+  'packages/skill/skill-rea/assets/',
+  'packages/skill/skill-threejs/assets/',
+  'vendor/',
+]
+
 /** Path of an implementation's launcher in a hoisted `node_modules`, as a script at the repository root names it. */
 function hoistedLauncher(compiler: TypeScriptCompiler): string {
   const implementation = IMPLEMENTATIONS[compiler]
@@ -403,7 +421,8 @@ function main(): void {
     maxBuffer: 1 << 28,
     // The index still lists a file that was deleted without staging the deletion.
   }).split('\0').filter(file => file !== '' && existsSync(resolve(root, file)))
-  const violations = scanRepository(root, files)
+  const maintained = files.filter(file => !VENDORED_PREFIXES.some(prefix => file.startsWith(prefix)))
+  const violations = scanRepository(root, maintained)
   const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
   const problems = toolchainProblems({
     pinned: manifest.devDependencies,

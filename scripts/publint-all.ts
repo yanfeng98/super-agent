@@ -150,6 +150,7 @@ function publicationClosureViolations(target: PackageTarget, files: readonly Pac
   const published = new Set(files.map(file => file.name))
   const scripts = new Map<string, ScriptRequests>()
   for (const file of files) {
+    if (CLOSURE_EXEMPT_PREFIXES.some(prefix => file.name.startsWith(prefix))) continue
     if (!/\.(?:js|mjs|cjs)$/.test(file.name)) continue
     const bytes = file.data instanceof ArrayBuffer ? new Uint8Array(file.data) : file.data
     const source = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('utf8')
@@ -180,6 +181,12 @@ function publicationClosureViolations(target: PackageTarget, files: readonly Pac
   }
   return violations
 }
+
+/**
+ * Pinned upstream trees ship verbatim for reference: their scripts may name files the tree does not
+ * include, and this package never loads them. Closure is checked for the code this package runs.
+ */
+const CLOSURE_EXEMPT_PREFIXES: readonly string[] = ['package/assets/upstream-tree/']
 
 /**
  * Whether a relative request names a package-local chunk that an entry script in the requester's directory registers.

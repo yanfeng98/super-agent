@@ -393,6 +393,12 @@
   "packages/client/ui-chat/tests/approval-command.client.spec.tsx": {
     "84e41ecee24d2aa283a30e2cd2c08fb3ec72999d7db5bbac68a0fa87021a91b7": 1
   },
+  "packages/client/ui-chat/tests/capture-feishu-design-request.spec.tsx": {
+    "4e8d438142944e43baadfe279168af96dbd63068b4bfdb4499bf6cf8ca03497b": 1
+  },
+  "packages/client/ui-chat/tests/capture-feishu-user-bubble.spec.tsx": {
+    "4e8d438142944e43baadfe279168af96dbd63068b4bfdb4499bf6cf8ca03497b": 1
+  },
   "packages/client/ui-chat/tests/chat-apply.client.spec.tsx": {
     "648336974da30f980a8ab53a418db017dcc9ae912cf6d18cf29a82aad4cdb70f": 1,
     "a2bdd62e58a111cb7d1f9227cb12cef1bbde4938510c158ac05c0f095912b000": 1,
@@ -516,6 +522,9 @@
   "packages/client/ui-session/src/client/index.ts": {
     "0fae329186de631f08edbf22f01cbfbf15d7c1ea8dce64e4cefa8ad0a8d43dea": 1,
     "67b3449f6e9ef4d8549d4f8a884f7b145729a874c6932021cdbd172f039467ed": 1
+  },
+  "packages/client/ui-session/tests/delete-denied.client.spec.ts": {
+    "9bd4175f8d81a497b3e9ab1118bb2bac47cefdab26e0147e21ab38aa12ddd341": 1
   },
   "packages/client/ui-session/tests/ui-session.client.spec.ts": {
     "0861cbfb10a7adecf7a225d194f2a19015cd6fa54bed435d4a08480d1d5cd34e": 1,
@@ -1549,6 +1558,9 @@
   },
   "packages/shell/tool-pwsh/tests/tools.spec.ts": {
     "3923b6d0f0da525911b77d50d8cf81fc8d5ea805090cb6e46876f27216dd6a65": 1
+  },
+  "packages/skill/skill-game-studio/tests/reference.spec.ts": {
+    "ac8d1ce5fa416d484baee3fb6ff0e7812304e83fabe613c38334281972250d9c": 1
   },
   "packages/skill/skill/tests/skill.spec.ts": {
     "0166546b07456dbfb8e79af5fd97d72bf4ed2cbe6f6847c06f169967d53d7d9a": 2,

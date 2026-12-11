@@ -549,6 +549,7 @@
       "@deepseek-ai/dsh-message-feedback/types": ["./packages/feedback/message-feedback/src/types.ts"],
       "@deepseek-ai/dsh-webhook/types": ["./packages/experimental/webhook/src/types.ts"],
       "@deepseek-ai/dsh-skill-threejs/types": ["./packages/skill/skill-threejs/src/types.ts"],
+      "@deepseek-ai/dsh-skill-game-studio/role-policy": ["./packages/skill/skill-game-studio/src/role-policy.ts"],
       // BEGIN generated package aliases — pnpm run gen-tsconfig-paths
       "@deepseek-ai/dsh-acp": ["./packages/acp/acp/src"],
       "@deepseek-ai/dsh-acp-app": ["./packages/bundle/acp-app/src"],
