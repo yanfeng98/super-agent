@@ -43,12 +43,12 @@ Screenshots alone do not cover gameplay changes.
 ## Canvas inspector
 
 ```bash
-node <base>/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 42
+python3 <base>/../threejs-game-director/scripts/verify_evidence.py . --url http://127.0.0.1:5188 --seed 42
 ```
 
-Declare the pass's viewport/state pairs in `artifacts/evidence.json` first, with a fresh run ID; the format and the test-hook contract are in `<base>/../threejs-game-director/references/evidence-manifest.md`. One command captures every declared pair in a single browser and prints one line per capture: PASS/FAIL, GPU, pixel metrics, over-budget rows, error counts, and the report and screenshot paths. Open a report file only when its line needs more detail. Include all requested states; do not remove a failing slot to make the manifest pass. For a one-off check, `--state <name> [--mobile]` captures a single view, and omitting `--state` checks only the current view. Scaffold games have their own copy as `npm run inspect:canvas`.
+Declare the pass's viewport/state pairs in `production/qa/evidence/evidence.json` first, with a fresh run ID; the format and the test-hook contract are in `<base>/../threejs-game-director/references/evidence-manifest.md`. The verification run writes one run directory, each declared report and its screenshot under `production/qa/evidence/`, validates the set, and writes the dated `production/qa/smoke-<date>-<runId>.md` verdict the stage gate grades. One pass captures every declared pair in a single browser and prints one line per capture: PASS/FAIL, GPU, pixel metrics, over-budget rows, error counts, and the report and screenshot paths. Open a report file only when its line needs more detail. Include all requested states; do not remove a failing slot to make the manifest pass. For a one-off check, run the inspector directly with `--state <name> [--mobile]`; its default output is `production/qa/evidence/canvas-inspection`, and omitting `--state` checks only the current view. Scaffold games have their own copy as `npm run inspect:canvas`.
 
-The metrics are the Measured Evidence for the visual scorecard in `<base>/../threejs-aaa-graphics-builder/references/visual-scorecard.md`. Over-budget rows need a documented tradeoff, and blank-canvas or error conditions exit non-zero.
+The metrics are the Measured Evidence for the visual scorecard in `<base>/../threejs-aaa-graphics-builder/references/visual-scorecard.md`. Over-budget rows need a documented tradeoff, and blank-canvas or error conditions exit non-zero. A quick or partial run is not a full pass; the stage gate grades the latest dated smoke report and does not treat a quick marker as one.
 
 ## Release pass
 

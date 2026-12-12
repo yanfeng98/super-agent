@@ -41,4 +41,4 @@ For games with fail states, run the bot at two skill levels (e.g. reaction delay
 
 ## Reporting
 
-Include in the QA evidence: the JSON report attachment (steps, frames, score progression, distance, softlock windows, errors), the seed used, and pass/fail per assertion. Report the bot playtest decision like the visual harness decision: added / extended / skipped with reason.
+Include in the QA evidence under `production/qa/`: the JSON report attachment (steps, frames, score progression, distance, softlock windows, errors), the seed used, and pass/fail per assertion. Report the bot playtest decision like the visual harness decision: added / extended / skipped with reason.

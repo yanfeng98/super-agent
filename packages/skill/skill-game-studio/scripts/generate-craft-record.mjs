@@ -45,12 +45,13 @@ const RECORD = {
     'Director route: threejs-game-director is Game Studio\'s Web craft route, maps its craft phases onto game-studio workflows, and leaves project scope, stage, QA verdict and release ownership to Game Studio.',
     'Three.js baseline: the scaffold pins `three` 0.186.1 and `@types/three` 0.186.0 exactly with its committed package-lock.json, and the packaged references state that baseline instead of an older range.',
     'Starter contract: the scaffold\'s package.json declares a `smoke` script that runs its Playwright canvas check, so create-web-starter satisfies the studio\'s run/build/test/smoke command contract.',
+    'Evidence locations: the canvas inspector defaults under production/qa/evidence/, the verification run writes its manifest, one run directory, reports and screenshots there and a dated production/qa/smoke-<date>-<runId>.md verdict, and check_evidence.py requires declared capture reports under production/qa/evidence/.',
   ],
   resync: [
     'Clone https://github.com/majidmanzarpour/threejs-game-skills and check out the commit recorded here.',
     'Replace skills/ with the upstream skills/ directory, then delete every agents/ directory inside it.',
     'Copy the upstream LICENSE over the packaged LICENSE.',
-    'Reapply the recorded adaptations to the addressing paragraphs, the packaged paths, the director body and the scaffold scripts.',
+    'Reapply the recorded adaptations to the addressing paragraphs, the packaged paths, the evidence locations, the director body and the scaffold scripts.',
     'Pin the scaffold\'s three and @types/three to the recorded baseline and refresh its package-lock.json, then run this generator to rewrite the shipped file list and run the package tests.',
   ],
 }

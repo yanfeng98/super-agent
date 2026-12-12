@@ -88,12 +88,11 @@ The lead consolidates specialist results into one check set appropriate to the c
 ```bash
 # <base> is this skill's reported base directory; sibling entries sit beside it.
 python3 <base>/../threejs-gameplay-systems/scripts/create_threejs_game.py ./my-game
-node <base>/../threejs-qa-release/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188
-python3 <base>/scripts/check_evidence.py ./my-game --manifest artifacts/evidence.json
+python3 <base>/scripts/verify_evidence.py ./my-game --url http://127.0.0.1:5188
 ```
 
-Generated games carry their own `npm run inspect:canvas` and `npm run verify:visual`. Before capturing, read `<base>/references/evidence-manifest.md` and declare the expected viewport/state pairs for this pass. The checker verifies only that set and its run ID. Its result establishes artifact coverage, not aesthetic quality or gameplay correctness. When maintaining the pack itself, use `<base>/references/workflow-evaluations.md` for behavioral comparisons.
+Generated games carry their own `npm run inspect:canvas` and `npm run verify:visual`. Before capturing, read `<base>/references/evidence-manifest.md` and declare the expected viewport/state pairs for this pass. The verification run rewrites the manifest with one run directory under `production/qa/evidence/`, writes each declared report and screenshot there, validates them with `check_evidence.py`, and writes the dated `production/qa/smoke-<date>-<runId>.md` verdict the Game Studio stage gate grades. The checker establishes artifact coverage, not aesthetic quality or gameplay correctness. Use the inspector or `check_evidence.py` directly only for a narrow one-view check. When maintaining the pack itself, use `<base>/references/workflow-evaluations.md` for behavioral comparisons.
 
 ## Final response
 
-Lead with what was built, whether it works, the local URL and controls, and remaining limitations. For substantial builds put the design artifacts, asset task IDs/paths, captures and motion evidence, renderer/physics metrics, tests, and scorecard in `artifacts/final-evidence.md` and link it, so the studio's verify workflow and stage gate can read the same evidence. For narrow edits report only affected behavior and checks. Describe what ran and was observed; do not substitute a completion claim for missing evidence.
+Lead with what was built, whether it works, the local URL and controls, and remaining limitations. For substantial builds put the design artifacts, asset task IDs/paths, captures and motion evidence, renderer/physics metrics, tests, and scorecard in `production/qa/test-evidence.md` and link it, so the studio's verify workflow and stage gate can read the same evidence. For narrow edits report only affected behavior and checks. Describe what ran and was observed; do not substitute a completion claim for missing evidence.

@@ -18,7 +18,7 @@ const MAX_ERROR_LENGTH = 500;
 
 const USAGE =
   'Usage: inspect-threejs-canvas.mjs [--url URL] [--out DIR] [--mobile] [--wait MS] [--state NAME] [--seed N] [--run-id ID] [--json]\n' +
-  '       inspect-threejs-canvas.mjs --manifest artifacts/evidence.json [--url URL] [--seed N] [--wait MS] [--json]\n' +
+  '       inspect-threejs-canvas.mjs --manifest production/qa/evidence/evidence.json [--url URL] [--seed N] [--wait MS] [--json]\n' +
   '  --manifest captures every declared viewport/state in one browser, writing each report to its declared path.\n' +
   '  Prints one summary line per capture; full reports are written to disk. --json prints the full reports instead.\n' +
   '  --wait defaults to 0ms for named states (already frozen) and 750ms for current-view captures.\n' +
@@ -37,7 +37,7 @@ function validateIdentifier(value, flag) {
 export function parseArgs(argv) {
   const args = {
     url: 'http://127.0.0.1:5188',
-    out: 'artifacts/canvas-inspection',
+    out: 'production/qa/evidence/canvas-inspection',
     mobile: false,
     wait: null,
     state: null,

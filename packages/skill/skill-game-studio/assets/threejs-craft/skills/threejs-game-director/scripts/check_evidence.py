@@ -6,8 +6,12 @@ checks cited files and discovered inspector reports; it cannot establish capture
 coverage, freshness, visual quality, or that a build command succeeded.
 
     python3 check_evidence.py ./my-game
-    python3 check_evidence.py ./my-game --report artifacts/final-evidence.md
-    python3 check_evidence.py ./my-game --manifest artifacts/evidence.json
+    python3 check_evidence.py ./my-game --report production/qa/test-evidence.md
+    python3 check_evidence.py ./my-game --manifest production/qa/evidence/evidence.json
+
+Without a flag, a game that has production/qa/evidence/evidence.json is checked
+against that declared capture set; otherwise the legacy inspector scan runs.
+Capture reports and screenshots must live under production/qa/evidence/.
 
 Exit 0 when every cited artifact resolves; exit 1 with the specific failures.
 """
@@ -142,6 +146,7 @@ def check_artifacts(paths: list[str], roots: list[Path], *, allow_cwd: bool = Tr
 
 
 PRUNED_DIRS = {"node_modules", ".git", "dist", ".vite", "test-results", "playwright-report"}
+EVIDENCE_DIR = Path("production/qa/evidence")
 
 
 def _project_json_files(project: Path):
@@ -154,9 +159,11 @@ def _project_json_files(project: Path):
 
 
 def find_inspector_reports(project: Path) -> list[Path]:
-    """JSON files written by inspect-threejs-canvas.mjs, wherever they landed."""
+    """JSON files written by inspect-threejs-canvas.mjs under the evidence directory."""
+    evidence = project / EVIDENCE_DIR
+    search = evidence if evidence.is_dir() else project
     found: list[Path] = []
-    for path in _project_json_files(project):
+    for path in _project_json_files(search):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError, UnicodeDecodeError):
@@ -253,6 +260,14 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
         seen.add(key)
         report = Path(report_name).expanduser()
         report = (report if report.is_absolute() else project / report).resolve()
+        evidence = (project / EVIDENCE_DIR).resolve()
+        try:
+            report.relative_to(evidence)
+        except ValueError:
+            failures.append(
+                f"declared capture {report} must live under {EVIDENCE_DIR.as_posix()}/"
+            )
+            continue
         if report in reports:
             failures.append(f"inspector report reused for multiple captures: {report}")
             continue
@@ -300,7 +315,11 @@ def main() -> int:
         description="Verify a Three.js game report's cited evidence exists on disk."
     )
     parser.add_argument("project", help="game project directory")
-    parser.add_argument("--manifest", help="version 1 JSON capture manifest, relative to the project or absolute")
+    parser.add_argument(
+        "--manifest",
+        help="version 1 JSON capture manifest, relative to the project or absolute "
+        f"(default: {EVIDENCE_DIR.as_posix()}/evidence.json when present)",
+    )
     parser.add_argument(
         "--report",
         help="markdown report whose cited paths should be resolved "
@@ -360,6 +379,10 @@ def main() -> int:
         if not manifest_path.is_absolute():
             manifest_path = project / manifest_path
         ok, bad = check_manifest(project, manifest_path)
+        confirmed.extend(ok)
+        failures.extend(bad)
+    elif not args.skip_inspector and not args.report and (project / EVIDENCE_DIR / "evidence.json").is_file():
+        ok, bad = check_manifest(project, project / EVIDENCE_DIR / "evidence.json")
         confirmed.extend(ok)
         failures.extend(bad)
     elif not args.skip_inspector:

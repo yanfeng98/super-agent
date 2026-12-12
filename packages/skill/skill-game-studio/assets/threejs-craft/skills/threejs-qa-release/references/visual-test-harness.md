@@ -60,4 +60,4 @@ Inspect for frozen rigs, collapsing or stretching limbs, foot sliding relative t
 
 For signature multi-phase VFX (`threejs-aaa-vfx-builder`), also capture an unpaused cast/trigger sequence and verify anticipation → impact → aftermath readability, selective bloom restraint (no full-screen blowout or HDR `NaN` blackouts), clean depth-softened floor/wall contacts, and `setReducedMotion(true)` impact-frame suppression.
 
-Declare motion files with the current-run capture manifest described in the director's `<base>/../threejs-game-director/references/evidence-manifest.md`. File existence alone cannot establish good motion. Keep the detailed visual decision, states covered, commands, paths, thresholds, masks, motion findings, and flake risks in the lead's consolidated evidence artifact.
+Declare motion files with the current-run capture manifest described in the director's `<base>/../threejs-game-director/references/evidence-manifest.md`. File existence alone cannot establish good motion. Keep the detailed visual decision, states covered, commands, paths, thresholds, masks, motion findings, and flake risks in the lead's `production/qa/test-evidence.md`.
