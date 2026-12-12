@@ -209,7 +209,7 @@ manifest 模式校验：`runId` 新鲜、`(mode, state)` 不重复、报告路�
 - `threejs-game-director` 不应作为第 10 个入口：路由职责并入 `dsh-threejs` 的"Which entry to load"表，否则出现两个 router。
 - 脚手架：可采纳骨架，但必须先解 pin 冲突（`^0.184.0` vs 本仓库 `0.186.1`），否则"one version"有三个 home。
 - 三个生成器的 provider client：按 DSH 的分层拆成带 `Config` 的 provider 包，skill 只留调用约定；付费调用要走 credentials 与审批，不能只靠在正文里提醒"先 probe"。
-- inspector 里的 `RENDER_BUDGETS` 常量（`inspect-threejs-canvas.mjs:9-13`）与 `technical-art.md` 表格、`engine-profile.ts` 的 `draw_call_limit` 重复三份——DSH 规则禁 hardcoded tunables，应从项目设置读。
+- inspector 里的 `RENDER_BUDGETS` 常量（`inspect-threejs-canvas.mjs:10-13`）与 `technical-art.md` 表格、`engine-profile.ts` 的 `draw_call_limit` 重复三份——DSH 规则禁 hardcoded tunables，应从项目设置读。
 
 **(c) 不采纳**
 
@@ -217,7 +217,7 @@ manifest 模式校验：`runId` 新鲜、`(mode, state)` 不重复、报告路�
 - director 的"lead + 最多两个 worker + 一次独立评审"委派规则：DSH 的 subagent / team 服务拥有该语义，写进技能正文会形成第二套权威。
 - `agents/openai.yaml`（10 个文件）：只有 Codex 读它。
 
-**许可与署名**：上游 MIT，`Copyright (c) 2026 Majid Manzarpour`，只能在保留许可全文的前提下采纳。DSH 侧对应两件机件：`BundledSkillSource.upstream`（现成范例是 `src/img2threejs.ts:26-28` 的 `upstream: 'img2threejs/img2threejs'`）；以及更强的场景库方案——manifest 行必填 `upstream` / `commit`（40 位小写 SHA）/ `license`（指向场景目录内实际存在的文件）。注意 `THIRD_PARTY_NOTICES.md` 由生成器产出、只枚举 npm/pip 闭包，**不会收录技能资产里的 MIT 副本**，技能级 notice 只能靠目录内 LICENSE + `upstream` 字段承载。
+**许可与署名**：上游 MIT，`Copyright (c) 2026 Majid Manzarpour`，只能在保留许可全文的前提下采纳。DSH 侧对应两件机件：`BundledSkillSource.upstream`（现成范例是 `src/img2threejs.ts:22` 与 `:31` 的 `upstream: 'img2threejs/img2threejs'`）；以及更强的场景库方案——manifest 行必填 `upstream` / `commit`（40 位小写 SHA）/ `license`（指向场景目录内实际存在的文件）。注意 `THIRD_PARTY_NOTICES.md` 由生成器产出、只枚举 npm/pip 闭包，**不会收录技能资产里的 MIT 副本**，技能级 notice 只能靠目录内 LICENSE + `upstream` 字段承载。
 
 ---
 
