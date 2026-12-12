@@ -23,6 +23,7 @@ import type { PluginTab } from '../src/client/tab-ledger.ts'
 import type { ConfigLedger } from '../src/client/config-ledger.ts'
 import { rowKey, type InstallState, type PackageRow, type PackageView, type PluginManagerState, type UpdateState, type VersionCheck } from '../src/client/manager-store.ts'
 import { INSTALL_GIT_EXAMPLE, INSTALL_PATH_EXAMPLE, en, zh, type PluginManagerLocaleKey } from '../src/client/locales.ts'
+import { DOMAIN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import type { PluginActivationOwnerProps, PluginAddActionsProps, PluginDetailProps, PluginTabProps, PluginsSubject } from '../src/client/slot-contract.ts'
 
 /** The renderer's portal into this test document, as a mounted Slot receives it. */
@@ -1024,6 +1025,64 @@ describe('PluginManagerPage', () => {
     expect(within(detail).queryByRole('button', { name: en.uninstallLabel.replace('{name}', title) })).toBeNull()
     fireEvent.click(within(detail).getByRole('switch', { name: en.enableToggle.replace('{name}', title) }))
     expect(actions.setEnabled).toHaveBeenCalledExactlyOnceWith('@deepseek-ai/dsh-experimental-voice-input-bundle', true)
+  })
+
+  it('marks a domain bundle with its capability family instead of the experimental badge', () => {
+    const name = '@deepseek-ai/dsh-skill-game-studio'
+    const title = 'Game Studio'
+    renderTab({ packages: [pkg({ name, meta: { title }, installed: false, optional: true, removable: false, enabled: false })] })
+    const card = document.querySelector(`[data-plugin-package="${name}"]`) as HTMLElement
+    // The family badge names where the bundle comes from; it does not claim experimental status.
+    expect(within(card).getByText(en.statusDomainGame)).toBeTruthy()
+    expect(within(card).queryByText(en.statusBeta)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.openDetail.replace('{name}', title) }))
+    const detail = document.querySelector('[data-plugin-detail]') as HTMLElement
+    expect(within(detail).getByText(en.statusDomainGame)).toBeTruthy()
+    expect(within(detail).queryByText(en.statusBeta)).toBeNull()
+  })
+
+  it('keeps an integrated bundle in its own section instead of among the experimental ones', () => {
+    const gameStudio = '@deepseek-ai/dsh-skill-game-studio'
+    const voice = '@deepseek-ai/dsh-experimental-voice-input-bundle'
+    renderTab({
+      packages: [
+        pkg({ name: gameStudio, meta: { title: 'Game Studio' }, installed: false, optional: true, removable: false, enabled: false }),
+        pkg({ name: voice, meta: { title: 'Voice input' }, installed: false, optional: true, removable: false, enabled: false }),
+      ],
+    })
+    expect([...document.querySelectorAll('[data-plugin-group]')].map(group => group.getAttribute('data-plugin-group')))
+      .toEqual(['integrated', 'extensions'])
+    const integrated = document.querySelector('[data-plugin-group="integrated"]') as HTMLElement
+    const extensions = document.querySelector('[data-plugin-group="extensions"]') as HTMLElement
+    expect(within(integrated).getByRole('heading', { name: en.integratedTitle })).toBeTruthy()
+    expect(within(integrated).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package'))).toEqual([gameStudio])
+    expect(within(extensions).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package'))).toEqual([voice])
+  })
+
+  it('keeps a held-back domain bundle on the More page instead of dropping it from both lists', () => {
+    // A held-back official bundle is one MORE_BUNDLES names: the main list omits it until the profile enables it, so
+    // the More page is the only place that lists it. Registering that bundle as a domain family for the duration of
+    // the test drives the real page path, where splitting by the main list's pinning would lose it from both lists.
+    const held = '@deepseek-ai/dsh-experimental-inspector-profile'
+    const domains = DOMAIN_BUNDLES as Map<string, 'game'>
+    domains.set(held, 'game')
+    onTestFinished(() => { domains.delete(held) })
+    renderTab({
+      packages: [
+        pkg({ name: held, meta: { title: 'Inspector' }, installed: false, optional: true, removable: false, enabled: false }),
+        pkg({ name: '@deepseek-ai/dsh-experimental-voice-input-bundle', installed: false, optional: true, removable: false, enabled: false }),
+      ],
+    })
+    const heldCard = () => document.querySelector(`[data-plugin-package="${held}"]`)
+    expect(heldCard()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.moreAction }))
+    expect(heldCard()).not.toBeNull()
+    const integrated = document.querySelector('[data-plugin-group="integrated"]') as HTMLElement
+    expect(within(integrated).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package'))).toEqual([held])
+    // The page holds both sections, so its heading must not claim to be the experimental list alone.
+    expect(screen.getByRole('heading', { name: en.moreTitle, level: 1 })).toBeTruthy()
+    expect(en.moreTitle).not.toBe(en.extensionsTitle)
+    expect(document.querySelector('[data-plugin-group="more"]')).not.toBeNull()
   })
 
   it('keeps the persisted selection while marking a failed component as a problem', () => {

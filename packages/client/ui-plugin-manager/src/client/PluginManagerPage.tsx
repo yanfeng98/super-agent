@@ -27,7 +27,7 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type {
   GlobalStandardProps, InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { DESKTOP_ONLY_BUNDLES, EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
+import { DESKTOP_ONLY_BUNDLES, EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, type DomainBadge } from '@deepseek-ai/dsh-official-bundles'
 import { localizedValues, TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import type { createNavigationStore } from './navigation-store.ts'
 import type { PluginHeaderLayoutFace } from './header-scroll.ts'
@@ -38,7 +38,7 @@ import {
   type InstallInputError, type InstallState, type InstallSubject, type PackageRow, type PackageView,
   type PluginManagerFace, type PluginManagerState, type RegistryChoice, type VersionCheck,
 } from './manager-store.ts'
-import { managementText, noticeText, packageText, registryText, restartText, rowText, type Translate } from './presentation.ts'
+import { domainLabelKey, managementText, noticeText, packageText, registryText, restartText, rowText, splitIntegrated, type Translate } from './presentation.ts'
 import type { PluginPackageRef, PluginRowRef, PluginsSubject } from './slot-contract.ts'
 import type { ConfigPageForm } from './slot-contract.ts'
 import { UpdateDialog, VersionSection } from './versions.tsx'
@@ -470,6 +470,18 @@ function StatusTag({ status, t }: { readonly status: PackageStatus; readonly t: 
   return key === undefined ? null : <Tag className={css.statusTag} tone="danger">{t(key)}</Tag>
 }
 
+/**
+ * The badge naming the capability family a bundle belongs to, so a bundle this checkout integrates is
+ * distinguishable from the harness's own capabilities. Independent of the Experimental badge: a bundle may carry both.
+ * @param props.domain - the family, or `undefined` for a bundle outside every family.
+ * @param props.t - the manager's translate seat.
+ * @returns the tag, or null when the bundle belongs to no family.
+ */
+function DomainTag({ domain, t }: { readonly domain: DomainBadge | undefined; readonly t: Translate }): ReactNode {
+  const key = domainLabelKey(domain)
+  return key === undefined ? null : <Tag className={css.statusTag} tone="neutral">{t(key)}</Tag>
+}
+
 /** The head every card shares: the artwork, the name that opens the page beside its tags, its one-liner, and what sits at the end. */
 function CardHead({ title, t, onOpen, icon, tags, description, end }: {
   readonly title: string
@@ -602,7 +614,7 @@ function PackageCard({ pkg, t, resolveText, busy, highlighted, newer, onOpen, on
   readonly onOpen: (pkg: PackageView) => void
   readonly onSetEnabled: (pkg: PackageView, enabled: boolean) => void
 }): ReactNode {
-  const { title, description, beta } = packageText(pkg, resolveText)
+  const { title, description, beta, domain } = packageText(pkg, resolveText)
   const status = packageStatus(pkg)
   const open = useCallback((): void => { onOpen(pkg) }, [onOpen, pkg])
   const setEnabled = useCallback((enabled: boolean): void => { onSetEnabled(pkg, enabled) }, [onSetEnabled, pkg])
@@ -620,6 +632,7 @@ function PackageCard({ pkg, t, resolveText, busy, highlighted, newer, onOpen, on
         icon={<PackageArtwork key={pkg.meta?.icon} src={pkg.meta?.icon} />}
         tags={(
           <>
+            <DomainTag domain={domain} t={t} />
             {beta ? <Tag className={css.statusTag} tone="info">{t('statusBeta')}</Tag> : null}
             <StatusTag status={status} t={t} />
             {pkg.availability === 'missing' ? <Tag className={css.statusTag}>{t(pkg.installed ? 'statusMissingFiles' : 'statusNotInstalled')}</Tag> : null}
@@ -824,7 +837,7 @@ function PackageDetail({
   /** Ask before installing one listed newer version. */
   readonly onUpdateVersion: (pkg: PackageView, version: string) => void
 }): ReactNode {
-  const { title, description, beta } = packageText(pkg, resolveText)
+  const { title, description, beta, domain } = packageText(pkg, resolveText)
   const newer = versionUpdate(versions)
   const status = packageStatus(pkg)
   const subject: PluginsSubject = { kind: 'bundle', pkg: packageRef(pkg) }
@@ -875,6 +888,7 @@ function PackageDetail({
         <div className={css.titleRow}>
           <h3 className={css.detailTitle}>{title}</h3>
           {pkg.version === undefined ? null : <Tag className={css.versionTag} tone="neutral">{t('versionTag', { version: pkg.version })}</Tag>}
+          <DomainTag domain={domain} t={t} />
           {beta ? <Tag className={css.statusTag} tone="info">{t('statusBeta')}</Tag> : null}
           <StatusTag status={status} t={t} />
           {pkg.availability === 'missing' ? <Tag className={css.statusTag}>{t(pkg.installed ? 'statusMissingFiles' : 'statusNotInstalled')}</Tag> : null}
@@ -1682,8 +1696,13 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   // to the main list without moving it among its neighbours there.
   const ordered = orderOptionalBundles(official)
   const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
-  const extensions = ordered.filter(pkg => pinned.has(pkg.name))
   const more = ordered
+  // A bundle this checkout integrates under a capability family keeps its own section instead of sitting among the
+  // experimental ones, on both lists. The main list splits only what it pins; the More page splits everything it holds.
+  const mainList = splitIntegrated(ordered.filter(pkg => pinned.has(pkg.name)))
+  const moreList = splitIntegrated(more)
+  const { integrated, rest: extensions } = mainList
+  const { integrated: integratedInMore, rest: restInMore } = moreList
   const loaded = state.status === 'ready' || state.status === 'error'
   const refreshing = state.refreshStatus === 'refreshing'
   const openPkg = view.kind === 'package' || view.kind === 'row'
@@ -1784,7 +1803,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const basicCards = ledger.items.map(item => (
     <ItemCard key={`item:${item.id}`} item={item} t={t} renderSlot={renderSlot} onOpen={openItemCard} />
   ))
-  const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
+  const renderGroup = (id: 'basic' | 'integrated' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
     const offersMore = id === 'extensions' && more.length > 0
     if (cards.length === 0 && !offersMore) return null
     return (
@@ -1978,12 +1997,22 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             : (
               <div className={css.installedPanel} {...installedPanel}>
                 {showsMoreList ? (
-                  <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
-                    <ul className={css.cards}>{more.map(packageCard)}</ul>
-                  </section>
+                  <>
+                    {integratedInMore.length > 0
+                      ? renderGroup('integrated', t('integratedTitle'), integratedInMore.map(packageCard))
+                      : null}
+                    {restInMore.length > 0
+                      ? (
+                        <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
+                          <ul className={css.cards}>{restInMore.map(packageCard)}</ul>
+                        </section>
+                      )
+                      : null}
+                  </>
                 ) : (
                   <>
                     {renderGroup('basic', t('basicTitle'), basicCards)}
+                    {renderGroup('integrated', t('integratedTitle'), integrated.map(packageCard))}
                     {renderGroup('extensions', t('extensionsTitle'), extensions.map(packageCard))}
                     {renderGroup('bundles', t('bundlesTitle'), mine.map(packageCard))}
                   </>

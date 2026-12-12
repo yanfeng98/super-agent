@@ -23,7 +23,7 @@ Continue the conversations a Host restart or crash interrupted. After you enable
 <a id="use-this-package"></a>
 ## Use this package
 
-In the GUI, open the Plugins page, click "More" to open "Experimental plugins", and switch on "Session auto-resume". The installation ships the bundle switched off; the [plugin manager page](../../client/ui-plugin-manager/README.md#use-this-package) owns how More bundles are listed and enabled. Sessions gain markers only while the bundle is on, so a Session already running when you switch it on is not resumed. Switching it off removes the card and stops marking; stored markers and reports stay for the next time it is on. If you installed the out-of-tree `@turtle1999/session-auto-resume` plugin, switch it off first: both register the `sessionAutoResume` service and open the same `session_auto_resume` storage domain.
+In the GUI, open the Plugins page, click "More" to open "All optional plugins", and switch on "Session auto-resume". The installation ships the bundle switched off; the [plugin manager page](../../client/ui-plugin-manager/README.md#use-this-package) owns how More bundles are listed and enabled. Sessions gain markers only while the bundle is on, so a Session already running when you switch it on is not resumed. Switching it off removes the card and stops marking; stored markers and reports stay for the next time it is on. If you installed the out-of-tree `@turtle1999/session-auto-resume` plugin, switch it off first: both register the `sessionAutoResume` service and open the same `session_auto_resume` storage domain.
 
 The bundle inserts one Host row, which an explicit composition can also mount:
 

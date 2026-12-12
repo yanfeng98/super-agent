@@ -73,6 +73,21 @@ export const MORE_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-subagent-claude-code',
 ]
 
+/**
+ * Official bundles the plugin manager marks with a domain badge, naming the capability family they belong to. A
+ * bundle appears here to distinguish it from the harness's own capabilities, not to state maturity: experimental
+ * status is {@link EXPERIMENTAL_BUNDLES} and stays independent, so a bundle may carry both badges.
+ *
+ * This checkout's Game Studio bundle is the first entry. Later game bundles join this map instead of adding a
+ * badge rule of their own, and the plugin page renders one badge per family it finds.
+ */
+export const DOMAIN_BUNDLES: ReadonlyMap<string, DomainBadge> = new Map([
+  ['@deepseek-ai/dsh-skill-game-studio', 'game'],
+])
+
+/** Capability family a domain badge names; the plugin page owns each family's localized label. */
+export type DomainBadge = 'game'
+
 /** Official bundles the plugin manager marks with the Experimental badge. */
 export const EXPERIMENTAL_BUNDLES: ReadonlySet<string> = new Set([
   '@deepseek-ai/dsh-cua-bundle',

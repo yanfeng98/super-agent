@@ -5,6 +5,7 @@ import {
   CONNECTOR_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
   OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES,
 } from '../src/index.ts'
+import { DOMAIN_BUNDLES } from '../src/index.ts'
 
 describe('Official catalogs', () => {
   it('offers exactly the two native subagent integrations on demand', () => {
@@ -28,6 +29,15 @@ describe('Official catalogs', () => {
 })
 
 describe('Optional Office bundle', () => {
+  it('badges the Game Studio bundle by capability family, not maturity', () => {
+    const gameStudio = '@deepseek-ai/dsh-skill-game-studio'
+    expect(OPTIONAL_BUNDLES).toContain(gameStudio)
+    expect(DOMAIN_BUNDLES.get(gameStudio)).toBe('game')
+    // A domain badge names where a bundle comes from; experimental status stays an independent, separate set.
+    expect(EXPERIMENTAL_BUNDLES.has(gameStudio)).toBe(false)
+    for (const name of DOMAIN_BUNDLES.keys()) expect(OPTIONAL_BUNDLES).toContain(name)
+  })
+
   it('ships disabled by default and appears in More with the Experimental badge', () => {
     const office = '@deepseek-ai/dsh-office-frame-forwarding-bundle'
     expect(OPTIONAL_BUNDLES).toContain(office)

@@ -23,7 +23,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 GUI 中打开插件页，点击“更多”进入“实验性插件”，打开“会话续跑”。安装包默认附带该 bundle 但处于关闭状态；“更多”列表中 bundle 的展示与启用方式见[插件管理页面](../../client/ui-plugin-manager/README.zh.md#use-this-package)。只有 bundle 打开期间会话才会被标记，因此打开时已经在运行的会话不会被继续。关闭后卡片移除、不再标记；已存储的标记和报告保留到下次打开。如果安装过树外插件 `@turtle1999/session-auto-resume`，请先关闭它：两者注册同一个 `sessionAutoResume` 服务，并打开同一个 `session_auto_resume` 存储域。
+在 GUI 中打开插件页，点击“更多”进入“全部可选插件”，打开“会话续跑”。安装包默认附带该 bundle 但处于关闭状态；“更多”列表中 bundle 的展示与启用方式见[插件管理页面](../../client/ui-plugin-manager/README.zh.md#use-this-package)。只有 bundle 打开期间会话才会被标记，因此打开时已经在运行的会话不会被继续。关闭后卡片移除、不再标记；已存储的标记和报告保留到下次打开。如果安装过树外插件 `@turtle1999/session-auto-resume`，请先关闭它：两者注册同一个 `sessionAutoResume` 服务，并打开同一个 `session_auto_resume` 存储域。
 
 该 bundle 插入一个 Host 行，显式组合也可以直接挂载：
 
