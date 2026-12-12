@@ -55,6 +55,7 @@ native/rea/.cache/
 apps/cli/docs/
 .artifacts/
 .dsh-build/
+.turbo/
 .dsh-report/
 .ui-review/
 .playwright-mcp/
