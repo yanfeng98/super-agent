@@ -1281,18 +1281,15 @@
     },
     {
       "path": ".claude/engines/web/starters/three/package-lock.json",
-      "status": "native-starter",
-      "dsh": "assets/game-studio-engine/web-starter/templates/three/npm-shrinkwrap.json.tmpl"
+      "status": "reference"
     },
     {
       "path": ".claude/engines/web/starters/three/package.json",
-      "status": "native-starter",
-      "dsh": "assets/game-studio-engine/web-starter/templates/three/package.json.tmpl"
+      "status": "reference"
     },
     {
       "path": ".claude/engines/web/starters/three/src/main.ts",
-      "status": "native-starter",
-      "dsh": "assets/game-studio-engine/web-starter/templates/three/src/main.ts.tmpl"
+      "status": "reference"
     }
   ],
   "studioTests": [
