@@ -1,0 +1,80 @@
+/** Record the pinned three.js game skills pack as a vendored skill family. */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const base = new URL('../', import.meta.url)
+const root = fileURLToPath(new URL('assets/threejs-craft/', base))
+
+/** The pinned upstream, the ten skill directories it publishes, and the record of what ships. */
+const RECORD = {
+  provider: 'dsh-game-studio-craft',
+  classification: 'vendored',
+  workflowPorts: false,
+  repository: 'https://github.com/majidmanzarpour/threejs-game-skills',
+  commit: 'def2d5b2525bde4cfc1a4f4be33049f7a09c60c9',
+  license: { spdx: 'MIT', file: 'LICENSE', copyright: 'Copyright (c) 2026 Majid Manzarpour' },
+  skillRoot: 'skills',
+  skills: [
+    'threejs-game-director',
+    'threejs-gameplay-systems',
+    'threejs-aaa-graphics-builder',
+    'threejs-aaa-vfx-builder',
+    'threejs-game-ui-designer',
+    'threejs-debug-profiler',
+    'threejs-qa-release',
+    'threejs-3d-generator',
+    'threejs-image-generator',
+    'threejs-audio-generator',
+  ],
+  excluded: {
+    rule: 'Ship LICENSE and the ten skill directories only; drop each skill\'s agents/ tree, the pack\'s root files (installer, manifests, lock, README, AGENTS, .gitignore, CI and release metadata) and its scripts/ tree.',
+    paths: [
+      'install.sh',
+      'scripts/',
+      'package.json',
+      'package-lock.json',
+      'README.md',
+      'AGENTS.md',
+      '.gitignore',
+      'skills/*/agents/openai.yaml',
+    ],
+  },
+  resync: [
+    'Clone https://github.com/majidmanzarpour/threejs-game-skills and check out the commit recorded here.',
+    'Replace skills/ with the upstream skills/ directory, then delete every agents/ directory inside it.',
+    'Copy the upstream LICENSE over the packaged LICENSE.',
+    'Run this generator to rewrite the shipped file list, then run the package tests.',
+  ],
+}
+
+function walk(directory, prefix = '') {
+  const files = []
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+    if (entry.isDirectory()) files.push(...walk(join(directory, entry.name), path))
+    else if (path !== 'upstream.json') files.push(path)
+  }
+  return files
+}
+
+const skills = readdirSync(join(root, 'skills'), { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => entry.name)
+  .sort()
+if (skills.join() !== [...RECORD.skills].sort().join()) {
+  throw new Error(`The shipped skill directories ${skills.join(', ')} disagree with the recorded ten.`)
+}
+
+const record = {
+  ...RECORD,
+  files: walk(root).sort(),
+}
+const target = new URL('assets/threejs-craft/upstream.json', base)
+const body = JSON.stringify(record, null, 2) + '\n'
+if (process.argv.includes('--check')) {
+  if (readFileSync(target, 'utf8') !== body) throw new Error('The vendored craft record is out of date.')
+} else {
+  writeFileSync(target, body)
+}
+console.log(`${record.skills.length} vendored skills, ${record.files.length} shipped files.`)

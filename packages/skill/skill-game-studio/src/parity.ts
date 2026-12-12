@@ -24,11 +24,24 @@ interface ParityCatalog {
   readonly totals: { readonly workflows: number; readonly phases: number; readonly covered: number }
   /** One row per workflow. */
   readonly workflows: readonly ParityRow[]
+  /** The vendored craft family, which is not a port of any of these workflows. */
+  readonly vendored: {
+    /** Provider that ships the craft skills. */
+    readonly provider: string
+    /** Upstream repository the craft snapshot was taken from. */
+    readonly repository: string
+    /** Pinned upstream commit of the craft snapshot. */
+    readonly commit: string
+    /** Craft skill names, in catalog order. */
+    readonly skills: readonly string[]
+    /** Whether any craft skill is counted as an upstream workflow port. */
+    readonly workflowPorts: boolean
+  }
 }
 
 /**
  * Render the parity report.
- * @returns Aggregate coverage and the weakest workflows, with the method stated.
+ * @returns Aggregate coverage, the vendored craft family and the weakest workflows, with the method stated.
  */
 export async function workflowParity(): Promise<string> {
   const catalog = JSON.parse(await readFile(assetUrl('workflow-parity.json'), 'utf8')) as ParityCatalog
@@ -43,6 +56,7 @@ export async function workflowParity(): Promise<string> {
   }
   return [
     `Workflow parity: ${catalog.totals.covered}/${catalog.totals.phases} substantive upstream phases reflected across ${catalog.totals.workflows} workflows.`,
+    `Vendored craft family: ${catalog.vendored.skills.length} skills under ${catalog.vendored.provider} from ${catalog.vendored.repository} at ${catalog.vendored.commit}; not workflow ports, so excluded from these totals.`,
     catalog.method,
     'By skill:',
     ...[...bySkill].sort(([a], [b]) => a.localeCompare(b))

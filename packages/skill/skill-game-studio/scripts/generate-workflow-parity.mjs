@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 const base = new URL('../', import.meta.url)
 const archive = fileURLToPath(new URL('upstream/game-studios.tar.gz', base))
 const inventory = JSON.parse(readFileSync(new URL('upstream/inventory.json', base), 'utf8'))
+const craft = JSON.parse(readFileSync(new URL('assets/threejs-craft/upstream.json', base), 'utf8'))
 
 /** Words that carry no procedure and would inflate a match. */
 const STOP = new Set(['the', 'and', 'for', 'with', 'this', 'that', 'from', 'into', 'your', 'their', 'each',
@@ -73,6 +74,14 @@ const catalog = {
   method: 'Only substantive procedure headings are scored; argument parsing, config resolution and other harness phases are excluded because a DSH tool call replaces them. A heading counts as covered when at least 60% of its content words appear in the DSH section; report-section headings are counted separately.',
   totals: { workflows: workflows.length, phases: totalPhases, covered: totalCovered },
   workflows,
+  // The craft pack ships from a different upstream; its entries are vendored rather than ports of these workflows.
+  vendored: {
+    provider: craft.provider,
+    repository: craft.repository,
+    commit: craft.commit,
+    skills: craft.skills,
+    workflowPorts: craft.workflowPorts,
+  },
 }
 const target = new URL('assets/workflow-parity.json', base)
 const body = JSON.stringify(catalog, null, 2) + '\n'

@@ -10,7 +10,7 @@ English | [中文](README.zh.md)
 <a id="summary"></a>
 ## Summary
 
-Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
+Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, ten vendored Three.js craft skills under their own upstream, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
 
 ## Table of Contents
 
@@ -73,7 +73,7 @@ Check how far each workflow reflects the pinned instruction with `game_studio_ar
 
 #### What the model sees
 
-The provider contributes nineteen catalog entries and loads their skill bodies on demand. The bundle adds the `game_studio_delegate` tool's 49 role choices. A delegated Session receives its selected role persona. The artifact tool returns catalog statuses and path patterns for the selected route. An oversized default read under design/gdd returns headings and a section-read instruction instead of the returned document window.
+The providers contribute twenty-nine catalog entries: nineteen Game Studio workflows and the ten vendored Three.js craft skills, which carry the pack's own upstream attribution. The bundle loads their skill bodies on demand and adds the `game_studio_delegate` tool's 49 role choices. A delegated Session receives its selected role persona. The artifact tool returns catalog statuses and path patterns for the selected route. An oversized default read under design/gdd returns headings and a section-read instruction instead of the returned document window.
 
 #### Token effect
 
@@ -100,8 +100,8 @@ The fixed descriptions and role choices remain stable across requests in an enab
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The pinned upstream commit ships as read-only reference material under `assets/upstream-tree/` and `upstream/`, indexed by the generated `assets/upstream-tree.catalog.json`; the `game_studio_artifacts` `reference` view reads it, and `MIGRATION.md` records which DSH route carries which upstream workflow. A test asserts the catalog matches the extracted tree and that every packaged workflow name is routed.
+The pinned upstream commit ships as read-only reference material under `assets/upstream-tree/` and `upstream/`, indexed by the generated `assets/upstream-tree.catalog.json`; the `game_studio_artifacts` `reference` view reads it, and `MIGRATION.md` records which DSH route carries which upstream workflow. The Three.js craft pack ships under `assets/threejs-craft/` as a second, separately attributed vendored family: `upstream.json` records its repository, pinned commit, MIT notice, shipped tree, exclusions and re-sync steps, `scripts/generate-craft-record.mjs` rewrites that record, and the catalog and workflow-parity records list the family as vendored rather than as workflow ports. A test asserts the catalog matches the extracted tree and that every packaged workflow name is routed.
 
-Regenerate the derived catalogs with the scripts under `scripts/` (`generate-upstream-catalog.mjs`, `generate-artifact-catalog.mjs`, `generate-workflow-parity.mjs`, `generate-role-permissions.mjs`), then run this package's tests. Adding a workflow or role is a catalog-plus-skill change in one commit; a gap stays recorded in `MIGRATION.md` instead of being described as covered.
+Regenerate the derived catalogs with the scripts under `scripts/` (`generate-craft-record.mjs`, `generate-upstream-catalog.mjs`, `generate-artifact-catalog.mjs`, `generate-workflow-parity.mjs`, `generate-role-permissions.mjs`), then run this package's tests. Adding a workflow or role is a catalog-plus-skill change in one commit; a gap stays recorded in `MIGRATION.md` instead of being described as covered.
 
 </details>

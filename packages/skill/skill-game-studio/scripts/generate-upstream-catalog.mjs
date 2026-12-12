@@ -6,6 +6,7 @@ const base = new URL('../', import.meta.url)
 const tree = fileURLToPath(new URL('assets/upstream-tree/', base))
 const pin = JSON.parse(readFileSync(new URL('upstream/upstream.json', base), 'utf8'))
 const inventory = JSON.parse(readFileSync(new URL('upstream/inventory.json', base), 'utf8'))
+const craft = JSON.parse(readFileSync(new URL('assets/threejs-craft/upstream.json', base), 'utf8'))
 
 /** Areas of the pinned tree, in the order the reference view lists them. */
 const AREAS = [
@@ -58,6 +59,15 @@ const catalog = {
   })).concat([{ kind: 'project', path: '', count: entries.filter(entry => entry.kind === 'project').length }]),
   workflows,
   entries,
+  // The craft pack is a second upstream: its entries are vendored, never counted as studio workflow ports.
+  vendored: [{
+    provider: craft.provider,
+    repository: craft.repository,
+    revision: craft.commit,
+    license: craft.license.spdx,
+    skills: craft.skills,
+    workflowPorts: craft.workflowPorts,
+  }],
 }
 const target = new URL('assets/upstream-tree.catalog.json', base)
 const body = JSON.stringify(catalog, null, 2) + '\n'

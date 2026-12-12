@@ -958,5 +958,23 @@
         "Phase 3: Categorize Changes"
       ]
     }
-  ]
+  ],
+  "vendored": {
+    "provider": "dsh-game-studio-craft",
+    "repository": "https://github.com/majidmanzarpour/threejs-game-skills",
+    "commit": "def2d5b2525bde4cfc1a4f4be33049f7a09c60c9",
+    "skills": [
+      "threejs-game-director",
+      "threejs-gameplay-systems",
+      "threejs-aaa-graphics-builder",
+      "threejs-aaa-vfx-builder",
+      "threejs-game-ui-designer",
+      "threejs-debug-profiler",
+      "threejs-qa-release",
+      "threejs-3d-generator",
+      "threejs-image-generator",
+      "threejs-audio-generator"
+    ],
+    "workflowPorts": false
+  }
 }

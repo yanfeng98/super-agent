@@ -49,6 +49,14 @@ Each preset now mounts `@deepseek-ai/dsh-skill-game-studio/role-policy` with the
 
 The metric is a word-overlap heuristic, not a behavioural test: it shows where a procedure is missing steps, and it deliberately does not claim that a reflected heading behaves like the upstream step. Command names that upstream ships only as aliases (`changelog`, `settings`, `help`) carry no phases and score 1 by construction.
 
+## Vendored craft family
+
+`assets/threejs-craft/` ships the Three.js game skills pack as a second vendored family with its own upstream: the ten skill directories `threejs-game-director`, `threejs-gameplay-systems`, `threejs-aaa-graphics-builder`, `threejs-aaa-vfx-builder`, `threejs-game-ui-designer`, `threejs-debug-profiler`, `threejs-qa-release`, `threejs-3d-generator`, `threejs-image-generator` and `threejs-audio-generator` at upstream commit `def2d5b2525bde4cfc1a4f4be33049f7a09c60c9`, with the MIT notice in [LICENSE](assets/threejs-craft/LICENSE). The bundle registers them through the second provider `dsh-game-studio-craft`, which carries the pack's own upstream attribution.
+
+The [craft record](assets/threejs-craft/upstream.json) states the repository, pinned commit, license, shipped tree, excluded upstream-only paths and the re-sync steps. The installer, the pack's root `scripts/` tree, root manifest and lock, root `README.md` and `AGENTS.md`, `.gitignore`, CI metadata and each skill's `agents/openai.yaml` are excluded; the excluded files are not shipped.
+
+The craft entries are vendored skills, not ports of the studio's 78 upstream workflows. The workflow inventory, the [parity record](assets/workflow-parity.json) and this coverage record keep the studio's 78-workflow accounting unchanged, and the generated [catalog](assets/upstream-tree.catalog.json) and parity records list the family under `vendored` with `workflowPorts: false`. No craft entry is claimed as a workflow port.
+
 ## Verification environment
 
 The checks recorded above ran on one Linux host with 15 GB of memory. Package tests, the scoped lint and `build --scope typecheck` (5 gates) pass there, together with the repository's constraint, package-path, Markdown-link, documentation-reference, documentation-budget, locale-metadata, export-JSDoc, config-catalog and module-graph gates.

@@ -10,7 +10,7 @@ kind: "package-bundle"
 <a id="summary"></a>
 ## 概述
 
-游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
+游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、十个各自带上游署名的随包 Three.js 手工艺技能、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
 
 ## 目录
 
@@ -73,7 +73,7 @@ kind: "package-bundle"
 
 #### 模型可见内容
 
-提供方公开十九个目录条目，按需加载技能正文。bundle 为委派工具添加 49 个角色选项，子会话收到选定角色的说明。工件工具返回选定路线的清单状态和路径模式。design/gdd 下的默认读取超过预算时，返回章节标题和分段读取提示。
+提供方公开二十九个目录条目：十九个游戏工作室工作流与十个随包 Three.js 手工艺技能，后者携带该技能包自己的上游署名。bundle 按需加载技能正文，并为委派工具添加 49 个角色选项，子会话收到选定角色的说明。工件工具返回选定路线的清单状态和路径模式。design/gdd 下的默认读取超过预算时，返回章节标题和分段读取提示。
 
 #### Token 影响
 
@@ -100,8 +100,8 @@ kind: "package-bundle"
 <details>
 <summary>给维护者的工作上下文 — 点击展开</summary>
 
-固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。
+固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。Three.js 手工艺技能包作为第二个、单独署名的随包家族存放在 `assets/threejs-craft/`：`upstream.json` 记录其仓库、固定提交、MIT 声明、随包文件树、排除项与重同步步骤，`scripts/generate-craft-record.mjs` 重写该记录，目录与工作流对照记录将其列为随包技能而非工作流移植。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。
 
-用 `scripts/` 下的脚本重新生成派生目录（`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
+用 `scripts/` 下的脚本重新生成派生目录（`generate-craft-record.mjs`、`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
 
 </details>

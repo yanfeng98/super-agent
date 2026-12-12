@@ -28,12 +28,13 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * Make the studio workflows available in profiles that mount this plugin.
- * @param ctx - Context whose skill registry receives the bundled workflows.
+ * Make the studio workflows and the vendored craft skills available in profiles that mount this plugin.
+ * @param ctx - Context whose skill registry receives the bundled skills.
  * @param config - Configuration for the design-document and asset checks.
  */
 export function apply(ctx: Context, config: Config): void {
   const assets = new URL('../assets/', import.meta.url)
+  const craft = new URL('threejs-craft/skills/', assets)
   ctx.inject(['fs', 'workingDirectory'], (child) => { registerDesignReadPolicy(child, config.designReadMaxBytes ?? 40_000) })
   ctx.inject(['fs', 'workingDirectory'], (child) => { registerAssetWritePolicy(child, config.assetJsonMaxBytes ?? 1_048_576) })
   ctx.inject(['workingDirectory', 'tools'], registerRegistryWritePolicy)
@@ -70,4 +71,24 @@ export function apply(ctx: Context, config: Config): void {
     ],
     parse: strictSkillParser(name),
   }, bundledAssetRoot(undefined, assets, name))
+  // The pack ships its own upstream and license, so it needs its own provider rather than
+  // sharing the studio workflow provider's attribution.
+  registerBundledSkillProvider(ctx, {
+    providerName: 'dsh-game-studio-craft',
+    logPrefix: `${name}-craft`,
+    upstream: 'majidmanzarpour/threejs-game-skills',
+    skillNames: [
+      'threejs-game-director',
+      'threejs-gameplay-systems',
+      'threejs-aaa-graphics-builder',
+      'threejs-aaa-vfx-builder',
+      'threejs-game-ui-designer',
+      'threejs-debug-profiler',
+      'threejs-qa-release',
+      'threejs-3d-generator',
+      'threejs-image-generator',
+      'threejs-audio-generator',
+    ],
+    parse: strictSkillParser(`${name}-craft`),
+  }, bundledAssetRoot(undefined, craft, `${name}-craft`))
 }
