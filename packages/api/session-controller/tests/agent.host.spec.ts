@@ -265,10 +265,14 @@ describe('ApiSession Agent lifecycle for deletion', () => {
     const { ctx, agents } = await harness()
     const meta = await storeSession(ctx, header('deleting-during-resume'))
     const resume = Promise.withResolvers<AgentHandle>()
-    vi.spyOn(ctx.agents, 'resume').mockReturnValue(resume.promise)
+    const resumeSpy = vi.spyOn(ctx.agents, 'resume').mockReturnValue(resume.promise)
     const resolving = agents.resolveAgent(meta.id)
     const disposing = agents.disposeAgent(meta.id)
 
+    // The controller handles the resume promise only after it calls `resume`;
+    // rejecting earlier is an unhandled rejection rather than the in-flight
+    // failure this test waits out.
+    await vi.waitFor(() => { expect(resumeSpy).toHaveBeenCalled() })
     resume.reject(new Error('resume failed'))
     await expect(disposing).resolves.toBe(false)
     // The awaiting resolve observes the same failure as its own Session-domain error.
