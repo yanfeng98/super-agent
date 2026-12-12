@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-12-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-12-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer.md
+/agent-note-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer:
+  en: b691f0c392875437
+  zh: b9a70e8608078181
+/agent-note-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/problem:
+  en: 3a1d5325a4d3db1a
+  zh: 3cef3328c822c220
+/agent-note-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/decision:
+  en: 94773f948b689432
+  zh: 87740b37943497fb
+/agent-note-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/alternatives-considered:
+  en: ec9d7c80b2a765d2
+  zh: b22b19a388315f34
+/agent-note-fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/consequences:
+  en: c892c86fe7606384
+  zh: 468cd5ce653b2003
