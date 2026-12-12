@@ -2,7 +2,7 @@
 
 Concrete material, shader, and post-processing recipes. Use with `technical-art.md` (budgets, when shader work is justified) and `authoring-recipes.md` (render pipeline, lighting, fog, post).
 
-Targets three.js `^0.184`; imports use the `three/addons/*` alias (maps to `examples/jsm`). Every entry lists **When**, **Cost** (draw calls / fill rate / compile), and **Read** (the rule: effects clarify gameplay, never hide missing geometry). For multi-phase combat/ability VFX, depth-softened particles, flowmap atlases, and optical impact post-passes, use `threejs-aaa-vfx-builder`.
+Targets three.js `0.186.1`; imports use the `three/addons/*` alias (maps to `examples/jsm`). Every entry lists **When**, **Cost** (draw calls / fill rate / compile), and **Read** (the rule: effects clarify gameplay, never hide missing geometry). For multi-phase combat/ability VFX, depth-softened particles, flowmap atlases, and optical impact post-passes, use `threejs-aaa-vfx-builder`.
 
 > **HDR NaN-safety rule:** Under a `HalfFloatType` `EffectComposer` + `UnrealBloomPass`, a single `NaN` pixel propagates across the blur mip chain and blacks out the entire screen. In GLSL ES 3.0, `pow(x, y)` is undefined whenever `x < 0` (or `x == 0 && y <= 0`), even for `pow(x, 2.0)`. Use `x * x` for squares, `pow(max(0.0001, x), p)` for fractional powers, and `normalize(v + vec3(1e-5))` on vectors that can collapse to zero.
 
@@ -21,8 +21,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
 // 5-line env map: neutral studio IBL, no HDR file needed.
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // r184: RoomEnvironment() takes no args
-scene.environmentIntensity = 1.0; // r184 global multiplier over per-material envMapIntensity
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // since r184: RoomEnvironment() takes no args
+scene.environmentIntensity = 1.0; // since r184: global multiplier over per-material envMapIntensity
 pmrem.dispose();
 ```
 

@@ -1,6 +1,6 @@
 # AAA VFX Architecture — Choreography, Topologies, and HDR 2-Pass Pipeline
 
-Design reference for real-time Three.js VFX systems targeting `three ^0.184` (`three/addons/*`).
+Design reference for real-time Three.js VFX systems targeting `three 0.186.1` (`three/addons/*`).
 
 ## 1. The 5-Beat Timing Grammar
 
@@ -144,7 +144,7 @@ function resizePipeline(w: number, h: number, maxDpr: number): void {
 }
 ```
 
-> **Note on Three.js r184 shadows:** Prefer `renderer.shadowMap.type = THREE.PCFShadowMap` (matches the scaffold; `PCFSoftShadowMap` is deprecated in modern Three.js).
+> **Note on Three.js r186 shadows:** Prefer `renderer.shadowMap.type = THREE.PCFShadowMap` (matches the scaffold; `PCFSoftShadowMap` is removed in modern Three.js and warns on `WebGLRenderer`).
 
 ---
 
