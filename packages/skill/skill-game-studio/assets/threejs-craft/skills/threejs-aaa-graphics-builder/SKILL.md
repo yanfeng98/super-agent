@@ -7,7 +7,13 @@ description: "Upgrade Three.js games from prototype visuals to premium browser g
 
 Own the production graphics pass: turn basic screenshots into authored, high-density, performance-aware visuals.
 
-Resolve `<this-skill-dir>` from the actual loaded skill file; resolve sibling skills beside it before runner-discovered alternatives.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for world and look, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `references/` and `assets/scorecard-anchors/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## References
 
@@ -40,7 +46,7 @@ Glow does not make primitives look AAA. Build authored forms first, then materia
 
 ## Asset sourcing
 
-When external generation is in scope, run `threejs-game-director/scripts/probe_asset_credentials.sh` first; explicitly procedural art needs no probe. With keys set, generate the hero surfaces (player, character, creature, boss, vehicle, ship, building, weapon, signature prop, hero environment piece) and high-value 2D (skies, backgrounds, texture and trim references, decals, faction marks, icons, GUI and title art, image-to-3D inputs), unless the user restricted art to procedural or ruled out external services. Procedural Three.js handles repeated props, kits, collision proxies, VFX geometry, and instanced volume. Handle failures with `threejs-game-director/references/asset-recovery.md`; a single timeout is not evidence that generation is unavailable.
+When external generation is in scope, run `<base>/../threejs-game-director/scripts/probe_asset_credentials.sh` first; explicitly procedural art needs no probe. With keys set, generate the hero surfaces (player, character, creature, boss, vehicle, ship, building, weapon, signature prop, hero environment piece) and high-value 2D (skies, backgrounds, texture and trim references, decals, faction marks, icons, GUI and title art, image-to-3D inputs), unless the user restricted art to procedural or ruled out external services. Procedural Three.js handles repeated props, kits, collision proxies, VFX geometry, and instanced volume. Handle failures with `<base>/../threejs-game-director/references/asset-recovery.md`; a single timeout is not evidence that generation is unavailable.
 
 For animated assets inspect motion as well as silhouettes: locomotion, blend transitions, foot contacts, hit timing, and secondary motion in real gameplay. A focused independent critique may identify defects after a substantial pass; the lead remains responsible for the final score and integration.
 

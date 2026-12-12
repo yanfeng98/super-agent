@@ -4,7 +4,7 @@ Score active-play screenshots — not title screens, not isolated showroom model
 
 ## Calibration anchors
 
-Packaged in `threejs-aaa-graphics-builder/assets/scorecard-anchors/`. View them before scoring World, Hero, Materials, or Lighting:
+Packaged in `<base>/assets/scorecard-anchors/`. View them before scoring World, Hero, Materials, or Lighting:
 
 - `scene-1.jpg` — **1**: primitive player and pickups, flat sparse arena, utility HUD.
 - `scene-2.jpg` — **2**: authored track kit, imported hero asset, designed genre HUD, intentional lighting.
@@ -50,7 +50,7 @@ Any one of these means the work is not premium yet, whatever the individual scor
 
 ## Measured evidence
 
-Run the canvas inspector (`npm run inspect:canvas`, or `threejs-qa-release/scripts/inspect-threejs-canvas.mjs`) on the target viewports and cite its `metrics` and `renderBudget` blocks. These are advisory signals; a low value needs an explanation, not a higher score. Do not add noise, clutter, or particles just to raise pixel metrics; an intentional clean composition may legitimately measure low.
+Run the canvas inspector (`npm run inspect:canvas`, or `<base>/../threejs-qa-release/scripts/inspect-threejs-canvas.mjs`) on the target viewports and cite its `metrics` and `renderBudget` blocks. These are advisory signals; a low value needs an explanation, not a higher score. Do not add noise, clutter, or particles just to raise pixel metrics; an intentional clean composition may legitimately measure low.
 
 - `colorEntropyBits` below ~3.0, or `dominantColorShare` above ~0.6 — sparse flat scene. Evidence against World or Materials above 2.
 - `edgeDensity` below ~0.04 — primitive-dominant or empty framing. Evidence against World and Hero above 2.

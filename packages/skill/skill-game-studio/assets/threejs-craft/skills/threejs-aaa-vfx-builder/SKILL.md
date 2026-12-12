@@ -7,7 +7,13 @@ description: "Author AAA real-time Three.js game VFX: combat abilities, spells, 
 
 Build real-time browser VFX that read like crafted studio effects (Riot / Blizzard / UE5 Niagara craft): bold shapes, disciplined timing, depth-softened scene integration, zero-allocation updates, and selective HDR bloom.
 
-Resolve `<this-skill-dir>` from the actual loaded skill file; resolve sibling skills beside it before runner-discovered alternatives.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for signature VFX, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `references/` and `assets/vfx-kit/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## References and Starter Kit
 
@@ -18,7 +24,7 @@ Load only what the current VFX task needs:
 | `references/vfx-architecture.md` | designing effect choreography, selecting non-circular 3D silhouettes, wiring the 2-pass `DepthTexture` + `HalfFloatType` bloom + optical post pipeline, or setting mobile/QA budgets |
 | `references/vfx-shaders-and-textures.md` | baking the shared procedural noise/flowmap/glint atlas, writing NaN-safe GLSL (`DEPTH_FADE_GLSL`, 2-phase flowmap advection, color-ramp erosion, SDF sigils/reticles), or configuring `ImpactPostPass` |
 | `references/vfx-geometry-and-motion.md` | building parametric ribbons/domes/beams/shards, dynamic camera-facing lightning or weapon/hand trails, instanced burst/suction sparks, bone-anchored anticipation VFX, character rim/cloth wind coupling, or audio-VFX sync |
-| `<this-skill-dir>/assets/vfx-kit/` | drop-in strict-TypeScript modules (`VfxTimeline.ts`, `ProceduralVfxTextures.ts`, `VfxGeometry.ts`, `VfxShaders.ts`, `ImpactPostPass.ts`, `index.ts`) ready to copy into `src/vfx/` and adapt |
+| `<base>/assets/vfx-kit/` | drop-in strict-TypeScript modules (`VfxTimeline.ts`, `ProceduralVfxTextures.ts`, `VfxGeometry.ts`, `VfxShaders.ts`, `ImpactPostPass.ts`, `index.ts`) ready to copy into `src/vfx/` and adapt |
 
 ## Six Non-Negotiable Laws
 
@@ -33,14 +39,14 @@ Load only what the current VFX task needs:
 
 1. **Audit the game context.** Check active camera distance/angle, renderer/composer setup, art direction palette, and the gameplay events that need VFX.
 2. **Author a VFX brief per effect.** Assign each effect a unique 3D topology, 3-value palette (dark rim, mid body, hot HDR core), duration, 5-beat timing markers, socket anchors, and gameplay-clarity clearance (must never hide hitboxes, telegraphs, or the next player decision).
-3. **Stand up shared infrastructure once.** Copy or adapt `<this-skill-dir>/assets/vfx-kit/` into `src/vfx/`: one shared procedural texture atlas (`noise`, `flowmap`, `smokePuff`, `starGlint`), optional opaque `DepthTexture` pre-pass (`opaqueGroup` vs `vfxRootGroup`), `HalfFloatType` MSAA composer, and unified `ImpactPostPass`.
+3. **Stand up shared infrastructure once.** Copy or adapt `<base>/assets/vfx-kit/` into `src/vfx/`: one shared procedural texture atlas (`noise`, `flowmap`, `smokePuff`, `starGlint`), optional opaque `DepthTexture` pre-pass (`opaqueGroup` vs `vfxRootGroup`), `HalfFloatType` MSAA composer, and unified `ImpactPostPass`.
 4. **Build layered effects, not single meshes.** Combine 3–5 complementary layers per signature effect (e.g., dark contrast backing + carved shader ribbon/shell + instanced debris/glints + socket anticipation + brief pooled `PointLight` + optical shockwave) sharing geometry/materials and respecting the budget below.
 5. **Wire deterministic hooks & disposal.** Expose clean `trigger(event)`, `update(dt, elapsed, camera)`, `evaluateAt(t)` (for scrubbable abilities/cutscenes), `setReducedMotion(on)`, and `dispose()` freeing every geometry, material, texture, and render target.
 6. **Verify in motion.** Capture unpaused motion sequences (not only paused stills) through `threejs-qa-release` covering anticipation, impact frame/climax, sustain, and cool-off; inspect with bloom on/off and check desktop + mobile renderer diagnostics.
 
 ## VFX Budget Guardrails
 
-Stay inside the game's render budget (`threejs-aaa-graphics-builder/references/technical-art.md`):
+Stay inside the game's render budget (`<base>/../threejs-aaa-graphics-builder/references/technical-art.md`):
 
 | Budget item (peak combat) | Desktop target | Mobile target |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # AAA VFX Shaders, Procedural Texture Atlas, and Optical Post-Pass
 
-Battle-tested GLSL ES 3.0 and startup-baked `DataTexture` recipes. Strict TypeScript implementations of all patterns below live in `<this-skill-dir>/assets/vfx-kit/` (`ProceduralVfxTextures.ts`, `VfxShaders.ts`, `ImpactPostPass.ts`).
+Battle-tested GLSL ES 3.0 and startup-baked `DataTexture` recipes. Strict TypeScript implementations of all patterns below live in `<base>/assets/vfx-kit/` (`ProceduralVfxTextures.ts`, `VfxShaders.ts`, `ImpactPostPass.ts`).
 
 ---
 

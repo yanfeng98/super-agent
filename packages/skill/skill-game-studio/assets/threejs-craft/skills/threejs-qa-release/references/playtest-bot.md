@@ -5,7 +5,7 @@ Automated playtests drive the game through scripted real input and measure wheth
 ## Prerequisites
 
 - `window.__THREE_GAME_DIAGNOSTICS__` publishing frame, score/objective, complete/fail state, and player position every update.
-- `window.__THREE_GAME_TEST_HOOKS__` with at least `seed()` and `setState()` so runs are reproducible (scaffold games ship both; the contract is in the director's `references/evidence-manifest.md`).
+- `window.__THREE_GAME_TEST_HOOKS__` with at least `seed()` and `setState()` so runs are reproducible (scaffold games ship both; the contract is in the director's `<base>/../threejs-game-director/references/evidence-manifest.md`).
 - All gameplay randomness routed through the seeded RNG — otherwise bot metrics are noise.
 
 ## Setup

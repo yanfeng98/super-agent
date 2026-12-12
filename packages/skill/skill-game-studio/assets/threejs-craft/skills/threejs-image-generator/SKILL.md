@@ -7,7 +7,13 @@ description: "Generate and edit 2D image assets for Three.js games with Google's
 
 The 2D layer for Three.js games: concepts, textures, decals, UI art, and the source images that feed `threejs-3d-generator` for image-to-3D.
 
-Resolve `<this-skill-dir>` from the actual loaded skill file. Resolve sibling skills beside it first, then use the runner's discovered paths. Do not mix installed versions or assume a particular home directory.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for 2D assets, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `scripts/` resolves under it; prepend the reported base directory to every relative path this file shows, so `<base>/scripts/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## When to use
 
@@ -24,11 +30,11 @@ For premium graphics work with generation in scope, generate the high-value 2D s
 The script reads `--api-key` or `GEMINI_API_KEY`. Keys never go in skill files, game code, or reports.
 
 ```bash
-uv run <this-skill-dir>/scripts/generate_image.py probe             # GEMINI_API_KEY=SET|MISSING
-uv run <this-skill-dir>/scripts/generate_image.py probe --validate  # verifies key + model access (no image credits)
+uv run <base>/scripts/generate_image.py probe             # GEMINI_API_KEY=SET|MISSING
+uv run <base>/scripts/generate_image.py probe --validate  # verifies key + model access (no image credits)
 ```
 
-Keys defined only in a shell profile can be absent from the process env. If the plain probe unexpectedly prints MISSING, use `threejs-game-director/scripts/probe_asset_credentials.sh`, which sources the profile and probes all three providers.
+Keys defined only in a shell profile can be absent from the process env. If the plain probe unexpectedly prints MISSING, use `<base>/../threejs-game-director/scripts/probe_asset_credentials.sh`, which sources the profile and probes all three providers.
 
 ## Models and Aspect Ratios
 
@@ -50,38 +56,38 @@ Run from the game project so output lands in it:
 
 ```bash
 # Default uses gemini-nano-banana-3 (2K):
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --prompt "your image description" --filename assets/concepts/output.png \
   --aspect-ratio 1:1 --resolution 2K
 
 # Native transparent RGBA PNG cutout (foliage clusters, icons, decals, HUD badges):
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --transparent --aspect-ratio 1:1 --resolution 2K \
   --prompt "lush Japanese autumn maple branch cluster with serrated crimson leaves on dark twigs, macro photography" \
   --filename assets/textures/maple_cluster.png
 
 # Pixel-aligned PBR tangent-space normal map from an existing albedo texture:
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --input-image assets/textures/stone_albedo.png \
   --thinking-level high --resolution 2K \
   --prompt "Convert this exact texture into a pixel-aligned OpenGL tangent-space RGB normal map (+X red right, +Y green up, +Z blue out, flat neutral #8080FF). Match every stone edge, crack, bevel, and grain pore strictly 1:1 with zero layout shift." \
   --filename assets/textures/stone_normal.png
 
 # Pixel-aligned grayscale PBR roughness / ambient occlusion map:
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --input-image assets/textures/stone_albedo.png \
   --thinking-level high --resolution 2K \
   --prompt "Convert this exact texture into a pixel-aligned linear grayscale PBR roughness map (dark = wet/glossy puddles, bright = rough dry stone and moss). Match every stone, puddle, and mortar seam strictly 1:1 with zero layout shift." \
   --filename assets/textures/stone_roughness.png
 
 # Wide panoramic sky/horizon plate:
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --aspect-ratio 21:9 --resolution 4K \
   --prompt "wide moonlit mountain shrine valley backdrop plate, readable horizon, no foreground subject" \
   --filename assets/textures/sky-backdrop.png
 
 # Upscale an approved texture or splash plate (up to 4K/8K):
-uv run <this-skill-dir>/scripts/generate_image.py \
+uv run <base>/scripts/generate_image.py \
   --input-image assets/textures/hero.png --task upscale --resolution 4K \
   --prompt "Preserve exact details while crispening fine micro-texture and grain." \
   --filename assets/textures/hero_4k.png
@@ -123,7 +129,7 @@ Inspect the image before spending on image-to-3D or dependent variants. Check ho
 
 ## Recovery
 
-For coordinated games use `threejs-game-director/references/asset-recovery.md`. Missing credentials or exhausted credits permit an honest local alternative; a transient error does not. Distinguish invalid input and authentication from service failures. Do not blindly retry an uncertain paid generation: preserve existing files and reconcile the provider result first. This command has no Tripo-style task resume interface. Continue independent game work while only the dependent image work is blocked.
+For coordinated games use `<base>/../threejs-game-director/references/asset-recovery.md`. Missing credentials or exhausted credits permit an honest local alternative; a transient error does not. Distinguish invalid input and authentication from service failures. Do not blindly retry an uncertain paid generation: preserve existing files and reconcile the provider result first. This command has no Tripo-style task resume interface. Continue independent game work while only the dependent image work is blocked.
 
 ## Report
 

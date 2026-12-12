@@ -16,7 +16,7 @@ zsh -lc '
   source "$HOME/.zprofile" >/dev/null 2>&1 || true
   source "$HOME/.zshrc" >/dev/null 2>&1 || true
   exec "$@"
-' asset-job python3 <threejs-3d-generator-skill-dir>/scripts/threejs_3d_asset.py resume artifacts/hero-job.json
+' asset-job python3 <base>/../threejs-3d-generator/scripts/threejs_3d_asset.py resume artifacts/hero-job.json
 ```
 
 Use the corresponding bash profiles for bash; on Windows ensure the agent process inherits the configured user environment. Preserve the working directory and arguments, and never enable shell tracing around secrets.
@@ -37,7 +37,7 @@ The Tripo helper implements checkpointed tasks and safe-operation retry behavior
 
 ## Progress and Fallback
 
-Use the runner's available background execution or submit/status/download tools; do not busy-poll. Bound the current wait and leave a recoverable pending job in the project note if the provider remains unavailable. Continue all work that does not depend on it. Ask only when the answer changes cost, constraints, or a material visual choice.
+Use the session's background jobs or the scripts' submit/status/download commands; do not busy-poll. Bound the current wait and leave a recoverable pending job in the project note if the provider remains unavailable. Continue all work that does not depend on it. Ask only when the answer changes cost, constraints, or a material visual choice.
 
 A single transient error is not a completed recovery attempt. After a confirmed blocker or bounded safe recovery, integrate the best alternative consistent with the user's design and state the remaining quality gap. Do not silently relabel placeholders as premium. A procedural-only brief is a valid art direction, not a provider failure.
 

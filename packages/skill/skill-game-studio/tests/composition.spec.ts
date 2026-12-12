@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import SkillRegistry from '@deepseek-ai/dsh-skill'
+import SkillRegistry, { renderSkillContent } from '@deepseek-ai/dsh-skill'
 import * as GameStudio from '@deepseek-ai/dsh-skill-game-studio'
 import { expect, it } from 'vitest'
 
@@ -88,10 +88,12 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
     expect(catalog).toHaveLength(29)
     const craft = catalog.filter(skill => skill.provider === 'dsh-game-studio-craft')
     expect(craft.map(skill => skill.name).sort()).toEqual([...craftSkills].sort())
+    expect(new Set(craft.map(skill => skill.description)).size, 'unique routing descriptions').toBe(craft.length)
     for (const entry of craft) {
       expect(entry.source, entry.name).toBe('bundled')
       expect(entry.upstream, entry.name).toBe('majidmanzarpour/threejs-game-skills')
       expect(entry.description.length, entry.name).toBeGreaterThan(20)
+      expect(entry.description, entry.name).toMatch(/three\.js/iu)
       if (entry.resourceBase?.kind !== 'directory') throw new Error(`${entry.name} has no packaged base directory`)
       expect(entry.resourceBase.path, entry.name).toBe(join(craftRoot, entry.name).split(sep).join('/'))
     }
@@ -102,6 +104,9 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
       expect(skill?.upstream, name).toBe('majidmanzarpour/threejs-game-skills')
       if (skill?.resourceBase?.kind !== 'directory') throw new Error(`${name} has no packaged base directory`)
       expect(skill.resourceBase.path.startsWith(craftRoot), name).toBe(true)
+      const rendered = renderSkillContent(skill)
+      expect(rendered).toContain(`Base directory for this skill: ${join(craftRoot, name).split(sep).join('/')}`)
+      expect(rendered).toContain('<skill_instructions>')
     }
   } finally {
     await ctx.fiber.dispose()

@@ -1,6 +1,6 @@
 # AAA VFX Geometry, Dynamic Trails, Character Coupling & Audio Sync
 
-Procedural VFX geometry, zero-allocation dynamic motion strips, bone-anchored anticipation VFX, character reactions, and timeline-synced SFX. Ready-to-use strict-TS builders live in `<this-skill-dir>/assets/vfx-kit/VfxGeometry.ts`.
+Procedural VFX geometry, zero-allocation dynamic motion strips, bone-anchored anticipation VFX, character reactions, and timeline-synced SFX. Ready-to-use strict-TS builders live in `<base>/assets/vfx-kit/VfxGeometry.ts`.
 
 ---
 
@@ -64,7 +64,7 @@ For casting hands, charging cannons, or primed melee weapons, combine up to 6 li
 ### Reactive Character Lighting & Secondary Motion
 - **Reactive Fresnel Rim**: inject or modulate a Fresnel rim uniform on caster and target materials synced to the active ability's primary HDR color — immediately seats characters into bright VFX illumination without adding extra lights.
 - **Secondary Motion / Cloth Wind Gust**: expose a simple scalar/vector `windImpulse` from active VFX (`anticipation` = gentle inward pull, `climax` = sharp radial blast wave) to drive cape/cloth/hair/antenna spring simulations.
-- **Hit Reaction Alignment**: keep target recoil/knockback/stasis tilt aligned with the impact vector and verify skeleton bind-pose axes (see `threejs-3d-generator/references/threejs-integration.md` for Blender Z-up / Mixamo Hips bind compensation).
+- **Hit Reaction Alignment**: keep target recoil/knockback/stasis tilt aligned with the impact vector and verify skeleton bind-pose axes (see `<base>/../threejs-3d-generator/references/threejs-integration.md` for Blender Z-up / Mixamo Hips bind compensation).
 
 ---
 
@@ -82,4 +82,4 @@ interface VfxAudioCue {
 ```
 - Trigger cue `c` when `prevTime < c.at && currTime >= c.at` (one-shot crossing test).
 - On pause, reset, or timeline scrub jump (`currTime < prevTime` or `dt > 0.25`), stop active one-shots and reset the cue cursor cleanly so scrubbing never stacks overlapping audio.
-- Match `threejs-gameplay-systems/references/game-feel.md` ducking + `playbackRate` pitch modulation during hitstop or slow-motion beats.
+- Match `<base>/../threejs-gameplay-systems/references/game-feel.md` ducking + `playbackRate` pitch modulation during hitstop or slow-motion beats.

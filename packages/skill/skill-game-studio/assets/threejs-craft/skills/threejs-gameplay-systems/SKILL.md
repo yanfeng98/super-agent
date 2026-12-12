@@ -7,7 +7,13 @@ description: "Build and iterate playable Three.js game systems: starter scaffold
 
 Create or evolve a playable browser game loop with clear ownership, responsive controls, deterministic update order, and a space that shapes player decisions.
 
-Resolve `<this-skill-dir>` and local references from the actual loaded skill file; resolve sibling skills beside it before using runner-discovered alternatives.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for the playable loop, architecture and feel, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `references/`, `scripts/` and `assets/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## References
 
@@ -20,10 +26,10 @@ Resolve `<this-skill-dir>` and local references from the actual loaded skill fil
 ## Start here
 
 ```bash
-python3 <this-skill-dir>/scripts/create_threejs_game.py ./my-game
+python3 <base>/scripts/create_threejs_game.py ./my-game
 ```
 
-Copies `assets/threejs-vite-game/`, rewrites the project name, and gives the game its own visual test and canvas inspector. `--force` copies into a non-empty directory, overwriting files that collide with the scaffold and leaving everything else in place.
+Copies `<base>/assets/threejs-vite-game/`, rewrites the project name, and gives the game its own visual test and canvas inspector. `--force` copies into a non-empty directory, overwriting files that collide with the scaffold and leaving everything else in place.
 
 ## Design first
 

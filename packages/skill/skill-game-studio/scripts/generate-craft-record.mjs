@@ -40,10 +40,15 @@ const RECORD = {
       'skills/*/agents/openai.yaml',
     ],
   },
+  adapted: [
+    'Addressing: every entry states the catalog-reported base directory, uses <base> for its own packaged paths, and reaches a sibling at <base>/../<published-name>/ instead of a runner install root or a sibling skill-directory placeholder.',
+    'Director route: threejs-game-director is Game Studio\'s Web craft route, maps its craft phases onto game-studio workflows, and leaves project scope, stage, QA verdict and release ownership to Game Studio.',
+  ],
   resync: [
     'Clone https://github.com/majidmanzarpour/threejs-game-skills and check out the commit recorded here.',
     'Replace skills/ with the upstream skills/ directory, then delete every agents/ directory inside it.',
     'Copy the upstream LICENSE over the packaged LICENSE.',
+    'Reapply the recorded adaptations to the addressing paragraphs, the packaged paths and the director body.',
     'Run this generator to rewrite the shipped file list, then run the package tests.',
   ],
 }

@@ -7,7 +7,13 @@ description: "Generate, texture, rig, animate, decimate, convert, and download 3
 
 Production 3D assets for browser games, prepared for Three.js. Provider: Tripo OpenAPI v3 (`https://openapi.tripo3d.ai/v3`).
 
-Resolve `<this-skill-dir>` from the actual loaded skill file. Resolve sibling skills beside it first, then use the runner's discovered paths. Do not mix installed versions or assume a particular home directory.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for 3D assets, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## References
 
@@ -22,24 +28,24 @@ Resolve `<this-skill-dir>` from the actual loaded skill file. Resolve sibling sk
 The script reads `--api-key` or `TRIPO_API_KEY` (optional `TRIPO_BASE_URL` for regional endpoints). Keys never go in skill files, game code, or reports.
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py probe             # TRIPO_API_KEY=SET|MISSING
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py probe --validate  # checks GET /v3/account/balance
+python3 <base>/scripts/threejs_3d_asset.py probe             # TRIPO_API_KEY=SET|MISSING
+python3 <base>/scripts/threejs_3d_asset.py probe --validate  # checks GET /v3/account/balance
 ```
 
-Keys defined only in a shell profile can be absent from the process env. If the plain probe unexpectedly prints MISSING, use `threejs-game-director/scripts/probe_asset_credentials.sh`, which sources the profile and probes all three providers at once.
+Keys defined only in a shell profile can be absent from the process env. If the plain probe unexpectedly prints MISSING, use `<base>/../threejs-game-director/scripts/probe_asset_credentials.sh`, which sources the profile and probes all three providers at once.
 
 Download URLs expire quickly — download immediately after a task succeeds.
 
 ## Commands
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py --help
+python3 <base>/scripts/threejs_3d_asset.py --help
 ```
 
 Text to 3D — `v3.5-20261108` *(default — H3.5 flagship, triangles-only, up to 2M standard / 5M detailed faces)*, `P2-20260801` *(P2.0 native-quad game assets)*, or `v3.1-20260211` *(H3.1, when HD quad topology is needed)*:
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py text \
+python3 <base>/scripts/threejs_3d_asset.py text \
   --prompt "game-ready sci-fi hover bike, sleek armored panels, strong readable silhouette, layered hard-surface detail, PBR materials, clean topology, centered pivot, front facing, no text" \
   --model v3.5-20261108 --face-limit 40000 --texture-quality detailed --geometry-quality detailed \
   --delight --checkpoint artifacts/hover-bike-job.json \
@@ -49,7 +55,7 @@ python3 <this-skill-dir>/scripts/threejs_3d_asset.py text \
 Image to 3D from a generated concept:
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py image \
+python3 <base>/scripts/threejs_3d_asset.py image \
   --image assets/concepts/hover-bike-front.png --model v3.5-20261108 --face-limit 40000 \
   --enable-image-autofix --texture-alignment original_image --texture-quality detailed --delight \
   --wait --download --out-dir assets/models/hover-bike
@@ -58,9 +64,9 @@ python3 <this-skill-dir>/scripts/threejs_3d_asset.py image \
 Status, download, and postprocess (`texture_model`, `rig-check`, `rig`, `retarget`, `conversion`, `decimate`; note `stylize_model` was removed in v3):
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py status TASK_ID
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py download TASK_ID --out-dir assets/models
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py postprocess --type conversion \
+python3 <base>/scripts/threejs_3d_asset.py status TASK_ID
+python3 <base>/scripts/threejs_3d_asset.py download TASK_ID --out-dir assets/models
+python3 <base>/scripts/threejs_3d_asset.py postprocess --type conversion \
   --input TASK_ID --format GLB --face-limit 20000 --pivot-to-center-bottom \
   --wait --download --out-dir assets/models/glb
 ```
@@ -68,18 +74,18 @@ python3 <this-skill-dir>/scripts/threejs_3d_asset.py postprocess --type conversi
 Animated character pipeline: generation, prerigcheck, validated rig with bounded retries, retargets, and downloads, routed by body plan. Use checkpoints and stop between stages to inspect before spending on dependent work:
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py character-pipeline \
+python3 <base>/scripts/threejs_3d_asset.py character-pipeline \
   --prompt "stylized cyber runner character, T-pose, full body, game-ready outfit, readable silhouette" \
   --animations preset:idle,preset:walk,preset:run,preset:jump \
   --checkpoint artifacts/cyber-runner-job.json --stop-after model \
   --out-dir assets/models/cyber-runner
 
 # After inspecting the downloaded model/preview:
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py resume artifacts/cyber-runner-job.json --stop-after rig
+python3 <base>/scripts/threejs_3d_asset.py resume artifacts/cyber-runner-job.json --stop-after rig
 # After inspecting the validated rig:
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py resume artifacts/cyber-runner-job.json --stop-after animations
+python3 <base>/scripts/threejs_3d_asset.py resume artifacts/cyber-runner-job.json --stop-after animations
 
-python3 <this-skill-dir>/scripts/threejs_3d_asset.py character-pipeline \
+python3 <base>/scripts/threejs_3d_asset.py character-pipeline \
   --prompt "stylized wolf, quadrupedal stance, all four legs planted and separated, full body" \
   --rig-type quadruped --animations preset:quadruped:walk \
   --checkpoint artifacts/wolf-job.json --stop-after model --out-dir assets/models/wolf
@@ -93,7 +99,7 @@ For background single-task generation omit `--wait`, retain the printed task ID/
 
 The helper retries safe status/download reads with bounded backoff, never paid task submissions. Missing credentials, exhausted credits, invalid input, transient errors, and uncertain submissions are reported distinctly. On interruption, resume the existing job rather than starting over. If a POST may have succeeded but no task ID was received, find it in provider history and use `resume CHECKPOINT --task-id RECOVERED_ID`; do not invent an ID or submit a replacement blindly. Without a recoverable ID, report the uncertainty before any potentially duplicate charge.
 
-For coordinated games follow `threejs-game-director/references/asset-recovery.md`; continue independent implementation while generation runs. Explicitly procedural or no-external-service requests override generated-asset defaults. Record pending jobs and user corrections in the project note, preserving completed assets instead of repeating generation.
+For coordinated games follow `<base>/../threejs-game-director/references/asset-recovery.md`; continue independent implementation while generation runs. Explicitly procedural or no-external-service requests override generated-asset defaults. Record pending jobs and user corrections in the project note, preserving completed assets instead of repeating generation.
 
 ## Rigging and animation guardrails
 

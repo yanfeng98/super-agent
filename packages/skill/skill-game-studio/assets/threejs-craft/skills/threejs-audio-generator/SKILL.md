@@ -7,7 +7,13 @@ description: "Generate, convert, clean, and integrate audio for Three.js browser
 
 Game-ready audio for Three.js projects: SFX, music, voice work, cleanup, and runtime integration. Provider: ElevenLabs.
 
-Resolve `<this-skill-dir>` from the actual loaded skill file. Resolve sibling skills beside it first, then use the runner's discovered paths. Do not mix installed versions or assume a particular home directory.
+## Game Studio route
+
+This entry is Game Studio's Web craft route for audio, not a second studio: Game Studio owns project scope, stage, design documents, review, QA verdicts and release, and this entry owns how that part of the Web build is made.
+
+## Skill base directory
+
+The catalog entry reports this skill's base directory. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
 
 ## Reference
 
@@ -24,10 +30,10 @@ Audio is not cosmetic for a premium game. Build an audio matrix from the events 
 The script reads `--api-key` or `ELEVENLABS_API_KEY`. Keys never go in skill files, game code, or reports.
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py probe   # ELEVENLABS_API_KEY=SET|MISSING
+python3 <base>/scripts/threejs_audio_asset.py probe   # ELEVENLABS_API_KEY=SET|MISSING
 ```
 
-Keys defined only in a shell profile can be absent from the process env; `threejs-game-director/scripts/probe_asset_credentials.sh` sources the profile and probes all three providers.
+Keys defined only in a shell profile can be absent from the process env; `<base>/../threejs-game-director/scripts/probe_asset_credentials.sh` sources the profile and probes all three providers.
 
 Add `--validate` to call `GET /user` and confirm the key actually works (prints `VALID_USER=...`) when a key is present but generation fails. A valid key can still be blocked by credit or plan limits, which surface as an `HTTP 4xx` from a real generation attempt — report that as a plan blocker rather than a missing key.
 
@@ -36,25 +42,25 @@ Add `--validate` to call `GET /user` and confirm the key actually works (prints 
 Run from the game project directory:
 
 ```bash
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py sfx \
+python3 <base>/scripts/threejs_audio_asset.py sfx \
   --prompt "tight futuristic boost pickup, bright transient, short sparkling tail, arcade racing game" \
   --duration 1.2 --prompt-influence 0.65 --out assets/audio/sfx/boost-pickup.mp3
 
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py sfx \
+python3 <base>/scripts/threejs_audio_asset.py sfx \
   --prompt "seamless cyber resort ambience, distant surf, soft neon transformer hum, gentle crowd bed" \
   --duration 12 --loop --prompt-influence 0.45 --out assets/audio/ambience/cyber-resort-loop.mp3
 
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py music \
+python3 <base>/scripts/threejs_audio_asset.py music \
   --prompt "driving synthwave race loop, 128 BPM, punchy analog bass, bright arpeggios, steady energy with no intro or fade-out, designed to loop" \
   --duration 60 --instrumental --out assets/audio/music/race-loop.mp3
 
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py tts \
+python3 <base>/scripts/threejs_audio_asset.py tts \
   --text "Perfect shot." --voice-id JBFqnCBsd6RMkjVDRZzb --out assets/audio/voice/perfect-shot.mp3
 
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py isolate \
+python3 <base>/scripts/threejs_audio_asset.py isolate \
   --input assets/audio/source/noisy-boss-line.wav --out assets/audio/voice/boss-line-clean.mp3
 
-python3 <this-skill-dir>/scripts/threejs_audio_asset.py voice-change \
+python3 <base>/scripts/threejs_audio_asset.py voice-change \
   --input assets/audio/source/scratch-boss-line.wav --voice-id JBFqnCBsd6RMkjVDRZzb \
   --remove-background-noise --out assets/audio/voice/boss-line-final.mp3
 ```
@@ -70,7 +76,7 @@ python3 <this-skill-dir>/scripts/threejs_audio_asset.py voice-change \
 
 ## Recovery and Coordination
 
-For coordinated games use `threejs-game-director/references/asset-recovery.md`. Preserve outputs and the audio trigger mapping before retrying work. Distinguish missing credentials, permissions, exhausted credits, invalid input, and transient service failures. Reconcile an uncertain paid request before resubmitting; these one-shot commands do not implement Tripo task resume. Keep independent gameplay work moving and provide a local/synthesized fallback with honest limitations when genuinely blocked.
+For coordinated games use `<base>/../threejs-game-director/references/asset-recovery.md`. Preserve outputs and the audio trigger mapping before retrying work. Distinguish missing credentials, permissions, exhausted credits, invalid input, and transient service failures. Reconcile an uncertain paid request before resubmitting; these one-shot commands do not implement Tripo task resume. Keep independent gameplay work moving and provide a local/synthesized fallback with honest limitations when genuinely blocked.
 
 Listen to a representative effect or line before generating a batch. Test it through its real game event, then give the lead paths and local playback findings for one consolidated QA pass.
 
