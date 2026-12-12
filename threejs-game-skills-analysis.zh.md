@@ -97,7 +97,7 @@ PASS desktop active-play gpu=SOFTWARE(fps-invalid) entropy=1.52 edges=0.087
   contrast=77.1 dominant=0.702 budget=ok
 ```
 
-其中软件光栅识别很关键：Playwright 默认 headless 是 `chromium_headless_shell`，无 GPU 后端、静默退回 SwiftShader，此时 FPS 数字是假的。它检测到 `softwareRendered: true` 就明确标注 `fps-invalid`，还解释用 `channel: 'chromium'` 修——这是踩过坑才写得出的东西（对着 r163+ 的 `isWebGL2` 也说明作者了解 three 内部）。
+其中软件光栅识别很关键：Playwright 默认 headless 是 `chromium_headless_shell`，无 GPU 后端、静默退回 SwiftShader，此时 FPS 数字是假的。它检测到 `softwareRendered: true` 就明确标注 `fps-invalid`，还解释用 `channel: 'chromium'` 修——这是踩过坑才写得出的东西。同一份代码里 `isWebGL2` 又被当成有效的能力开关（见第 4 节），正好说明它是"在 r163 之前学会的 three，之后没再校"。
 
 `--manifest` 模式在一个浏览器里批量捕获声明的视口/状态对，每次一行摘要，报告落盘；`--state` + `--seed` 驱动 hook 冻结画面。截图按 CSS 尺寸保存（移动端 390 px 而非设备分辨率），是明确为省图像 token 做的取舍。
 
@@ -143,7 +143,7 @@ manifest 模式校验：`runId` 新鲜、`(mode, state)` 不重复、报告路�
 | 状态契约与脚手架不符 | `visual-test-harness.md:11` 推荐 `active-play-desktop` / `active-play-mobile` / `pause-or-settings` / `fail-or-retry` / `hero-asset` 五个状态；脚手架 `Game.ts:265` 只认 `active-play` 与 `complete`，其余**直接 throw `Unknown test state`** | 照文档写 manifest 的 agent 会拿到失败捕获，且模板自身的断言（`setState` 必须回执）会把这条失败放大成"钩子坏了" |
 | 同一参数三个上限 | DPR：`technical-art.md:18` 移动 1.5–2 / `shader-cookbook.md:287` 1.25–1.5 / `vfx-architecture.md:159` 低端 1.25。bloom strength：`vfx-builder/SKILL.md:25` 0.25–0.45 / `shader-cookbook.md:261` 0.25–0.5 / `vfx-architecture.md:101` 峰值可到约 0.55。hitstop：`game-feel.md:143` 说"仅重击，60–90 ms"，同文件 `:306` 的事件表却给"Enemy killed: 40 ms" | 全是"看着都合理"的区间，agent 任选其一都能自证合规；也说明这些数字没有单一来源 |
 
-还有一处会直接卡住执行：**`uv run` 与 `python3` 混用**。`threejs-image-generator/SKILL.md:27` 用 `uv run`，另外两个生成器一律 `python3`（`3d:25`、`audio:27`），而仓库既无 `pyproject.toml` / `requirements.txt` / `uv.lock`，README 与 AGENTS 也从未提过 uv。没有 uv 环境的机器上，图像生成这条路径第一步就断，而失败信息不会指向"缺 uv"。
+还有一类会直接卡住执行：**`uv run` 与 `python3` 混用**。`threejs-image-generator/SKILL.md:27` 用 `uv run`，另外两个生成器一律 `python3`（`threejs-3d-generator/SKILL.md:25`、`threejs-audio-generator/SKILL.md:27`），而仓库既无 `pyproject.toml` / `requirements.txt` / `uv.lock`，README 与 AGENTS 也从未提过 uv。没有 uv 环境的机器上，图像生成这条路径第一步就断，而失败信息不会指向"缺 uv"。
 
 最后是一个**自洽性问题**：`visual-scorecard.md:55` 规定"`colorEntropyBits` 低于 ~3.0 即为证据不支持 World/Materials 高于 2 分"，我用包内 inspector 的同一公式测它随附的三张锚图，结果 scene-1 = 1.87、**scene-2 = 2.90**、scene-3 = 4.07——被标为"2 分"的校准锚点正好擦在自家阈值线下。差值在噪声范围内，但足以说明这套阈值没有拿锚点回归验证过：判据与锚点，两个都是它自己定的，却没有互相校核。
 
