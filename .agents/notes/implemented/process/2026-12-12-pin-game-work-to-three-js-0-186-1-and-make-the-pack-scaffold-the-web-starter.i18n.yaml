@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-12-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-12-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter.md
+/agent-note-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter:
+  en: c3aee26528584481
+  zh: f1bfa48f01851c5b
+/agent-note-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter/problem:
+  en: be6ab1c8afbfbee0
+  zh: 75f42db69e221606
+/agent-note-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter/decision:
+  en: 4b0c64e5aa509176
+  zh: 702f959ded97a65b
+/agent-note-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter/alternatives-considered:
+  en: d5e2cb5441d2b954
+  zh: 0368a52dedcf1532
+/agent-note-pin-game-work-to-three-js-0-186-1-and-make-the-pack-scaffold-the-web-starter/consequences:
+  en: ac998a67bc750dbb
+  zh: 8a8b96da5c461736
