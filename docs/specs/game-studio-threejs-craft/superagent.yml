@@ -1,0 +1,62 @@
+feature: game-studio-threejs-craft
+spec: docs/specs/game-studio-threejs-craft/spec.md
+tickets:
+  - key: vendor-pack-provider
+    title: Vendor the three.js game skills pack into Game Studio as a second provider
+    worktree_name: game-studio-pack
+    depends_on: []
+    acceptance:
+      - Game Studio's skill catalog lists the nineteen studio workflows plus the ten craft entries.
+      - Each craft entry carries its published name, a routing description, and upstream attribution majidmanzarpour/threejs-game-skills.
+      - Loading each craft entry returns its body and a base directory inside the package.
+      - Every path cited by a craft entry resolves inside the package.
+      - The pack's MIT notice and pinned commit record ship with the tree, and the excluded upstream-only files are absent.
+      - The composition and skill-body suites cover the twenty-nine entries, and the catalog and parity records classify the craft entries as vendored rather than upstream workflow ports.
+  - key: adapt-load-contract
+    title: Load the craft skills from their base directories and demote the director to the Web craft route
+    worktree_name: craft-addressing
+    depends_on: [vendor-pack-provider]
+    acceptance:
+      - No craft skill text names a runner install root or depends on a sibling skill resolved outside its loaded base directory.
+      - Each craft entry's sibling and resource paths resolve from the base directory the catalog reports.
+      - The director states that it is Game Studio's Web craft route, maps its phases onto studio workflows, and no longer claims project scope or stage ownership.
+      - A path-contract test resolves every path cited by the ten entries inside the package, and the addressing and description assertions pass.
+  - key: repin-three-186
+    title: Pin the Web build baseline to three.js 0.186.1
+    worktree_name: three-186
+    depends_on: [adapt-load-contract]
+    acceptance:
+      - "The scaffold declares three 0.186.1 and @types/three 0.186.0 exactly, with a committed dependency lock."
+      - "No packaged reference or VFX-kit file still names ^0.184 or an older three.js baseline."
+      - The scaffold installs and builds at 0.186.1, and the VFX kit and scaffold TypeScript compile against those types.
+      - A pin-contract test rejects any older three.js claim in the packaged tree.
+  - key: scaffold-web-starter
+    title: Make the pack scaffold replace the thin three.js starter
+    worktree_name: web-starter
+    depends_on: [repin-three-186]
+    acceptance:
+      - create-web-starter --renderer three writes the complete scaffold plus the studio project.yaml, README and verify-starter.
+      - "The thin three template is removed; the three variant is the scaffold."
+      - A fresh starter passes verify-starter's npm ci, build and test in a temporary copy.
+      - The starter declares a smoke command and committed package.json, npm-shrinkwrap.json and src/main.ts.
+      - A missing browser or toolchain reports blocked with the install command, never a skip.
+  - key: evidence-qa-bridge
+    title: Route craft evidence into the studio's QA locations
+    worktree_name: evidence-qa
+    depends_on: [adapt-load-contract, scaffold-web-starter]
+    acceptance:
+      - A verification run writes its evidence manifest, run directory, reports and screenshots under production/qa/.
+      - "The run writes a dated production/qa/smoke-<date>-<runId>.md with a full-run Verdict: PASS line."
+      - "game_studio_artifacts and the workspace context report the evidence, and the stage gate grades the smoke verdict."
+      - A missing, blank or error-recording capture fails validation, and a quick run is not graded as a pass.
+      - The craft router and references name the same evidence locations.
+  - key: studio-routing-docs
+    title: Wire the studio's Web route and document the fused capability
+    worktree_name: studio-routing
+    depends_on: [evidence-qa-bridge]
+    acceptance:
+      - The game-studio router and the engine and verify workflows name the Web craft route, the scaffold and the evidence chain.
+      - The package README and the user guide describe the fused capability, starter and evidence locations, with Chinese pairs.
+      - A session started at /game-studio reaches the scaffold, the verification run and the smoke verdict without leaving the studio.
+      - The documented commands match the shipped behavior, and doc-sync passes.
+      - The published-assets constraint and the asset-tree gate exclusions cover the vendored tree.
