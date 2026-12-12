@@ -189,7 +189,7 @@ manifest 模式校验：`runId` 新鲜、`(mode, state)` 不重复、报告路�
 | 手感 / 关卡节奏 | `game-feel.md` 323 行 + `genre-design.md` | 无对应文本（`game-studio-design` 只把 core loop 列为文档一节） | 上游独有 |
 | 玩法生产（材质库 / shader cookbook / 渲染预算 / 打分卡） | 4 篇共 606 行 + 3 张锚图 | `techniques/` 6 篇只覆盖世界渲染（地形、侵蚀、散布、LOD、体积光、水） | 上游独有；本仓库赢在技法绑在可运行快照上 |
 | VFX 代码 | `vfx-kit` 1,799 行 | 无 | 上游独有 |
-| UI/HUD | `ui-patterns.md`（WebGL overlay 陷阱、安全区、触摸取消）——**全包最弱的一环**：`threejs-game-ui-designer/SKILL.md` 36 行、无一个数字、无示例代码 | `game-studio-content` 有 ux-design 流程，无 three 专属约束 | 各有短板：上游有具体陷阱清单但缺量化，本仓库有流程与审批但无 three 约束 |
+| UI/HUD | `ui-patterns.md`（WebGL overlay 陷阱、安全区、触摸取消）——**全包最弱的一环**：`threejs-game-ui-designer/SKILL.md` 36 行、除了 1–7 的步骤号外没有一个可调数值、零段示例代码（`grep -c '```'` 为 0） | `game-studio-content` 有 ux-design 流程，无 three 专属约束 | 各有短板：上游有具体陷阱清单但缺量化，本仓库有流程与审批但无 three 约束 |
 | 调试病因表 | `debug-playbook.md` 94 行（双 loop、canvas buffer、NaN bloom 黑屏） | `game-studio-polish` + `engine-profile.ts` 的预算 | 上游强在具体病因，本仓库强在预算来自项目设置而非常量 |
 | QA 与证据 | inspector 601 行 + `check_evidence.py` 385 行 + bot 模板 | `game-studio-verify` 的 PASS/FAIL gate、`check-assets.mjs`、`workflow-parity.json` | 混合：证据**管道**本仓库更硬，canvas **像素判据**上游独有（本仓库目前没有任何"非空白 canvas"判定） |
 | 3D / 图像 / 音频生成 | Tripo 1,698 行、Gemini 405 行、ElevenLabs 410 行 | `dsh-img2threejs` 是"图→代码"，非托管生成；音频只有 TTS | 上游独有 |
