@@ -72,3 +72,38 @@ _Avoid_: config file, index
 **Game Studio** (游戏工作室):
 The DSH capability for developing a game through design, playable prototypes, implementation, and verification. Its scope includes the workflows and specialist roles used across those stages.
 DSH 中覆盖游戏设计、可玩原型、实现与验证的能力，包含各阶段所需的工作流和专业角色。
+
+**Web craft layer** (Web 技术层):
+The part of Game Studio that owns how a Web game is built: the craft specialists for gameplay, graphics, VFX, UI, debugging and asset generation, together with the scaffold, capture and validation tools they use. It works under the project layer, which owns stages, documents and gates.
+Game Studio 中负责 Web 游戏如何被做出来的部分：gameplay、graphics、VFX、UI、debug 与资产生成的工艺专家，以及它们使用的脚手架、捕获与校验工具。它工作在项目层之下，由项目层负责阶段、文档与门禁。
+_Avoid_: technical stack, engine layer, frontend layer
+
+**Project layer** (项目层):
+The part of Game Studio that owns a game's process: stage, brief and design documents, production tracking, review, the QA plan and stage gate, release, and the roles delegated for that work. It does not own how a Web build is made.
+Game Studio 中负责游戏流程的部分：阶段、简报与设计文档、生产跟踪、评审、QA 计划与阶段门、发布，以及为这些工作委派的角色。它不负责 Web 构建具体怎么做。
+_Avoid_: workflow layer, management layer, process layer
+
+**Three.js game scaffold** (three.js 游戏脚手架):
+The packaged Vite and TypeScript game base that the Web craft layer copies into a workspace to start or extend a three.js game. It carries the test hooks, seeded random generator, Playwright capture and bot-playtest templates the evidence flow expects, and it is starter material rather than a runtime dependency.
+Web 技术层复制进工作区、用来开始或扩展 three.js 游戏的随包 Vite 与 TypeScript 游戏基底。它携带证据流程所需的测试钩子、带种子的随机数生成器、Playwright 捕获与机器人试玩模板；它是起始材料，不是运行时依赖。
+_Avoid_: template, boilerplate, project generator
+
+**Canvas inspector** (画布检查器):
+The packaged browser helper that captures every viewport and state a run declares in one browser and reports each capture's pass or fail, GPU, pixel metrics, over-budget rows, error counts, and report and screenshot paths. It produces evidence; it does not judge visual quality or gameplay correctness.
+随包的浏览器辅助程序：在一个浏览器里捕获一次运行声明的每个视口与状态，并逐条报告通过或失败、GPU、像素指标、超预算行、错误计数以及报告与截图路径。它产出证据，不评判画面质量或玩法正确性。
+_Avoid_: screenshot tool, canvas checker, render test
+
+**Evidence manifest** (证据清单):
+The current-run declaration of which viewport and state pairs and which artifacts one verification pass must capture, with a run identifier and the report path for each. The inspector executes it and the validator checks it; it proves coverage of the declared set, not the freshness of historical reports elsewhere.
+一次验证必须捕获哪些视口与状态组合、哪些产物的当次声明，附运行标识与每条的報告路径。检查器执行它，校验器核对它；它证明的是所声明集合的覆盖，而不是别处历史报告的新鲜度。
+_Avoid_: evidence report, capture list, test plan
+
+**Evidence validator** (证据校验器):
+The packaged checker that verifies an evidence manifest: run identifier, viewport and state fields, a successful non-blank inspection, no recorded browser errors, and non-trivial declared artifacts. It ignores reports outside the manifest.
+随包校验程序，核对证据清单：运行标识、视口与状态字段、成功且非空白的检查、没有记录到浏览器错误，以及声明产物非空。它忽略清单之外的历史报告。
+_Avoid_: verifier, evidence gate, validator script
+
+**Skill-pack snapshot** (技能包快照):
+The pinned, read-only copy of an entire upstream skills repository inside a DSH package, carrying every skill directory with its references, scripts and assets together with the commit and license notice it was taken from. The package never clones or tracks the upstream at run time.
+DSH 包内对整棵上游技能仓库所做的固定、只读副本，携带每个技能目录及其 references、scripts 与 assets，并连同所取提交与许可证声明一并记录。该包在运行时不克隆、也不跟踪上游。
+_Avoid_: submodule, vendored skills, external pack
