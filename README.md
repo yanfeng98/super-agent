@@ -129,7 +129,7 @@ pnpm dsh plugin --profile <名称> add <包名>   # 给已有 profile 安装插�
 
 发布形态上也有差异：本仓库不发布到 npm，根 README 为中文单语（不含上游的 Community、Contributing、Citation 章节），并删除了根 `LICENSE`；根 `package.json` 仍声明 MIT，第三方依赖许可保留在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。包级 README 仍按中英成对维护。
 
-本次同步的合并说明、冲突处理与验证见 [`logs/00152`](logs/00152-同步上游0.3.0-alpha.1.md) 与[复核记录](logs/00153-复核上游0.3.0-alpha.1同步.md)，应用实拍对照见[证据](evidence/upstream-sync-0.3.0-alpha.1/evidence.md)；上一轮见 [`logs/00151`](logs/00151-同步上游0.2.3-alpha.4.md)，更早见 [`logs/00118`](logs/00118-同步上游0.2.3-alpha.2.md)。逐项实现与校验记录见 `logs/`，需要迁移的破坏性变更见[升级指南](apps/cli/docs/upgrade-guide/README.md)。
+本次同步的合并说明、冲突处理与验证见 [`logs/00152`](logs/00152-同步上游0.3.0-alpha.1.md) 与[复核记录](logs/00153-复核上游0.3.0-alpha.1同步.md)，应用实拍对照见[证据](evidence/upstream-sync-0.3.0-alpha.1/evidence.md)；上一轮见 [`logs/00151`](logs/00151-同步上游0.2.3-alpha.4.md)，更早见 [`logs/00118`](logs/00118-同步上游0.2.3-alpha.2.md)。逐项实现与校验记录见 `logs/`，需要迁移的破坏性变更见[升级指南](docs/upgrade-guide/)。
 
 ## 许可证
 
