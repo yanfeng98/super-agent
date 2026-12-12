@@ -3,17 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/user/guide/game-studio.md
 /plan-and-build-a-game-with-game-studio:
-  en: 9745175ffe51c3d2
-  zh: 231c28beba9122bd
+  en: 6d53dbb9beb214d3
+  zh: 7726762d28d7a4e7
 /plan-and-build-a-game-with-game-studio/what-ships:
-  en: 183d335927e2e05e
-  zh: b84a80077a2f0c98
+  en: fa298d7db4d5061f
+  zh: 6c1b67e6dbdf744a
 /plan-and-build-a-game-with-game-studio/enable-it:
   en: d33a2982a18a0e4f
   zh: 4ccec9e06b2b2f49
 /plan-and-build-a-game-with-game-studio/first-session:
   en: 79226e2df8a7d50c
   zh: bcfe7a831018faab
+/plan-and-build-a-game-with-game-studio/build-a-web-game:
+  en: b14debe0261623d7
+  zh: 5370a1283b433192
 /plan-and-build-a-game-with-game-studio/inspect-before-deciding:
   en: 52bf2e2a5b2343c3
   zh: f51ce9eae5f3b418

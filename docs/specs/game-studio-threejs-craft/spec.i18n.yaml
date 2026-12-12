@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/game-studio-threejs-craft/spec.md
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer:
+  en: 9c682b8e30acadab
+  zh: a22bc70768073645
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/problem-statement:
+  en: 8f4b5ce522288542
+  zh: 442bda586f684ebd
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/solution:
+  en: d4064236dd17924d
+  zh: 6d38c8d93ffbf1fe
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/user-stories:
+  en: f03d3bcc88cf0302
+  zh: c614382379170dc1
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/implementation-decisions:
+  en: 96114355f299bb56
+  zh: 59b0a8e5fbd03118
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/testing-decisions:
+  en: c624ffba4ed4766f
+  zh: 7269092586c35ec7
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/out-of-scope:
+  en: 4d7ff23062229165
+  zh: ba23d98cb24b3abe
+/fuse-the-three-js-game-skills-pack-into-game-studio-as-its-web-craft-layer/further-notes:
+  en: f673421841ae543f
+  zh: 554927edc6bcddf0

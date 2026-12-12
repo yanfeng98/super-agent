@@ -34,6 +34,17 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 6. Emit the gate verdict: `PASS` only when the suite ran and the critical paths passed, `FAIL` when the
    suite could not run or a critical path fails. A skipped check is not a pass.
 
+## Web craft evidence
+
+A Three.js build keeps one evidence chain. The Web craft route's `verify_evidence.py` (in
+`threejs-game-director/scripts/`) writes the declared capture set to `production/qa/evidence/evidence.json`,
+captures every viewport/state pair into `production/qa/evidence/<runId>/`, validates the reports and
+screenshots with `check_evidence.py`, and records `production/qa/smoke-<date>-<runId>.md`. Read that dated
+report in `smoke-check`: the stage gate grades the same file, a quick run never passes, and a missing node,
+Python or Playwright Chromium is a named refusal rather than a skipped check. The scaffold's `npm run smoke`
+and `npm run inspect:canvas` are the project-local entry points; load `threejs-game-director` when the craft
+route owns the build.
+
 ## Upstream reference
 
 The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:

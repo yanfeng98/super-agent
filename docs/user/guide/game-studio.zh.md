@@ -2,7 +2,7 @@
 
 [English](game-studio.md) | 中文
 
-Game Studio 是一个可选 bundle，把 DSH 变成一间游戏工作室：19 条工作流覆盖概念、可玩原型、系统设计、故事、制作跟踪、评审、QA、发布与线上运营，另有 3 个工具和可供会话委派的角色。它默认关闭，未启用的 profile 行为与之前完全一致。
+Game Studio 是一个可选 bundle，把 DSH 变成一间游戏工作室：19 条工作流覆盖概念、可玩原型、系统设计、故事、制作跟踪、评审、QA、发布与线上运营，另有十个随包 Three.js 手工艺技能、3 个工具和可供会话委派的角色。它默认关闭，未启用的 profile 行为与之前完全一致。
 
 ## 随包内容
 
@@ -12,6 +12,7 @@ Game Studio 是一个可选 bundle，把 DSH 变成一间游戏工作室：19 �
 | 工具 | `game_studio_artifacts`（16 个只读视图）、`game_studio_checkpoint`、`game_studio_delegate` |
 | 角色 | 49 个来自固定上游工作室的 preset，每个都带上其来源声明的工具授权 |
 | 参考 | 固定的上游整树：78 条工作流说明、61 份题材芯片集、Godot/Unity/Unreal/Web 的引擎笔记 |
+| Web 手工艺 | 十个随包 Three.js 手工艺技能，其中 `threejs-game-director` 是 Web 手工艺路线，另有九个专家；随包的脚手架、VFX 套件、画布检查器与证据校验器 |
 
 ## 开启
 
@@ -34,6 +35,21 @@ dsh plugin --profile <name> add @deepseek-ai/dsh-skill-game-studio
 - 「设计可以进入制作阶段了吗？」
 
 每条工作流都先读项目设置（`rigor`、`docs.density`、本地覆盖），且文档的每一节都要你批准后才落笔。
+
+## 制作 Web 游戏
+
+Web 游戏始终在同一间工作室里完成：各工作流负责 brief、阶段、设计文档、评审、门禁与发布，`threejs-game-director` 是它们内部的 Web 手工艺路线。它把手工艺阶段映射到这些工作流，并按阶段加载九个专家，因此请求仍然是 `/game-studio`，不必切换到第二个游戏入口。
+
+新 Web 游戏从随包脚手架起步。在游戏工作区内，用已安装包的路径运行工作室的 Web 起步工程：
+
+```sh
+node <package>/assets/game-studio-engine/web-starter/create-web-starter.mjs --renderer three --title "<title>" --output game
+cd game && npm ci && npm run dev
+```
+
+起步工程写出脚手架、带 `dev`、`build`、`test` 与 `smoke` 命令的工作室 `project.yaml`、README 与 `verify-starter.mjs`；`three` 固定为 0.186.1，并提交依赖锁。在游戏目录中把 `node verify-starter.mjs --head` 作为 Superagent 检查运行：它复制已提交的游戏，安装锁定依赖，构建并运行浏览器测试；缺少浏览器或工具链时按安装命令报告阻塞。
+
+验证证据留在工作室读取的位置。在 `production/qa/evidence/evidence.json` 声明截图集；手工艺路线的 `verify_evidence.py` 把每个声明的视口/状态对截图到 `production/qa/evidence/<runId>/`，用 `check_evidence.py` 校验，并写出 `production/qa/smoke-<date>-<runId>.md`。`game-studio-verify` 的冒烟检查与阶段门禁所评的正是该带日期的 `Verdict:` 行；缺失、空白或记录到错误的截图会失败，不会计为通过。
 
 ## 先看再决定
 

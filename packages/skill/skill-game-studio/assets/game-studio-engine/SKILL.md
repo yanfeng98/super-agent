@@ -31,6 +31,15 @@ Read the pinned engine reference for the engine in scope (`engine:<name>`, which
 and the module note the decision depends on (`engine:<name>/<path>`) before deciding; name the file you read,
 and say when the engine has no reference for the point at issue.
 
+## Web baseline
+
+A Three.js Web build pins three.js `0.186.1` with `@types/three` `0.186.0`. The studio's Web starter
+(`game-studio-engine/web-starter/create-web-starter.mjs --renderer three`) copies the craft pack's scaffold
+with those exact pins, a committed lock and the `dev`, `build`, `test` and `smoke` scripts, so the generated
+`project.yaml` makes the engine view report the commands the scaffold runs. Craft work for that build loads
+`threejs-game-director`, the Web craft route inside the studio, and a verification pass keeps its evidence
+under `production/qa/` for `game-studio-verify` and the stage gate.
+
 ## adopt
 
 1. Detect the project state: what template generation, documents and settings exist.

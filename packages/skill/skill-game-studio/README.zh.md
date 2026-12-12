@@ -10,13 +10,14 @@ kind: "package-bundle"
 <a id="summary"></a>
 ## 概述
 
-游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、十个各自带上游署名的随包 Three.js 手工艺技能、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游 Claude Code Game Studios 快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
+游戏工作室是一个可选的 DSH bundle，用于在选定工作区内规划、制作可玩原型、实现并试玩游戏。它加入十九个随包游戏工作流、十个各自带上游署名的随包 Three.js 手工艺技能、只读工件工具、恢复检查点，以及会话可委派的角色。Superagent 工单把已批准的故事推进到实现，命名检查校验已提交的游戏工件与阶段证据，随包的 Three.js、Godot、Unity 和 Unreal 示例展示预期的截图与冒烟证据。固定的上游快照仅作为移植参考；迁移覆盖记录哪些上游行为已有 DSH 路径。
 
 ## 目录
 
 - [概述](#summary)
 - [快速上手](#quick-start)
 - [使用本包](#use-this-package)
+- [Web 手工艺路线](#web-craft-route)
 - [模型体验](#model-experience)
 - [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
@@ -65,6 +66,22 @@ kind: "package-bundle"
 用 `game_studio_artifacts` 的 `view: roles` 查看各角色的工具授权，或用 `role: <id>` 看单个角色：它列出上游 agent 的工具清单、映射后的 DSH 工具，以及被排除的工具。
 
 用 `game_studio_artifacts` 的 `view: parity` 查看每条流程与固定上游指令的对应程度：报告总体比例、各技能份额与最弱的工作流，并说明这是词重合启发式，不是行为证明。
+
+<a id="web-craft-route"></a>
+## Web 手工艺路线
+
+Web 游戏是一项能力。十九个工作室工作流负责 brief、阶段、设计文档、评审、门禁与发布；十个随包手工艺技能是它们内部的 Web 手工艺路线，`threejs-game-director` 把手工艺阶段映射到这些工作流，并按阶段加载九个专家。两族技能都由同一个可选 bundle 提供，禁用时一起消失。
+
+新的 Web 游戏从技能包脚手架起步。在游戏工作区内运行工作室的 Web 起步工程，把 `<package>` 换成已安装包目录：
+
+```sh
+node <package>/assets/game-studio-engine/web-starter/create-web-starter.mjs --renderer three --title "<title>" --output game
+cd game && npm ci && npm run dev
+```
+
+生成的游戏把 `three` 固定为 0.186.1、`@types/three` 固定为 0.186.0，提交 `npm-shrinkwrap.json`，并声明 `dev`、`build`、`test` 与 `smoke`。`node verify-starter.mjs --head` 复制已提交的游戏，安装锁定依赖，构建并运行其浏览器检查；缺少浏览器或工具链时按安装命令报告阻塞，绝不跳过。
+
+验证证据落在工作室读取的位置。`production/qa/evidence/evidence.json` 声明截图集；每次运行把报告与截图写到 `production/qa/evidence/<runId>/`，由校验器检查，`production/qa/smoke-<date>-<runId>.md` 携带 `game-studio-verify` 与阶段门禁所评的 `Verdict:` 行。缺少 node、Python 或 Playwright Chromium 时，导演的 `verify_evidence.py` 记录具名拒绝。
 
 <a id="model-experience"></a>
 ## 模型体验

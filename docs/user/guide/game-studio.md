@@ -2,7 +2,7 @@
 
 English | [中文](game-studio.zh.md)
 
-Game Studio is an optional bundle that turns DSH into a game-development studio: nineteen workflows for a concept, a playable prototype, system design, stories, production tracking, review, QA, release and live operations, three tools, and roles a Session can delegate to. It ships switched off, so a profile that never enables it behaves exactly as before.
+Game Studio is an optional bundle that turns DSH into a game-development studio: nineteen workflows for a concept, a playable prototype, system design, stories, production tracking, review, QA, release and live operations, ten vendored Three.js craft skills, three tools, and roles a Session can delegate to. It ships switched off, so a profile that never enables it behaves exactly as before.
 
 ## What ships
 
@@ -12,6 +12,7 @@ Game Studio is an optional bundle that turns DSH into a game-development studio:
 | Tools | `game_studio_artifacts` (sixteen read-only views), `game_studio_checkpoint`, `game_studio_delegate` |
 | Roles | 49 presets taken from the pinned upstream studio, each with the tool grant its source declares |
 | References | The pinned upstream tree: 78 workflow instructions, 61 genre chipsets, engine notes for Godot, Unity, Unreal and Web |
+| Web craft | The ten vendored Three.js craft skills, with `threejs-game-director` as the Web craft route and nine specialists; the packaged scaffold, VFX kit, canvas inspector and evidence validator |
 
 ## Enable it
 
@@ -34,6 +35,21 @@ Open the game workspace — the directory that holds `project.yaml`, or the engi
 - "Is the design ready to move to production?"
 
 Every workflow reads the project settings first (`rigor`, `docs.density`, local overrides), and a document section is written only after you approve it.
+
+## Build a Web game
+
+A Web game stays in one studio: the workflows own the brief, stage, design documents, review, gate and release, and `threejs-game-director` is the Web craft route inside them. It maps its craft phases onto those workflows and loads its nine specialists by phase, so the request stays `/game-studio` instead of switching to a second game entry.
+
+Start a new Web game from the packaged scaffold. From the game workspace, run the studio's Web starter with the path of the installed package:
+
+```sh
+node <package>/assets/game-studio-engine/web-starter/create-web-starter.mjs --renderer three --title "<title>" --output game
+cd game && npm ci && npm run dev
+```
+
+The starter writes the scaffold, the studio `project.yaml` with the `dev`, `build`, `test` and `smoke` commands, the README and `verify-starter.mjs`; `three` is pinned to 0.186.1 with a committed lock. `node verify-starter.mjs --head` runs from the game's directory as a Superagent check: it copies the committed game, installs the locked dependencies, builds it and runs the browser tests, and reports a missing browser or toolchain as blocked with the install command.
+
+Verification keeps its evidence where the studio reads it. Declare the capture set in `production/qa/evidence/evidence.json`; the craft route's `verify_evidence.py` captures every declared viewport/state pair under `production/qa/evidence/<runId>/`, validates it with `check_evidence.py`, and writes `production/qa/smoke-<date>-<runId>.md`. The dated `Verdict:` line is what the `game-studio-verify` smoke check and the stage gate grade, and a missing, blank or error-recording capture fails instead of counting as a pass.
 
 ## Inspect before deciding
 

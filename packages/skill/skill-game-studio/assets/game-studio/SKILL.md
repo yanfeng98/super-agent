@@ -23,6 +23,18 @@ Use game-studio-review for architecture, controls, source and design reviews; ga
 
 Load `game-studio-handoff` when approved game stories should run as Superagent Tickets.
 
+## Web build
+
+A Web game keeps one capability. Load `threejs-game-director` for the Web craft route: it is the studio's
+craft layer, not a second studio, and it maps its craft phases onto the workflows above. A new Web game
+starts from the packaged Three.js scaffold the craft pack ships; the studio's Web starter
+(`game-studio-engine/web-starter/create-web-starter.mjs --renderer three`) copies it with the studio
+`project.yaml`, README and `verify-starter.mjs`, pinned three.js 0.186.1 and the scaffold's `dev`, `build`,
+`test` and `smoke` commands. The route also owns the evidence chain: the capture set lives in
+`production/qa/evidence/evidence.json`, each run writes its reports and screenshots under
+`production/qa/evidence/<runId>/`, and `production/qa/smoke-<date>-<runId>.md` carries the dated verdict
+`game-studio-verify` and the stage gate grade.
+
 For authoring, call `game_studio_artifacts` with `view: templates`. Select the template by ID and request its heading with `section` when the tool returns an outline.
 
 The original upstream text ships with the bundle. `game_studio_artifacts` with `view: reference` reads one

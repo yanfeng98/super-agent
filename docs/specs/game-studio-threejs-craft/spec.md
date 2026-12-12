@@ -1,5 +1,7 @@
 # Fuse the Three.js game skills pack into Game Studio as its Web craft layer
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 The person asked whether the `majidmanzarpour/threejs-game-skills` pack can be integrated into this project. The pack is ten three.js game skills — a director, gameplay systems, AAA graphics, AAA VFX, game UI, debug/profiling, QA/release, and three asset generators — shipped with a Vite + TypeScript game scaffold, a strict-TypeScript VFX kit, a Playwright canvas inspector and an evidence validator.

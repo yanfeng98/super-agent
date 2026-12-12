@@ -10,13 +10,14 @@ English | [中文](README.zh.md)
 <a id="summary"></a>
 ## Summary
 
-Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, ten vendored Three.js craft skills under their own upstream, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream Claude Code Game Studios snapshot stays a reference for ports; the migration coverage records which upstream behavior has a DSH route.
+Game Studio is an optional DSH bundle for planning, prototyping, implementing, and playtesting a game in a selected workspace. It adds nineteen bundled game workflows, ten vendored Three.js craft skills under their own upstream, a read-only artifact tool, recovery checkpoints, and roles a Session can delegate to. Superagent Tickets carry approved stories through implementation, named checks verify committed game artifacts and phase evidence, and the bundled Three.js, Godot, Unity, and Unreal examples show the expected capture and smoke evidence. The pinned upstream snapshot stays a reference for ports; migration coverage records which upstream behavior has a DSH route.
 
 ## Table of Contents
 
 - [Summary](#summary)
 - [Quick start](#quick-start)
 - [Use this package](#use-this-package)
+- [Web craft route](#web-craft-route)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
@@ -65,6 +66,22 @@ Check the mechanically decidable rules with `game_studio_artifacts` and `view: r
 Inspect each role's tool grant with `game_studio_artifacts` and `view: roles`, or pass `role: <id>` for one role: it shows the upstream agent's tool list, the DSH tools that grant admits, and the tools it withholds.
 
 Check how far each workflow reflects the pinned instruction with `game_studio_artifacts` and `view: parity`: it reports the aggregate ratio, each skill, and the weakest workflows, and states that the metric is a word-overlap heuristic rather than behavioural proof.
+
+<a id="web-craft-route"></a>
+## Web craft route
+
+A Web game is one capability. The nineteen studio workflows own the brief, stage, design documents, review, gate and release; the ten vendored craft skills are the Web craft route inside them, and `threejs-game-director` maps its craft phases onto those workflows and loads the nine specialists by phase. Both families ship from this one optional bundle and disappear when it is disabled.
+
+A new Web game starts from the pack scaffold. Run the studio's Web starter from the game workspace, with the installed package directory in place of `<package>`:
+
+```sh
+node <package>/assets/game-studio-engine/web-starter/create-web-starter.mjs --renderer three --title "<title>" --output game
+cd game && npm ci && npm run dev
+```
+
+The generated game keeps `three` 0.186.1 and `@types/three` 0.186.0 exactly with a committed `npm-shrinkwrap.json`, and declares `dev`, `build`, `test` and `smoke`. `node verify-starter.mjs --head` copies the committed game, installs the locked dependencies, builds it and runs its browser checks; a missing browser or toolchain is blocked with the install command, never skipped.
+
+Verification evidence lands where the studio reads it. `production/qa/evidence/evidence.json` declares the capture set; each run writes its reports and screenshots under `production/qa/evidence/<runId>/`, the validator checks them, and `production/qa/smoke-<date>-<runId>.md` carries the `Verdict:` line that `game-studio-verify` and the stage gate grade. The director's `verify_evidence.py` records a named refusal when node, Python or Playwright Chromium is missing.
 
 <a id="model-experience"></a>
 ## Model Experience
