@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "runId": "pass-1",
+  "captures": [
+    { "mode": "desktop", "state": "active-play", "report": "artifacts/canvas-inspection/desktop-active-play.json" }
+  ]
+}
