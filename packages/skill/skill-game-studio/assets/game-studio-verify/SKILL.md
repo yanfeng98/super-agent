@@ -36,8 +36,9 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 
 ## Web craft evidence
 
-A Three.js build keeps one evidence chain. The Web craft route's `verify_evidence.py` (in
-`threejs-game-director/scripts/`) writes the declared capture set to `production/qa/evidence/evidence.json`,
+A Three.js build keeps one evidence chain. The Web craft route's `verify_evidence.py` (in the
+`threejs-game-director` skill beside this one, at `../threejs-craft/skills/threejs-game-director/scripts/`)
+writes the declared capture set to `production/qa/evidence/evidence.json`,
 captures every viewport/state pair into `production/qa/evidence/<runId>/`, validates the reports and
 screenshots with `check_evidence.py`, and records `production/qa/smoke-<date>-<runId>.md`. Read that dated
 report in `smoke-check`: the stage gate grades the same file, a quick run never passes, and a missing node,

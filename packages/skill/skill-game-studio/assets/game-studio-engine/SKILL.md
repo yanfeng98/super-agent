@@ -34,7 +34,7 @@ and say when the engine has no reference for the point at issue.
 ## Web baseline
 
 A Three.js Web build pins three.js `0.186.1` with `@types/three` `0.186.0`. The studio's Web starter
-(`game-studio-engine/web-starter/create-web-starter.mjs --renderer three`) copies the craft pack's scaffold
+(`web-starter/create-web-starter.mjs --renderer three`) copies the craft pack's scaffold
 with those exact pins, a committed lock and the `dev`, `build`, `test` and `smoke` scripts, so the generated
 `project.yaml` makes the engine view report the commands the scaffold runs. Craft work for that build loads
 `threejs-game-director`, the Web craft route inside the studio, and a verification pass keeps its evidence

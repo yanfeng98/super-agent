@@ -89,3 +89,13 @@ it('removes the thin Three.js template instead of keeping it beside the scaffold
   expect(existsSync(join(game, 'data/config.json'))).toBe(false)
   expect(existsSync(join(game, 'scripts/inspect-threejs-canvas.mjs'))).toBe(true)
 })
+
+it('documents only the browser override the generated scaffold reads', () => {
+  const game = create('three', 'Relay Run')
+  const readme = readFileSync(join(game, 'README.md'), 'utf8')
+  expect(readme).toContain('npx playwright install chromium')
+  const config = readFileSync(join(game, 'playwright.config.ts'), 'utf8')
+  for (const variable of readme.match(/\bPLAYWRIGHT_[A-Z_]+\b/gu) ?? []) {
+    expect(config, `README names ${variable} but the scaffold does not read it`).toContain(variable)
+  }
+})

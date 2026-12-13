@@ -1,6 +1,6 @@
 /** Verify a /game-studio session reaches the Web craft route, the packaged scaffold and the evidence chain. */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,7 +38,7 @@ it('routes a /game-studio session to the Web craft route, the scaffold and the e
   try {
     const router = (await ctx.skills.get('game-studio'))?.content ?? ''
     expect(router).toContain('`threejs-game-director`')
-    expect(router).toContain('game-studio-engine/web-starter/create-web-starter.mjs')
+    expect(router).toContain('../game-studio-engine/web-starter/create-web-starter.mjs')
     expect(router).toContain('production/qa/evidence/')
     expect(router).toContain('production/qa/smoke-<date>-<runId>.md')
     expect((await ctx.skills.get('threejs-game-director'))?.content)
@@ -58,12 +58,31 @@ it('names the Web route, the scaffold and the evidence chain in the engine and v
     const engine = (await ctx.skills.get('game-studio-engine'))?.content ?? ''
     expect(engine).toContain('`threejs-game-director`')
     expect(engine).toContain('0.186.1')
-    expect(engine).toContain('game-studio-engine/web-starter/create-web-starter.mjs')
+    expect(engine).toContain('web-starter/create-web-starter.mjs')
     expect(engine).toContain('production/qa/')
     const verify = (await ctx.skills.get('game-studio-verify'))?.content ?? ''
     expect(verify).toContain('`threejs-game-director`')
     expect(verify).toContain('production/qa/evidence/evidence.json')
     expect(verify).toContain('production/qa/smoke-<date>-<runId>.md')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+it('cites the starter and evidence scripts relative to the base directory each skill reports', async () => {
+  const ctx = await catalog()
+  try {
+    const citations: [string, string][] = [
+      ['game-studio', '../game-studio-engine/web-starter/create-web-starter.mjs'],
+      ['game-studio-engine', 'web-starter/create-web-starter.mjs'],
+      ['game-studio-verify', '../threejs-craft/skills/threejs-game-director/scripts/'],
+    ]
+    for (const [skillName, citation] of citations) {
+      const skill = await ctx.skills.get(skillName)
+      expect(skill?.content, skillName).toContain(citation)
+      if (skill?.resourceBase?.kind !== 'directory') throw new Error(`${skillName} has no packaged base directory`)
+      expect(existsSync(join(skill.resourceBase.path, citation)), `${skillName} cites ${citation}`).toBe(true)
+    }
   } finally {
     await ctx.fiber.dispose()
   }
