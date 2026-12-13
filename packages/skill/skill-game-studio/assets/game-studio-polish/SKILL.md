@@ -2,6 +2,7 @@
 name: game-studio-polish
 description: "Balance, performance, QA evidence and test health for a game in DSH."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Measure the game, prove the measurements, and keep the test estate honest. Every workflow here reads

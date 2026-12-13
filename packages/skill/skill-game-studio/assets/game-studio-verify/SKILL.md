@@ -2,6 +2,7 @@
 name: game-studio-verify
 description: "Plan QA coverage and run the smoke gate before a QA hand-off."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Decide what must be tested and prove that it ran. A smoke gate that cannot run is a rejection, and a

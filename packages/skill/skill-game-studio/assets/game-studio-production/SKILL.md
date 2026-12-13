@@ -2,6 +2,7 @@
 name: game-studio-production
 description: "Track game milestones, epics, sprint goals, and cross-system decisions in DSH."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Turn approved design into planned, estimated, tracked work, and keep the record honest while it runs.

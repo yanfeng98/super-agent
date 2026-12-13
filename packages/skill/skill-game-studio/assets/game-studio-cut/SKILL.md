@@ -2,6 +2,7 @@
 name: game-studio-cut
 description: "Cut scope deliberately: what leaves the release, what it costs, and who decides."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Reduce scope on purpose. A cut is a recorded decision with a stated consequence, not a quiet omission.

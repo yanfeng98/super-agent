@@ -2,6 +2,7 @@
 name: game-studio-team
 description: "Coordinate game design, gameplay engineering, technical art, audio, and QA through DSH delegation."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Set an explicit phase goal and scope. Ask for DSH approval when a proposal changes the agreed design or implementation range.

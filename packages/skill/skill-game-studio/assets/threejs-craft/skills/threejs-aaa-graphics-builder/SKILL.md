@@ -1,6 +1,8 @@
 ---
 name: threejs-aaa-graphics-builder
 description: "Upgrade Three.js games from prototype visuals to premium browser graphics: art-direction critique, procedural hero/world model kits, PBR material and texture libraries, lighting and shadows, surface shaders (onBeforeCompile, skies, HDR bloom), LOD/instancing, render budgets, and the 10-category visual scorecard. Use when scenes look basic or need authored geometry, materials, lighting, or scoring; delegate complex combat, ability, spell, explosion, trail, and optical impact VFX to threejs-aaa-vfx-builder."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # Three.js AAA Graphics Builder

@@ -2,6 +2,7 @@
 name: game-studio-engine
 description: "Choose, pin and verify the game engine, and adopt an existing project safely."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Own the engine decision and the compatibility facts that follow from it. The engine version is recorded

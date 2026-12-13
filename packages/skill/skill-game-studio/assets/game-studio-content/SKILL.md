@@ -2,6 +2,7 @@
 name: game-studio-content
 description: "Plan game art, audio, narrative, interface, accessibility, and localization content."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Turn an approved brief or system design into content that an artist, sound designer, writer or

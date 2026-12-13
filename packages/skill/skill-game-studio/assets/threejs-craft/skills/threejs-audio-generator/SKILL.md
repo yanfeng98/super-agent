@@ -1,6 +1,8 @@
 ---
 name: threejs-audio-generator
 description: "Generate, convert, clean, and integrate audio for Three.js browser games with ElevenLabs: sound effects, looping ambience, music tracks and loops (menu, gameplay, boss, victory/defeat stingers), UI sounds, impact/weapon/vehicle audio, creature and boss stingers, announcer and dialogue TTS, voice conversion from a scratch performance, voice cleanup, audio manifests, and Web Audio integration."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # Three.js Audio Generator

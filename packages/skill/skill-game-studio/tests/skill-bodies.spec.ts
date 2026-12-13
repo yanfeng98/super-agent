@@ -9,7 +9,7 @@ const assets = fileURLToPath(new URL('../assets/', import.meta.url))
 const craftAssets = join(assets, 'threejs-craft', 'skills')
 const implementationAssets = join(assets, 'implementation-kit', 'skills')
 
-it('parses all thirty skill bodies and keeps each frontmatter name equal to its directory', async () => {
+it('parses all thirty skill bodies and hides every body except the entry from the model', async () => {
   const studioDirectories = (await readdir(assets, { withFileTypes: true }))
     .filter(entry => entry.isDirectory() && entry.name.startsWith('game-studio'))
     .map(entry => entry.name)
@@ -37,6 +37,10 @@ it('parses all thirty skill bodies and keeps each frontmatter name equal to its 
     expect(skill.description.length, directory).toBeGreaterThan(20)
     expect(skill.content.length, directory).toBeGreaterThan(200)
     expect(skill.invocation.userInvocable, directory).toBe(true)
+    const entry = directory === 'game-studio'
+    expect(skill.invocation.modelInvocable, directory).toBe(entry)
+    // A hidden body declares the flag instead of relying on the parser's model-invocable default.
+    expect(/^disable-model-invocation: true$/mu.test(body), directory).toBe(!entry)
   }
 })
 

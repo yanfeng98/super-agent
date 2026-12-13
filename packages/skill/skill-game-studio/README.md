@@ -90,11 +90,11 @@ Verification evidence lands where the studio reads it. `production/qa/evidence/e
 
 #### What the model sees
 
-The providers contribute thirty catalog entries: nineteen Game Studio workflows, the ten vendored Three.js craft skills, and the one `game-studio-implementation` entry that fronts the Apache-2.0 implementation kit. The kit's family indexes and guides are read on demand; only its one description is always in the catalog. The bundle loads their skill bodies on demand and adds the `game_studio_delegate` tool's 49 role choices. A delegated Session receives its selected role persona. The artifact tool returns catalog statuses and path patterns for the selected route. An oversized default read under design/gdd returns headings and a section-read instruction instead of the returned document window.
+The providers register thirty skill bodies, and exactly one is model-visible: the `game-studio` entry, whose description names the seven stages. The other nineteen studio workflows, ten craft skills and one implementation entry stay user-invocable aliases that the model never sees. The entry names the packaged body of the selected workflow, so a procedure is read as a file instead of loaded as a second skill. The bundle also adds the `game_studio_delegate` tool's 49 role choices. A delegated Session receives its selected role persona. The artifact tool returns catalog statuses and path patterns for the selected route. An oversized default read under design/gdd returns headings and a section-read instruction instead of the returned document window.
 
 #### Token effect
 
-The catalog descriptions and the role choices add tokens to an enabled Session. The implementation kit adds one catalog description, and its fourteen family indexes and seventy-six guides enter context only when a step reads them. Skill bodies are loaded on demand. Artifact file bodies stay out of the model result. Replacing a large read with headings reduces that tool result. Recognized game workspaces add a short advisory per context snapshot. The upstream archive stays outside model context until a selected file is read.
+Only the entry's description enters the model-visible catalog; the other twenty-nine descriptions stay valid frontmatter but no longer compete for routing. The role choices add tokens to an enabled Session. The implementation entry's fourteen family indexes and seventy-six guides enter context only when a step reads them. Skill bodies are read on demand. Artifact file bodies stay out of the model result. Replacing a large read with headings reduces that tool result. Recognized game workspaces add a short advisory per context snapshot. The upstream archive stays outside model context until a selected file is read.
 
 #### KV Cache effect
 

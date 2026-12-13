@@ -2,6 +2,7 @@
 name: game-studio-prototype
 description: "Build a first playable game from an approved brief and prove it plays."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Build the smallest playable thing that answers the brief's riskiest question, then prove it with a

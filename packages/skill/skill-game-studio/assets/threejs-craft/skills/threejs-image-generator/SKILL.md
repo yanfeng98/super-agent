@@ -1,6 +1,8 @@
 ---
 name: threejs-image-generator
 description: "Generate and edit 2D image assets for Three.js games with Google's Gemini image API: concept sheets, image-to-3D inputs, texture and material references, sky and background plates, decals, logos, icons, GUI art, title and menu art, and marketing stills. Use for 2D asset creation or image editing; not for runtime procedural VFX noise/flowmaps (threejs-aaa-vfx-builder) or 3D mesh generation (threejs-3d-generator)."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # Three.js Image Generator

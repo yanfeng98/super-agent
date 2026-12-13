@@ -2,6 +2,7 @@
 name: game-studio-grow
 description: "Evolve an approved browser prototype into a maintainable Web game with repeatable playtests."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Inspect the prototype and preserve an untouched reference or an approved version-control checkpoint. Record the current gameplay with a deterministic input sequence. Propose the smallest Web project structure that preserves the game, typically Vite and TypeScript with the tunable values in a separate data module.

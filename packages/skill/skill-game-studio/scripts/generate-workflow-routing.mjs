@@ -1,7 +1,7 @@
 /** Generate the packaged Game Studio routing record from the workflow and stage catalogs. */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
+import { posix, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 
@@ -450,6 +450,89 @@ function buildRouting(input) {
   }
 }
 
+/** The studio entry whose selection table is generated from the record. */
+const ENTRY_FILE = 'assets/game-studio/SKILL.md'
+/** Markers delimiting the generated selection-table region of the studio entry. */
+const ENTRY_BEGIN = '<!-- BEGIN ROUTING TABLE -->'
+const ENTRY_END = '<!-- END ROUTING TABLE -->'
+
+/** Render one packaged reference as a path the studio entry can read. */
+function entryReference(reference) {
+  const [path, heading] = reference.split('#')
+  const relative = posix.relative(posix.dirname(ENTRY_FILE), path)
+  return heading === undefined ? relative : relative + '#' + heading
+}
+
+/** Render one table row, keeping empty cells explicit. */
+function tableRow(cells) {
+  return '| ' + cells.map(cell => cell === '' ? '—' : cell).join(' | ') + ' |'
+}
+
+/** Render the workflow rows of one stage step, including any published alias. */
+function stepRows(record, stage, step) {
+  if (step.workflow === null) {
+    return [tableRow([step.name, step.satisfiedBy, ''])]
+  }
+  const route = record.workflows.find(entry => entry.id === step.workflow)
+  if (route === undefined) throw new Error('Stage step ' + stage.id + '/' + step.id + ' names an unknown workflow')
+  const rows = [tableRow([step.name, '`' + route.id + '`', '`' + entryReference(route.reference) + '`'])]
+  for (const alias of record.workflows.filter(entry => entry.aliasOf !== undefined &&
+      entry.stage === stage.id && entry.step === step.id)) {
+    rows.push(tableRow([step.name + ' (alias)', '`' + alias.id + '` (alias of `' + alias.aliasOf + '`)',
+      '`' + entryReference(alias.reference) + '`']))
+  }
+  return rows
+}
+
+/** Render the workflow rows of one cross-cutting or post-release point. */
+function pointRows(record, point) {
+  const rows = []
+  if (point.body !== undefined) rows.push(tableRow([point.label, '', '`' + entryReference(point.body) + '`']))
+  for (const id of point.workflows) {
+    const route = record.workflows.find(entry => entry.id === id)
+    if (route === undefined) throw new Error('Routing point ' + point.id + ' names an unknown workflow')
+    rows.push(tableRow([point.label, '`' + route.id + '`', '`' + entryReference(route.reference) + '`']))
+    for (const alias of record.workflows.filter(entry => entry.aliasOf !== undefined &&
+        entry.point === point.id && entry.aliasOf === id)) {
+      rows.push(tableRow([point.label, '`' + alias.id + '` (alias of `' + alias.aliasOf + '`)',
+        '`' + entryReference(alias.reference) + '`']))
+    }
+  }
+  return rows
+}
+
+/**
+ * Render the studio entry's generated flow region from the routing record.
+ * @param {object} record - The routing record.
+ * @returns {string} The replacement region, markers included.
+ */
+function renderEntryRegion(record) {
+  const lines = [ENTRY_BEGIN]
+  lines.push('Stages run in this order: ' + record.stages.map(stage => '**' + stage.label + '**').join(' → ') + '.')
+  for (const [index, stage] of record.stages.entries()) {
+    lines.push('', '### ' + (index + 1) + '. ' + stage.label, '', '| Step | Workflow | Reference |', '| --- | --- | --- |')
+    for (const step of stage.steps) lines.push(...stepRows(record, stage, step))
+  }
+  const crossCutting = record.points.filter(point => point.kind === 'cross-cutting')
+  const postRelease = record.points.filter(point => point.kind === 'post-release')
+  lines.push('', '### Cross-cutting points', '', '| Point | Workflow | Reference |', '| --- | --- | --- |')
+  for (const point of crossCutting) lines.push(...pointRows(record, point))
+  lines.push('', '### Post-release points', '', '| Point | Workflow | Reference |', '| --- | --- | --- |')
+  for (const point of postRelease) lines.push(...pointRows(record, point))
+  lines.push(ENTRY_END)
+  return lines.join('\n')
+}
+
+/** Replace the entry's generated region, naming a missing or unordered marker. */
+function rewriteEntry(entry, region) {
+  const begin = entry.indexOf(ENTRY_BEGIN)
+  const end = entry.indexOf(ENTRY_END)
+  if (begin === -1 || end === -1 || end < begin) {
+    throw new Error('The studio entry has no ordered routing-table markers')
+  }
+  return entry.slice(0, begin) + region + entry.slice(end + ENTRY_END.length)
+}
+
 /** Resolve one CLI option, naming a missing value. */
 function option(name, fallback) {
   const index = process.argv.indexOf('--' + name)
@@ -480,9 +563,13 @@ const record = buildRouting({
   sourceCatalog,
 })
 const body = JSON.stringify(record, null, 2) + '\n'
+const entryPath = packagePath(ENTRY_FILE, 'Studio entry')
+const entry = rewriteEntry(readFileSync(entryPath, 'utf8'), renderEntryRegion(record))
 if (process.argv.includes('--check')) {
   if (readFileSync(outputPath, 'utf8') !== body) throw new Error('The generated workflow routing record is out of date.')
+  if (readFileSync(entryPath, 'utf8') !== entry) throw new Error('The studio entry selection table is out of date.')
 } else {
   writeFileSync(outputPath, body)
+  writeFileSync(entryPath, entry)
 }
 console.log(record.workflows.length + ' workflow routes across ' + record.stages.length + ' stages, ' + record.points.length + ' points and ' + record.aliases.length + ' aliases.')

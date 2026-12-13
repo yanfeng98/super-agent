@@ -1,6 +1,8 @@
 ---
 name: threejs-qa-release
 description: "Verify and release Three.js browser games: playtest QA, automated bot playtests, mobile and responsive checks, production builds, static-hosting base paths, debug gating, bundle review, screenshots, visual regression baselines, canvas-pixel inspection with measured metrics, and release risk reports."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # Three.js QA Release

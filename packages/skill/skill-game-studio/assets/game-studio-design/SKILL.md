@@ -2,6 +2,7 @@
 name: game-studio-design
 description: "Design a game system or a small change, section by section, with approval."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Write the design before the implementation: a full system design for new mechanics, a quick design

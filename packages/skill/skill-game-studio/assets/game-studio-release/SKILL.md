@@ -2,6 +2,7 @@
 name: game-studio-release
 description: "Release and launch readiness: checklists, gates and the release team pass."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Prove the build is ready before it ships: the checklists read the project's own evidence, and a

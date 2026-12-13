@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import SkillRegistry, { renderSkillContent } from '@deepseek-ai/dsh-skill'
+import SkillRegistry, { isModelInvocable, renderSkillContent } from '@deepseek-ai/dsh-skill'
 import * as GameStudio from '@deepseek-ai/dsh-skill-game-studio'
 import { expect, it } from 'vitest'
 
@@ -73,6 +73,8 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
     expect(skills.map(skill => skill.name).sort())
       .toEqual([...studioSkills, ...craftSkills, ...implementationSkills].sort())
     expect(skills).toHaveLength(30)
+    // The entry is the only model-visible skill; every other body stays a user-invocable alias.
+    expect(skills.filter(isModelInvocable).map(skill => skill.name)).toEqual(['game-studio'])
     expect((await ctx.skills.get('game-studio-combat'))?.content).toContain('contact window')
     const fiber = ctx.loader.resolve(include).fiber!
     ctx.loader.remove(include)
@@ -99,6 +101,7 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
       expect(entry.upstream, entry.name).toBe('majidmanzarpour/threejs-game-skills')
       expect(entry.description.length, entry.name).toBeGreaterThan(20)
       expect(entry.description, entry.name).toMatch(/three\.js/iu)
+      expect(isModelInvocable(entry), entry.name).toBe(false)
       if (entry.resourceBase?.kind !== 'directory') throw new Error(`${entry.name} has no packaged base directory`)
       expect(entry.resourceBase.path, entry.name).toBe(join(craftRoot, entry.name).split(sep).join('/'))
     }
@@ -140,8 +143,11 @@ it('catalogs the implementation kit with the Apache upstream and a packaged base
     expect(rendered).toContain(`Base directory for this skill: ${join(implementationRoot, entry.name).split(sep).join('/')}`)
     expect(rendered).toContain('<skill_instructions>')
 
-    const total = catalog.reduce((sum, skill) => sum + skill.description.length, 0)
-    expect(total, 'catalog description budget').toBeLessThanOrEqual(6500)
+    // Only the entry's description competes for routing, so the budget covers that one entry.
+    const visible = catalog.filter(isModelInvocable)
+    expect(visible.map(skill => skill.name)).toEqual(['game-studio'])
+    const total = visible.reduce((sum, skill) => sum + skill.description.length, 0)
+    expect(total, 'model-visible description budget').toBeLessThanOrEqual(6500)
   } finally {
     await ctx.fiber.dispose()
   }

@@ -2,6 +2,7 @@
 name: game-studio-handoff
 description: "Hand approved Game Studio work to Superagent as dependency-ordered tickets with playable acceptance and evidence."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Use an approved game brief or system design in the selected game repository. Confirm the implementation scope and dependency slices before producing a handoff. Each slice needs a player-visible outcome or a concrete dependency, a clean workspace boundary, and evidence that a reviewer can reproduce.

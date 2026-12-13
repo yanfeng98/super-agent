@@ -2,6 +2,7 @@
 name: game-studio-combat
 description: "Integrate and polish a 3D game character's attack animation, input, and game hit timing."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Integrate one playable attack: the clip, the contact window, and the response, verified in the game's

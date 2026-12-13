@@ -2,6 +2,7 @@
 name: game-studio-start
 description: "Start a game project: find a concept, then write the approved brief."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Take a person from an idea to an approved one-page brief. Nothing here builds: the brief is the

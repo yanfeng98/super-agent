@@ -2,6 +2,7 @@
 name: game-studio-review
 description: "Review game design, architecture, code and build readiness in DSH."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Review documents and code against what the project already committed to — its ADRs, control manifest,

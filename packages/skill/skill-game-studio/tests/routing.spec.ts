@@ -1,17 +1,22 @@
 /** Verify the generated routing record, its stage alignment and its failure modes. */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { readWorkflowRouting, validateWorkflowRouting } from '../src/routing.ts'
-import type { RoutingCatalog, WorkflowRouting } from '../src/routing.ts'
+import type { RoutingCatalog, RoutingPoint, WorkflowRouting } from '../src/routing.ts'
 
 const assets = new URL('../assets/', import.meta.url)
 const catalogPath = fileURLToPath(new URL('../assets/upstream-tree.catalog.json', import.meta.url))
 const stageCatalogPath = fileURLToPath(new URL('../assets/game-studio-review/artifact-catalog.json', import.meta.url))
 const script = fileURLToPath(new URL('../scripts/generate-workflow-routing.mjs', import.meta.url))
+const entryPath = fileURLToPath(new URL('../assets/game-studio/SKILL.md', import.meta.url))
+
+/** Markers the generator owns inside the studio entry. */
+const ENTRY_BEGIN = '<!-- BEGIN ROUTING TABLE -->'
+const ENTRY_END = '<!-- END ROUTING TABLE -->'
 
 interface WorkflowCatalog {
   workflows: { id: string; dshSkill: string }[]
@@ -32,6 +37,83 @@ async function records(): Promise<{ record: WorkflowRouting; catalog: RoutingCat
 /** Deep-copy the record so one test case cannot affect another. */
 function copy(record: WorkflowRouting): WorkflowRouting {
   return JSON.parse(JSON.stringify(record)) as WorkflowRouting
+}
+
+/** Read the studio entry's generated selection-table region. */
+function entryRegion(): string {
+  const body = readFileSync(entryPath, 'utf8')
+  const begin = body.indexOf(ENTRY_BEGIN)
+  const end = body.indexOf(ENTRY_END)
+  if (begin === -1 || end < begin) throw new Error('the studio entry has no ordered routing-table markers')
+  return body.slice(begin + ENTRY_BEGIN.length, end)
+}
+
+/** Render one packaged reference as the entry-relative path the entry cites. */
+function entryReference(reference: string): string {
+  const [path, heading] = reference.split('#')
+  const relative = posix.relative('assets/game-studio', path!)
+  return heading === undefined ? relative : relative + '#' + heading
+}
+
+/** Split the generated region into its section headings and table rows. */
+function entryRows(region: string): Map<string, string[][]> {
+  const sections = new Map<string, string[][]>()
+  let section = ''
+  for (const line of region.split('\n')) {
+    const heading = /^### (.+)$/u.exec(line)
+    if (heading) {
+      section = heading[1]!
+      sections.set(section, [])
+      continue
+    }
+    const row = /^\| (.+) \| (.+) \| (.+) \|$/u.exec(line)
+    if (!row || row[1] === 'Step' || row[1] === 'Point' || row[1] === '---') continue
+    sections.get(section)!.push([row[1]!, row[2]!, row[3]!])
+  }
+  return sections
+}
+
+/** The rows the record's stage, point and alias view must produce in the entry table. */
+function expectedEntryRows(record: WorkflowRouting): Map<string, string[][]> {
+  const routes = new Map(record.workflows.map(route => [route.id, route]))
+  const aliases = record.workflows.filter(route => route.aliasOf !== undefined)
+  const expected = new Map<string, string[][]>()
+  for (const [index, stage] of record.stages.entries()) {
+    const cells: string[][] = []
+    for (const step of stage.steps) {
+      if (step.workflow === null) {
+        cells.push([step.name, step.satisfiedBy!, '—'])
+        continue
+      }
+      const owner = routes.get(step.workflow)!
+      cells.push([step.name, '`' + owner.id + '`', '`' + entryReference(owner.reference) + '`'])
+      for (const alias of aliases.filter(route => route.stage === stage.id && route.step === step.id)) {
+        cells.push([step.name + ' (alias)', `\`${alias.id}\` (alias of \`${alias.aliasOf}\`)`,
+          '`' + entryReference(alias.reference) + '`'])
+      }
+    }
+    expected.set(`${index + 1}. ${stage.label}`, cells)
+  }
+  const pointSections: [string, readonly RoutingPoint[]][] = [
+    ['Cross-cutting points', record.points.filter(point => point.kind === 'cross-cutting')],
+    ['Post-release points', record.points.filter(point => point.kind === 'post-release')],
+  ]
+  for (const [section, points] of pointSections) {
+    const cells: string[][] = []
+    for (const point of points) {
+      if (point.body !== undefined) cells.push([point.label, '—', '`' + entryReference(point.body) + '`'])
+      for (const id of point.workflows) {
+        const owner = routes.get(id)!
+        cells.push([point.label, '`' + owner.id + '`', '`' + entryReference(owner.reference) + '`'])
+        for (const alias of aliases.filter(route => route.point === point.id && route.aliasOf === id)) {
+          cells.push([point.label, `\`${alias.id}\` (alias of \`${alias.aliasOf}\`)`,
+            '`' + entryReference(alias.reference) + '`'])
+        }
+      }
+    }
+    expected.set(section, cells)
+  }
+  return expected
 }
 
 it('keeps the generated routing record in sync with the catalogs', () => {
@@ -191,4 +273,45 @@ it('fails generation on a missing, duplicated, unresolved or outside-package cat
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
+})
+
+it('matches the studio entry selection table to the routing record', async () => {
+  const { record } = await records()
+  const region = entryRegion()
+  expect(region).toContain(record.stages.map(stage => '**' + stage.label + '**').join(' → '))
+  const actual = entryRows(region)
+  const expected = expectedEntryRows(record)
+  expect([...actual.keys()]).toEqual([...expected.keys()])
+  for (const [section, cells] of expected) {
+    expect(actual.get(section)!.map(row => row.join(' | ')).sort(), section)
+      .toEqual(cells.map(row => row.join(' | ')).sort())
+  }
+  // Every routed workflow appears by name, so a dropped row cannot pass by matching a dropped expectation.
+  const named = new Set([...region.matchAll(/^\| [^|]+ \| `([a-z][a-z0-9-]*)`/gmu)].map(match => match[1]!))
+  expect([...named].sort()).toEqual(record.workflows.map(route => route.id).sort())
+})
+
+it('resolves every reference the studio entry cites and reads hidden bodies as files', () => {
+  const body = readFileSync(entryPath, 'utf8')
+  let references = 0
+  for (const cells of entryRows(entryRegion()).values()) {
+    for (const [, , referenceCell] of cells) {
+      if (referenceCell === undefined || referenceCell === '—') continue
+      const reference = /^`(.+)`$/u.exec(referenceCell)
+      if (!reference) throw new Error(`unexpected reference cell ${referenceCell}`)
+      const [path, heading] = reference[1]!.split('#')
+      const target = join(dirname(entryPath), path!)
+      expect(existsSync(target), referenceCell).toBe(true)
+      if (heading !== undefined) expect(readFileSync(target, 'utf8'), referenceCell).toContain('## ' + heading + '\n')
+      references += 1
+    }
+  }
+  expect(references).toBeGreaterThanOrEqual(78)
+  for (const cited of ['../threejs-craft/skills/threejs-game-director/SKILL.md',
+    '../implementation-kit/skills/game-studio-implementation/SKILL.md']) {
+    expect(body).toContain(cited)
+    expect(existsSync(join(dirname(entryPath), cited)), cited).toBe(true)
+  }
+  // Hidden bodies are read as files: the entry never tells the model to load one as a skill.
+  expect(body).not.toMatch(/\b(?:load|invoke)\b[^\n]*`(?:game-studio|threejs)-/iu)
 })

@@ -1,6 +1,8 @@
 ---
 name: threejs-game-director
 description: "Game Studio's Web craft route for Three.js browser games: build, upgrade, polish and finish the Web build, routing work across the nine threejs-* craft specialists for gameplay, graphics, AAA VFX, UI, 3D/image/audio generation, debugging and release. Use when Game Studio's approved brief or current stage calls for Three.js work; Game Studio keeps scope, stage, design documents, review, QA verdicts and release."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # Three.js Game Director

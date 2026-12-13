@@ -2,6 +2,7 @@
 name: game-studio-maintain
 description: "Changelogs, patch notes, hotfixes and live operations after a game ships."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 Keep the shipped game honest: record what changed, ship fixes without losing the record, and describe
