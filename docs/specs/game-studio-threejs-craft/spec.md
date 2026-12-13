@@ -101,6 +101,8 @@ No rewrite of the upstream skill text beyond the recorded adaptations: no locali
 
 No paid-provider runs, no engine installers, and no re-verification or re-judging of the upstream visual scorecard, workflow evaluations or recorded gates. No new studio roles, no change to the nineteen workflows' stage model or gate rules, and no automatic tracking of the upstream repository beyond the pinned snapshot and its recorded re-sync procedure.
 
+Superseded in part by Game Studio skill fusion (`../game-studio-skill-fusion/spec.md`): the `game-studio` entry is now the model-visible route across all thirty Game Studio skills, so these ten entries are no longer separately routed by the model. Their published commands, bodies, base-directory addressing and craft content stay unchanged, and this note records only the routing and visibility supersession.
+
 ## Further Notes
 
 Facts a worker needs. The upstream is `majidmanzarpour/threejs-game-skills` at commit `def2d5b2525bde4cfc1a4f4be33049f7a09c60c9`, MIT licensed, copyright 2026 Majid Manzarpour; the notice must travel with the copy. The pack's ten directories are `threejs-game-director`, `threejs-gameplay-systems`, `threejs-aaa-graphics-builder`, `threejs-aaa-vfx-builder`, `threejs-game-ui-designer`, `threejs-debug-profiler`, `threejs-qa-release`, `threejs-3d-generator`, `threejs-image-generator` and `threejs-audio-generator`; the scaffold lives under `threejs-gameplay-systems/assets/threejs-vite-game/`, the VFX kit under `threejs-aaa-vfx-builder/assets/vfx-kit/`, the inspector under `threejs-qa-release/scripts/`, the validator under `threejs-game-director/scripts/`, and the scorecard anchors under `threejs-aaa-graphics-builder/assets/scorecard-anchors/`.

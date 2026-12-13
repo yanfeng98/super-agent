@@ -2,6 +2,10 @@
 
 The upstream [snapshot metadata](upstream/upstream.json) identifies the archived source. The [per-file inventory](upstream/inventory.json) identifies partial DSH workflow mappings and references still waiting for a native port.
 
+## Model-visible catalog
+
+The bundle registers thirty skill bodies across the studio, craft and implementation providers, and exactly one is model-visible: the `game-studio` entry. The entry selects one workflow and reads its packaged body as a reference, so a procedure is read as a file instead of loaded as a second skill. The other twenty-nine bodies stay user-invocable under their published `/game-studio-*` and `threejs-*` commands and never enter the model catalog. Disabling the bundle removes the entry, the aliases and their references together, and changes no upstream workflow's coverage, attribution or parity accounting in this record.
+
 The registries view validates entity, technical-requirement and architecture records in the active worktree. A committed-tree check protects existing entity names and requirement IDs against removal or renumbering and rejects invalid candidate status values. The registries view resolves entry names and file paths, locates story and epic citations, and suggests the next number for eight document ID types. The committed check also reports unknown technical requirement citations and missing registry paths. The DSH file tool advisory compares the previous and saved registry text and reports removed identifiers or invalid statuses without blocking the write. The committed check also covers changes made with shell or patch tools. Number suggestions are scoped to the current worktree.
 
 | Upstream area | DSH coverage |

@@ -101,6 +101,8 @@ Web 游戏从技能包随附的脚手架起步，它取代薄的 three.js 起步
 
 不运行付费提供方、不安装引擎，也不重新验证或重新评定上游的视觉评分卡、工作流评估或已记录门禁。不新增工作室角色，不改变十九个工作流的阶段模型或门禁规则，也不在固定快照及其记录的重同步流程之外自动跟踪上游仓库。
 
+部分内容已被 Game Studio 技能融合（`docs/specs/game-studio-skill-fusion/spec.md`）取代：`game-studio` 入口现在是全部三十个 Game Studio 技能的唯一模型可见路由，因此这十个条目不再由模型单独路由。它们的已发布命令、正文、基目录寻址与手工艺内容保持不变，本说明只记录路由与可见性的取代关系。
+
 ## 补充说明
 
 worker 需要的事实。上游为 `majidmanzarpour/threejs-game-skills`，提交 `def2d5b2525bde4cfc1a4f4be33049f7a09c60c9`，MIT 许可，版权 2026 Majid Manzarpour；声明必须随副本一起提供。技能包的十个目录是 `threejs-game-director`、`threejs-gameplay-systems`、`threejs-aaa-graphics-builder`、`threejs-aaa-vfx-builder`、`threejs-game-ui-designer`、`threejs-debug-profiler`、`threejs-qa-release`、`threejs-3d-generator`、`threejs-image-generator` 与 `threejs-audio-generator`；脚手架位于 `threejs-gameplay-systems/assets/threejs-vite-game/` 下，VFX 套件位于 `threejs-aaa-vfx-builder/assets/vfx-kit/` 下，检查器位于 `threejs-qa-release/scripts/` 下，校验器位于 `threejs-game-director/scripts/` 下，评分卡锚点位于 `threejs-aaa-graphics-builder/assets/scorecard-anchors/` 下。

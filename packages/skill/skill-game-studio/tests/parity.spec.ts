@@ -31,3 +31,25 @@ it('reports aggregate coverage, every skill and the weakest workflows', async ()
   expect(report).toContain('Weakest workflows:')
   expect(report).toContain('A missing phase is not a missing capability')
 })
+
+it('agrees with the workflow catalog and routing record on every workflow id and owner', async () => {
+  const parity = JSON.parse(await readFile(new URL('../assets/workflow-parity.json', import.meta.url), 'utf8')) as {
+    workflows: { id: string; dshSkill: string }[]
+  }
+  const catalog = JSON.parse(await readFile(new URL('../assets/upstream-tree.catalog.json', import.meta.url), 'utf8')) as {
+    workflows: { id: string; dshSkill: string }[]
+  }
+  const routing = JSON.parse(await readFile(new URL('../assets/workflow-routing.json', import.meta.url), 'utf8')) as {
+    workflows: { id: string; owner: string }[]
+  }
+  const parityOwners = new Map(parity.workflows.map(workflow => [workflow.id, workflow.dshSkill]))
+  const catalogOwners = new Map(catalog.workflows.map(workflow => [workflow.id, workflow.dshSkill]))
+  const routingOwners = new Map(routing.workflows.map(workflow => [workflow.id, workflow.owner]))
+  expect(parityOwners.size).toBe(78)
+  expect([...catalogOwners.keys()].sort()).toEqual([...parityOwners.keys()].sort())
+  expect([...routingOwners.keys()].sort()).toEqual([...parityOwners.keys()].sort())
+  for (const [id, owner] of parityOwners) {
+    expect(catalogOwners.get(id), id).toBe(owner)
+    expect(routingOwners.get(id), id).toBe(owner)
+  }
+})

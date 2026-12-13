@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-alpha.1/game-studio-single-entry/guide.md
+/:
+  en: 8b03e4d3632bc1ef
+  zh: 4fda1bff6082dbe6
+/game-studio-publishes-one-model-visible-skill:
+  en: 0350881c6b0b3d93
+  zh: cf5b6202ff436821
+/game-studio-publishes-one-model-visible-skill/change:
+  en: 4a422a9780d61b1c
+  zh: a49af299a5d7dcec
+/game-studio-publishes-one-model-visible-skill/migration:
+  en: c377a00c8a0ee976
+  zh: c1618da26b7a9db2
