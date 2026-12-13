@@ -7,22 +7,28 @@ import { strictSkillParser } from '@deepseek-ai/dsh-skill/bundled-provider'
 
 const assets = fileURLToPath(new URL('../assets/', import.meta.url))
 const craftAssets = join(assets, 'threejs-craft', 'skills')
+const implementationAssets = join(assets, 'implementation-kit', 'skills')
 
-it('parses all twenty-nine skill bodies and keeps each frontmatter name equal to its directory', async () => {
+it('parses all thirty skill bodies and keeps each frontmatter name equal to its directory', async () => {
   const studioDirectories = (await readdir(assets, { withFileTypes: true }))
     .filter(entry => entry.isDirectory() && entry.name.startsWith('game-studio'))
     .map(entry => entry.name)
   const craftDirectories = (await readdir(craftAssets, { withFileTypes: true }))
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
+  const implementationDirectories = (await readdir(implementationAssets, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
   expect(studioDirectories).toHaveLength(19)
   expect(craftDirectories).toHaveLength(10)
+  expect(implementationDirectories).toEqual(['game-studio-implementation'])
   const parse = strictSkillParser('skill-game-studio')
   const entries = [
     ...studioDirectories.map(directory => join(assets, directory)),
     ...craftDirectories.map(directory => join(craftAssets, directory)),
+    ...implementationDirectories.map(directory => join(implementationAssets, directory)),
   ]
-  expect(entries).toHaveLength(29)
+  expect(entries).toHaveLength(30)
   for (const root of entries) {
     const directory = root.split(/[\\/]/u).at(-1)!
     const body = await readFile(join(root, 'SKILL.md'), 'utf8')

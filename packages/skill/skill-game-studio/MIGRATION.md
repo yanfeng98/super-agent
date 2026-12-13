@@ -57,6 +57,14 @@ The [craft record](assets/threejs-craft/upstream.json) states the repository, pi
 
 The craft entries are vendored skills, not ports of the studio's 78 upstream workflows. The workflow inventory, the [parity record](assets/workflow-parity.json) and this coverage record keep the studio's 78-workflow accounting unchanged, and the generated [catalog](assets/upstream-tree.catalog.json) and parity records list the family under `vendored` with `workflowPorts: false`. No craft entry is claimed as a workflow port.
 
+## Vendored implementation kit
+
+`assets/implementation-kit/` ships a third separately attributed family: `gamedev-skills/awesome-gamedev-agent-skills` at commit `38c4a0267b7fc7e454a53186992ba30d209f04ac` under Apache-2.0. It publishes one catalog entry, `game-studio-implementation`, through the third provider `dsh-game-studio-implementation`; the entry routes to 76 vendored topics (47 engine, 15 discipline, 9 genre, 5 workflow) and their family indexes. The topics carry the upstream guides, references, scripts and assets; the upstream `router`, the three three.js skills, the installer, marketplace metadata, sponsors and repository tooling are excluded.
+
+The kit is not a port of the studio's 78 workflows: it supplies implementation recipes and checker commands that the studio skills point to, while stage, brief, QA evidence, phase gate and release approval stay with the studio workflows. The [kit record](assets/implementation-kit/upstream/upstream.json) states the repository, commit, license, exclusions, per-file hashes and re-sync steps; [catalog.json](assets/implementation-kit/upstream/catalog.json) indexes the topics; [MODIFICATIONS.md](assets/implementation-kit/upstream/MODIFICATIONS.md) lists every changed file; [KNOWN-ISSUES.md](assets/implementation-kit/upstream/KNOWN-ISSUES.md) records the reviewed findings that remain open.
+
+The packaged engine, design and release checks under `assets/game-studio-engine/checks/`, `assets/game-studio-design/checks/` and `assets/game-studio-release/checks/` are read-only Python 3 ports of the upstream checkers: the Godot project, Unity project, Unity build size, game docs and Steam build checks. Two reviewed findings ship fixed: a missing Godot `preload()` target is an error because the engine blocks that build (K1), and a fully transparent PNG fails the asset report content-bounds check (K5). The rest stay in the kit's KNOWN-ISSUES.md. A checker that cannot run reports exit 2 or a stated skip and is never reported as passed.
+
 ## Verification environment
 
 The checks recorded above ran on one Linux host with 15 GB of memory. Package tests, the scoped lint and `build --scope typecheck` (5 gates) pass there, together with the repository's constraint, package-path, Markdown-link, documentation-reference, documentation-budget, locale-metadata, export-JSDoc, config-catalog and module-graph gates.

@@ -39,6 +39,10 @@ const craftSkills = (JSON.parse(
 
 const craftRoot = fileURLToPath(new URL('../assets/threejs-craft/skills/', import.meta.url))
 
+/** The one entry the implementation kit publishes, and its packaged base directory. */
+const implementationSkills = ['game-studio-implementation']
+const implementationRoot = fileURLToPath(new URL('../assets/implementation-kit/skills/', import.meta.url))
+
 it('loads the optional bundle through the Loader and removes its skills on disposal', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-game-studio-'))
   const ctx = new Context()
@@ -66,8 +70,9 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
     const include = await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(config).href } })
     await ctx.loader.await()
     const skills = await ctx.skills.list()
-    expect(skills.map(skill => skill.name).sort()).toEqual([...studioSkills, ...craftSkills].sort())
-    expect(skills).toHaveLength(29)
+    expect(skills.map(skill => skill.name).sort())
+      .toEqual([...studioSkills, ...craftSkills, ...implementationSkills].sort())
+    expect(skills).toHaveLength(30)
     expect((await ctx.skills.get('game-studio-combat'))?.content).toContain('contact window')
     const fiber = ctx.loader.resolve(include).fiber!
     ctx.loader.remove(include)
@@ -85,7 +90,7 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(GameStudio)
     const catalog = await ctx.skills.list()
-    expect(catalog).toHaveLength(29)
+    expect(catalog).toHaveLength(30)
     const craft = catalog.filter(skill => skill.provider === 'dsh-game-studio-craft')
     expect(craft.map(skill => skill.name).sort()).toEqual([...craftSkills].sort())
     expect(new Set(craft.map(skill => skill.description)).size, 'unique routing descriptions').toBe(craft.length)
@@ -108,6 +113,35 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
       expect(rendered).toContain(`Base directory for this skill: ${join(craftRoot, name).split(sep).join('/')}`)
       expect(rendered).toContain('<skill_instructions>')
     }
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+it('catalogs the implementation kit with the Apache upstream and a packaged base directory', async () => {
+  const ctx = new Context()
+  try {
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(GameStudio)
+    const catalog = await ctx.skills.list()
+    const entry = catalog.find(skill => skill.provider === 'dsh-game-studio-implementation')
+    if (entry === undefined) throw new Error('implementation entry missing')
+    expect(entry.name).toBe('game-studio-implementation')
+    expect(entry.source).toBe('bundled')
+    expect(entry.upstream).toBe('gamedev-skills/awesome-gamedev-agent-skills')
+    expect(entry.description.length).toBeLessThanOrEqual(500)
+    if (entry.resourceBase?.kind !== 'directory') throw new Error('implementation entry has no base directory')
+    expect(entry.resourceBase.path).toBe(join(implementationRoot, entry.name).split(sep).join('/'))
+
+    const skill = await ctx.skills.get('game-studio-implementation')
+    expect(skill?.upstream).toBe('gamedev-skills/awesome-gamedev-agent-skills')
+    expect(skill?.content).toMatch(/^# /u)
+    const rendered = renderSkillContent(skill!)
+    expect(rendered).toContain(`Base directory for this skill: ${join(implementationRoot, entry.name).split(sep).join('/')}`)
+    expect(rendered).toContain('<skill_instructions>')
+
+    const total = catalog.reduce((sum, skill) => sum + skill.description.length, 0)
+    expect(total, 'catalog description budget').toBeLessThanOrEqual(6500)
   } finally {
     await ctx.fiber.dispose()
   }

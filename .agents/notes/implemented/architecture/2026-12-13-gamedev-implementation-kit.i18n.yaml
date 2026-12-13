@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-13-gamedev-implementation-kit.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-13-gamedev-implementation-kit.md
+/agent-note-the-game-studio-implementation-kit:
+  en: a3e1273ec86be52a
+  zh: 00c7d92b13dc756c
+/agent-note-the-game-studio-implementation-kit/problem:
+  en: 3a87a20b2a538d52
+  zh: 6cdba7a4a9c9ff88
+/agent-note-the-game-studio-implementation-kit/decision:
+  en: 46c33b617eed3e7f
+  zh: ca72101b964d3c7f
+/agent-note-the-game-studio-implementation-kit/alternatives-considered:
+  en: f11d86e69708e688
+  zh: 7813de2ca4d59337
+/agent-note-the-game-studio-implementation-kit/consequences:
+  en: 371aa902e9cc29dd
+  zh: bd4772e01e6fcaad

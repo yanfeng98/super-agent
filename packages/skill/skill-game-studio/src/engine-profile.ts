@@ -3,7 +3,7 @@ const ACTIONS = ['run', 'build', 'test', 'smoke'] as const
 type Action = typeof ACTIONS[number]
 const BUDGETS = ['target_framerate', 'frame_budget_ms', 'draw_call_limit', 'memory_ceiling_mb'] as const
 type Budget = typeof BUDGETS[number]
-type Engine = 'Godot' | 'Unity' | 'Unreal' | 'Web'
+export type Engine = 'Godot' | 'Unity' | 'Unreal' | 'Web' | 'Ebitengine' | 'Bevy' | 'Defold' | 'LÖVE' | 'pygame' | 'Roblox'
 
 /** Operating systems supported by the project's command map. */
 export type EnginePlatform = 'linux' | 'windows' | 'macos'
@@ -41,7 +41,16 @@ const ENGINE_LENSES: Record<Engine, { shader: string; ui: string; additional: st
   Unity: { shader: 'unity-shader-specialist', ui: 'unity-ui-specialist', additional: ['unity-addressables-specialist', 'unity-dots-specialist'] },
   Unreal: { shader: 'unreal-specialist', ui: 'ue-umg-specialist', additional: ['ue-gas-specialist', 'ue-blueprint-specialist', 'ue-replication-specialist'] },
   Web: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  Ebitengine: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  Bevy: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  Defold: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  'LÖVE': { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  pygame: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
+  Roblox: { shader: 'lead-programmer', ui: 'lead-programmer', additional: [] },
 }
+
+/** Engines with a native profile, commands and coherence check; the rest are tier B. */
+export const NATIVE_ENGINES: ReadonlySet<Engine> = new Set(['Godot', 'Unity', 'Unreal', 'Web'])
 const PROFILES = {
   Godot: {
     code: 'src', test: 'tests', assets: 'assets', primary: 'godot-specialist',
@@ -57,10 +66,18 @@ const PROFILES = {
     code: 'src', test: 'tests', assets: 'assets', primary: 'lead-programmer',
     commands: { run: 'npm run dev', build: 'npm run build', test: 'npm test', smoke: 'npm run smoke' },
   },
+  // Tier B: detected and recorded, with no native commands or coherence check. The implementation kit
+  // supplies the recipes; the project records the commands it actually runs.
+  Ebitengine: { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
+  Bevy: { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
+  Defold: { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
+  'LÖVE': { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
+  pygame: { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
+  Roblox: { code: undefined, test: undefined, assets: undefined, primary: 'lead-programmer', commands: {} },
 } satisfies Record<Engine, {
-  code: string
+  code: string | undefined
   test: string | undefined
-  assets: string
+  assets: string | undefined
   primary: string
   commands: Partial<Record<Action, string>>
 }>
@@ -102,7 +119,12 @@ function inputMethods(get: (key: string) => unknown, legacyMethods: string | und
 const KEYBOARD_MOUSE = new RegExp('^(?:keyboard|mouse|keyboard[\\/+&-]mouse|mouse[\\/+&]keyboard|keyboardandmouse|'
   + 'mouseandkeyboard|kbm|kb[\\/+]m|m\\+kb|mkb)$', 'u')
 
-function engineName(value: unknown): Engine | undefined {
+/**
+ * Map a configured engine name to its family.
+ * @param value - Value read from project.yaml or the legacy preferences file.
+ * @returns The canonical family, or undefined for an unsupported name.
+ */
+export function engineName(value: unknown): Engine | undefined {
   switch (plain(value)?.toLowerCase()) {
     case 'godot': return 'Godot'
     case 'unity': return 'Unity'
@@ -111,7 +133,18 @@ function engineName(value: unknown): Engine | undefined {
     case 'web':
     case 'three.js':
     case 'threejs':
-    case 'phaser': return 'Web'
+    case 'phaser':
+    case 'pixi':
+    case 'pixi.js': return 'Web'
+    case 'ebitengine': return 'Ebitengine'
+    case 'bevy': return 'Bevy'
+    case 'defold': return 'Defold'
+    case 'love':
+    case 'löve':
+    case 'love2d': return 'LÖVE'
+    case 'pygame':
+    case 'pygame-ce': return 'pygame'
+    case 'roblox': return 'Roblox'
     default: return undefined
   }
 }
@@ -125,7 +158,7 @@ function engineName(value: unknown): Engine | undefined {
 export function enginePreferences(get: (key: string) => unknown, legacy?: string): EnginePreferences {
   const oldEngine = /^\s*-\s*\*\*Engine\*\*:\s*([^\r\n]+)$/mu.exec(legacy ?? '')?.[1]
   const oldLanguage = /^\s*-\s*\*\*Language\*\*:\s*([^\r\n]+)$/mu.exec(legacy ?? '')?.[1]
-  const oldValues = /^(Godot|Unity|Unreal(?: Engine)?|Web)(?:\s+(.*))?$/iu.exec(oldEngine?.trim() ?? '')
+  const oldValues = /^(Godot|Unity|Unreal(?: Engine)?|Web|Ebitengine|Bevy|Defold|LÖVE|LOVE|pygame(?:-ce)?|Roblox)(?:\s+(.*))?$/iu.exec(oldEngine?.trim() ?? '')
   const sharedName = engineName(get('engine.name'))
   const legacyName = engineName(oldValues?.[1])
   const name = sharedName ?? legacyName
@@ -277,6 +310,9 @@ export async function inspectEnginePreferences(preferences: EnginePreferences, p
   return [
     `Game Studio engine configuration for ${platform}`,
     format('engine.name', preferences.name ? { value: preferences.name, source: preferences.source } : undefined),
+    ...(preferences.name && !NATIVE_ENGINES.has(preferences.name)
+      ? ['profile: tier B (no native commands or coherence; record commands from game-studio-implementation in project.yaml)']
+      : []),
     format('engine.version', preferences.version),
     format('engine.language', preferences.language),
     await root('code_root', preferences.codeRoot, codeDefault),

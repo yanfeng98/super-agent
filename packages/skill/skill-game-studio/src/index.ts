@@ -91,4 +91,13 @@ export function apply(ctx: Context, config: Config): void {
     ],
     parse: strictSkillParser(`${name}-craft`),
   }, bundledAssetRoot(undefined, craft, `${name}-craft`))
+  // The implementation kit vendors a second, Apache-2.0 upstream, so it keeps its own provider,
+  // attribution and base directory; it publishes one entry rather than one per topic.
+  registerBundledSkillProvider(ctx, {
+    providerName: 'dsh-game-studio-implementation',
+    logPrefix: `${name}-implementation`,
+    upstream: 'gamedev-skills/awesome-gamedev-agent-skills',
+    skillNames: ['game-studio-implementation'],
+    parse: strictSkillParser(`${name}-implementation`),
+  }, bundledAssetRoot(undefined, new URL('implementation-kit/skills/', assets), `${name}-implementation`))
 }

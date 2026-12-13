@@ -16,9 +16,10 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
   const nested = join(game, 'ticket-nested')
   const other = join(root, 'ticket-other')
   const web = join(root, 'ticket-web')
+  const ebit = join(root, 'ticket-ebit')
   const ctx = new Context()
   try {
-    for (const cwd of [nested, other, web]) await mkdir(cwd, { recursive: true })
+    for (const cwd of [nested, other, web, ebit]) await mkdir(cwd, { recursive: true })
     async function put(cwd: string, path: string, source = 'fixture') {
       const target = join(cwd, path)
       await mkdir(dirname(target), { recursive: true })
@@ -34,6 +35,7 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
     await put(web, 'index.html')
     await put(web, 'package.json', '{"dependencies":{"three":"^0.100.0"}}')
     await put(web, 'production/stage.txt', 'Technical Setup\n')
+    await put(ebit, 'go.mod', 'module game\n\nrequire github.com/hajimehoshi/ebiten/v2 v2.10.6\n')
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     await ctx.plugin(AgentLoop, {})
@@ -44,8 +46,9 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
       const { agent } = await ctx.agents.create({ sessionId: brandString<SessionId>(id), meta: { cwd } })
       return agent
     }
-    const [gameAgent, nestedAgent, otherAgent, webAgent] = await Promise.all([
-      create('studio-game', game), create('studio-nested', nested), create('studio-other', other), create('studio-web', web),
+    const [gameAgent, nestedAgent, otherAgent, webAgent, ebitAgent] = await Promise.all([
+      create('studio-game', game), create('studio-nested', nested), create('studio-other', other),
+      create('studio-web', web), create('studio-ebit', ebit),
     ])
     async function status(agent: typeof gameAgent) {
       const prompt = await ctx.systemPrompt.assemble({ agent, session: agent.session, scope: agent })
@@ -63,6 +66,7 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
     expect(await status(otherAgent)).toBeUndefined()
     expect(await status(webAgent)).toContain('Engine indicated by workspace metadata: Web.')
     expect(await status(webAgent)).toContain('Stage recorded in production/stage.txt: Technical Setup.')
+    expect(await status(ebitAgent)).toContain('Engine indicated by workspace metadata: Ebitengine.')
 
     // A linked design document in another Ticket cannot satisfy this Ticket's brief.
     await put(other, 'private-brief.md')

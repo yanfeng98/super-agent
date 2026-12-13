@@ -70,6 +70,14 @@ cd game && npm ci && npm run dev
 
 题材芯片集或引擎笔记只差一次调用：`view: reference` 配 `reference: genre:action-roguelite`，或 `reference: engine:godot` 打开该引擎的 VERSION 说明。摘要了某一步的工作流都指向同一份原文，本包与固定上游之间不会丢信息。
 
+## 检测到的引擎与实现配方
+
+`game_studio_artifacts` 的 `view: engine` 先列出工作区根目录识别到的引擎——Godot、Unity、Unreal、Web、 Ebitengine、Bevy、Defold、LÖVE、pygame 与 Roblox——并给出所见的标记、支持档位（A 有原生命令与一致性检查， B 只检测与记录）以及版本来源。冲突会被报告而不是被解决：`project.yaml` 里记录的引擎仍然是权威。
+
+需要引擎级细节时加载 `/game-studio-implementation`。它的家族索引覆盖 76 个主题：引擎配方（场景与节点、 输入、物理、存档、UI、shader、多人、导出）、跨引擎学科、类型建造配方与发行流程。它是一个 Apache-2.0 的 只读快照；未修问题列在 `KNOWN-ISSUES.md`，three.js 相关工作改道 Web 手工艺包。
+
+引擎、文档与 Steam 检查以只读 Python 脚本随包：`check_godot_project.py`、`check_unity_project.py`、 `check_unity_build_size.py`、`check_docs.py` 与 `check_steam_build.py`，位于 `assets/.../checks/`。 退出码 1 表示发现问题，2 表示无法检查；跳过的运行不会记成通过。
+
 ## 做合并门禁
 
 随包检查针对被评审的提交运行，可作为 Superagent 的合并门禁：

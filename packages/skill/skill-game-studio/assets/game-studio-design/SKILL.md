@@ -17,6 +17,10 @@ the concept, the systems index and the governing ADRs before writing a word.
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
 also carries the section templates.
 
+Document structure checks ship read-only under `checks/`: `check_docs.py <docs>` reports feature-index
+and folder findings, and `--strict` turns warnings into exit 1. A run that cannot inspect the folder
+reports exit 2 instead of passing.
+
 ## design-system
 
 1. Parse the request and validate the system against the systems index; a system that is not in the

@@ -3,23 +3,19 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import { detectEngines } from './engine-detection.ts'
 import { readProjectSettings } from './project-settings.ts'
 import { hasGameCheckpoint } from './recovery.ts'
 import { workspaceRelativePath } from './workspace-path.ts'
 
-const METADATA_BYTES = 64 * 1024
 const CONTEXT_NAME = 'game-studio:workspace'
-
-function property(value: unknown, key: string): unknown {
-  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) return undefined
-  return (value as Record<string, unknown>)[key]
-}
 
 async function inspect(ctx: Context, cwd: string, signal: AbortSignal | undefined): Promise<string | undefined> {
   const options = signal ? { cwd, signal } : { cwd }
 
   async function target(path: string): Promise<FsTarget | undefined> {
-    const resolved = await ctx.fs.resolve(path, options)
+    const resolved = await ctx.fs.resolve(path || '.', options)
+    if (path === '') return ctx.fs.processPath(resolved) === cwd ? resolved : undefined
     return workspaceRelativePath(cwd, ctx.fs.processPath(resolved)) === path ? resolved : undefined
   }
 
@@ -34,39 +30,23 @@ async function inspect(ctx: Context, cwd: string, signal: AbortSignal | undefine
     return ctx.fs.listDir(resolved, signal)
   }
 
-  async function metadata(path: string, decode: (source: string) => unknown): Promise<unknown> {
+  async function readText(path: string, maxBytes: number): Promise<string> {
     const resolved = await target(path)
-    if (!resolved || (await ctx.fs.stat(resolved, signal))?.type !== 'file') return undefined
-    try {
-      const bytes = await ctx.fs.readBytes(resolved, signal, METADATA_BYTES)
-      return decode(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-    } catch {
-      signal?.throwIfAborted()
-      return undefined
-    }
+    if (resolved === undefined) throw new Error(`not a workspace file: ${path}`)
+    return new TextDecoder('utf-8', { fatal: true }).decode(await ctx.fs.readBytes(resolved, signal, maxBytes))
   }
 
-  const [settings, brief, concept, godot, unity, unrealConfig, webEntry] = await Promise.all([
+  const [settings, brief, concept] = await Promise.all([
     readProjectSettings(ctx, cwd, signal),
     file('design/game-brief.md'),
     file('design/gdd/game-concept.md'),
-    file('project.godot'),
-    file('ProjectSettings/ProjectVersion.txt'),
-    file('Config/DefaultEngine.ini'),
-    file('index.html'),
   ])
   const configured = settings.engine.name
   const workflow = settings.workflow.value
   const stage = settings.stage.source === 'default' ? undefined : settings.stage.value
 
-  const packageData = webEntry ? await metadata('package.json', JSON.parse) : undefined
-  const web = ['dependencies', 'devDependencies'].some(section =>
-    ['three', 'phaser', '@babylonjs/core', 'pixi.js'].some(dependency =>
-      typeof property(property(packageData, section), dependency) === 'string'))
-  const unreal = unrealConfig && (await ctx.fs.listDir(await ctx.fs.resolve('.', options), signal))
-    .some(entry => entry.type === 'file' && entry.name.endsWith('.uproject'))
-  const engines = [godot && 'Godot', unity && 'Unity', unreal && 'Unreal', web && 'Web']
-    .filter((name): name is string => typeof name === 'string')
+  const detections = await detectEngines({ entries: list, text: readText })
+  const engines = detections.map(detection => detection.label)
   const checkpoint = settings.sessionState.value === 'on' && await hasGameCheckpoint(ctx, cwd, signal)
   if (!checkpoint && !configured && !settings.studioSchema && engines.length === 0 && !brief && !concept) return undefined
 

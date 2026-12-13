@@ -1,7 +1,7 @@
 /** Compare declared Game Studio engine settings with the selected game's files. */
 import { isMap, isScalar, parseDocument } from 'yaml'
 import type { ArtifactReader } from '../assets/game-studio-review/artifact-scan.mjs'
-import type { EnginePlatform } from './engine-profile.ts'
+import { engineName, NATIVE_ENGINES, type EnginePlatform } from './engine-profile.ts'
 import { openReviewedGameHead, optionalGameText } from './reviewed-game-tree.ts'
 import { referencePath } from './registry-references.ts'
 
@@ -98,11 +98,22 @@ export async function inspectEngineCoherence(tree: ArtifactReader, options: Obse
     const node = yaml.getIn(path, true)
     return isScalar(node) ? scalar(node.value) : undefined
   }
-  const name = get('engine', 'name')?.toLowerCase() ?? ''
-  const engine = name === 'unreal engine' ? 'unreal' : ['three.js', 'threejs', 'phaser', 'pixi'].includes(name) ? 'web' : name
-  if (!['godot', 'unity', 'unreal', 'web'].includes(engine)) {
+  const family = engineName(get('engine', 'name'))
+  if (family === undefined) {
     return [{ id: 'engine', result: 'NOT CHECKED', detail: 'project.yaml has no supported engine name.' }]
   }
+  if (!NATIVE_ENGINES.has(family)) {
+    return [
+      { id: 'engine', result: 'MATCH', detail: 'project.yaml declares ' + family + ' (tier B).' },
+      { id: 'version.project', result: 'NOT CHECKED',
+        detail: 'No automated project-file check for ' + family + '; read the version from the project\'s own files and record it in project.yaml.' },
+      { id: 'commands.build', result: 'NOT CHECKED',
+        detail: 'No native build command; record commands.build in project.yaml from game-studio-implementation.' },
+      { id: 'commands.test', result: 'NOT CHECKED',
+        detail: 'No native test command; record commands.test in project.yaml from game-studio-implementation.' },
+    ]
+  }
+  const engine = family.toLowerCase()
   note('engine', 'MATCH', 'project.yaml declares ' + engine + '.')
   const version = get('engine', 'version')
   function compareVersion(id: Check, seen: unknown, evidence: string) {

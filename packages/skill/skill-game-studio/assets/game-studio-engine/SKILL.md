@@ -14,7 +14,34 @@ the OS-aware commands and the committed performance budgets, and `view: coherenc
 versus actual engine settings. The bundle installs no engine: every command it prints needs the
 project's own toolchain.
 
+Engine project checks ship read-only under `checks/`: `check_godot_project.py <project>`,
+`check_unity_project.py <project>` and `check_unity_build_size.py <project>`. Exit 1 reports findings and
+exit 2 means the checker could not inspect the project; a skipped or unavailable run is not a pass.
+
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
+
+For engine-specific implementation recipes and the checker that proves them, load
+`game-studio-implementation` and read its engine index; the kit never replaces this skill's engine decision,
+version pin or coherence check.
+
+## Detect the engine
+
+`game_studio_artifacts` with `view: engine` reports what the workspace root identifies before you ask:
+`project.godot` (Godot), `*.uproject` or `Config/DefaultEngine.ini` (Unreal), `Assets/` with
+`ProjectSettings/` (Unity), an Ebitengine dependency in `go.mod`, a `bevy` dependency in `Cargo.toml`,
+`phaser` / `pixi.js` / `three` in `package.json` (Web), `game.project` (Defold), `conf.lua` or `love.*`
+(LÖVE), `import pygame` (pygame), and a `.rbxlx` or Rojo `*.project.json` (Roblox).
+
+Two markers that share a file extension need the disambiguation rule: a `.csproj` beside `project.godot`
+stays Godot, and Unity needs `Assets/` plus `ProjectSettings/`, not any `.cs` file. A `game.project` beside
+`main.lua` is Defold, not LÖVE; a generic `go.mod` is not Ebitengine; a Rust crate is Bevy only when it
+depends on `bevy`. Several Web dependencies are listed together: prefer the renderer the request imports and
+ask one targeted question when it is still unclear. Never pick an engine from a file extension alone.
+
+Detection is advisory. The recorded `project.yaml` engine stays authoritative, and a conflict is reported
+rather than resolved by overwriting. Tier A engines have native commands and coherence checks. Tier B engines are
+recorded by name in `project.yaml`, their commands are copied from `game-studio-implementation` into
+`commands`, and coherence stays manual; the engine view says so instead of inventing defaults.
 
 ## setup-engine
 

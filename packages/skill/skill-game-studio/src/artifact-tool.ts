@@ -4,6 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { formatEngineCoherence, inspectEngineCoherence } from './engine-coherence.ts'
+import { detectEngines, formatEngineDetections } from './engine-detection.ts'
 import { inspectEnginePreferences } from './engine-profile.ts'
 import { inspectDesignCoverage } from './design-coverage.ts'
 import { readProjectSettings } from './project-settings.ts'
@@ -35,7 +36,7 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
     name: 'game_studio_artifacts',
     description: 'Inspect Game Studio files, settings, story QA requirements, per-system design sections, saved checkpoints, activity, or the bundled authoring templates. By default use the project workflow and recorded stage. Reports evidence for review and leaves phase approvals to the user.',
     parameters: {
-      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates', 'reference', 'rules', 'roles', 'parity'], description: 'Defaults to catalog artifacts. Use settings for where each value came from, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, templates for authoring references, reference for the pinned upstream instruction files, rules for the mechanically checkable Studio rules, roles for the upstream tool grant of each role, or parity for how far each workflow reflects its upstream phases.' },
+      view: { type: 'string', enum: ['artifacts', 'settings', 'design', 'qa', 'resume', 'activity', 'engine', 'coherence', 'stage', 'gate', 'registries', 'templates', 'reference', 'rules', 'roles', 'parity'], description: 'Defaults to catalog artifacts. Use settings for where each value came from, design for section coverage, qa for story evidence, resume for recovery, activity for worktree logs, engine for detected engines, paths, commands, input methods and performance budgets, coherence for declared and actual engine settings, stage for observed and recorded phase, gate for phase readiness, registries for design and architecture identifiers, templates for authoring references, reference for the pinned upstream instruction files, rules for the mechanically checkable Studio rules, roles for the upstream tool grant of each role, or parity for how far each workflow reflects its upstream phases.' },
       template: { type: 'string', description: 'Template ID from the templates view catalog.' },
       section: { type: 'string', description: 'Exact heading title for a section of the selected template or upstream reference.' },
       reference: { type: 'string', description: 'Reference view: an indexed upstream path, or `workflow:<name>` for one upstream command instruction.' },
@@ -141,7 +142,8 @@ export function registerArtifactTool(ctx: Context, assets: URL): void {
         result = await inspectPhaseGate({ entries, text }, settings, gateTarget, signal)
       } else if (args.view === 'engine' || args.view === 'coherence') {
         const platform = args.platform ?? (!posix.isAbsolute(cwd) ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux')
-        result = args.view === 'engine' ? await inspectEnginePreferences(settings.engine, platform, entries)
+        result = args.view === 'engine'
+          ? [formatEngineDetections(await detectEngines({ entries, text })), await inspectEnginePreferences(settings.engine, platform, entries)].join('\n\n')
           : formatEngineCoherence(await inspectEngineCoherence({ entries, text }, {
             platform, ...(args.installed_version !== undefined ? { installedVersion: args.installed_version } : {}),
           }))

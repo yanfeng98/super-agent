@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { enginePreferences, inspectEnginePreferences } from '../src/engine-profile.ts'
 import { resolveProjectSettings } from '../src/project-settings.ts'
 
 it('merges repeated YAML maps and records local, shared, legacy, and rigor precedence', () => {
@@ -44,4 +45,28 @@ it('keeps legacy values and defaults when YAML is malformed or has invalid enums
     expect.stringContaining('project.yaml could not be read'),
     expect.stringContaining('invalid testing.strict.logic'),
   ]))
+})
+
+it('records a tier B engine by name and leaves its commands to the project', async () => {
+  const settings = resolveProjectSettings({
+    shared: { value: 'engine:\n  name: Ebitengine\n  version: "2.10.6"\ncommands:\n  build: go build ./cmd/game\n' },
+    local: {},
+    review: {},
+    stage: {},
+  })
+  expect(settings.engine.name).toBe('Ebitengine')
+  expect(settings.engine.version).toEqual({ value: '2.10.6', source: 'project.yaml' })
+
+  const preferences = enginePreferences((key) => {
+    const values: Record<string, unknown> = {
+      'engine.name': 'Ebitengine',
+      'engine.version': '2.10.6',
+    }
+    return values[key]
+  })
+  const report = await inspectEnginePreferences(preferences, 'linux', async path => path === ''
+    ? [{ name: 'go.mod', type: 'file' }] : [])
+  expect(report).toContain('profile: tier B')
+  expect(report).toContain('engine.name: "Ebitengine" (project.yaml)')
+  expect(report).toContain('commands.build: unset')
 })

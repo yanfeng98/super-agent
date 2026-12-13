@@ -70,6 +70,14 @@ One tool carries the facts:
 
 A genre chipset or an engine note is one call away: `view: reference` with `reference: genre:action-roguelite`, or `reference: engine:godot` for that engine's VERSION note. A workflow that summarises a step points at the same text, so nothing is lost between this bundle and the pinned source.
 
+## Detected engines and implementation recipes
+
+`game_studio_artifacts` with `view: engine` first liststhe engines the workspace root identifies — Godot, Unity, Unreal, Web, Ebitengine, Bevy, Defold, LÖVE, pygame and Roblox — with the marker it saw, the support tier (A has native commands and coherence checks; B is detected and recorded) and where the version comes from. A conflict is reported, not resolved: the recorded `project.yaml` engine stays authoritative.
+
+For engine-level detail, load `/game-studio-implementation`. Its family indexes cover 76 topics: engine recipes (scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export), cross-engine disciplines, genre build recipes and shipping workflows. It is a read-only vendored snapshot under Apache-2.0; open findings are listed in its `KNOWN-ISSUES.md`, and three.js work routes to the Web craft pack instead.
+
+Engine, document and Steam checks ship as read-only Python: `check_godot_project.py`, `check_unity_project.py`, `check_unity_build_size.py`, `check_docs.py` and `check_steam_build.py` under `assets/.../checks/`. Exit 1 means findings, exit 2 means the checker could not inspect, and a skipped run is never a pass.
+
 ## Gate a merge
 
 The packaged checks run against a reviewed commit and can gate a Superagent merge:

@@ -89,7 +89,7 @@ pnpm dsh web
 | Markdown 表格收窄 | 客户端 | 4 列及以上表格收进正文列换行，只有各列 100px 下限装不下时才在表格内部横向滚动 | [包说明](packages/client/ui-primitives/README.zh.md) · [Agent Note](.agents/notes/implemented/bug-fix/2026-11-15-markdown-tables-fit-the-column.md) |
 | 提供商登录入口 | 客户端 | 没有密钥可填但 Host 提供登录流程的路由（当前为 `openai-codex`）显示登录按钮，凭据写入本地凭据存储 | [用户指南](docs/user/guide/providers.zh.md) · [包说明](packages/client/ui-settings-models/README.zh.md) |
 | 模型目录 | 模型 | `@earendil-works/pi-ai` 1.9.0 的目录里筛出 12 条路由、187 个模型，另 30 条路由被移除 | [目录变更](docs/upgrade-guide/v0.2.2-rc.3/llm-pi-ai-removed-providers/guide.zh.md) · [包说明](packages/llm/llm-pi-ai/README.zh.md) |
-| Game Studio | 技能 · 可选安装 | 把 DSH 变成游戏工作室：19 条工作流、3 个工具与可委派的角色，默认关闭；插件页里带「游戏」标记，与本 harness 自带的能力区分开 | [使用指南](docs/user/guide/game-studio.zh.md) · [技能包](packages/skill/skill-game-studio/README.zh.md) |
+| Game Studio | 技能 · 可选安装 | 把 DSH 变成游戏工作室：19 条工作流、3 个工具、可委派的角色，以及 76 条引擎/学科/类型/发行实现配方，默认关闭；插件页里带「游戏」标记，与本 harness 自带的能力区分开 | [使用指南](docs/user/guide/game-studio.zh.md) · [技能包](packages/skill/skill-game-studio/README.zh.md) |
 
 四个 MCP 服务各有随包技能（`dsh-rust-anything`、`dsh-fast-anything`、`dsh-rea`、`dsh-craft-anything`），在 `standard` 会话里已经挂好，说一句「把这个模块重写成 Rust」或「分析这个应用里的搜索是怎么实现的」就会命中。它们的 CLI 由 `pnpm run build` 现场编译到各自的 `bin/` 下，终端里可以直接用同一套命令。这些 CLI 会以你的用户身份执行目标项目的代码（`fast_enable` 还会改写调用点，`rea` 会采集运行时数据），所以只在副本上使用，并避免把生产凭据放进环境。
 

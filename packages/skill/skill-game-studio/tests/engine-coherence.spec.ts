@@ -66,3 +66,18 @@ it('handles Unity marketing versions, Unreal source associations and the declare
     expect.objectContaining({ id: 'commands.test', result: 'DIFFERS' }),
   ]))
 })
+
+it('reports a tier B engine as recorded but not automatically checked', async () => {
+  const project = game({
+    'project.yaml': 'engine:\n  name: Ebitengine\n  version: "2.10.6"\ncommands:\n  build: go build ./cmd/game\n',
+    'go.mod': 'module game\nrequire github.com/hajimehoshi/ebiten/v2 v2.10.6\n',
+  })
+  const findings = await inspectEngineCoherence(project, { platform: 'linux' })
+  expect(findings).toEqual([
+    expect.objectContaining({ id: 'engine', result: 'MATCH' }),
+    expect.objectContaining({ id: 'version.project', result: 'NOT CHECKED' }),
+    expect.objectContaining({ id: 'commands.build', result: 'NOT CHECKED' }),
+    expect.objectContaining({ id: 'commands.test', result: 'NOT CHECKED' }),
+  ])
+  expect(findings[0]?.detail).toContain('tier B')
+})

@@ -16,6 +16,10 @@ actual engine and build settings, and `view: gate` for the release transition cr
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
 also carries the checklist templates.
 
+Before an upload, run the read-only Steam build check `checks/check_steam_build.py <app-build.vdf>`.
+It validates the app build script, depot scripts and content folders without running `steamcmd`, opening
+the network or reading credentials; exit 1 reports findings and exit 2 means it could not inspect.
+
 ## release-checklist
 
 1. Fix the version and the platform set under review.

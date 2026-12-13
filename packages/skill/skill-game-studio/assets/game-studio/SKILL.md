@@ -15,7 +15,13 @@ Load the next workflow with the DSH skill tool:
 - `game-studio-combat` to integrate a character's attack animation, controls, and hit timing.
 - `game-studio-verify` to launch a build and collect reproducible playtest evidence.
 
-For engine selection use game-studio-engine. For system design and implementation use game-studio-design and game-studio-story. Use game-studio-team for specialist delegation, game-studio-cut for scope review, and game-studio-release for release readiness.
+For engine selection use game-studio-engine. For system design and implementation use game-studio-design and game-studio-story.
+
+For engine-level implementation detail, load `game-studio-implementation`: it carries the recipes and
+checks for the engines the studio detects (scene and node setup, input, physics, save systems, UI,
+shaders, multiplayer, export and shipping) and points three.js work at `threejs-game-director`.
+
+Use game-studio-team for specialist delegation, game-studio-cut for scope review, and game-studio-release for release readiness.
 
 Use game-studio-content for art, audio, narrative, UI, accessibility and localization. Use game-studio-production for milestones, epics or retrospectives, game-studio-polish for balance and performance, and game-studio-grow to evolve a Web prototype.
 

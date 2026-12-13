@@ -41,6 +41,8 @@ it('routes a /game-studio session to the Web craft route, the scaffold and the e
     expect(router).toContain('../game-studio-engine/web-starter/create-web-starter.mjs')
     expect(router).toContain('production/qa/evidence/')
     expect(router).toContain('production/qa/smoke-<date>-<runId>.md')
+    expect(router).toContain('`game-studio-implementation`')
+    expect((await ctx.skills.get('game-studio-engine'))?.content).toContain('`game-studio-implementation`')
     expect((await ctx.skills.get('threejs-game-director'))?.content)
       .toContain("This entry is Game Studio's Web craft route")
     const verify = (await ctx.skills.get('game-studio-verify'))?.content ?? ''
