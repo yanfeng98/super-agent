@@ -45,7 +45,9 @@ function citedReferences(body: string): { path: string; heading?: string }[] {
     if (!token.startsWith('../') && !token.startsWith('./') && !token.startsWith('<base>/')) continue
     if (token.includes('<') || token.includes('*')) continue
     const [path, heading] = token.split('#')
-    cited.push({ path: path!.replace('<base>', '.'), heading })
+    cited.push(heading === undefined
+      ? { path: path!.replace('<base>', '.') }
+      : { path: path!.replace('<base>', '.'), heading })
   }
   return cited
 }
