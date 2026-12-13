@@ -1,0 +1,58 @@
+feature: game-studio-skill-fusion
+spec: docs/specs/game-studio-skill-fusion/spec.md
+tickets:
+  - key: routing-record
+    title: Add the Game Studio routing record and generator
+    worktree_name: routing-record
+    depends_on: []
+    acceptance:
+      - A packaged routing record lists every one of the 78 workflow ids exactly once, each with its owner skill, stage step or cross-cutting point, and reference path.
+      - "The record's stage steps align with the existing stage catalog; a step satisfied by an artifact alone is not recorded as an owner workflow."
+      - A generator rewrites the record from the existing workflow catalog and fails on a missing, duplicated or unresolved entry.
+      - A test fails when a workflow is missing, duplicated, points outside the package, or names an unknown owner.
+  - key: single-entry
+    title: Publish only the Game Studio entry to the model
+    worktree_name: single-entry
+    depends_on: [routing-record]
+    acceptance:
+      - "With the bundle enabled, the model-visible skill catalog contains exactly one Game Studio skill, `game-studio`."
+      - The other 29 skills remain registered, are user-invocable, and are not model-invocable.
+      - The entry body's selection table matches the routing record and names each workflow's reference.
+      - "The published `/game-studio-*` and `threejs-*` commands still resolve to their bodies."
+  - key: reference-resolution
+    title: Resolve hidden bodies as workflow references
+    worktree_name: reference-resolution
+    depends_on: [single-entry]
+    acceptance:
+      - "Every cross-skill reference in a hidden body is a readable file path; no hidden body instructs the model to load a hidden skill."
+      - The craft director's base-directory paragraph resolves when the director is read as a reference.
+      - The implementation-kit reference resolves from the entry.
+      - A missing reference is a named failure, and a person invoking an alias directly still gets a complete procedure.
+  - key: flow-ownership
+    title: Assign one owner to every flow step
+    worktree_name: flow-ownership
+    depends_on: [single-entry]
+    acceptance:
+      - The entry names one owner workflow for every stage step and the named points for cross-cutting services.
+      - "Verification runs as one chain with one owner per verdict: story acceptance, QA plan and smoke, evidence review, then release and stage checks."
+      - Delegation has one surface, and the team pipelines are read through it.
+      - "Authoring and review are separate; a test rejects a step with two workflows, a workflow with two owners, or a body claiming another's verdict."
+      - A request outside the recorded stage is reported as a mismatch, not run silently.
+  - key: compat-and-records
+    title: Prove command compatibility and update records and docs
+    worktree_name: compat-records
+    depends_on: [single-entry, reference-resolution, flow-ownership]
+    acceptance:
+      - A published command injects its body, and the skill tool rejects the hidden name with the model-invocation error.
+      - Disabling the bundle removes the entry, the aliases and the references together.
+      - The generated workflow catalog, parity record and routing record agree on every workflow id and owner.
+      - The package README, migration coverage and upgrade guide state the one-entry visibility.
+      - The prior Web craft spec's out-of-scope note records the routing supersession without changing the craft content.
+  - key: routing-acceptance
+    title: Accept the fused entry end to end
+    worktree_name: routing-acceptance
+    depends_on: [single-entry, reference-resolution, flow-ownership]
+    acceptance:
+      - "A keyless scenario table passes: a new project routes to concept, a resumed project to the recorded stage's next step, a combat request in production to combat, an out-of-stage request to a reported mismatch, approved stories to handoff, and a Web game to the director inside the phase."
+      - The scenarios use the routing record and the entry rules, not a live model.
+      - The acceptance test fails when the entry and the record disagree on a scenario.
