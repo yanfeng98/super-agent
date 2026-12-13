@@ -8,6 +8,10 @@ disable-model-invocation: true
 Decide what must be tested and prove that it ran. A smoke gate that cannot run is a rejection, and a
 plan whose stories have no classification is not a plan.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any workflow
 
 Read `game_studio_artifacts` with `view: settings` for the QA tier, `view: engine` for the exact test
@@ -16,8 +20,9 @@ bundle ships no test runner: the project's own commands are the only ones that c
 
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
-Engine project checks ship under the engine, design and release skills (`checks/check_*.py`); run the
-one the build needs, record its exit code, and never report a skipped or unavailable checker as passed.
+Engine project checks ship in the engine, design and release bodies: `../game-studio-engine/checks/`,
+`../game-studio-design/checks/` and `../game-studio-release/checks/`. Run the checker the build needs,
+record its exit code, and never report a skipped or unavailable checker as passed.
 
 ## qa-plan
 
@@ -41,14 +46,16 @@ one the build needs, record its exit code, and never report a skipped or unavail
 ## Web craft evidence
 
 A Three.js build keeps one evidence chain. The Web craft route's `verify_evidence.py` (in the
-`threejs-game-director` skill beside this one, at `../threejs-craft/skills/threejs-game-director/scripts/`)
+`../threejs-craft/skills/threejs-game-director/SKILL.md` body, `threejs-game-director`, at
+`../threejs-craft/skills/threejs-game-director/scripts/`)
 writes the declared capture set to `production/qa/evidence/evidence.json`,
 captures every viewport/state pair into `production/qa/evidence/<runId>/`, validates the reports and
 screenshots with `check_evidence.py`, and records `production/qa/smoke-<date>-<runId>.md`. Read that dated
 report in `smoke-check`: the stage gate grades the same file, a quick run never passes, and a missing node,
 Python or Playwright Chromium is a named refusal rather than a skipped check. The scaffold's `npm run smoke`
-and `npm run inspect:canvas` are the project-local entry points; load `threejs-game-director` when the craft
-route owns the build.
+and `npm run inspect:canvas` are the project-local entry points; read
+`../threejs-craft/skills/threejs-game-director/SKILL.md` (`threejs-game-director`) when the craft route owns
+the build.
 
 ## Upstream reference
 

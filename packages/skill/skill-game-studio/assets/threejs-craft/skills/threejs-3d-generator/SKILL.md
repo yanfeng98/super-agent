@@ -15,7 +15,7 @@ This entry is Game Studio's Web craft route for 3D assets, not a second studio: 
 
 ## Skill base directory
 
-The catalog entry reports this skill's base directory. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
+The catalog entry reports this skill's base directory. When the body is read as a file reference, its base directory is the directory containing this file. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. A sibling craft body sits beside this entry at `<base>/../<sibling-name>/SKILL.md`: read that file and the heading it names instead of loading the sibling as a skill, and do not call the `skill` tool for it. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a guessed skill.
 
 ## References
 
@@ -23,7 +23,7 @@ The catalog entry reports this skill's base directory. `references/` and `script
 | --- | --- |
 | `references/api-notes.md` | Tripo v3 endpoint paths, H-series vs P-series model versions, polling, postprocess, decimation, conversion, rigging, animation, downloads |
 | `references/threejs-integration.md` | importing outputs into a browser game, GLB/FBX loading, root motion, animation wiring |
-| `references/image-generator-workflows.md` | pairing `threejs-image-generator` for concepts, textures, UI art, or image-to-3D inputs |
+| `references/image-generator-workflows.md` | pairing `../threejs-image-generator/SKILL.md` (`threejs-image-generator`) for concepts, textures, UI art, or image-to-3D inputs |
 
 ## API key
 

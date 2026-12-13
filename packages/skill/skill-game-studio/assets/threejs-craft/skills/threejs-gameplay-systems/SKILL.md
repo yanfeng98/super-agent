@@ -15,7 +15,7 @@ This entry is Game Studio's Web craft route for the playable loop, architecture 
 
 ## Skill base directory
 
-The catalog entry reports this skill's base directory. `references/`, `scripts/` and `assets/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
+The catalog entry reports this skill's base directory. When the body is read as a file reference, its base directory is the directory containing this file. `references/`, `scripts/` and `assets/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. A sibling craft body sits beside this entry at `<base>/../<sibling-name>/SKILL.md`: read that file and the heading it names instead of loading the sibling as a skill, and do not call the `skill` tool for it. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a guessed skill.
 
 ## References
 
@@ -57,7 +57,7 @@ For broad game creation or a substantial design change, write three short artifa
 
 For coordinated work, define input intents, entity/asset interfaces, and events before delegating independent modules. Report changed behavior and local checks to the lead, who owns the consolidated browser pass. When a user changes requirements, update the existing brief and pending tasks instead of restarting completed work.
 
-Gameplay code emits typed gameplay events (cast, impact, pickup, boost, hit, fail); `threejs-aaa-vfx-builder` consumes them for layered 3D/optical VFX and `threejs-audio-generator` produces the synced runtime audio matrix.
+Gameplay code emits typed gameplay events (cast, impact, pickup, boost, hit, fail); `../threejs-aaa-vfx-builder/SKILL.md` (`threejs-aaa-vfx-builder`) consumes them for layered 3D/optical VFX and `../threejs-audio-generator/SKILL.md` (`threejs-audio-generator`) produces the synced runtime audio matrix.
 
 ## Stack
 

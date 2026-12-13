@@ -8,6 +8,10 @@ disable-model-invocation: true
 Own the engine decision and the compatibility facts that follow from it. The engine version is recorded
 once, read everywhere, and checked against the build rather than remembered.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any workflow
 
 Read `game_studio_artifacts` with `view: engine` for the resolved engine values, code and test roots,
@@ -21,9 +25,9 @@ exit 2 means the checker could not inspect the project; a skipped or unavailable
 
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
-For engine-specific implementation recipes and the checker that proves them, load
-`game-studio-implementation` and read its engine index; the kit never replaces this skill's engine decision,
-version pin or coherence check.
+For engine-specific implementation recipes and the checker that proves them, read
+`../implementation-kit/skills/game-studio-implementation/SKILL.md` (`game-studio-implementation`) and its
+engine index; the kit never replaces this skill's engine decision, version pin or coherence check.
 
 ## Detect the engine
 
@@ -41,8 +45,9 @@ ask one targeted question when it is still unclear. Never pick an engine from a 
 
 Detection is advisory. The recorded `project.yaml` engine stays authoritative, and a conflict is reported
 rather than resolved by overwriting. Tier A engines have native commands and coherence checks. Tier B engines are
-recorded by name in `project.yaml`, their commands are copied from `game-studio-implementation` into
-`commands`, and coherence stays manual; the engine view says so instead of inventing defaults.
+recorded by name in `project.yaml`, their commands are copied from the implementation kit body
+(`../implementation-kit/skills/game-studio-implementation/SKILL.md`) into `commands`, and coherence stays
+manual; the engine view says so instead of inventing defaults.
 
 ## setup-engine
 
@@ -64,9 +69,10 @@ and say when the engine has no reference for the point at issue.
 A Three.js Web build pins three.js `0.186.1` with `@types/three` `0.186.0`. The studio's Web starter
 (`web-starter/create-web-starter.mjs --renderer three`) copies the craft pack's scaffold
 with those exact pins, a committed lock and the `dev`, `build`, `test` and `smoke` scripts, so the generated
-`project.yaml` makes the engine view report the commands the scaffold runs. Craft work for that build loads
-`threejs-game-director`, the Web craft route inside the studio, and a verification pass keeps its evidence
-under `production/qa/` for `game-studio-verify` and the stage gate.
+`project.yaml` makes the engine view report the commands the scaffold runs. Craft work for that build reads
+`../threejs-craft/skills/threejs-game-director/SKILL.md` (`threejs-game-director`), the Web craft route
+inside the studio, and a verification pass keeps its evidence under `production/qa/` for
+`../game-studio-verify/SKILL.md` (`game-studio-verify`) and the stage gate.
 
 ## adopt
 

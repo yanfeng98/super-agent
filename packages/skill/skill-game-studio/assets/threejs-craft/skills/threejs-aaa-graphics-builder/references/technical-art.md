@@ -36,7 +36,7 @@ Shader and `onBeforeCompile` work earns its place through state readability (shi
 
 ## VFX
 
-Event-driven, tied to gameplay state, pooled, with geometries and materials reused. For multi-phase combat/ability/spell/weapon/explosion VFX, depth-softened particles, flowmap shaders, dynamic trails/lightning, and optical impact post-passes, load `threejs-aaa-vfx-builder` (which also defines peak transparent-overdraw and dynamic-light VFX budgets).
+Event-driven, tied to gameplay state, pooled, with geometries and materials reused. For multi-phase combat/ability/spell/weapon/explosion VFX, depth-softened particles, flowmap shaders, dynamic trails/lightning, and optical impact post-passes, read `<base>/../threejs-aaa-vfx-builder/SKILL.md` (`threejs-aaa-vfx-builder`), which also defines peak transparent-overdraw and dynamic-light VFX budgets.
 
 Baseline gameplay state cues:
 

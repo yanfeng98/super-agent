@@ -11,11 +11,11 @@ Game Studio's Web craft route for building, upgrading and finishing Three.js bro
 
 ## Game Studio route
 
-This entry is Game Studio's Web craft route, not a second studio. Load the studio workflow that owns the current stage, and this route for the craft work inside it. The studio's brief, design documents, stage gate and QA verdict are authoritative: this route reports craft evidence back to them and never grants, revises or advances a stage itself.
+This entry is Game Studio's Web craft route, not a second studio. Read the studio workflow body that owns the current stage: the studio entry's selection table names its file path, and from this body a studio workflow sits at `../../../game-studio-<name>/SKILL.md`. Read this body for the craft work inside the stage. The studio's brief, design documents, stage gate and QA verdict are authoritative: this route reports craft evidence back to them and never grants, revises or advances a stage itself.
 
 ## Skill base directory
 
-The catalog entry reports this skill's base directory. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/scripts/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its `references/`, `scripts/` and `assets/` resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
+The catalog entry reports this skill's base directory. When the body is read as a file reference, its base directory is the directory containing this file. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/scripts/...` names the packaged file. A sibling craft body sits beside this entry at `<base>/../<sibling-name>/SKILL.md`: read that file and the heading it names instead of loading the sibling as a skill, and do not call the `skill` tool for it. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a guessed skill.
 
 ## Craft bar
 
@@ -27,7 +27,7 @@ The brief's art style, constraints, and prior decisions override skill defaults.
 
 Say in one sentence what you're about to do before your first tool call. While working, give a short update when you finish a phase, find something important, or change direction. Lead the final response with the outcome.
 
-The lead owns shared interfaces, integration, and the final verification pass. Use Game Studio's delegation workflow (`game-studio-team` and `game_studio_delegate` with the matching role preset) for independent work that saves time or improves quality: asset generation alongside gameplay, or isolated UI work after the intent/state interface is defined. Normally use a lead plus up to two workers. Give each worker a task, separate file ownership, input/output contract, and acceptance criteria. Keep the immediate blocking integration work with the lead.
+The lead owns shared interfaces, integration, and the final verification pass. Use Game Studio's delegation workflow (`../../../game-studio-team/SKILL.md`, `game-studio-team`, and `game_studio_delegate` with the matching role preset) for independent work that saves time or improves quality: asset generation alongside gameplay, or isolated UI work after the intent/state interface is defined. Normally use a lead plus up to two workers. Give each worker a task, separate file ownership, input/output contract, and acceptance criteria. Keep the immediate blocking integration work with the lead.
 
 For substantial gameplay, graphics, or animation changes, one focused independent review can catch missed defects. Supply raw captures/code and the relevant rubric; ask for concrete defects rather than endorsement of the lead's score. Resolve findings without recursive review cycles. When delegation tools are absent, work directly.
 
@@ -51,9 +51,9 @@ The studio stage owns when work happens; this route owns the craft work inside e
 | `game-studio-prototype`, `game-studio-polish` | Asset: Audio — SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading:**
-- **Complete games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (kick off async 3D/image/audio generation early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
-- **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
-- Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
+- **Complete games / broad upgrades:** Read `../threejs-gameplay-systems/SKILL.md` first to establish the design brief and playable loop (kick off async 3D/image/audio generation early when external assets are in scope). Read `../threejs-aaa-graphics-builder/SKILL.md` at Phase 2, `../threejs-aaa-vfx-builder/SKILL.md` when combat/ability/impact/environmental VFX enter scope, `../threejs-game-ui-designer/SKILL.md` once game state is stable, `../threejs-debug-profiler/SKILL.md` on defects or bottlenecks, and `../threejs-qa-release/SKILL.md` for browser/release verification. Read each body's reference files only when that task begins.
+- **Narrow edits:** Read only the affected specialist bodies and exact reference rows, preserving unrelated systems.
+- Record the resources you actually read when reporting skill use; a phase label is not a skill invocation.
 
 ## Continuity and early quality
 

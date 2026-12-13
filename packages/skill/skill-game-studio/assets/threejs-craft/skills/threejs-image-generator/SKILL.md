@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Three.js Image Generator
 
-The 2D layer for Three.js games: concepts, textures, decals, UI art, and the source images that feed `threejs-3d-generator` for image-to-3D.
+The 2D layer for Three.js games: concepts, textures, decals, UI art, and the source images that feed `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`) for image-to-3D.
 
 ## Game Studio route
 
@@ -15,7 +15,7 @@ This entry is Game Studio's Web craft route for 2D assets, not a second studio: 
 
 ## Skill base directory
 
-The catalog entry reports this skill's base directory. `scripts/` resolves under it; prepend the reported base directory to every relative path this file shows, so `<base>/scripts/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
+The catalog entry reports this skill's base directory. When the body is read as a file reference, its base directory is the directory containing this file. `scripts/` resolves under it; prepend the reported base directory to every relative path this file shows, so `<base>/scripts/...` names the packaged file. A sibling craft body sits beside this entry at `<base>/../<sibling-name>/SKILL.md`: read that file and the heading it names instead of loading the sibling as a skill, and do not call the `skill` tool for it. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a guessed skill.
 
 ## When to use
 
@@ -123,7 +123,7 @@ Sky or background:
 
 ## Integration
 
-Save concepts and image-to-3D sources under `assets/concepts/`; textures, decals, icons, and GUI sources under `assets/textures/`, `assets/decals/`, or `assets/ui/`. Hand image-to-3D sources to `threejs-3d-generator` by path.
+Save concepts and image-to-3D sources under `assets/concepts/`; textures, decals, icons, and GUI sources under `assets/textures/`, `assets/decals/`, or `assets/ui/`. Hand image-to-3D sources to `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`) by path.
 
 Convert PNGs to runtime formats deliberately: PNG where alpha matters (UI, icons, decals), JPG/WebP/KTX2 for larger opaque textures where the pipeline supports it. The API is a tooling step — never called from game code.
 
@@ -135,4 +135,4 @@ For coordinated games use `<base>/../threejs-game-director/references/asset-reco
 
 ## Report
 
-Prompt and purpose, output path, resolution, whether it was used directly, edited further, or handed to `threejs-3d-generator`, and any remaining work such as compression, UV assignment, alpha cleanup, or atlas packing.
+Prompt and purpose, output path, resolution, whether it was used directly, edited further, or handed to `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`), and any remaining work such as compression, UV assignment, alpha cleanup, or atlas packing.

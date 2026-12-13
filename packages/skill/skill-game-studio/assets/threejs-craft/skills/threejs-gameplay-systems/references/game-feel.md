@@ -208,7 +208,7 @@ For big events (explosion, death), a one-frame full-screen DOM white flash (`pos
 
 ## VFX Choreography Coupling
 
-`game-feel.md` owns **kinesthetic timing and camera/input weight** (hitstop, trauma shake, FOV punch, squash-stretch, gamepad rumble, audio ducking). For rich multi-layered 3D effects — bone-anchored hand/muzzle anticipation, telegraph geometry, 1–3 frame bespoke anime/optical impact frames, expanding radial shockwave refraction, depth-softened particles, and cooling aftermath — emit typed gameplay events (`castStart`, `impact`, `aftermath`) and hand off the visual pipeline to `threejs-aaa-vfx-builder`:
+`game-feel.md` owns **kinesthetic timing and camera/input weight** (hitstop, trauma shake, FOV punch, squash-stretch, gamepad rumble, audio ducking). For rich multi-layered 3D effects — bone-anchored hand/muzzle anticipation, telegraph geometry, 1–3 frame bespoke anime/optical impact frames, expanding radial shockwave refraction, depth-softened particles, and cooling aftermath — emit typed gameplay events (`castStart`, `impact`, `aftermath`) and hand off the visual pipeline to `<base>/../threejs-aaa-vfx-builder/SKILL.md` (`threejs-aaa-vfx-builder`):
 
 - Pair **hitstop (60–90ms)** with `threejs-aaa-vfx-builder`'s **pre-impact hold + 1–3 frame optical impact frame** and **radial shockwave** so the freeze frames an unmistakable visual peak.
 - Drive VFX systems with the **real** render delta during impact frames/shockwaves (or a dedicated effect clock) while simulation crawls under `gameplayDelta`.

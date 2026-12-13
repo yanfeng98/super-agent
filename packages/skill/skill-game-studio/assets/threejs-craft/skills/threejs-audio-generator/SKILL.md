@@ -15,7 +15,7 @@ This entry is Game Studio's Web craft route for audio, not a second studio: Game
 
 ## Skill base directory
 
-The catalog entry reports this skill's base directory. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. Sibling craft entries load by their published names from the same catalog: each sits beside this entry at `<base>/../<sibling-name>/` and reports its own base directory, which its resources resolve under. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace.
+The catalog entry reports this skill's base directory. When the body is read as a file reference, its base directory is the directory containing this file. `references/` and `scripts/` resolve under it; prepend the reported base directory to every relative path this file shows, so `<base>/references/...` names the packaged file. A sibling craft body sits beside this entry at `<base>/../<sibling-name>/SKILL.md`: read that file and the heading it names instead of loading the sibling as a skill, and do not call the `skill` tool for it. Run a packaged script by absolute path under the base directory that owns it; the packaged skill tree is read-only, so write project output into the current game workspace. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a guessed skill.
 
 ## Reference
 
@@ -74,7 +74,7 @@ python3 <base>/scripts/threejs_audio_asset.py voice-change \
 - **Ambience:** `8–30s` with `--loop`, prompt influence `0.3–0.55`.
 - **Music (`music_v2_5`):** explicit `music_v2_5` default (or `music_v2`; `music_v1` retires January 31, 2027). Supports `--prompt` (`--duration 3–600s`, `--instrumental`) or `--plan FILE` with chunk/section `composition_plan` JSON (`--seed` applies to plan mode). Higher-tier plans can request `--output-format mp3_48000_192`. See `references/audio-workflows.md` → Music Strategy for chunk-based seamless loops.
 - **Voice (`eleven_v4`):** expressive flagship across 90+ languages with inline audio tags (`[whispers]`, `[laughs]`, `[shouts]`) — do not pass `--style` with `eleven_v4`/`eleven_v4_turbo` (use inline tags, or `--model-id eleven_multilingual_v2` if you need the legacy style slider). Use `voice-change` (`eleven_multilingual_sts_v2`; omit deprecated `--optimize-streaming-latency`) when scratch acting timing matters, and `isolate` noisy speech first. Run `models` (`GET /v1/models`) to inspect plan-available IDs.
-- **Runtime:** generate into the game project and load through Web Audio. For multi-phase spells/abilities authored with `threejs-aaa-vfx-builder`, align discrete SFX cues (anticipation, release, impact, tail) to VFX timeline beats rather than fixed `setTimeout` guesses. Follow the project's asset/version-control policy; do not commit or publish unless asked. No API keys in browser code.
+- **Runtime:** generate into the game project and load through Web Audio. For multi-phase spells/abilities authored with `../threejs-aaa-vfx-builder/SKILL.md` (`threejs-aaa-vfx-builder`), align discrete SFX cues (anticipation, release, impact, tail) to VFX timeline beats rather than fixed `setTimeout` guesses. Follow the project's asset/version-control policy; do not commit or publish unless asked. No API keys in browser code.
 
 ## Recovery and Coordination
 

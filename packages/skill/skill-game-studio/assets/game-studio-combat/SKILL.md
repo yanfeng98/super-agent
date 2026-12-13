@@ -8,6 +8,10 @@ disable-model-invocation: true
 Integrate one playable attack: the clip, the contact window, and the response, verified in the game's
 own camera rather than in an animation viewer.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any workflow
 
 Read `game_studio_artifacts` with `view: settings` for the workflow tier, `view: engine` for the run

@@ -7,7 +7,12 @@ disable-model-invocation: true
 
 Inspect the prototype and preserve an untouched reference or an approved version-control checkpoint. Record the current gameplay with a deterministic input sequence. Propose the smallest Web project structure that preserves the game, typically Vite and TypeScript with the tunable values in a separate data module.
 
-After scope approval, migrate one slice at a time. Keep input, simulation, rendering and game content separable. Compare the seeded run against the reference after each slice. Keep a tuning panel behind an explicit development option and exclude it from release builds. Use game-studio-story for further features and game-studio-release for release readiness.
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
+After scope approval, migrate one slice at a time. Keep input, simulation, rendering and game content separable. Compare the seeded run against the reference after each slice. Keep a tuning panel behind an explicit development option and exclude it from release builds. Read `../game-studio-story/SKILL.md` (`game-studio-story`) for further features and
+`../game-studio-release/SKILL.md` (`game-studio-release`) for release readiness.
 
 For the [one-shot starter](../game-studio-prototype/examples/one-shot-lean/README.md), open the loopback preview with `?tune` and attach the exported patch to the Ticket. Validate the patch against the Ticket baseline, apply it in the Ticket worktree, and rerun the agreed seeded input. Commit the baseline so Superagent can check the reviewed Git snapshot with `node tune-config.mjs --check --head`.
 

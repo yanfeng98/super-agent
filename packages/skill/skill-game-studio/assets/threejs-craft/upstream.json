@@ -36,7 +36,8 @@
     ]
   },
   "adapted": [
-    "Addressing: every entry states the catalog-reported base directory, uses <base> for its own packaged paths, and reaches a sibling at <base>/../<published-name>/ instead of a runner install root or a sibling skill-directory placeholder.",
+    "Addressing: every entry states the catalog-reported base directory for a loaded skill and the containing directory for a body read as a file reference, uses <base> for its own packaged paths, and reads a sibling body at <base>/../<published-name>/SKILL.md instead of loading a sibling skill or reaching a runner install root or a sibling skill-directory placeholder.",
+    "Reference resolution: a studio or craft skill named in a body is a packaged SKILL.md file read with its named heading; the body never instructs the model to load a hidden skill, and an unresolved reference is reported as a missing reference.",
     "Director route: threejs-game-director is Game Studio's Web craft route, maps its craft phases onto game-studio workflows, and leaves project scope, stage, QA verdict and release ownership to Game Studio.",
     "Three.js baseline: the scaffold pins `three` 0.186.1 and `@types/three` 0.186.0 exactly with its committed package-lock.json, and the packaged references state that baseline instead of an older range.",
     "Starter contract: the scaffold's package.json declares a `smoke` script that runs its Playwright canvas check, so create-web-starter satisfies the studio's run/build/test/smoke command contract.",

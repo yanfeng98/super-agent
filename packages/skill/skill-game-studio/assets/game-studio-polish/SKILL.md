@@ -9,6 +9,10 @@ Measure the game, prove the measurements, and keep the test estate honest. Every
 the project's own data and evidence and writes a report or a test asset; none of them changes gameplay
 values without an approved decision.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any workflow
 
 Read `game_studio_artifacts` with `view: settings` for the workflow tier, rigor and local overrides,
@@ -19,9 +23,9 @@ says which input is missing instead of estimating.
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
 also carries the report templates and the engine-specific guidance these steps cite.
 
-For engine-level tuning recipes — `game-feel`, `performance-optimization`, shader work — load
-`game-studio-implementation` and read the discipline index; the recipe never replaces the balance or
-performance decision this skill owns.
+For engine-level tuning recipes — `game-feel`, `performance-optimization`, shader work — read
+`../implementation-kit/skills/game-studio-implementation/SKILL.md` (`game-studio-implementation`) and its
+discipline index; the recipe never replaces the balance or performance decision this skill owns.
 
 ## balance-check
 

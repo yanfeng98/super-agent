@@ -8,6 +8,10 @@ disable-model-invocation: true
 Review documents and code against what the project already committed to — its ADRs, control manifest,
 requirement registry and stage criteria — and report findings with evidence, never with reassurance.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any review
 
 Load the basis first: the approved brief and GDDs, `docs/architecture/architecture.md`, the ADRs,
@@ -27,7 +31,7 @@ are readable with `view: reference`, `reference: workflow:<name>`.
 3. Map dependencies between systems and identify the ones that must exist first.
 4. Assign priority tiers and confirm the ordering with the person.
 5. Write `design/gdd/systems-index.md` with each system's identifier, purpose, dependencies and tier.
-6. Hand each system to `game-studio-design` for its own design session.
+6. Hand each system to `../game-studio-design/SKILL.md` (`game-studio-design`) for its own design session.
 7. Suggest the next steps: which system to design first, and what the index still lacks.
 
 ## create-architecture

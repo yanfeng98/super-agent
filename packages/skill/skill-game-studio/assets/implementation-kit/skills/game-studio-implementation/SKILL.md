@@ -9,7 +9,12 @@ disable-model-invocation: true
 
 Read engine-level recipes and run their checks when the current workflow reaches implementation.
 This skill supplies detail; it does not choose the engine, set the stage, approve a design or write QA
-evidence. Those stay with `game-studio-engine` and the workflow skills that own the step.
+evidence. Those stay with `../../../game-studio-engine/SKILL.md` (`game-studio-engine`) and the workflow
+bodies that own the step.
+
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
 
 ## When to load
 
@@ -35,7 +40,7 @@ row is a route only: its implementation lives in the Web craft pack.
 | LOVE | B | `references/engines/love2d/README.md` |
 | pygame | B | `references/engines/pygame/README.md` |
 | Roblox | B | `references/engines/roblox/README.md` |
-| three.js | route | `threejs-game-director` in the Web craft pack |
+| three.js | route | `../../../threejs-craft/skills/threejs-game-director/SKILL.md` (`threejs-game-director`) |
 
 Tier A engines have a native profile, commands and coherence check. Tier B engines are detected and
 recorded; their commands come from the guide and the project's own toolchain, so record what you run in
@@ -47,7 +52,7 @@ the project settings instead of inventing a profile.
 |---|---|---|
 | Cross-engine disciplines | `references/disciplines/README.md` | the design, polish or content workflow that named the rule |
 | Genre build recipes | `references/genres/README.md` | the genre chipset first: `game_studio_artifacts`, `view: reference`, `reference: genre:<slug>` |
-| Documentation, jams, prototypes, shipping | `references/workflows/README.md` | `game-studio-start`, `game-studio-design` or `game-studio-release` |
+| Documentation, jams, prototypes, shipping | `references/workflows/README.md` | `../../../game-studio-start/SKILL.md`, `../../../game-studio-design/SKILL.md` or `../../../game-studio-release/SKILL.md` |
 
 A topic name written in a guide, such as `save-systems`, means the kit topic of that name; use the
 family index to find its path. Chipsets remain the design hooks; genre guides only add how to build.

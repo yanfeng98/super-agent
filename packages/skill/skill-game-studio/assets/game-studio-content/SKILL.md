@@ -9,6 +9,10 @@ Turn an approved brief or system design into content that an artist, sound desig
 localizer can execute without re-deciding the design. Every workflow below writes a document or a
 report into the selected game workspace, never into the bundle.
 
+## References
+
+Another Game Studio skill named in this body is a packaged file, not a skill to load: read its `SKILL.md` and the heading this body names. Resolve a packaged reference path against this body's base directory: the catalog entry reports it when this body is loaded as a skill, and it is the directory containing this file when the body is read as a reference. Project paths under `design/`, `docs/` or `production/` resolve against the selected game workspace. Do not call the `skill` tool for another Game Studio skill. A reference that does not resolve is a missing reference: report the path and stop the workflow, and do not substitute a shorter flow or a guessed skill.
+
 ## Before any workflow
 
 Read the project settings through `game_studio_artifacts` with `view: settings`: `workflow` decides
@@ -23,7 +27,8 @@ under `.claude/` in that reference tree (for example `.claude/docs/director-gate
 `.claude/docs/templates/art-bible.md`, `.claude/skills/art-bible/references/lens-art-director.md`).
 Load one when the steps here need its checklist, scoring rule or template skeleton.
 
-For audio, UI and asset implementation recipes, load `game-studio-implementation` and read the
+For audio, UI and asset implementation recipes, read
+`../implementation-kit/skills/game-studio-implementation/SKILL.md` (`game-studio-implementation`) and its
 discipline index; run the asset or UI check the guide names and record its exit code.
 
 ## art-bible
