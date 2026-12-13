@@ -20,7 +20,7 @@
 
 ```sh
 pnpm exec vitest run packages/skill/skill-game-studio/tests --maxWorkers=2
-# 31 个测试文件，128 passed / 1 skipped
+# 31 个测试文件，129 passed / 1 skipped
 
 pnpm exec tsc -p packages/skill/skill-game-studio/tsconfig.json --noEmit   # 0
 pnpm exec oxlint <changed files>                                          # 0 warnings / 0 errors
@@ -40,6 +40,10 @@ node packages/skill/skill-game-studio/scripts/sync-implementation-kit.mjs --sour
 - **许可与署名**：包 README 明确 `assets/game-studio-*/checks/` 也是 Apache-2.0；Godot 检查器头注释指向本目录 README 与随包 NOTICE。
 - **发现性**：polish / content / start / verify 四个技能补上指向实现配方与检查器的一句话。
 - **覆盖率**：`engine-detection.ts` 的未覆盖分支补了不可读 manifest、损坏 JSON、pyproject、单渲染器与 Babylon 用例，单文件覆盖率到 100%。
+- **兄弟主题脚本路径**：6 篇 Godot 指南写「`godot-nodes-scenes` skill's `scripts/check_godot_project.py`」，路径只在那一主题下成立；同步脚本把路径改写为 `../godot-nodes-scenes/scripts/...`，并补测试断言每篇指南引用的 `scripts/` 路径都存在。
+- **JSDoc 门禁**：导出的 `Engine` 类型缺 JSDoc，`verify-export-jsdoc` 失败；补上注释。
+- **Apache 修改声明**：override 里的 `asset_report.py` 与 `provenance.md` 缺少修改声明；补 Python/HTML 注释。JSON manifest 的修改记录在 `MODIFICATIONS.md`。
+- **备注**：`pnpm run duplication` 在未改动的 `scripts/run-gates.spec.ts` 上报 2 个既有克隆，与本分支无关；`pnpm run test:docs` 22 门全过。
 
 ## 4. 回滚
 

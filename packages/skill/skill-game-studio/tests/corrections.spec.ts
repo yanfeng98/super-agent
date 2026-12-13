@@ -1,6 +1,7 @@
 /** Verify the reviewed content corrections that ship as kit overrides. */
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
@@ -109,4 +110,18 @@ it('keeps every override represented in the catalog and the file record', async 
   const overrides = (record as unknown as { overrides: { path: string }[] }).overrides
   expect(overrides).toHaveLength(13)
   for (const override of overrides) expect(modifiedFiles, override.path).toContain(override.path)
+})
+
+it('resolves every scripts/ path a guide names, including sibling topics', async () => {
+  const files = (await readdir(references, { recursive: true })).map(file => file.replaceAll('\\', '/'))
+  let checked = 0
+  for (const file of files.filter(entry => entry.endsWith('guide.md'))) {
+    const body = await readFile(join(references, file), 'utf8')
+    for (const match of body.matchAll(/(?<![\w/.-])(scripts\/[A-Za-z0-9_./-]+\.(?:py|mjs|sh))/gu)) {
+      const target = join(dirname(join(references, file)), match[1]!)
+      expect(existsSync(target), `${file} -> ${match[1]}`).toBe(true)
+      checked++
+    }
+  }
+  expect(checked).toBeGreaterThan(5)
 })

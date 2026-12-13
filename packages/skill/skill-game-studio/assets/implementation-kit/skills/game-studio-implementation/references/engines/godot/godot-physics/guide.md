@@ -51,8 +51,7 @@ setup → `godot-tilemap`; engine-neutral feel (timestep, mass, jitter, CCD stra
    and any `SCRIPT ERROR`/`ERROR:` lines. With no Godot binary (`godot`, `godot4` or
    `$GODOT_BIN`), ask the user to run it and paste the output. For a visual check, ask the
    user to run `godot --path . --debug-collisions` and report what overlaps. If you edited
-   `.tscn` files by hand, also run the `godot-nodes-scenes` skill's
-   `scripts/check_godot_project.py <project-dir>`.
+   `.tscn` files by hand, also run `../godot-nodes-scenes/scripts/check_godot_project.py`.
 
 ## Patterns
 

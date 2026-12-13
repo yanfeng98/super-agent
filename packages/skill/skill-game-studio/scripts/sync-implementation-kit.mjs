@@ -135,6 +135,16 @@ async function build(target) {
           modified = true
         }
       }
+      // The Godot guides call the sibling topic's checker. Make that path resolve from the guide's
+      // own folder instead of repeating the upstream skill-root assumption.
+      if (rel.startsWith('engines/godot/') && !rel.endsWith('godot-nodes-scenes')) {
+        const rewritten = body.replace(/the `godot-nodes-scenes` skill's\s+`scripts\/check_godot_project\.py[^`]*`/gu,
+          '`../godot-nodes-scenes/scripts/check_godot_project.py`')
+        if (rewritten !== body) {
+          body = rewritten
+          modified = true
+        }
+      }
       await mkdir(join(refs, rel), { recursive: true })
       const guide = join(refs, rel, 'guide.md')
       const header = `<!-- Vendored from gamedev-skills/awesome-gamedev-agent-skills @ ${COMMIT.slice(0, 7)}. `

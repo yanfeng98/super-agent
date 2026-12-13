@@ -3,6 +3,7 @@ const ACTIONS = ['run', 'build', 'test', 'smoke'] as const
 type Action = typeof ACTIONS[number]
 const BUDGETS = ['target_framerate', 'frame_budget_ms', 'draw_call_limit', 'memory_ceiling_mb'] as const
 type Budget = typeof BUDGETS[number]
+/** Engine families a Game Studio project can record; tier A has native commands and coherence. */
 export type Engine = 'Godot' | 'Unity' | 'Unreal' | 'Web' | 'Ebitengine' | 'Bevy' | 'Defold' | 'LÖVE' | 'pygame' | 'Roblox'
 
 /** Operating systems supported by the project's command map. */

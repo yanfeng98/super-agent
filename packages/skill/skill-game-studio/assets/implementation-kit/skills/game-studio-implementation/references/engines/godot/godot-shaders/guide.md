@@ -54,8 +54,7 @@ node properties (as opposed to a `particles` shader) are outside this skill.
      the GPU driver, so ask the user to open the scene with the project's renderer
      (Forward+, Mobile or Compatibility) and report how it looks and any errors in the
      Output panel.
-   - If you wired a material in a `.tscn`, also run the `godot-nodes-scenes` skill's
-     `scripts/check_godot_project.py <project-dir>` to confirm the `ext_resource` path.
+   - If you wired a material in a `.tscn`, also run `../godot-nodes-scenes/scripts/check_godot_project.py` to confirm the `ext_resource` path.
    - With no Godot binary (`godot`, `godot4` or `$GODOT_BIN`), ask the user to run the
      command above and paste `shaders.log`.
 

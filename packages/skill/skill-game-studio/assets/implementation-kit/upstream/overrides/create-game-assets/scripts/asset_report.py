@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Vendored from gamedev-skills/awesome-gamedev-agent-skills @ 38c4a02 (Apache-2.0).
+# Modified: a fully transparent image fails the content-bounds check (K5); see upstream/KNOWN-ISSUES.md.
 # /// script
 # requires-python = ">=3.10"
 # dependencies = ["Pillow>=10,<14"]

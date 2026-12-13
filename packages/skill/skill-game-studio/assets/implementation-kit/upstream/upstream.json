@@ -56,13 +56,13 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "e3683abb8c7667755dd3ea514f90b5056e6599ce29545a884e67e823eef8eaad",
+      "sha256": "eb9e4ecaa09d0a58f20b3047799c003b6b00f5265f816f7d729d9dc559e1ed3c",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
       "path": "references/disciplines/create-game-assets/scripts/asset_report.py",
       "upstreamPath": "skills/disciplines/create-game-assets/scripts/asset_report.py",
-      "sha256": "3323b38a24a421c496fe78952e4f2088033da4464509ae4f5ffe65b81e025ad2",
+      "sha256": "22b62c2a625d43160aa34f0dc21d14fe555f2c8e1169fd8f15e2f64a5cc5956c",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
@@ -86,7 +86,7 @@
     {
       "path": "references/engines/godot/godot-ui-control/guide.md",
       "upstreamPath": "skills/godot/godot-ui-control/guide.md",
-      "sha256": "70e5f10fdf2b38fa0df971af04db819d9569628b34e057c8d88033bf7fba8730",
+      "sha256": "256df955353e0d70914a31f11ecab8a93a91ff869e5a3158b268b89abb4a41f1",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
@@ -186,7 +186,7 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "e3683abb8c7667755dd3ea514f90b5056e6599ce29545a884e67e823eef8eaad",
+      "sha256": "eb9e4ecaa09d0a58f20b3047799c003b6b00f5265f816f7d729d9dc559e1ed3c",
       "modified": true
     },
     {
@@ -202,7 +202,7 @@
     {
       "path": "references/disciplines/create-game-assets/scripts/asset_report.py",
       "upstreamPath": "skills/disciplines/create-game-assets/scripts/asset_report.py",
-      "sha256": "3323b38a24a421c496fe78952e4f2088033da4464509ae4f5ffe65b81e025ad2",
+      "sha256": "22b62c2a625d43160aa34f0dc21d14fe555f2c8e1169fd8f15e2f64a5cc5956c",
       "modified": true
     },
     {
@@ -652,7 +652,8 @@
     {
       "path": "references/engines/godot/godot-physics/guide.md",
       "upstreamPath": "skills/godot/godot-physics/SKILL.md",
-      "sha256": "c1a838e7022a37f91feac74096f4ac2c4efee8c2b4595f3fd8adb1eb4749db40"
+      "sha256": "22a1792367fd332a6b5af5f49ffb4d71cb9b12b6fcf442573cfe845cc357c8c0",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-physics/references/bodies-and-queries.md",
@@ -662,7 +663,8 @@
     {
       "path": "references/engines/godot/godot-resources/guide.md",
       "upstreamPath": "skills/godot/godot-resources/SKILL.md",
-      "sha256": "d8741fc599167d2a2628d32640a1a4eaf606888d1ecd2bd4cfc25e1caecf56d1"
+      "sha256": "bedc3159cad061a554aee9840616964ac4be25c384b86429d29c486c4c8e6aa5",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-resources/references/resource-patterns.md",
@@ -672,7 +674,8 @@
     {
       "path": "references/engines/godot/godot-shaders/guide.md",
       "upstreamPath": "skills/godot/godot-shaders/SKILL.md",
-      "sha256": "d4a970ad1e2ed8d4d91698eace827761fad68f3fd87ba97ae864a6136a1c2f28"
+      "sha256": "6370cd315413d0ae19b0e4e9522f36d4d7ee16a0ed62acd0aa858c3df79151a7",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-shaders/references/shading-language.md",
@@ -682,7 +685,8 @@
     {
       "path": "references/engines/godot/godot-signals-groups/guide.md",
       "upstreamPath": "skills/godot/godot-signals-groups/SKILL.md",
-      "sha256": "c3c8b7c539442f4dff900d95f9968f0af0bdcdc05012e15e3a2597c7c3c265cb"
+      "sha256": "9dc68ae2884bd9fee3d77dda5a47b22539bf4af2d3c84cb4fa94271ce18fddf2",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-signals-groups/references/signal-patterns.md",
@@ -692,7 +696,8 @@
     {
       "path": "references/engines/godot/godot-tilemap/guide.md",
       "upstreamPath": "skills/godot/godot-tilemap/SKILL.md",
-      "sha256": "0ab26f880adaaf18ca1eca23a44da1adbacf740dc15ae56b0a9de7568471b09b"
+      "sha256": "16021dee876724615907ac7695a16c7a5e272ee6c9db339e785d6e75cf4c2d2d",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-tilemap/references/tileset-and-terrains.md",
@@ -702,7 +707,7 @@
     {
       "path": "references/engines/godot/godot-ui-control/guide.md",
       "upstreamPath": "skills/godot/godot-ui-control/SKILL.md",
-      "sha256": "70e5f10fdf2b38fa0df971af04db819d9569628b34e057c8d88033bf7fba8730",
+      "sha256": "256df955353e0d70914a31f11ecab8a93a91ff869e5a3158b268b89abb4a41f1",
       "modified": true
     },
     {

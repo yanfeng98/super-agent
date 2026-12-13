@@ -1,3 +1,6 @@
+<!-- Vendored from gamedev-skills/awesome-gamedev-agent-skills @ 38c4a02 (Apache-2.0).
+     Modified: records whether an asset is pre-generated or live-generated; see upstream/MODIFICATIONS.md. -->
+
 # Asset rights and provenance
 
 Use this reference for generated, purchased, commissioned, open, or remixed assets. This is a

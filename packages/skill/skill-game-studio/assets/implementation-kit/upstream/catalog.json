@@ -102,8 +102,9 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-physics/guide.md",
       "upstreamPath": "skills/godot/godot-physics/SKILL.md",
-      "sha256": "c1a838e7022a37f91feac74096f4ac2c4efee8c2b4595f3fd8adb1eb4749db40",
-      "summary": "Godot 4.7 physics API in 2D and 3D: body and Area types, collision_layer and mask bits, Area signals for hurtboxes, RayCast and space queries, and Jolt (3D default since 4.6). Use when objects pass through each other, body_entered never fires or a raycast hits itself. Not for engine-neutral jitter and tunnelling (`physics-tuning`) or CharacterBody movement (`godot-2d-movement`)."
+      "sha256": "22a1792367fd332a6b5af5f49ffb4d71cb9b12b6fcf442573cfe845cc357c8c0",
+      "summary": "Godot 4.7 physics API in 2D and 3D: body and Area types, collision_layer and mask bits, Area signals for hurtboxes, RayCast and space queries, and Jolt (3D default since 4.6). Use when objects pass through each other, body_entered never fires or a raycast hits itself. Not for engine-neutral jitter and tunnelling (`physics-tuning`) or CharacterBody movement (`godot-2d-movement`).",
+      "modified": true
     },
     {
       "id": "godot-resources",
@@ -111,8 +112,9 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-resources/guide.md",
       "upstreamPath": "skills/godot/godot-resources/SKILL.md",
-      "sha256": "d8741fc599167d2a2628d32640a1a4eaf606888d1ecd2bd4cfc25e1caecf56d1",
-      "summary": "Godot 4.7 data-driven design with custom Resources: class_name and @export fields, .tres files, shared references vs duplicate_deep(), uids and threaded loading. Use for items, stats or enemy configs as data, or when editing one enemy changes every enemy or a .tres stops loading. Not for save slots (`save-systems`) or the C# version (`godot-csharp`)."
+      "sha256": "bedc3159cad061a554aee9840616964ac4be25c384b86429d29c486c4c8e6aa5",
+      "summary": "Godot 4.7 data-driven design with custom Resources: class_name and @export fields, .tres files, shared references vs duplicate_deep(), uids and threaded loading. Use for items, stats or enemy configs as data, or when editing one enemy changes every enemy or a .tres stops loading. Not for save slots (`save-systems`) or the C# version (`godot-csharp`).",
+      "modified": true
     },
     {
       "id": "godot-shaders",
@@ -120,8 +122,9 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-shaders/guide.md",
       "upstreamPath": "skills/godot/godot-shaders/SKILL.md",
-      "sha256": "d4a970ad1e2ed8d4d91698eace827761fad68f3fd87ba97ae864a6136a1c2f28",
-      "summary": "Godot 4.7 Shading Language syntax and pipeline: canvas_item, spatial and particle shaders, built-ins, ShaderMaterial wiring, a headless compile check and 3.x porting. Use for a .gdshader, a SHADER ERROR, shader parameters set from GDScript, or an effect that looks washed out or sorts wrong. Not for effect maths such as dissolve or outline (`shader-programming`)."
+      "sha256": "6370cd315413d0ae19b0e4e9522f36d4d7ee16a0ed62acd0aa858c3df79151a7",
+      "summary": "Godot 4.7 Shading Language syntax and pipeline: canvas_item, spatial and particle shaders, built-ins, ShaderMaterial wiring, a headless compile check and 3.x porting. Use for a .gdshader, a SHADER ERROR, shader parameters set from GDScript, or an effect that looks washed out or sorts wrong. Not for effect maths such as dissolve or outline (`shader-programming`).",
+      "modified": true
     },
     {
       "id": "godot-signals-groups",
@@ -129,8 +132,9 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-signals-groups/guide.md",
       "upstreamPath": "skills/godot/godot-signals-groups/SKILL.md",
-      "sha256": "c3c8b7c539442f4dff900d95f9968f0af0bdcdc05012e15e3a2597c7c3c265cb",
-      "summary": "Godot 4.7 signals and node groups: typed signals, connect() with Callables, one-shot and deferred connections, event-bus autoloads and call_group broadcasts. Use when nodes must talk without hard references, a handler fires twice or never, or the log says \"already connected\". Not for GDScript syntax (`godot-gdscript`) or autoload setup (`godot-nodes-scenes`)."
+      "sha256": "9dc68ae2884bd9fee3d77dda5a47b22539bf4af2d3c84cb4fa94271ce18fddf2",
+      "summary": "Godot 4.7 signals and node groups: typed signals, connect() with Callables, one-shot and deferred connections, event-bus autoloads and call_group broadcasts. Use when nodes must talk without hard references, a handler fires twice or never, or the log says \"already connected\". Not for GDScript syntax (`godot-gdscript`) or autoload setup (`godot-nodes-scenes`).",
+      "modified": true
     },
     {
       "id": "godot-tilemap",
@@ -138,8 +142,9 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-tilemap/guide.md",
       "upstreamPath": "skills/godot/godot-tilemap/SKILL.md",
-      "sha256": "0ab26f880adaaf18ca1eca23a44da1adbacf740dc15ae56b0a9de7568471b09b",
-      "summary": "Godot 4.7 tile maps with TileMapLayer and TileSet: atlas sources, data layers, terrain autotiling and set_cell or local_to_map at runtime. Use for 2D tile levels in Godot, tiles with no collision, a click on the wrong cell or porting a deprecated TileMap. Not for Unity (`unity-tilemap-2d`), tile art (`create-game-assets`) or generation (`procedural-gen`)."
+      "sha256": "16021dee876724615907ac7695a16c7a5e272ee6c9db339e785d6e75cf4c2d2d",
+      "summary": "Godot 4.7 tile maps with TileMapLayer and TileSet: atlas sources, data layers, terrain autotiling and set_cell or local_to_map at runtime. Use for 2D tile levels in Godot, tiles with no collision, a click on the wrong cell or porting a deprecated TileMap. Not for Unity (`unity-tilemap-2d`), tile art (`create-game-assets`) or generation (`procedural-gen`).",
+      "modified": true
     },
     {
       "id": "godot-ui-control",
@@ -147,7 +152,7 @@
       "engine": "godot",
       "path": "references/engines/godot/godot-ui-control/guide.md",
       "upstreamPath": "skills/godot/godot-ui-control/SKILL.md",
-      "sha256": "70e5f10fdf2b38fa0df971af04db819d9569628b34e057c8d88033bf7fba8730",
+      "sha256": "256df955353e0d70914a31f11ecab8a93a91ff869e5a3158b268b89abb4a41f1",
       "summary": "Godot 4.7 Control-node API for menus and HUDs: anchors, Containers, Theme and StyleBox, focus neighbours and stretch settings, with a headless layout check. Use when Godot UI overlaps or drifts on resize, buttons ignore the gamepad, or an invisible panel swallows clicks. Not for engine-neutral UI rules (`game-ui-ux`; load both) or rebinding (`input-systems`).",
       "modified": true
     },
