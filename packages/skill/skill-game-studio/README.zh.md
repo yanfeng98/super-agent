@@ -118,8 +118,8 @@ cd game && npm ci && npm run dev
 <details>
 <summary>给维护者的工作上下文 — 点击展开</summary>
 
-固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。Three.js 手工艺技能包作为第二个、单独署名的随包家族存放在 `assets/threejs-craft/`：`upstream.json` 记录其仓库、固定提交、MIT 声明、随包文件树、排除项与重同步步骤，`scripts/generate-craft-record.mjs` 重写该记录，目录与工作流对照记录将其列为随包技能而非工作流移植。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。实现配方库作为第三个单独署名的随包家族存放在 `assets/implementation-kit/`：`upstream/upstream.json` 记录其仓库、固定提交、Apache-2.0 许可、排除项与重同步步骤，`upstream/catalog.json` 按家族索引随包指南，一个 `SKILL.md` 公开唯一的目录条目。测试断言主题目录、逐文件哈希、家族索引，以及恰好一个目录条目被公开。
+固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。`assets/workflow-routing.json` 将每条工作流与其归属正文、阶段步骤或横切点以及随包参考路径对应起来；`scripts/generate-workflow-routing.mjs` 从工作流目录与阶段目录重写该记录，测试会拒绝缺失、重复、指向包外或归属未知的条目。Three.js 手工艺技能包作为第二个、单独署名的随包家族存放在 `assets/threejs-craft/`：`upstream.json` 记录其仓库、固定提交、MIT 声明、随包文件树、排除项与重同步步骤，`scripts/generate-craft-record.mjs` 重写该记录，目录与工作流对照记录将其列为随包技能而非工作流移植。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。实现配方库作为第三个单独署名的随包家族存放在 `assets/implementation-kit/`：`upstream/upstream.json` 记录其仓库、固定提交、Apache-2.0 许可、排除项与重同步步骤，`upstream/catalog.json` 按家族索引随包指南，一个 `SKILL.md` 公开唯一的目录条目。测试断言主题目录、逐文件哈希、家族索引，以及恰好一个目录条目被公开。
 
-用 `scripts/` 下的脚本重新生成派生目录（`generate-craft-record.mjs`、`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
+用 `scripts/` 下的脚本重新生成派生目录（`generate-craft-record.mjs`、`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-workflow-routing.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
 
 </details>

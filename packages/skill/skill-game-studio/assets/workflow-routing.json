@@ -1,0 +1,1049 @@
+{
+  "revision": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+  "sources": {
+    "workflows": "assets/upstream-tree.catalog.json",
+    "stageCatalog": "assets/game-studio-review/artifact-catalog.json"
+  },
+  "stages": [
+    {
+      "id": "concept",
+      "label": "Concept",
+      "next": "systems-design",
+      "steps": [
+        {
+          "id": "brainstorm",
+          "name": "Brainstorm",
+          "workflow": "brainstorm"
+        },
+        {
+          "id": "game-concept",
+          "name": "Game Concept Document",
+          "workflow": null,
+          "satisfiedBy": "artifact"
+        },
+        {
+          "id": "engine-setup",
+          "name": "Engine Setup",
+          "workflow": "setup-engine"
+        },
+        {
+          "id": "design-review-concept",
+          "name": "Concept Review",
+          "workflow": "design-review"
+        },
+        {
+          "id": "art-bible",
+          "name": "Art Bible",
+          "workflow": "art-bible"
+        },
+        {
+          "id": "map-systems",
+          "name": "Systems Map",
+          "workflow": "map-systems"
+        }
+      ]
+    },
+    {
+      "id": "systems-design",
+      "label": "Systems Design",
+      "next": "technical-setup",
+      "steps": [
+        {
+          "id": "design-system",
+          "name": "System GDDs",
+          "workflow": "design-system"
+        },
+        {
+          "id": "design-review",
+          "name": "Per-System Design Review",
+          "workflow": "design-review"
+        },
+        {
+          "id": "review-all-gdds",
+          "name": "Cross-GDD Review",
+          "workflow": "review-all-gdds"
+        },
+        {
+          "id": "consistency-check",
+          "name": "Consistency Check",
+          "workflow": "consistency-check"
+        }
+      ]
+    },
+    {
+      "id": "technical-setup",
+      "label": "Technical Setup",
+      "next": "pre-production",
+      "steps": [
+        {
+          "id": "create-architecture",
+          "name": "Architecture Document",
+          "workflow": "create-architecture"
+        },
+        {
+          "id": "architecture-decision",
+          "name": "Architecture Decisions (ADRs)",
+          "workflow": "architecture-decision"
+        },
+        {
+          "id": "architecture-review",
+          "name": "Architecture Review",
+          "workflow": "architecture-review"
+        },
+        {
+          "id": "control-manifest",
+          "name": "Control Manifest",
+          "workflow": "create-control-manifest"
+        },
+        {
+          "id": "accessibility-doc",
+          "name": "Accessibility Requirements",
+          "workflow": null,
+          "satisfiedBy": "artifact"
+        },
+        {
+          "id": "interaction-patterns",
+          "name": "Interaction Pattern Library",
+          "workflow": null,
+          "satisfiedBy": "artifact"
+        },
+        {
+          "id": "test-setup",
+          "name": "Test Framework Setup",
+          "workflow": "test-setup"
+        }
+      ]
+    },
+    {
+      "id": "pre-production",
+      "label": "Pre-Production",
+      "next": "production",
+      "steps": [
+        {
+          "id": "entity-inventory",
+          "name": "Visual Entity & Screen Inventory",
+          "workflow": null,
+          "satisfiedBy": "artifact"
+        },
+        {
+          "id": "asset-spec",
+          "name": "Asset Specs",
+          "workflow": "asset-spec"
+        },
+        {
+          "id": "ux-design",
+          "name": "UX Specs (key screens)",
+          "workflow": "ux-design"
+        },
+        {
+          "id": "ux-review",
+          "name": "UX Review",
+          "workflow": "ux-review"
+        },
+        {
+          "id": "prototype",
+          "name": "Prototype",
+          "workflow": "prototype"
+        },
+        {
+          "id": "create-epics",
+          "name": "Create Epics",
+          "workflow": "create-epics"
+        },
+        {
+          "id": "create-stories",
+          "name": "Create Stories",
+          "workflow": "create-stories"
+        },
+        {
+          "id": "sprint-plan",
+          "name": "First Sprint Plan",
+          "workflow": null,
+          "satisfiedBy": "artifact"
+        },
+        {
+          "id": "vertical-slice",
+          "name": "Vertical Slice",
+          "workflow": "vertical-slice"
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "label": "Production",
+      "next": "polish",
+      "steps": [
+        {
+          "id": "sprint-plan",
+          "name": "Sprint Plan",
+          "workflow": "sprint-plan"
+        },
+        {
+          "id": "story-readiness",
+          "name": "Story Readiness Check",
+          "workflow": "story-readiness"
+        },
+        {
+          "id": "implement",
+          "name": "Implement Stories",
+          "workflow": "dev-story"
+        },
+        {
+          "id": "code-review",
+          "name": "Code Review",
+          "workflow": "code-review"
+        },
+        {
+          "id": "story-done",
+          "name": "Story Done Review",
+          "workflow": "story-done"
+        },
+        {
+          "id": "qa-plan",
+          "name": "QA Plan",
+          "workflow": "qa-plan"
+        },
+        {
+          "id": "bug-report",
+          "name": "Bug Report / Triage",
+          "workflow": "bug-report"
+        },
+        {
+          "id": "retrospective",
+          "name": "Sprint Retrospective",
+          "workflow": "retrospective"
+        },
+        {
+          "id": "team-feature",
+          "name": "Team Orchestration (optional)",
+          "workflow": null,
+          "satisfiedBy": "delegation"
+        },
+        {
+          "id": "scope-check",
+          "name": "Scope Check",
+          "workflow": "scope-check"
+        },
+        {
+          "id": "sprint-status",
+          "name": "Sprint Status",
+          "workflow": "sprint-status"
+        }
+      ]
+    },
+    {
+      "id": "polish",
+      "label": "Polish",
+      "next": "release",
+      "steps": [
+        {
+          "id": "perf-profile",
+          "name": "Performance Profile",
+          "workflow": "perf-profile"
+        },
+        {
+          "id": "balance-check",
+          "name": "Balance Check",
+          "workflow": "balance-check"
+        },
+        {
+          "id": "asset-audit",
+          "name": "Asset Audit",
+          "workflow": "asset-audit"
+        },
+        {
+          "id": "playtest-polish",
+          "name": "Playtest Sessions (×3)",
+          "workflow": "playtest-report"
+        },
+        {
+          "id": "team-polish",
+          "name": "Polish Team Pass",
+          "workflow": "team-polish"
+        },
+        {
+          "id": "security-audit",
+          "name": "Security Audit",
+          "workflow": "security-audit"
+        },
+        {
+          "id": "localize-qa",
+          "name": "Localization QA",
+          "workflow": "localize"
+        },
+        {
+          "id": "release-checklist",
+          "name": "Release Checklist",
+          "workflow": "release-checklist"
+        },
+        {
+          "id": "changelog",
+          "name": "Changelog",
+          "workflow": "write-changelog"
+        },
+        {
+          "id": "patch-notes",
+          "name": "Patch Notes",
+          "workflow": "patch-notes"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release",
+      "steps": [
+        {
+          "id": "launch-checklist",
+          "name": "Launch Checklist",
+          "workflow": "launch-checklist"
+        },
+        {
+          "id": "team-release",
+          "name": "Coordinated Release",
+          "workflow": "team-release"
+        }
+      ]
+    }
+  ],
+  "points": [
+    {
+      "id": "stage-gate",
+      "kind": "cross-cutting",
+      "label": "Stage gate at every phase transition",
+      "workflows": [
+        "gate-check"
+      ]
+    },
+    {
+      "id": "scope-cut",
+      "kind": "cross-cutting",
+      "label": "Scope cut at a gate",
+      "workflows": [
+        "cut"
+      ]
+    },
+    {
+      "id": "handoff",
+      "kind": "cross-cutting",
+      "label": "Hand approved stories to Superagent",
+      "body": "assets/game-studio-handoff/SKILL.md",
+      "workflows": []
+    },
+    {
+      "id": "studio-settings",
+      "kind": "cross-cutting",
+      "label": "Studio settings and skill quality",
+      "workflows": [
+        "project-settings",
+        "skill-improve",
+        "skill-test"
+      ]
+    },
+    {
+      "id": "web-prototype-growth",
+      "kind": "cross-cutting",
+      "label": "Grow an approved Web prototype",
+      "body": "assets/game-studio-grow/SKILL.md",
+      "workflows": []
+    },
+    {
+      "id": "delegation",
+      "kind": "cross-cutting",
+      "label": "Delegation surface and named pipelines",
+      "workflows": [
+        "team-audio",
+        "team-combat",
+        "team-level",
+        "team-narrative",
+        "team-qa",
+        "team-ui"
+      ]
+    },
+    {
+      "id": "verification",
+      "kind": "cross-cutting",
+      "label": "Build verification and test support",
+      "workflows": [
+        "smoke-check",
+        "test-evidence-review",
+        "test-flakiness",
+        "test-helpers",
+        "regression-suite",
+        "soak-test"
+      ]
+    },
+    {
+      "id": "project-intake",
+      "kind": "cross-cutting",
+      "label": "Project intake and next-step selection",
+      "workflows": [
+        "start",
+        "next-step",
+        "project-stage-detect"
+      ]
+    },
+    {
+      "id": "studio-adoption",
+      "kind": "cross-cutting",
+      "label": "Adopt an existing game project",
+      "workflows": [
+        "adopt"
+      ]
+    },
+    {
+      "id": "design-change",
+      "kind": "cross-cutting",
+      "label": "Quick design decisions and design-change propagation",
+      "workflows": [
+        "quick-design",
+        "propagate-design-change"
+      ]
+    },
+    {
+      "id": "studio-documentation",
+      "kind": "cross-cutting",
+      "label": "Documentation and role onboarding",
+      "workflows": [
+        "onboard",
+        "reverse-document"
+      ]
+    },
+    {
+      "id": "content-support",
+      "kind": "cross-cutting",
+      "label": "Content gap review",
+      "workflows": [
+        "content-audit"
+      ]
+    },
+    {
+      "id": "production-support",
+      "kind": "cross-cutting",
+      "label": "Production tracking and defect intake",
+      "workflows": [
+        "estimate",
+        "milestone-review",
+        "tech-debt",
+        "bug-triage"
+      ]
+    },
+    {
+      "id": "maintenance",
+      "kind": "post-release",
+      "label": "Post-release maintenance",
+      "workflows": [
+        "hotfix",
+        "day-one-patch",
+        "team-live-ops"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "adopt",
+      "owner": "game-studio-engine",
+      "kind": "cross-cutting",
+      "point": "studio-adoption",
+      "reference": "assets/game-studio-engine/SKILL.md#adopt"
+    },
+    {
+      "id": "architecture-decision",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "technical-setup",
+      "step": "architecture-decision",
+      "reference": "assets/game-studio-production/SKILL.md#architecture-decision"
+    },
+    {
+      "id": "architecture-review",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "technical-setup",
+      "step": "architecture-review",
+      "reference": "assets/game-studio-production/SKILL.md#architecture-review"
+    },
+    {
+      "id": "art-bible",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "concept",
+      "step": "art-bible",
+      "reference": "assets/game-studio-content/SKILL.md#art-bible"
+    },
+    {
+      "id": "asset-audit",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "asset-audit",
+      "reference": "assets/game-studio-content/SKILL.md#asset-audit"
+    },
+    {
+      "id": "asset-spec",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "asset-spec",
+      "reference": "assets/game-studio-content/SKILL.md#asset-spec"
+    },
+    {
+      "id": "balance-check",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "balance-check",
+      "reference": "assets/game-studio-polish/SKILL.md#balance-check"
+    },
+    {
+      "id": "brainstorm",
+      "owner": "game-studio-start",
+      "kind": "stage-step",
+      "stage": "concept",
+      "step": "brainstorm",
+      "reference": "assets/game-studio-start/SKILL.md#brainstorm"
+    },
+    {
+      "id": "bug-report",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "bug-report",
+      "reference": "assets/game-studio-production/SKILL.md#bug-report"
+    },
+    {
+      "id": "bug-triage",
+      "owner": "game-studio-production",
+      "kind": "cross-cutting",
+      "point": "production-support",
+      "reference": "assets/game-studio-production/SKILL.md#bug-triage"
+    },
+    {
+      "id": "changelog",
+      "owner": "game-studio-maintain",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "changelog",
+      "aliasOf": "write-changelog",
+      "reference": "assets/game-studio-maintain/SKILL.md#write-changelog"
+    },
+    {
+      "id": "code-review",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "code-review",
+      "reference": "assets/game-studio-review/SKILL.md#code-review"
+    },
+    {
+      "id": "consistency-check",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "systems-design",
+      "step": "consistency-check",
+      "reference": "assets/game-studio-polish/SKILL.md#consistency-check"
+    },
+    {
+      "id": "content-audit",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "content-support",
+      "reference": "assets/game-studio-content/SKILL.md#content-audit"
+    },
+    {
+      "id": "create-architecture",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "technical-setup",
+      "step": "create-architecture",
+      "reference": "assets/game-studio-review/SKILL.md#create-architecture"
+    },
+    {
+      "id": "create-control-manifest",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "technical-setup",
+      "step": "control-manifest",
+      "reference": "assets/game-studio-review/SKILL.md#create-control-manifest"
+    },
+    {
+      "id": "create-epics",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "create-epics",
+      "reference": "assets/game-studio-production/SKILL.md#create-epics"
+    },
+    {
+      "id": "create-stories",
+      "owner": "game-studio-story",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "create-stories",
+      "reference": "assets/game-studio-story/SKILL.md#create-stories"
+    },
+    {
+      "id": "cut",
+      "owner": "game-studio-cut",
+      "kind": "cross-cutting",
+      "point": "scope-cut",
+      "reference": "assets/game-studio-cut/SKILL.md#cut"
+    },
+    {
+      "id": "day-one-patch",
+      "owner": "game-studio-maintain",
+      "kind": "post-release",
+      "point": "maintenance",
+      "reference": "assets/game-studio-maintain/SKILL.md#day-one-patch"
+    },
+    {
+      "id": "design-review",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "systems-design",
+      "step": "design-review",
+      "reference": "assets/game-studio-review/SKILL.md#design-review"
+    },
+    {
+      "id": "design-system",
+      "owner": "game-studio-design",
+      "kind": "stage-step",
+      "stage": "systems-design",
+      "step": "design-system",
+      "reference": "assets/game-studio-design/SKILL.md#design-system"
+    },
+    {
+      "id": "dev-story",
+      "owner": "game-studio-story",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "implement",
+      "reference": "assets/game-studio-story/SKILL.md#dev-story"
+    },
+    {
+      "id": "estimate",
+      "owner": "game-studio-production",
+      "kind": "cross-cutting",
+      "point": "production-support",
+      "reference": "assets/game-studio-production/SKILL.md#estimate"
+    },
+    {
+      "id": "gate-check",
+      "owner": "game-studio-review",
+      "kind": "cross-cutting",
+      "point": "stage-gate",
+      "reference": "assets/game-studio-review/SKILL.md#gate-check"
+    },
+    {
+      "id": "help",
+      "owner": "game-studio",
+      "kind": "cross-cutting",
+      "point": "project-intake",
+      "aliasOf": "next-step",
+      "reference": "assets/game-studio/SKILL.md#next-step"
+    },
+    {
+      "id": "hotfix",
+      "owner": "game-studio-maintain",
+      "kind": "post-release",
+      "point": "maintenance",
+      "reference": "assets/game-studio-maintain/SKILL.md#hotfix"
+    },
+    {
+      "id": "launch-checklist",
+      "owner": "game-studio-release",
+      "kind": "stage-step",
+      "stage": "release",
+      "step": "launch-checklist",
+      "reference": "assets/game-studio-release/SKILL.md#launch-checklist"
+    },
+    {
+      "id": "localize",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "localize-qa",
+      "reference": "assets/game-studio-content/SKILL.md#localize"
+    },
+    {
+      "id": "map-systems",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "concept",
+      "step": "map-systems",
+      "reference": "assets/game-studio-review/SKILL.md#map-systems"
+    },
+    {
+      "id": "milestone-review",
+      "owner": "game-studio-production",
+      "kind": "cross-cutting",
+      "point": "production-support",
+      "reference": "assets/game-studio-production/SKILL.md#milestone-review"
+    },
+    {
+      "id": "next-step",
+      "owner": "game-studio",
+      "kind": "cross-cutting",
+      "point": "project-intake",
+      "reference": "assets/game-studio/SKILL.md#next-step"
+    },
+    {
+      "id": "onboard",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "studio-documentation",
+      "reference": "assets/game-studio-content/SKILL.md#onboard"
+    },
+    {
+      "id": "patch-notes",
+      "owner": "game-studio-maintain",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "patch-notes",
+      "reference": "assets/game-studio-maintain/SKILL.md#patch-notes"
+    },
+    {
+      "id": "perf-profile",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "perf-profile",
+      "reference": "assets/game-studio-polish/SKILL.md#perf-profile"
+    },
+    {
+      "id": "playtest-report",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "playtest-polish",
+      "reference": "assets/game-studio-polish/SKILL.md#playtest-report"
+    },
+    {
+      "id": "project-settings",
+      "owner": "game-studio-settings",
+      "kind": "cross-cutting",
+      "point": "studio-settings",
+      "reference": "assets/game-studio-settings/SKILL.md#project-settings"
+    },
+    {
+      "id": "project-stage-detect",
+      "owner": "game-studio-production",
+      "kind": "cross-cutting",
+      "point": "project-intake",
+      "reference": "assets/game-studio-production/SKILL.md#project-stage-detect"
+    },
+    {
+      "id": "propagate-design-change",
+      "owner": "game-studio-review",
+      "kind": "cross-cutting",
+      "point": "design-change",
+      "reference": "assets/game-studio-review/SKILL.md#propagate-design-change"
+    },
+    {
+      "id": "prototype",
+      "owner": "game-studio-prototype",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "prototype",
+      "reference": "assets/game-studio-prototype/SKILL.md#prototype"
+    },
+    {
+      "id": "qa-plan",
+      "owner": "game-studio-verify",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "qa-plan",
+      "reference": "assets/game-studio-verify/SKILL.md#qa-plan"
+    },
+    {
+      "id": "quick-design",
+      "owner": "game-studio-design",
+      "kind": "cross-cutting",
+      "point": "design-change",
+      "reference": "assets/game-studio-design/SKILL.md#quick-design"
+    },
+    {
+      "id": "regression-suite",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-polish/SKILL.md#regression-suite"
+    },
+    {
+      "id": "release-checklist",
+      "owner": "game-studio-release",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "release-checklist",
+      "reference": "assets/game-studio-release/SKILL.md#release-checklist"
+    },
+    {
+      "id": "retrospective",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "retrospective",
+      "reference": "assets/game-studio-production/SKILL.md#retrospective"
+    },
+    {
+      "id": "reverse-document",
+      "owner": "game-studio-review",
+      "kind": "cross-cutting",
+      "point": "studio-documentation",
+      "reference": "assets/game-studio-review/SKILL.md#reverse-document"
+    },
+    {
+      "id": "review-all-gdds",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "systems-design",
+      "step": "review-all-gdds",
+      "reference": "assets/game-studio-review/SKILL.md#review-all-gdds"
+    },
+    {
+      "id": "scope-check",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "scope-check",
+      "reference": "assets/game-studio-production/SKILL.md#scope-check"
+    },
+    {
+      "id": "security-audit",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "security-audit",
+      "reference": "assets/game-studio-review/SKILL.md#security-audit"
+    },
+    {
+      "id": "settings",
+      "owner": "game-studio-settings",
+      "kind": "cross-cutting",
+      "point": "studio-settings",
+      "aliasOf": "project-settings",
+      "reference": "assets/game-studio-settings/SKILL.md#project-settings"
+    },
+    {
+      "id": "setup-engine",
+      "owner": "game-studio-engine",
+      "kind": "stage-step",
+      "stage": "concept",
+      "step": "engine-setup",
+      "reference": "assets/game-studio-engine/SKILL.md#setup-engine"
+    },
+    {
+      "id": "skill-improve",
+      "owner": "game-studio-settings",
+      "kind": "cross-cutting",
+      "point": "studio-settings",
+      "reference": "assets/game-studio-settings/SKILL.md#skill-improve"
+    },
+    {
+      "id": "skill-test",
+      "owner": "game-studio-settings",
+      "kind": "cross-cutting",
+      "point": "studio-settings",
+      "reference": "assets/game-studio-settings/SKILL.md#skill-test"
+    },
+    {
+      "id": "smoke-check",
+      "owner": "game-studio-verify",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-verify/SKILL.md#smoke-check"
+    },
+    {
+      "id": "soak-test",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-polish/SKILL.md#soak-test"
+    },
+    {
+      "id": "sprint-plan",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "sprint-plan",
+      "reference": "assets/game-studio-production/SKILL.md#sprint-plan"
+    },
+    {
+      "id": "sprint-status",
+      "owner": "game-studio-production",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "sprint-status",
+      "reference": "assets/game-studio-production/SKILL.md#sprint-status"
+    },
+    {
+      "id": "start",
+      "owner": "game-studio-start",
+      "kind": "cross-cutting",
+      "point": "project-intake",
+      "reference": "assets/game-studio-start/SKILL.md#start"
+    },
+    {
+      "id": "story-done",
+      "owner": "game-studio-story",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "story-done",
+      "reference": "assets/game-studio-story/SKILL.md#story-done"
+    },
+    {
+      "id": "story-readiness",
+      "owner": "game-studio-review",
+      "kind": "stage-step",
+      "stage": "production",
+      "step": "story-readiness",
+      "reference": "assets/game-studio-review/SKILL.md#story-readiness"
+    },
+    {
+      "id": "team-audio",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-content/SKILL.md#team-audio"
+    },
+    {
+      "id": "team-combat",
+      "owner": "game-studio-combat",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-combat/SKILL.md#team-combat"
+    },
+    {
+      "id": "team-level",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-content/SKILL.md#team-level"
+    },
+    {
+      "id": "team-live-ops",
+      "owner": "game-studio-maintain",
+      "kind": "post-release",
+      "point": "maintenance",
+      "reference": "assets/game-studio-maintain/SKILL.md#team-live-ops"
+    },
+    {
+      "id": "team-narrative",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-content/SKILL.md#team-narrative"
+    },
+    {
+      "id": "team-polish",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "team-polish",
+      "reference": "assets/game-studio-polish/SKILL.md#team-polish"
+    },
+    {
+      "id": "team-qa",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-polish/SKILL.md#team-qa"
+    },
+    {
+      "id": "team-release",
+      "owner": "game-studio-release",
+      "kind": "stage-step",
+      "stage": "release",
+      "step": "team-release",
+      "reference": "assets/game-studio-release/SKILL.md#team-release"
+    },
+    {
+      "id": "team-ui",
+      "owner": "game-studio-content",
+      "kind": "cross-cutting",
+      "point": "delegation",
+      "reference": "assets/game-studio-content/SKILL.md#team-ui"
+    },
+    {
+      "id": "tech-debt",
+      "owner": "game-studio-production",
+      "kind": "cross-cutting",
+      "point": "production-support",
+      "reference": "assets/game-studio-production/SKILL.md#tech-debt"
+    },
+    {
+      "id": "test-evidence-review",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-polish/SKILL.md#test-evidence-review"
+    },
+    {
+      "id": "test-flakiness",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-polish/SKILL.md#test-flakiness"
+    },
+    {
+      "id": "test-helpers",
+      "owner": "game-studio-polish",
+      "kind": "cross-cutting",
+      "point": "verification",
+      "reference": "assets/game-studio-polish/SKILL.md#test-helpers"
+    },
+    {
+      "id": "test-setup",
+      "owner": "game-studio-polish",
+      "kind": "stage-step",
+      "stage": "technical-setup",
+      "step": "test-setup",
+      "reference": "assets/game-studio-polish/SKILL.md#test-setup"
+    },
+    {
+      "id": "ux-design",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "ux-design",
+      "reference": "assets/game-studio-content/SKILL.md#ux-design"
+    },
+    {
+      "id": "ux-review",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "ux-review",
+      "reference": "assets/game-studio-content/SKILL.md#ux-review"
+    },
+    {
+      "id": "vertical-slice",
+      "owner": "game-studio-content",
+      "kind": "stage-step",
+      "stage": "pre-production",
+      "step": "vertical-slice",
+      "reference": "assets/game-studio-content/SKILL.md#vertical-slice"
+    },
+    {
+      "id": "write-changelog",
+      "owner": "game-studio-maintain",
+      "kind": "stage-step",
+      "stage": "polish",
+      "step": "changelog",
+      "reference": "assets/game-studio-maintain/SKILL.md#write-changelog"
+    }
+  ],
+  "aliases": [
+    {
+      "id": "help",
+      "workflow": "next-step"
+    },
+    {
+      "id": "settings",
+      "workflow": "project-settings"
+    },
+    {
+      "id": "changelog",
+      "workflow": "write-changelog"
+    }
+  ]
+}
