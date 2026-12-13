@@ -1,0 +1,18 @@
+# npx skills add gamedev-skills/awesome-gamedev-agent-skills --copy -y -a codex
+# run in an empty /tmp/skill-install-test on 2026-12-13
+installed dirs: 80
+router installed: yes
+source skills/ dir in install target: no
+installed paths:
+ai-behavior-trees-utility-ai
+audio-design
+bevy-ecs
+camera-systems
+card-game
+create-game-assets
+defold-core
+dialogue-systems
+...
+
+# router still tells the agent to read the source-tree path:
+257:2. **On selection:** read the body of **each chosen** `skills/<category>/<name>/SKILL.md` — and

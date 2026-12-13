@@ -1,0 +1,52 @@
+# Validator mutation checks (copies under /tmp/mutcheck*)
+# command: python3 scripts/validate-skills.py (default; CI runs this, no --strict)
+
+## gotchas-heading-removed
+$ python3 scripts/validate-skills.py
+
+WARNING: skills/genres/puzzle/SKILL.md: no '## Gotchas' heading
+1 warning(s). Run with --strict to fail on them.
+All checks passed.
+exit=0
+
+## description-not-for-removed
+$ python3 scripts/validate-skills.py
+
+WARNING: skills/genres/puzzle/SKILL.md: description has no 'Not for ...' clause naming the neighbouring skill
+1 warning(s). Run with --strict to fail on them.
+All checks passed.
+exit=0
+
+## missing-reference-link
+$ python3 scripts/validate-skills.py
+
+FAILED — 2 problem(s):
+  - skills/genres/puzzle/SKILL.md: local resource link does not resolve: 'references/ghost.md'
+  - skills/genres/puzzle/SKILL.md: local link does not resolve: 'references/ghost.md'
+exit=1
+
+## undeclared-skill-file
+$ python3 scripts/validate-skills.py
+Validated 80 skill file(s) and repository wiring.
+
+FAILED — 1 problem(s):
+  - skills/genres/puzzle/SKILL.md: unexpected skill-root entry/entries: notes.txt
+exit=1
+
+## router-body-mention-removed
+$ python3 scripts/validate-skills.py
+Validated 80 skill file(s) and repository wiring.
+All checks passed.
+exit=0
+
+## unlinked-reference-added
+$ python3 scripts/validate-skills.py
+Validated 80 skill file(s) and repository wiring.
+All checks passed.
+exit=0
+
+## extra-marketplace-plugin
+$ python3 scripts/validate-skills.py
+Validated 80 skill file(s) and repository wiring.
+All checks passed.
+exit=0

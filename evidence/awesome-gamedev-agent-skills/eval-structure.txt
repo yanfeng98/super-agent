@@ -1,0 +1,4 @@
+# eval structure
+prompts 366
+Counter({'should': 237, 'near-miss': 79, 'combo': 30, 'none': 20})
+skill entries 80 description chars 29866

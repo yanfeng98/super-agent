@@ -1,0 +1,37 @@
+# GitHub metadata (2026-12-13)
+{
+  "stargazers_count": 14900,
+  "forks_count": 1571,
+  "subscribers_count": 72,
+  "open_issues_count": 19,
+  "created_at": "2026-06-24T07:18:39Z",
+  "pushed_at": "2026-12-07T16:38:58Z",
+  "default_branch": "main",
+  "size": 10994,
+  "license": {
+    "key": "apache-2.0",
+    "name": "Apache License 2.0",
+    "spdx_id": "Apache-2.0",
+    "url": "https://api.github.com/licenses/apache-2.0",
+    "node_id": "MDc6TGljZW5zZTI="
+  }
+}
+
+# releases
+v2.0.0 2026-11-11T14:00:52Z v2.0.0: make games with your AI coding agent
+v1.1.0 2026-06-26T13:03:02Z v1.1.0: cross-engine disciplines + broader agent support
+v1.0.0 2026-06-25T04:19:52Z None
+
+# open PRs
+86 2026-12-11 mdemrc feat(other-engines): add pico8-core skill and PICO-8 routing
+83 2026-12-07 ericli-meshy docs: link Meshy in the 3D asset pipeline
+80 2026-12-05 darealKin feat(other-engines): add roblox-teleport-servers skill
+78 2026-12-04 banjtheman feat(disciplines): add crash-triage skill
+75 2026-12-04 0xBreadguy feat(workflows): add xbox-gdk workflow skill
+74 2026-12-03 Go1c feat(disciplines): add lgui-game-ui skill
+73 2026-12-02 AnkitPandit120 Fix installed skill lookup and validator edge cases
+65 2026-11-29 Ali13-Lab Update ci.yml
+64 2026-11-28 RSamaium feat(web-engines): add RPGJS v5 skills (core, events-maps, testing)
+62 2026-11-25 mlubbad feat(godot): warn on O(n) pop_front() in process callbacks and unshaped Arabic typewriter
+58 2026-11-18 GamerDubz feat: add agent-agnostic plugins marketplace manifests
+57 2026-11-18 edison7009 feat(other-engines): add bevy-video-capture skill

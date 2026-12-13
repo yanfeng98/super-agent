@@ -1,0 +1,9 @@
+# latest releases queried 2026-12-13
+Godot:
+  4.8-stable 2026-12-10T19:16:23Z
+  3.6.3-stable 2026-08-22T14:05:19Z
+  4.7.2-stable 2026-08-18T16:12:28Z
+npm phaser latest:
+  4.3.0 2026-12-10T16:12:15.380Z
+npm three latest:
+  0.187.0 2026-10-30T08:09:24.504Z

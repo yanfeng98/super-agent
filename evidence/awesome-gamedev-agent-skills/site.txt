@@ -1,0 +1,3 @@
+# site generation + check (main @38c4a02)
+FAILED — output is not empty; use --clean only for this generator's output
+exit=1

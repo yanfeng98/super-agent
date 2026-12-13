@@ -1,0 +1,3 @@
+# trigger eval file check
+triggers.json: 366 evals OK (237 should, 79 near-miss, 30 combo, 20 none) for 79 skills.
+exit=0

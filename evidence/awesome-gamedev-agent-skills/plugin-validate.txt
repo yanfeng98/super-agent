@@ -1,0 +1,24 @@
+# claude plugin validate (Claude Code CLI 2.1.x)
+Validating marketplace manifest: /tmp/awesome-gamedev-agent-skills/.claude-plugin/marketplace.json
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "unity" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install unity --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "unreal" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install unreal --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "ebitengine" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install ebitengine --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "web-engines" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install web-engines --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "other-engines" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install other-engines --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "disciplines" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install disciplines --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "genres" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install genres --marketplace gamedev-skills/awesome-gamedev-agent-skills
+  ❯ /tmp/awesome-gamedev-agent-skills/README.md: This README has no line that installs "workflows" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later.
+      /plugin install workflows --marketplace gamedev-skills/awesome-gamedev-agent-skills
+
+✔ Validation passed
+exit=0

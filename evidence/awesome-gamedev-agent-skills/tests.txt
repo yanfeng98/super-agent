@@ -1,0 +1,16 @@
+# full unittest suite with Godot 4.7.2 at /tmp/godot
+# cmd: GODOT_BIN=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64 python3 -m unittest discover -s tests
+test_completed_children_reset_before_parent_finishes (test_ai_examples.AIExamplesTests.test_completed_children_reset_before_parent_finishes) ... skipped '.NET 10 SDK required to execute C# examples'
+test_cooldown_deadline_survives_resets (test_ai_examples.AIExamplesTests.test_cooldown_deadline_survives_resets) ... skipped '.NET 10 SDK required to execute C# examples'
+test_decorators_reset_terminal_children (test_ai_examples.AIExamplesTests.test_decorators_reset_terminal_children) ... skipped '.NET 10 SDK required to execute C# examples'
+test_reactive_branches_abort_and_reenter (test_ai_examples.AIExamplesTests.test_reactive_branches_abort_and_reenter) ... skipped '.NET 10 SDK required to execute C# examples'
+test_repeat_and_parallel_reuse (test_ai_examples.AIExamplesTests.test_repeat_and_parallel_reuse) ... skipped '.NET 10 SDK required to execute C# examples'
+test_utility_argmax_does_not_revive_zero_scores (test_ai_examples.AIExamplesTests.test_utility_argmax_does_not_revive_zero_scores) ... skipped '.NET 10 SDK required to execute C# examples'
+test_utility_callers_handle_no_action_and_subtree_lifecycle (test_ai_examples.AIExamplesTests.test_utility_callers_handle_no_action_and_subtree_lifecycle) ... skipped '.NET 10 SDK required to execute C# examples'
+test_utility_softmax_excludes_zero_even_at_roll_zero (test_ai_examples.AIExamplesTests.test_utility_softmax_excludes_zero_even_at_roll_zero) ... skipped '.NET 10 SDK required to execute C# examples'
+test_wait_repeats_at_root_and_in_sequence (test_ai_examples.AIExamplesTests.test_wait_repeats_at_root_and_in_sequence) ... skipped '.NET 10 SDK required to execute C# examples'
+Ran 337 tests in 19.780s
+OK (skipped=9)
+
+# skipped reasons
+      9 skipped '.NET 10 SDK required to execute C# examples'

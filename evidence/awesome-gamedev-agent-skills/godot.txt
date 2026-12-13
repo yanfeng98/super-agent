@@ -1,0 +1,10 @@
+# Godot binary
+4.7.2.stable.official.ed1daf0bf
+
+# Godot example tests
+test_spawn_preserves_world_position_and_ready_initial_state (tests.test_godot_examples.GodotExamplesTests.test_spawn_preserves_world_position_and_ready_initial_state) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 6.075s
+
+OK
