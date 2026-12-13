@@ -107,3 +107,28 @@ _Avoid_: verifier, evidence gate, validator script
 The pinned, read-only copy of an entire upstream skills repository inside a DSH package, carrying every skill directory with its references, scripts and assets together with the commit and license notice it was taken from. The package never clones or tracks the upstream at run time.
 DSH 包内对整棵上游技能仓库所做的固定、只读副本，携带每个技能目录及其 references、scripts 与 assets，并连同所取提交与许可证声明一并记录。该包在运行时不克隆、也不跟踪上游。
 _Avoid_: submodule, vendored skills, external pack
+
+**Studio entry** (游戏工作室入口):
+The single Game Studio skill the model sees: it identifies the project's recorded stage, selects one studio workflow, and reads that workflow's procedure before acting.
+模型可见的唯一个游戏工作室技能：它识别项目已记录的阶段，选择一个工作室工作流，并在行动前读取该工作流的流程。
+_Avoid_: router, game entry, master skill
+
+**Studio workflow** (游戏工作室工作流):
+One named game-development procedure, such as brainstorming, a system design, a smoke check or a release checklist, that the studio entry can select; the 78 upstream workflows are carried by the studio's procedure bodies.
+一个具名的游戏开发流程，例如头脑风暴、系统设计、冒烟检查或发布清单，可由游戏工作室入口选择；78 个上游工作流由工作室的流程正文承载。
+_Avoid_: command, step, task
+
+**Workflow reference** (工作流参考):
+The read-only procedure body of a studio skill that the studio entry reads as a file for the selected workflow; it is not loaded as a separate skill.
+工作室技能的只读流程正文；工作室入口为选中的工作流以文件方式读取它，而不把它作为独立技能加载。
+_Avoid_: sub-skill, hidden skill, doc
+
+**Hidden alias** (隐藏别名):
+A registered studio skill that a person can still invoke by its published command but that is neither advertised to nor loadable by the model; its body is also a workflow reference.
+仍可由人通过已发布命令调用的已注册工作室技能，但既不向模型展示，也不能由模型加载；其正文同时是工作流参考。
+_Avoid_: legacy command, stub, removed skill
+
+**Model-visible skill catalog** (模型可见技能目录):
+The skills advertised to the model with their names and descriptions, and the only skills the model may load; a skill outside it is invisible to the model even when a person can invoke it.
+向模型展示名称与描述、且模型可加载的技能集合；不在此集合中的技能对模型不可见，即使人仍可调用它。
+_Avoid_: skill list, menu, tool catalog
