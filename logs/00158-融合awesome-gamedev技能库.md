@@ -20,7 +20,7 @@
 
 ```sh
 pnpm exec vitest run packages/skill/skill-game-studio/tests --maxWorkers=2
-# 31 个测试文件，125 passed / 1 skipped
+# 31 个测试文件，128 passed / 1 skipped
 
 pnpm exec tsc -p packages/skill/skill-game-studio/tsconfig.json --noEmit   # 0
 pnpm exec oxlint <changed files>                                          # 0 warnings / 0 errors
@@ -31,7 +31,17 @@ node packages/skill/skill-game-studio/scripts/sync-implementation-kit.mjs --sour
 
 `checks.spec.ts` 的 fixture 实跑 Godot preload、全透明 PNG、Steam 无 depot、docs `--strict` 与 Unity `--help`；`corrections.spec.ts` 断言 K2/K3/K4/K6/K7/C1–C4 的修正文本与 manifest 字段。
 
-## 3. 回滚
+## 3. 复核修正（2026-12-13）
+
+- **资源解析**：技能正文原先让所有 `references/`、`scripts/` 相对技能根解析，但配方位于 `references/<family>/<topic>/`；改为「索引相对技能根，索引与指南内部的路径相对该文件所在目录」，并说明 `$skill_dir` 指主题目录。
+- **K1 双份不一致**：移植到 engine/checks 的 Godot 检查器已修，但指南仍指向 kit 内的未修副本；新增 `godot-nodes-scenes` override，两份都按 error 报缺失 `preload()`。
+- **override 元数据**：`upstream.json` 的 `overrides` 原为空数组；同步脚本现在记录每个 override 的 kit 路径、上游路径、哈希与原因。
+- **同步校验**：`--check` 增加反向检查，提交树里多出的旧 override/主题会报 `stale:`，不再静默通过。
+- **许可与署名**：包 README 明确 `assets/game-studio-*/checks/` 也是 Apache-2.0；Godot 检查器头注释指向本目录 README 与随包 NOTICE。
+- **发现性**：polish / content / start / verify 四个技能补上指向实现配方与检查器的一句话。
+- **覆盖率**：`engine-detection.ts` 的未覆盖分支补了不可读 manifest、损坏 JSON、pyproject、单渲染器与 Babylon 用例，单文件覆盖率到 100%。
+
+## 4. 回滚
 
 - 删除 `packages/skill/skill-game-studio/assets/implementation-kit/`、三个 `checks/` 目录、`src/engine-detection.ts`、`tests/engine-detection.spec.ts`、`tests/checks.spec.ts`、`tests/corrections.spec.ts`、`scripts/sync-implementation-kit.mjs`。
 - 还原 `src/index.ts`、`src/workspace-context.ts`、`src/artifact-tool.ts` 与相关测试、README、MIGRATION、用户指南、设计附录；删除本条日志与设计 note。

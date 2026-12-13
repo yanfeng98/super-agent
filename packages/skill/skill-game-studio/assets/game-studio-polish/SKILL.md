@@ -18,6 +18,10 @@ says which input is missing instead of estimating.
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`, which
 also carries the report templates and the engine-specific guidance these steps cite.
 
+For engine-level tuning recipes — `game-feel`, `performance-optimization`, shader work — load
+`game-studio-implementation` and read the discipline index; the recipe never replaces the balance or
+performance decision this skill owns.
+
 ## balance-check
 
 1. Fix the balance domain: which system's numbers are under review.

@@ -72,7 +72,7 @@ A genre chipset or an engine note is one call away: `view: reference` with `refe
 
 ## Detected engines and implementation recipes
 
-`game_studio_artifacts` with `view: engine` first liststhe engines the workspace root identifies — Godot, Unity, Unreal, Web, Ebitengine, Bevy, Defold, LÖVE, pygame and Roblox — with the marker it saw, the support tier (A has native commands and coherence checks; B is detected and recorded) and where the version comes from. A conflict is reported, not resolved: the recorded `project.yaml` engine stays authoritative.
+`game_studio_artifacts` with `view: engine` first liststhe engines the workspace root identifies — Godot, Unity, Unreal, Web, Ebitengine, Bevy, Defold, LÖVE, pygame and Roblox — with the marker it saw, the support tier (A has native commands and coherence checks; B is recorded in `project.yaml` and takes its commands from the kit) and where the version comes from. A conflict is reported, not resolved: the recorded `project.yaml` engine stays authoritative.
 
 For engine-level detail, load `/game-studio-implementation`. Its family indexes cover 76 topics: engine recipes (scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export), cross-engine disciplines, genre build recipes and shipping workflows. It is a read-only vendored snapshot under Apache-2.0; open findings are listed in its `KNOWN-ISSUES.md`, and three.js work routes to the Web craft pack instead.
 

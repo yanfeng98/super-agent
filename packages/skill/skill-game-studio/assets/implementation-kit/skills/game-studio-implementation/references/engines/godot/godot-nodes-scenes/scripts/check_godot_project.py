@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Vendored from gamedev-skills/awesome-gamedev-agent-skills @ 38c4a02 (Apache-2.0).
+# Modified: a missing preload() path is an error (the engine blocks the build); load() stays a warning.
+# See assets/implementation-kit/upstream/KNOWN-ISSUES.md (K1).
 """Check a Godot 4.x project for broken file references. Read-only.
 
 Run it after creating, moving or renaming scenes, resources or scripts. It
@@ -1159,7 +1162,10 @@ class Project:
                 self._check_plain_path(rel, lineno, m.group(2), base_dir, "warning", "script-path-missing",
                                        "extends")
             for m in SCRIPT_CALL_RE.finditer(code):
-                self._check_plain_path(rel, lineno, m.group(3), base_dir, "warning", "script-path-missing",
+                # preload() is a compile-time constant in GDScript; a missing target blocks the build.
+                # load() fails at runtime instead, so it stays a warning.
+                severity = "error" if m.group(1) == "preload" else "warning"
+                self._check_plain_path(rel, lineno, m.group(3), base_dir, severity, "script-path-missing",
                                        f"{m.group(1)}()")
 
     def read_project_settings(self) -> None:

@@ -15,6 +15,9 @@ bundle ships no test runner: the project's own commands are the only ones that c
 
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
+Engine project checks ship under the engine, design and release skills (`checks/check_*.py`); run the
+one the build needs, record its exit code, and never report a skipped or unavailable checker as passed.
+
 ## qa-plan
 
 1. Fix the scope: the sprint, milestone or feature under test.

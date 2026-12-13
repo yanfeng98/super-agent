@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Vendored from gamedev-skills/awesome-gamedev-agent-skills @ 38c4a02 (Apache-2.0).
 # Modified: a missing preload() path is an error (the engine blocks the build); load() stays a warning.
-# See assets/implementation-kit/upstream/MODIFICATIONS.md.
+# Apache-2.0 notice: assets/implementation-kit/upstream/NOTICE; see README.md in this folder.
 """Check a Godot 4.x project for broken file references. Read-only.
 
 Run it after creating, moving or renaming scenes, resources or scripts. It

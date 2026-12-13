@@ -34,7 +34,86 @@
       "skills/*/agents/openai.yaml"
     ]
   },
-  "overrides": [],
+  "overrides": [
+    {
+      "path": "references/disciplines/audio-design/guide.md",
+      "upstreamPath": "skills/disciplines/audio-design/guide.md",
+      "sha256": "a3a80a590ed038bd43506b90e74f522bcffbd41b3a365c12622e428ebd8bc1e4",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/create-game-assets/assets/asset-manifest.json",
+      "upstreamPath": "skills/disciplines/create-game-assets/assets/asset-manifest.json",
+      "sha256": "051f6acdad62137d0c0651f484c3621b2c0c7bf66fa81ec089d375f42709e9a1",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/create-game-assets/guide.md",
+      "upstreamPath": "skills/disciplines/create-game-assets/guide.md",
+      "sha256": "0540b2ac1ad5af59ee6e197f441782fbaac065bda219ebd795e7174592fd6825",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/create-game-assets/references/provenance.md",
+      "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
+      "sha256": "e3683abb8c7667755dd3ea514f90b5056e6599ce29545a884e67e823eef8eaad",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/create-game-assets/scripts/asset_report.py",
+      "upstreamPath": "skills/disciplines/create-game-assets/scripts/asset_report.py",
+      "sha256": "3323b38a24a421c496fe78952e4f2088033da4464509ae4f5ffe65b81e025ad2",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/game-feel/guide.md",
+      "upstreamPath": "skills/disciplines/game-feel/guide.md",
+      "sha256": "299d8e22aa8dfb015511e72df0247d74b006b63c8e53217cc2c8fcdcb122475d",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/disciplines/save-systems/guide.md",
+      "upstreamPath": "skills/disciplines/save-systems/guide.md",
+      "sha256": "81c82c58344791097a4717e8645580ca2d15018212edca9f94d82a7a6bb1da0f",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/engines/godot/godot-nodes-scenes/scripts/check_godot_project.py",
+      "upstreamPath": "skills/godot/godot-nodes-scenes/scripts/check_godot_project.py",
+      "sha256": "5224c74577cdc41be5fc423ff50cff4696c6f03f656f33c300db9146fa7ae8b1",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/engines/godot/godot-ui-control/guide.md",
+      "upstreamPath": "skills/godot/godot-ui-control/guide.md",
+      "sha256": "70e5f10fdf2b38fa0df971af04db819d9569628b34e057c8d88033bf7fba8730",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/engines/unity/unity-input-system/guide.md",
+      "upstreamPath": "skills/unity/unity-input-system/guide.md",
+      "sha256": "ebd73c8a1d530e2c7c4c4439630f7fbb2d1abc44a1a562f92e4d5fc17d70f343",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/engines/unity/unity-physics/guide.md",
+      "upstreamPath": "skills/unity/unity-physics/guide.md",
+      "sha256": "0553f98fe43474b7a1e30ffa279f4acd37b220d3ac9785141e994b951794db1c",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/genres/card-game/guide.md",
+      "upstreamPath": "skills/genres/card-game/guide.md",
+      "sha256": "062d9b81fe045ed67cbeaa1d0750c0a2213e772d9759189247974b399bf7df38",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    },
+    {
+      "path": "references/workflows/steam-publish/guide.md",
+      "upstreamPath": "skills/workflows/steam-publish/guide.md",
+      "sha256": "96fe6bc79fcf46dfd222f066beb456fa39aaff2757f69295ad779859a4005e81",
+      "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
+    }
+  ],
   "files": [
     {
       "path": "references/disciplines/ai-behavior-trees-utility-ai/guide.md",
@@ -567,7 +646,8 @@
     {
       "path": "references/engines/godot/godot-nodes-scenes/scripts/check_godot_project.py",
       "upstreamPath": "skills/godot/godot-nodes-scenes/scripts/check_godot_project.py",
-      "sha256": "e2140049251ca5cbe9ab222a8074407e7e12e5a742d911e821b5ad374685ec66"
+      "sha256": "5224c74577cdc41be5fc423ff50cff4696c6f03f656f33c300db9146fa7ae8b1",
+      "modified": true
     },
     {
       "path": "references/engines/godot/godot-physics/guide.md",

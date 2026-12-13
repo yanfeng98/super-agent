@@ -15,6 +15,9 @@ workspace with an existing brief is continued, not replaced, unless the person a
 
 The pinned upstream procedure is readable with `view: reference`, `reference: workflow:<name>`.
 
+For genre build recipes, load `game-studio-implementation` and read the genre index after the concept
+is chosen; the genre chipset stays the design hook and the recipe only adds how to build it.
+
 ## brainstorm
 
 1. Find the concept with the person: genre and platform anchors, the fantasy, the core loop, what the

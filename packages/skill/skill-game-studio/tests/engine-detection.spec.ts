@@ -39,6 +39,7 @@ it('detects each engine family from its primary marker and names the evidence', 
     [{ 'Game.uproject': '{}' }, 'unreal', 'Game.uproject'],
     [{ 'Config/DefaultEngine.ini': '' }, 'unreal', 'Config/DefaultEngine.ini'],
     [{ 'Assets/.keep': '', 'ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 6000.3.29f1\n' }, 'unity', 'ProjectSettings/ProjectVersion.txt'],
+    [{ 'Assets/.keep': '', 'ProjectSettings/notes.txt': '' }, 'unity', 'Assets/ and ProjectSettings/'],
     [{ 'go.mod': 'module game\n\nrequire github.com/hajimehoshi/ebiten/v2 v2.10.6\n' }, 'ebitengine', 'go.mod'],
     [{ 'Cargo.toml': '[dependencies]\nbevy = "0.20"\n' }, 'bevy', 'Cargo.toml'],
     [{ 'package.json': '{"dependencies":{"phaser":"^4.2.1"}}' }, 'web', 'package.json'],
@@ -46,6 +47,7 @@ it('detects each engine family from its primary marker and names the evidence', 
     [{ 'conf.lua': 'function love.conf(t) end\n' }, 'love2d', 'conf.lua'],
     [{ 'main.lua': 'function love.draw() end\n' }, 'love2d', 'main.lua'],
     [{ 'requirements.txt': 'pygame-ce==2.5.8\n' }, 'pygame', 'requirements.txt'],
+    [{ 'pyproject.toml': '[project]\ndependencies = ["pygame-ce==2.5.8"]\n' }, 'pygame', 'pyproject.toml'],
     [{ 'game.py': 'import pygame\npygame.init()\n' }, 'pygame', 'game.py'],
     [{ 'place.rbxlx': '<roblox/>' }, 'roblox', 'place.rbxlx'],
     [{ 'default.project.json': '{}' }, 'roblox', 'default.project.json'],
@@ -88,6 +90,15 @@ it('reports every Web renderer the manifest names and asks instead of picking on
   expect(report).toContain('ask')
 })
 
+it('renders a single Web renderer and a Babylon manifest', async () => {
+  const [phaser] = await detectEngines(tree({ 'package.json': '{"dependencies":{"phaser":"^4.2.1"}}' }))
+  expect(formatEngineDetections([phaser!])).toContain('Web (phaser)')
+  const [babylon] = await detectEngines(tree({ 'package.json': '{"dependencies":{"@babylonjs/core":"^8"}}' }))
+  expect(babylon?.renderer).toBe('babylon')
+  expect(formatEngineDetections([babylon!])).toContain('Web (babylon)')
+  expect(await detectEngines(tree({ 'Config/other.ini': '' }))).toEqual([])
+})
+
 it('reports no marker without guessing', async () => {
   expect(await detectEngines(tree({ 'src/main.ts': 'export {}\n' }))).toEqual([])
   expect(formatEngineDetections([])).toContain('none at the workspace root')
@@ -105,4 +116,21 @@ it('publishes a tier and a version source for every family', () => {
   const report = formatEngineDetections([{ family: 'ebitengine', label: 'Ebitengine', evidence: 'go.mod' }])
   expect(report).toContain('tier B')
   expect(report).toContain('go.mod')
+})
+
+it('treats unreadable or malformed manifests as no signal', async () => {
+  const readable = tree({
+    'go.mod': 'module game\nrequire github.com/hajimehoshi/ebiten/v2 v2.10.6\n',
+    'game.py': 'import pygame\n',
+    'package.json': '{"dependencies":{"three":"^0.187.0"}}',
+  })
+  const unreadable = {
+    entries: readable.entries,
+    text: async () => { throw new Error('unreadable') },
+  }
+  expect(await detectEngines(unreadable)).toEqual([])
+  expect(await detectEngines(tree({ 'package.json': '{not json' }))).toEqual([])
+  expect(await detectEngines(tree({ 'package.json': 'null' }))).toEqual([])
+  expect(await detectEngines(tree({ 'package.json': '{"dependencies":"three"}' }))).toEqual([])
+  expect(await detectEngines(tree({ 'package.json': '{"dependencies":{"lodash":"1"}}' }))).toEqual([])
 })

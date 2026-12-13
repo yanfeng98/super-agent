@@ -54,7 +54,11 @@ family index to find its path. Chipsets remain the design hooks; genre guides on
 ## Read protocol
 
 1. Read the family index, then only the guide sections the task names. Do not pre-read a whole family.
-2. Resolve `references/`, `scripts/` and `assets/` against this skill's base directory.
+2. The index paths above are relative to this skill's base directory. Inside an index or a guide,
+   links and `references/` / `scripts/` / `assets/` paths are relative to that file's own folder: a
+   guide at `references/disciplines/save-systems/guide.md` reads its `scripts/` beside itself, not
+   under the skill base directory. Where a guide writes `$skill_dir`, it means that guide's topic
+   folder.
 3. Name the guide and the section you used. If no topic covers the point, say so instead of inventing an
    API.
 4. Use `game_studio_artifacts` for the project's engine values (`view: engine`), coherence (`view:

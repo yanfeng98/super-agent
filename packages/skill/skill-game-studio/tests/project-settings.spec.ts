@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { enginePreferences, inspectEnginePreferences } from '../src/engine-profile.ts'
+import { engineName, enginePreferences, inspectEnginePreferences } from '../src/engine-profile.ts'
 import { resolveProjectSettings } from '../src/project-settings.ts'
 
 it('merges repeated YAML maps and records local, shared, legacy, and rigor precedence', () => {
@@ -69,4 +69,16 @@ it('records a tier B engine by name and leaves its commands to the project', asy
   expect(report).toContain('profile: tier B')
   expect(report).toContain('engine.name: "Ebitengine" (project.yaml)')
   expect(report).toContain('commands.build: unset')
+})
+
+it('maps every configured engine family name and its common aliases', () => {
+  const names: [string, string][] = [
+    ['Godot', 'Godot'], ['Unity', 'Unity'], ['Unreal Engine', 'Unreal'], ['Web', 'Web'],
+    ['Ebitengine', 'Ebitengine'], ['Bevy', 'Bevy'], ['Defold', 'Defold'],
+    ['LOVE', 'LÖVE'], ['löve', 'LÖVE'], ['love2d', 'LÖVE'],
+    ['pygame', 'pygame'], ['pygame-ce', 'pygame'], ['Roblox', 'Roblox'],
+    ['three.js', 'Web'], ['phaser', 'Web'], ['pixi.js', 'Web'],
+  ]
+  for (const [value, expected] of names) expect(engineName(value), value).toBe(expected)
+  expect(engineName('unknown-engine')).toBeUndefined()
 })

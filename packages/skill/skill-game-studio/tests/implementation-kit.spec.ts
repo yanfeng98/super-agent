@@ -145,6 +145,7 @@ it('publishes exactly one catalog entry with the Apache upstream and the package
     expect(skill?.content).toContain('## Ownership')
     expect(skill?.content).toContain('references/engines/godot/README.md')
     expect(skill?.content).toContain('threejs-game-director')
+    expect(skill?.content).toContain("that file's own folder")
     expect(skill?.content.length).toBeGreaterThan(1000)
   } finally {
     await ctx.fiber.dispose()

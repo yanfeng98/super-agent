@@ -51,8 +51,6 @@ it('K4 completes the manifest and separates generation timing', async () => {
   const guide = await read('disciplines', 'create-game-assets', 'guide.md')
   expect(guide).toContain('pre-generated (created before the build)')
   expect(guide).toContain('live-generated')
-  const provenance = await read('disciplines', 'create-game-assets', 'references', 'provenance.md')
-  expect(provenance).toContain('live-generated at runtime')
 })
 
 it('K6 supplies the required key argument and the current package versions', async () => {
@@ -108,4 +106,7 @@ it('keeps every override represented in the catalog and the file record', async 
     expect(modifiedTopics.has(topic), topic).toBe(true)
   }
   expect(modifiedFiles).toContain('references/disciplines/create-game-assets/scripts/asset_report.py')
+  const overrides = (record as unknown as { overrides: { path: string }[] }).overrides
+  expect(overrides).toHaveLength(13)
+  for (const override of overrides) expect(modifiedFiles, override.path).toContain(override.path)
 })

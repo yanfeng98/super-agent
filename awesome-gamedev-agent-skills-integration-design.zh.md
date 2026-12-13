@@ -467,7 +467,7 @@ F3（检查器，2026-12-13 落地）：
 
 F4（内容修正与文档，2026-12-13 落地）：
 
-- K2/K3/K4/K6、K7 正文权限段、C1–C4 以 `upstream/overrides/` 全文件替换随包修好；覆盖 9 个主题、15 个文件（含 manifest、provenance、`asset_report.py`）。
+- K2/K3/K4/K6、K7 正文权限段、C1–C4 以 `upstream/overrides/` 全文件替换随包修好；覆盖 10 个主题、13 个 override 文件（含 manifest、来源与许可记录、`asset_report.py` 与 kit 内 Godot 检查器）；另有 3 篇 guide 因 K8 引用改写标记为 modified。
 - C5 保留为已披露漂移：`KNOWN-ISSUES.md` 把 K1–K7 与 C1–C4 标为 fixed，C5 标为 open，并写明快照早于 Godot 4.8 / Phaser 4.3。
 - 测试：`corrections.spec.ts` 10 条，断言修正文本、manifest schema 2 与 override 覆盖记录；`checks.spec.ts` 覆盖 K1/K5/K7 的 fixture。
 - 文档：`docs/user/guide/game-studio.md`/`.zh.md` 增加「检测到的引擎与实现配方」一节；新增双语 Agent Note 与本条实现日志。

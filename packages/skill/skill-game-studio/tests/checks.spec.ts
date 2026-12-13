@@ -14,6 +14,7 @@ const unityCheck = join(root, 'game-studio-engine/checks/check_unity_project.py'
 const unitySizeCheck = join(root, 'game-studio-engine/checks/check_unity_build_size.py')
 const docsCheck = join(root, 'game-studio-design/checks/check_docs.py')
 const steamCheck = join(root, 'game-studio-release/checks/check_steam_build.py')
+const kitGodotCheck = join(root, 'implementation-kit/skills/game-studio-implementation/references/engines/godot/godot-nodes-scenes/scripts/check_godot_project.py')
 const assetReport = join(root, 'implementation-kit/skills/game-studio-implementation/references/disciplines/create-game-assets/scripts/asset_report.py')
 const directories: string[] = []
 
@@ -50,6 +51,10 @@ it.skipIf(!available)('reports a missing preload() as an error, not a warning', 
   const report = JSON.parse(result.stdout) as { errors: { code: string; message: string }[]; error_count: number }
   expect(report.error_count).toBeGreaterThan(0)
   expect(report.errors.some(item => item.code === 'script-path-missing' && item.message.includes('preload'))).toBe(true)
+
+  const kit = run(kitGodotCheck, [project, '--json'])
+  expect(kit.status, kit.stderr).toBe(1)
+  expect(kit.stdout).toContain('preload')
 })
 
 it.skipIf(!available)('rejects a fully transparent PNG that only passes size and alpha checks', async () => {

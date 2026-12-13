@@ -22,6 +22,9 @@ under `.claude/` in that reference tree (for example `.claude/docs/director-gate
 `.claude/docs/templates/art-bible.md`, `.claude/skills/art-bible/references/lens-art-director.md`).
 Load one when the steps here need its checklist, scoring rule or template skeleton.
 
+For audio, UI and asset implementation recipes, load `game-studio-implementation` and read the
+discipline index; run the asset or UI check the guide names and record its exit code.
+
 ## art-bible
 
 Author `design/art/art-bible.md` in nine sections, from the approved concept or brief

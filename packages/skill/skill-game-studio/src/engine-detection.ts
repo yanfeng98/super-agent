@@ -22,7 +22,7 @@ export interface EngineDetection {
   /** The file or dependency that produced the detection. */
   readonly evidence: string
   /** Web renderer named by the package manifest, when the family is `web`. */
-  readonly renderer?: WebRenderer
+  readonly renderer?: WebRenderer | undefined
   /** Every Web renderer the manifest names, when more than one is present. */
   readonly renderers?: readonly WebRenderer[]
 }
@@ -169,7 +169,7 @@ export async function detectEngines(readers: DetectionReaders): Promise<readonly
           family: 'web',
           label: ENGINE_LABELS.web,
           evidence: `package.json dependencies: ${[...dependencies].filter(dependency => rendererOf(dependency) !== undefined).join(', ')}`,
-          ...(renderers[0] === undefined ? {} : { renderer: renderers[0] }),
+          renderer: renderers[0],
           renderers,
         })
       }

@@ -119,6 +119,7 @@ async function build(target) {
 
   const topics = []
   const files = []
+  const overrideRecords = []
   for (const family of await readdir(join(source, 'skills'), { withFileTypes: true })) {
     if (!family.isDirectory()) continue
     for (const entry of await readdir(join(source, 'skills', family.name), { withFileTypes: true })) {
@@ -145,8 +146,15 @@ async function build(target) {
       try {
         for (const file of await walk(overrideDir)) {
           const relInTopic = relative(overrideDir, file)
+          const relText = relInTopic.split(sep).join('/')
           await cp(file, join(refs, rel, relInTopic))
-          overridden.add(relInTopic.split(sep).join('/'))
+          overridden.add(relText)
+          overrideRecords.push({
+            path: `references/${rel}/${relText}`,
+            upstreamPath: relative(source, join(directory, relInTopic)).split(sep).join('/'),
+            sha256: await hash(join(refs, rel, relInTopic)),
+            reason: 'reviewed correction; see upstream/KNOWN-ISSUES.md',
+          })
         }
       } catch (error) {
         if (error?.code !== 'ENOENT') throw error
@@ -214,7 +222,7 @@ async function build(target) {
         'skills/web-engines/threejs-materials-lighting/', 'docs/', 'evals/', 'scripts/', 'tests/', '.github/', '.claude-plugin/'],
       files: ['README*', 'CHANGELOG.md', 'CONTRIBUTING.md', 'skills/*/agents/openai.yaml'],
     },
-    overrides: [],
+    overrides: overrideRecords.sort((left, right) => left.path.localeCompare(right.path)),
     files,
     resync: [
       'shallow clone the pinned commit and verify it',
@@ -228,13 +236,13 @@ async function build(target) {
 
   const modifications = ['# Modifications to the vendored upstream', '',
     `Source: gamedev-skills/awesome-gamedev-agent-skills @ \`${COMMIT}\` (Apache-2.0).`, '',
-    'Every `guide.md` is the upstream `SKILL.md` with the YAML frontmatter removed, a provenance comment',
+    'Every `guide.md` is the upstream `SKILL.md` with the YAML frontmatter removed, a source comment',
     'prepended, and `$router` / the three excluded `threejs-*` skill names rewritten. Reference, script and',
-    'asset files are copied unchanged. The table lists every file.', '',
+    'asset files are copied unchanged unless the table marks a reviewed correction. The table lists every file.', '',
     '| File | Upstream path | sha256 | Change |', '|---|---|---|---|']
   for (const file of [...files].sort((left, right) => left.path.localeCompare(right.path))) {
     const change = file.path.endsWith('guide.md')
-      ? 'guide: frontmatter removed, provenance header added'
+      ? 'guide: frontmatter removed, source header added'
       : file.modified === true
         ? 'vendored with a kit correction (see KNOWN-ISSUES.md)'
         : 'copied unchanged'
@@ -297,6 +305,17 @@ if (check) {
       continue
     }
     if (await hash(path) !== await hash(committed)) differing.push(`differs: ${relPath}`)
+  }
+  // A committed file that the rebuild no longer produces is a stale override or topic.
+  for (const base of [join('skills', SKILL_NAME, 'references'), join('upstream', 'overrides')]) {
+    for (const path of await walk(join(KIT, base))) {
+      const relPath = relative(KIT, path)
+      try {
+        await stat(join(target, relPath))
+      } catch {
+        differing.push(`stale: ${relPath}`)
+      }
+    }
   }
   if (differing.length) {
     console.error(differing.join('\n'))
