@@ -76,7 +76,7 @@ cd game && npm ci && npm run dev
 
 需要引擎级细节时加载 `/game-studio-implementation`。它的家族索引覆盖 76 个主题：引擎配方（场景与节点、 输入、物理、存档、UI、shader、多人、导出）、跨引擎学科、类型建造配方与发行流程。它是一个 Apache-2.0 的 只读快照；未修问题列在 `KNOWN-ISSUES.md`，three.js 相关工作改道 Web 手工艺包。
 
-引擎、文档与 Steam 检查以只读 Python 脚本随包：`check_godot_project.py`、`check_unity_project.py`、 `check_unity_build_size.py`、`check_docs.py` 与 `check_steam_build.py`，位于 `assets/.../checks/`。 退出码 1 表示发现问题，2 表示无法检查；跳过的运行不会记成通过。
+引擎、文档与 Steam 检查以只读 Python 3.10+ 脚本随包：`check_godot_project.py`、`check_unity_project.py`、 `check_unity_build_size.py`、`check_docs.py` 与 `check_steam_build.py`，位于 `assets/.../checks/`。 退出码 1 表示发现问题，2 表示无法检查；跳过的运行不会记成通过。
 
 ## 做合并门禁
 

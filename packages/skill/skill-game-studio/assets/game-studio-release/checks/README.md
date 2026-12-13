@@ -1,7 +1,7 @@
 # Packaged release check
 
 `check_steam_build.py` validates a SteamPipe `app_build_<appid>.vdf`, every depot script it references,
-and the content folders they upload. It is read-only Python 3, vendored from
+and the content folders they upload. It is read-only Python 3.10+, vendored from
 `gamedev-skills/awesome-gamedev-agent-skills` at commit `38c4a02` (Apache-2.0; licence under
 `assets/implementation-kit/upstream/`). It never runs `steamcmd`, never opens the network, and never reads
 Steam credentials.

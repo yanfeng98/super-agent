@@ -76,7 +76,7 @@ A genre chipset or an engine note is one call away: `view: reference` with `refe
 
 For engine-level detail, load `/game-studio-implementation`. Its family indexes cover 76 topics: engine recipes (scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export), cross-engine disciplines, genre build recipes and shipping workflows. It is a read-only vendored snapshot under Apache-2.0; open findings are listed in its `KNOWN-ISSUES.md`, and three.js work routes to the Web craft pack instead.
 
-Engine, document and Steam checks ship as read-only Python: `check_godot_project.py`, `check_unity_project.py`, `check_unity_build_size.py`, `check_docs.py` and `check_steam_build.py` under `assets/.../checks/`. Exit 1 means findings, exit 2 means the checker could not inspect, and a skipped run is never a pass.
+Engine, document and Steam checks ship as read-only Python 3.10+: `check_godot_project.py`, `check_unity_project.py`, `check_unity_build_size.py`, `check_docs.py` and `check_steam_build.py` under `assets/.../checks/`. Exit 1 means findings, exit 2 means the checker could not inspect, and a skipped run is never a pass.
 
 ## Gate a merge
 

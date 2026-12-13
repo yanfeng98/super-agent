@@ -108,7 +108,7 @@ cd game && npm ci && npm run dev
 - **上游移植尚不完整** —— [迁移覆盖](MIGRATION.md)列出哪些上游行为已有 DSH 路线、哪些映射仍是部分覆盖。随包技能通过已配置的 DSH 工具引导审批与测试。
 - **引擎运行需要本地工具链** —— Three.js 示例在真实 Chromium 中运行。Godot、Unity 或 Unreal 冒烟需要执行器上安装对应引擎；未实际执行的持证编辑器或宿主工具链运行会记为未验证。
 - **仅作参考的快照** —— [上游归档](upstream/game-studios.tar.gz)保留 [upstream.json](upstream/upstream.json) 记录的原始 Git 文件树，并随附 [MIT 许可证](upstream/LICENSE)。上游改动只在有人移植时进入本包；快照不会就地运行。
-- **随包实现配方库** —— 76 个主题是 `gamedev-skills/awesome-gamedev-agent-skills` 在其上游记录提交上的快照，采用 Apache-2.0。未修问题列在配方库的 [KNOWN-ISSUES.md](assets/implementation-kit/upstream/KNOWN-ISSUES.md)；`assets/game-studio-engine/checks/`、`assets/game-studio-design/checks/` 与 `assets/game-studio-release/checks/` 下的检查器是同一上游的 Apache-2.0 移植。需要 `python3` 或引擎的检查器在工具缺失时报告未验证，而不是通过。
+- **随包实现配方库** —— 76 个主题是 `gamedev-skills/awesome-gamedev-agent-skills` 在其上游记录提交上的快照，采用 Apache-2.0。未修问题列在配方库的 [KNOWN-ISSUES.md](assets/implementation-kit/upstream/KNOWN-ISSUES.md)；`assets/game-studio-engine/checks/`、`assets/game-studio-design/checks/` 与 `assets/game-studio-release/checks/` 下的检查器是同一上游的 Apache-2.0 移植。需要 `python3` 3.10+ 或引擎的检查器在工具缺失时报告未验证，而不是通过。
 
 -----
 

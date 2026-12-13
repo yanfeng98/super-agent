@@ -1,7 +1,7 @@
 # Packaged design check
 
 `check_docs.py` validates a game docs folder: the GDD, its feature index, and each
-`features/<slug>/` folder. It is read-only Python 3, vendored from
+`features/<slug>/` folder. It is read-only Python 3.10+, vendored from
 `gamedev-skills/awesome-gamedev-agent-skills` at commit `38c4a02` (Apache-2.0; licence under
 `assets/implementation-kit/upstream/`).
 

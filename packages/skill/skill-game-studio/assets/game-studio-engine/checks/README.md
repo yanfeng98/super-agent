@@ -1,6 +1,6 @@
 # Packaged engine checks
 
-Read-only Python 3 checkers vendored from `gamedev-skills/awesome-gamedev-agent-skills` at commit
+Read-only Python 3.10+ checkers vendored from `gamedev-skills/awesome-gamedev-agent-skills` at commit
 `38c4a02` (Apache-2.0; the licence ships under `assets/implementation-kit/upstream/`). They use the
 standard library, open no network connection, and never run an engine.
 
