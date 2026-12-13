@@ -350,6 +350,7 @@
       "id": "delegation",
       "kind": "cross-cutting",
       "label": "Delegation surface and named pipelines",
+      "body": "assets/game-studio-team/SKILL.md",
       "workflows": [
         "team-audio",
         "team-combat",
@@ -1045,5 +1046,65 @@
       "id": "changelog",
       "workflow": "write-changelog"
     }
-  ]
+  ],
+  "ownership": {
+    "verification": [
+      {
+        "id": "story-acceptance",
+        "label": "Story acceptance",
+        "owner": "story-done"
+      },
+      {
+        "id": "qa-plan",
+        "label": "QA plan and coverage",
+        "owner": "qa-plan"
+      },
+      {
+        "id": "smoke-gate",
+        "label": "Smoke gate",
+        "owner": "smoke-check"
+      },
+      {
+        "id": "evidence-review",
+        "label": "Evidence adequacy",
+        "owner": "test-evidence-review"
+      },
+      {
+        "id": "release-check",
+        "label": "Release readiness",
+        "owner": "release-checklist"
+      },
+      {
+        "id": "stage-check",
+        "label": "Stage gate",
+        "owner": "gate-check"
+      }
+    ],
+    "delegation": {
+      "surface": "assets/game-studio-team/SKILL.md",
+      "pipelines": [
+        "team-audio",
+        "team-combat",
+        "team-level",
+        "team-narrative",
+        "team-qa",
+        "team-ui",
+        "team-polish",
+        "team-release",
+        "team-live-ops"
+      ]
+    },
+    "separation": {
+      "authorSkills": [
+        "game-studio-design",
+        "game-studio-content"
+      ],
+      "reviewers": [
+        "design-review",
+        "review-all-gdds",
+        "story-readiness",
+        "architecture-review"
+      ]
+    }
+  }
 }

@@ -111,6 +111,7 @@ const POINTS = [
     id: 'delegation',
     kind: 'cross-cutting',
     label: 'Delegation surface and named pipelines',
+    body: 'assets/game-studio-team/SKILL.md',
     workflows: ['team-audio', 'team-combat', 'team-level', 'team-narrative', 'team-qa', 'team-ui'],
   },
   {
@@ -169,6 +170,29 @@ const ALIASES = [
   { id: 'settings', workflow: 'project-settings' },
   { id: 'changelog', workflow: 'write-changelog' },
 ]
+
+/** Verification verdicts in chain order, each owned by exactly one workflow. */
+const VERDICTS = [
+  { id: 'story-acceptance', label: 'Story acceptance', owner: 'story-done' },
+  { id: 'qa-plan', label: 'QA plan and coverage', owner: 'qa-plan' },
+  { id: 'smoke-gate', label: 'Smoke gate', owner: 'smoke-check' },
+  { id: 'evidence-review', label: 'Evidence adequacy', owner: 'test-evidence-review' },
+  { id: 'release-check', label: 'Release readiness', owner: 'release-checklist' },
+  { id: 'stage-check', label: 'Stage gate', owner: 'gate-check' },
+]
+
+/** The single delegation surface and the team pipelines read through it. */
+const DELEGATION_SURFACE = 'assets/game-studio-team/SKILL.md'
+/** Team pipelines whose detailed procedures stay in their discipline bodies. */
+const TEAM_PIPELINES = [
+  'team-audio', 'team-combat', 'team-level', 'team-narrative', 'team-qa', 'team-ui',
+  'team-polish', 'team-release', 'team-live-ops',
+]
+
+/** Skills that author design and content, and the workflows that review their output. */
+const AUTHOR_SKILLS = ['game-studio-design', 'game-studio-content']
+/** Workflows that review authoring; none of them may be owned by an authoring skill. */
+const REVIEWERS = ['design-review', 'review-all-gdds', 'story-readiness', 'architecture-review']
 
 /** The workflow each stage-catalog command runs. */
 const COMMAND_WORKFLOWS = {
@@ -249,6 +273,15 @@ function workflowReference(owner, workflow) {
     throw new Error('Owner reference has no heading for ' + workflow + ': ' + reference)
   }
   return reference
+}
+
+/** Return the text under one `## heading`, up to the next second-level heading. */
+function bodySection(body, heading) {
+  const match = new RegExp('^## ' + heading.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&') + '$', 'mu').exec(body)
+  if (match === null) return undefined
+  const rest = body.slice(match.index + match[0].length)
+  const next = /^## /mu.exec(rest)
+  return next === null ? rest : rest.slice(0, next.index)
 }
 
 /** One route target shared by a workflow and, when present, its alias. */
@@ -398,6 +431,57 @@ function buildRouting(input) {
     if (!routes.has(id)) throw new Error('Workflow ' + id + ' has no routing entry')
   }
 
+  const ownerById = new Map(workflows.workflows.map(workflow => [workflow.id, workflow.dshSkill]))
+  /** The packaged reference of one workflow, resolving an alias to its canonical workflow. */
+  function referenceFor(id) {
+    const alias = aliasById.get(id)
+    return workflowReference(ownerById.get(id), alias ? alias.workflow : id)
+  }
+
+  const verdictIds = new Set()
+  const verdictOwner = new Map()
+  for (const verdict of VERDICTS) {
+    if (verdictIds.has(verdict.id)) throw new Error('Verdict ' + verdict.id + ' is listed more than once')
+    verdictIds.add(verdict.id)
+    if (!routes.has(verdict.owner)) throw new Error('Verdict ' + verdict.id + ' names an unrouted workflow ' + verdict.owner)
+    if (verdictOwner.has(verdict.owner)) {
+      throw new Error('Workflow ' + verdict.owner + ' owns verdicts ' + verdictOwner.get(verdict.owner) + ' and ' + verdict.id)
+    }
+    verdictOwner.set(verdict.owner, verdict.id)
+    const reference = referenceFor(verdict.owner)
+    const [path, heading] = reference.split('#')
+    const section = bodySection(readFileSync(packagePath(path, 'Verdict owner'), 'utf8'), heading)
+    if (section === undefined || !section.includes('<!-- verdict: ' + verdict.id + ' -->')) {
+      throw new Error('Verdict ' + verdict.id + ' is not claimed by ' + verdict.owner + ' in ' + reference)
+    }
+  }
+
+  const surfaceBody = readFileSync(packagePath(DELEGATION_SURFACE, 'Delegation surface'), 'utf8')
+  const surfaceDirectory = posix.dirname(DELEGATION_SURFACE)
+  for (const pipeline of TEAM_PIPELINES) {
+    if (!routes.has(pipeline)) throw new Error('Team pipeline ' + pipeline + ' has no route')
+    const [path, heading] = referenceFor(pipeline).split('#')
+    const relative = posix.relative(surfaceDirectory, path)
+    const cited = heading === undefined ? relative : relative + '#' + heading
+    if (!surfaceBody.includes('`' + cited + '`')) {
+      throw new Error('Delegation surface does not read pipeline ' + pipeline + ': ' + cited)
+    }
+  }
+
+  const authorSkills = new Set(AUTHOR_SKILLS)
+  for (const skill of authorSkills) {
+    if (!workflows.workflows.some(workflow => workflow.dshSkill === skill)) {
+      throw new Error('Authoring skill ' + skill + ' owns no workflow')
+    }
+  }
+  for (const reviewer of REVIEWERS) {
+    if (!routes.has(reviewer)) throw new Error('Reviewer ' + reviewer + ' has no route')
+    const owner = ownerById.get(reviewer)
+    if (owner !== undefined && authorSkills.has(owner)) {
+      throw new Error('Reviewer ' + reviewer + ' is owned by authoring skill ' + owner)
+    }
+  }
+
   const recordWorkflows = workflows.workflows.map((workflow) => {
     const alias = aliasById.get(workflow.id)
     const route = routes.get(workflow.id)
@@ -447,6 +531,11 @@ function buildRouting(input) {
     points,
     workflows: recordWorkflows,
     aliases: ALIASES.map(alias => ({ id: alias.id, workflow: alias.workflow })),
+    ownership: {
+      verification: VERDICTS.map(verdict => ({ id: verdict.id, label: verdict.label, owner: verdict.owner })),
+      delegation: { surface: DELEGATION_SURFACE, pipelines: [...TEAM_PIPELINES] },
+      separation: { authorSkills: [...AUTHOR_SKILLS], reviewers: [...REVIEWERS] },
+    },
   }
 }
 
@@ -519,6 +608,14 @@ function renderEntryRegion(record) {
   for (const point of crossCutting) lines.push(...pointRows(record, point))
   lines.push('', '### Post-release points', '', '| Point | Workflow | Reference |', '| --- | --- | --- |')
   for (const point of postRelease) lines.push(...pointRows(record, point))
+  const ownership = record.ownership
+  lines.push('', 'Verification runs as one chain with one owner per verdict: ' +
+    ownership.verification.map(verdict => verdict.label + ' (`' + verdict.owner + '`)').join(' → ') + '.')
+  lines.push('', 'Authoring and review are separate: ' +
+    ownership.separation.authorSkills.map(skill => '`' + skill + '`').join(' and ') + ' author; ' +
+    ownership.separation.reviewers.map(reviewer => '`' + reviewer + '`').join(', ') + ' review.')
+  lines.push('', 'Delegation has one surface: read `' + entryReference(ownership.delegation.surface) +
+    '`; every named team pipeline is read through it.')
   lines.push(ENTRY_END)
   return lines.join('\n')
 }

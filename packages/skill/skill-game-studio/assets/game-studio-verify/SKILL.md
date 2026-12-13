@@ -26,6 +26,8 @@ record its exit code, and never report a skipped or unavailable checker as passe
 
 ## qa-plan
 
+<!-- verdict: qa-plan -->
+
 1. Fix the scope: the sprint, milestone or feature under test.
 2. Load its stories, their acceptance criteria and the classification rules.
 3. Classify each story: logic, integration, visual/feel, UI, performance, accessibility — the class
@@ -34,6 +36,8 @@ record its exit code, and never report a skipped or unavailable checker as passe
    under `production/qa/`.
 
 ## smoke-check
+
+<!-- verdict: smoke-gate -->
 
 1. Parse the requested scope and platform.
 2. Detect the test setup the project has: runner, command, and whether it can run here.

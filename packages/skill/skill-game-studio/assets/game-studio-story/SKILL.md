@@ -50,6 +50,8 @@ and say when the engine has no reference for the point at issue.
 
 ## story-done
 
+<!-- verdict: story-acceptance -->
+
 1. Read the story and the settings that govern its checks.
 2. Establish what the story is checked against: its criteria, its governing ADRs and its test evidence.
 3. Verify each criterion individually and record the evidence for each.

@@ -27,6 +27,8 @@ the network or reading credentials; exit 1 reports findings and exit 2 means it 
 
 ## release-checklist
 
+<!-- verdict: release-check -->
+
 1. Fix the version and the platform set under review.
 2. Load the project context: stage, milestones, QA plan and open risks.
 3. Scan the build's health for the platform: build and packaging result, configuration per platform,

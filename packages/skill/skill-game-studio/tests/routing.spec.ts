@@ -6,7 +6,7 @@ import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { readWorkflowRouting, validateWorkflowRouting } from '../src/routing.ts'
-import type { RoutingCatalog, RoutingPoint, WorkflowRouting } from '../src/routing.ts'
+import type { RoutingCatalog, RoutingPoint, WorkflowRoute, WorkflowRouting } from '../src/routing.ts'
 
 const assets = new URL('../assets/', import.meta.url)
 const catalogPath = fileURLToPath(new URL('../assets/upstream-tree.catalog.json', import.meta.url))
@@ -53,6 +53,15 @@ function entryReference(reference: string): string {
   const [path, heading] = reference.split('#')
   const relative = posix.relative('assets/game-studio', path!)
   return heading === undefined ? relative : relative + '#' + heading
+}
+
+/** Read the text under one second-level heading in a packaged body. */
+function section(body: string, heading: string): string {
+  const match = new RegExp('^## ' + heading.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&') + '$', 'mu').exec(body)
+  if (match === null) return ''
+  const rest = body.slice(match.index + match[0].length)
+  const next = /^## /mu.exec(rest)
+  return next === null ? rest : rest.slice(0, next.index)
 }
 
 /** Split the generated region into its section headings and table rows. */
@@ -199,6 +208,130 @@ it('aligns stage steps with the stage catalog and keeps artifact-only steps unow
   ])
   expect(record.stages.find(stage => stage.id === 'production')?.steps.find(step => step.id === 'team-feature'))
     .toMatchObject({ workflow: null, satisfiedBy: 'delegation' })
+})
+
+it('gives every verification verdict, the delegation surface and the authoring split one owner', async () => {
+  const { record, catalog } = await records()
+  expect(await validateWorkflowRouting(record, catalog, assets)).toEqual([])
+  const routes = new Map(record.workflows.map(route => [route.id, route]))
+
+  const chain = record.ownership.verification
+  expect(chain.map(verdict => verdict.id)).toEqual([
+    'story-acceptance', 'qa-plan', 'smoke-gate', 'evidence-review', 'release-check', 'stage-check',
+  ])
+  const owners = new Set<string>()
+  for (const verdict of chain) {
+    const route = routes.get(verdict.owner)
+    expect(route, verdict.id).toBeDefined()
+    expect(owners.has(verdict.owner), verdict.id).toBe(false)
+    owners.add(verdict.owner)
+    const [path, heading] = route!.reference.split('#')
+    const body = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+    expect(section(body, heading!), verdict.id).toContain(`<!-- verdict: ${verdict.id} -->`)
+  }
+
+  const delegation = record.ownership.delegation
+  expect(delegation.surface).toBe('assets/game-studio-team/SKILL.md')
+  expect(delegation.pipelines).toEqual([
+    'team-audio', 'team-combat', 'team-level', 'team-narrative', 'team-qa', 'team-ui',
+    'team-polish', 'team-release', 'team-live-ops',
+  ])
+  const surface = readFileSync(new URL(`../${delegation.surface}`, import.meta.url), 'utf8')
+  for (const pipeline of delegation.pipelines) {
+    const route = routes.get(pipeline)
+    expect(route, pipeline).toBeDefined()
+    const [path, heading] = route!.reference.split('#')
+    const relative = posix.relative(posix.dirname(delegation.surface), path!)
+    expect(surface, pipeline).toContain(`\`${relative}${heading === undefined ? '' : '#' + heading}\``)
+  }
+
+  const authorSkills = new Set(record.ownership.separation.authorSkills)
+  expect([...authorSkills]).toEqual(['game-studio-design', 'game-studio-content'])
+  expect(record.ownership.separation.reviewers).toEqual([
+    'design-review', 'review-all-gdds', 'story-readiness', 'architecture-review',
+  ])
+  for (const reviewer of record.ownership.separation.reviewers) {
+    const route = routes.get(reviewer)
+    expect(route, reviewer).toBeDefined()
+    expect(authorSkills.has(route!.owner), reviewer).toBe(false)
+  }
+})
+
+it('orders the verification chain, the ownership rules and the stage mismatch in the studio entry', () => {
+  const region = entryRegion()
+  const body = readFileSync(entryPath, 'utf8')
+  const chain = region.split('\n').find(line => line.startsWith('Verification runs as one chain'))!
+  let last = -1
+  for (const owner of ['story-done', 'qa-plan', 'smoke-check', 'test-evidence-review',
+    'release-checklist', 'gate-check']) {
+    const index = chain.indexOf('`' + owner + '`')
+    expect(index, owner).toBeGreaterThan(last)
+    last = index
+  }
+  expect(region).toContain('one owner per verdict')
+  expect(region).toContain('Authoring and review are separate')
+  expect(region).toContain('Delegation has one surface')
+  expect(body).toContain('report the mismatch between the request and the recorded stage')
+})
+
+it('rejects a step with two workflows, a workflow with two owners and a body claiming another verdict', async () => {
+  const { record, catalog } = await records()
+  const secondStep: WorkflowRouting = {
+    ...record,
+    workflows: record.workflows.map((route) => {
+      if (route.id !== 'adopt') return route
+      const moved: WorkflowRoute = {
+        id: route.id,
+        owner: route.owner,
+        kind: 'stage-step',
+        stage: 'concept',
+        step: 'brainstorm',
+        reference: route.reference,
+      }
+      return moved
+    }),
+  }
+  expect((await validateWorkflowRouting(secondStep, catalog, assets)).join('\n'))
+    .toMatch(/stage step concept\/brainstorm has more than one workflow/)
+
+  const secondOwner: WorkflowRouting = {
+    ...record,
+    workflows: [...record.workflows, { ...record.workflows[0]!, owner: 'game-studio-content' }],
+  }
+  expect((await validateWorkflowRouting(secondOwner, catalog, assets)).join('\n'))
+    .toMatch(/workflow adopt has two owners/)
+
+  const twoVerdicts: WorkflowRouting = {
+    ...record,
+    ownership: {
+      ...record.ownership,
+      verification: [...record.ownership.verification, { id: 'extra', label: 'Extra', owner: 'gate-check' }],
+    },
+  }
+  expect((await validateWorkflowRouting(twoVerdicts, catalog, assets)).join('\n'))
+    .toMatch(/workflow gate-check owns verdicts stage-check and extra/)
+
+  const reviewerAsAuthor: WorkflowRouting = {
+    ...record,
+    ownership: {
+      ...record.ownership,
+      separation: { ...record.ownership.separation, reviewers: ['design-system', 'design-review'] },
+    },
+  }
+  expect((await validateWorkflowRouting(reviewerAsAuthor, catalog, assets)).join('\n'))
+    .toMatch(/reviewer design-system is owned by authoring skill game-studio-design/)
+
+  const reviewPath = 'assets/game-studio-review/SKILL.md'
+  const review = readFileSync(new URL(`../${reviewPath}`, import.meta.url), 'utf8')
+    .replace('## gate-check\n', '## gate-check\n\n<!-- verdict: story-acceptance -->\n')
+  expect((await validateWorkflowRouting(record, catalog, assets, new Map([[reviewPath, review]]))).join('\n'))
+    .toMatch(/claims verdict story-acceptance owned by game-studio-story/)
+
+  const releasePath = 'assets/game-studio-release/SKILL.md'
+  const release = readFileSync(new URL(`../${releasePath}`, import.meta.url), 'utf8')
+    .replace('<!-- verdict: release-check -->\n', '')
+  expect((await validateWorkflowRouting(record, catalog, assets, new Map([[releasePath, release]]))).join('\n'))
+    .toMatch(/verdict release-check is not claimed by release-checklist/)
 })
 
 it('passes its own validation and rejects a missing, duplicated, outside or unowned entry', async () => {

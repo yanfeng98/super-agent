@@ -81,6 +81,8 @@ and say when the engine has no reference for the point at issue.
 
 ## gate-check
 
+<!-- verdict: stage-check -->
+
 1. Resolve the target stage and the phase gate definition for that transition.
 2. Apply the workflow-tier adjustment: which criteria the project's tier requires.
 3. Run the gate check through `game_studio_artifacts` with `view: gate`.

@@ -96,6 +96,8 @@ and say when the engine has no reference for the point at issue.
 
 ## test-evidence-review
 
+<!-- verdict: evidence-review -->
+
 1. Load the stories in scope and locate their evidence files.
 2. Review automated tests for what they actually assert: logic and integration coverage, not just
    execution.

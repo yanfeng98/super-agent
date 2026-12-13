@@ -114,6 +114,7 @@ Stages run in this order: **Concept** → **Systems Design** → **Technical Set
 | Studio settings and skill quality | `skill-improve` | `../game-studio-settings/SKILL.md#skill-improve` |
 | Studio settings and skill quality | `skill-test` | `../game-studio-settings/SKILL.md#skill-test` |
 | Grow an approved Web prototype | — | `../game-studio-grow/SKILL.md` |
+| Delegation surface and named pipelines | — | `../game-studio-team/SKILL.md` |
 | Delegation surface and named pipelines | `team-audio` | `../game-studio-content/SKILL.md#team-audio` |
 | Delegation surface and named pipelines | `team-combat` | `../game-studio-combat/SKILL.md#team-combat` |
 | Delegation surface and named pipelines | `team-level` | `../game-studio-content/SKILL.md#team-level` |
@@ -148,6 +149,12 @@ Stages run in this order: **Concept** → **Systems Design** → **Technical Set
 | Post-release maintenance | `hotfix` | `../game-studio-maintain/SKILL.md#hotfix` |
 | Post-release maintenance | `day-one-patch` | `../game-studio-maintain/SKILL.md#day-one-patch` |
 | Post-release maintenance | `team-live-ops` | `../game-studio-maintain/SKILL.md#team-live-ops` |
+
+Verification runs as one chain with one owner per verdict: Story acceptance (`story-done`) → QA plan and coverage (`qa-plan`) → Smoke gate (`smoke-check`) → Evidence adequacy (`test-evidence-review`) → Release readiness (`release-checklist`) → Stage gate (`gate-check`).
+
+Authoring and review are separate: `game-studio-design` and `game-studio-content` author; `design-review`, `review-all-gdds`, `story-readiness`, `architecture-review` review.
+
+Delegation has one surface: read `../game-studio-team/SKILL.md`; every named team pipeline is read through it.
 <!-- END ROUTING TABLE -->
 
 Cross-cutting points are available in every stage, and post-release points apply to a shipped game. The stage catalog, its required artifacts and the gate rules stay authoritative: read them with `game_studio_artifacts`.
