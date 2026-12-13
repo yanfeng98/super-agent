@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-13-one-model-visible-game-studio-entry.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-13-one-model-visible-game-studio-entry.md
+/agent-note-one-model-visible-game-studio-entry:
+  en: e45842f77d2aea18
+  zh: 407cce1de2de6bac
+/agent-note-one-model-visible-game-studio-entry/problem:
+  en: f20b69d48b0d2d66
+  zh: 6fd4285ae285dc7d
+/agent-note-one-model-visible-game-studio-entry/decision:
+  en: 80d77351ab673bea
+  zh: 30e85f15daef5eae
+/agent-note-one-model-visible-game-studio-entry/alternatives-considered:
+  en: c05378413833d2fa
+  zh: 7cade8017add636b
+/agent-note-one-model-visible-game-studio-entry/consequences:
+  en: 989262ea2ed1c4e5
+  zh: c64f7fa02ba01755
