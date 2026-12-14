@@ -14,6 +14,8 @@ Game Studio is an optional bundle that turns DSH into a game-development studio:
 | References | The pinned upstream tree: 78 workflow instructions, 61 genre chipsets, engine notes for Godot, Unity, Unreal and Web |
 | Web craft | The ten vendored Three.js craft skills, with `threejs-game-director` as the Web craft route and nine specialists; the packaged scaffold, VFX kit, canvas inspector and evidence validator |
 
+Only `game-studio` is a command. The other workflow names are packaged procedure bodies that the entry reads as files when it selects them.
+
 ## Enable it
 
 Turn Game Studio on in the Web or Desktop **Plugins** page, or add it to a profile:

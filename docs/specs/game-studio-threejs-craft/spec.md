@@ -101,7 +101,7 @@ No rewrite of the upstream skill text beyond the recorded adaptations: no locali
 
 No paid-provider runs, no engine installers, and no re-verification or re-judging of the upstream visual scorecard, workflow evaluations or recorded gates. No new studio roles, no change to the nineteen workflows' stage model or gate rules, and no automatic tracking of the upstream repository beyond the pinned snapshot and its recorded re-sync procedure.
 
-Superseded in part by Game Studio skill fusion (`../game-studio-skill-fusion/spec.md`): the `game-studio` entry is now the model-visible route across all thirty Game Studio skills, so these ten entries are no longer separately routed by the model. Their published commands, bodies, base-directory addressing and craft content stay unchanged, and this note records only the routing and visibility supersession.
+Superseded in part by Game Studio skill fusion (`../game-studio-skill-fusion/spec.md`): the `game-studio` entry is now the model-visible route across all thirty Game Studio skills, so these ten entries are no longer separately routed by the model. Their bodies, base-directory addressing and craft content stay unchanged, and this note records the routing and visibility supersession. Their published commands were later retired by [Game Studio publishes one command](../../upgrade-guide/v0.3.0-alpha.1/game-studio-single-entry/guide.md), so `/game-studio` is the only Game Studio command.
 
 ## Further Notes
 

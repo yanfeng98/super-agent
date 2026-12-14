@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/game-studio-skill-fusion/spec.md
+/fuse-game-studio-s-skills-into-one-routed-entry:
+  en: e8de2d5a0b604020
+  zh: 7288dbacfc3babb4
+/fuse-game-studio-s-skills-into-one-routed-entry/problem-statement:
+  en: 12c8ad113c6b2e2a
+  zh: e3ac6646d9438666
+/fuse-game-studio-s-skills-into-one-routed-entry/solution:
+  en: 0a22e5f2babcb7c5
+  zh: ca0cca873c09840e
+/fuse-game-studio-s-skills-into-one-routed-entry/user-stories:
+  en: 1928f815475a217d
+  zh: 38fbef6c2c85f937
+/fuse-game-studio-s-skills-into-one-routed-entry/implementation-decisions:
+  en: 7939978fc0d1022e
+  zh: b6cb34f7af53c996
+/fuse-game-studio-s-skills-into-one-routed-entry/testing-decisions:
+  en: a8d13216c09e3598
+  zh: 90abad46b9295a94
+/fuse-game-studio-s-skills-into-one-routed-entry/out-of-scope:
+  en: 4b8b0501715db553
+  zh: 15a8b691f3611b56
+/fuse-game-studio-s-skills-into-one-routed-entry/further-notes:
+  en: 3e27f064cd0d2e6b
+  zh: 8e17eb1248249f14

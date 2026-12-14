@@ -1,5 +1,7 @@
 # Fuse Game Studio's skills into one routed entry
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 Game Studio ships as one optional bundle, but it presents itself to the model as thirty separate skills: nineteen studio workflows, ten Three.js craft skills and one implementation-kit entry. A person asking for game work gets a catalog of disciplines, not a flow. The workflows are grouped by discipline — start, design, story, content, review, production, verify, polish, release, maintain, team — while a project advances through seven stages: concept, systems design, technical setup, pre-production, production, polish and release. The model has to decide both which discipline owns the request and which stage the project is in, from short descriptions that share one 6,500-character budget.
@@ -117,3 +119,5 @@ The entry body must stay compact: it carries the selection table and the flow ru
 Known risks. A hidden body's cross-reference that is not rewritten becomes a dead load-skill instruction. A routing record that drifts from the stage catalog makes the entry recommend a step the gate does not recognize. An entry table too long to read in one pass defeats the purpose. The record generator and the tests target the first two; body size is a review criterion for the entry.
 
 The published aliases are the compatibility surface. Removing them later would be a separate change, not part of this fusion. The craft director's base-directory adaptation is the only vendored-text change beyond the uniform reference rule, and it belongs in the craft adaptation record.
+
+Superseded in part by [Game Studio publishes one command](../../upgrade-guide/v0.3.0-alpha.1/game-studio-single-entry/guide.md): the twenty-nine bodies are no longer user-invocable, so `/game-studio` is the bundle's only command; the entry, routing record, packaged bodies, attribution and parity accounting stay as this file describes.

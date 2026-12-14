@@ -24,7 +24,7 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 
 ## changelog
 
-Old upstream name of `write-changelog`. Keep it working as an alias that runs that workflow; do not
+Old upstream name of `write-changelog`. The routing record resolves it to that workflow; do not
 maintain a second changelog format.
 
 ## write-changelog

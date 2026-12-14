@@ -23,7 +23,7 @@ The pinned upstream procedure is readable with `view: reference`, `reference: wo
 
 ## settings
 
-Old upstream name of `project-settings`. Keep it working as an alias that opens the same workflow.
+Old upstream name of `project-settings`. The routing record resolves it to the workflow that opens the same settings process.
 
 ## project-settings
 

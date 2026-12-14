@@ -57,15 +57,15 @@ export interface WorkflowRoute {
   readonly step?: string
   /** Point id for a cross-cutting or post-release route. */
   readonly point?: string
-  /** Canonical workflow this published alias resolves to. */
+  /** Canonical workflow this alias resolves to. */
   readonly aliasOf?: string
   /** Package-relative reference to the procedure body and heading. */
   readonly reference: string
 }
 
-/** A published command that resolves to a canonical workflow. */
+/** An upstream workflow alias that resolves to a canonical workflow. */
 export interface RoutingAlias {
-  /** Published alias id. */
+  /** Upstream alias workflow id. */
   readonly id: string
   /** Canonical workflow id. */
   readonly workflow: string
@@ -124,7 +124,7 @@ export interface WorkflowRouting {
   readonly points: readonly RoutingPoint[]
   /** Exactly one route per workflow. */
   readonly workflows: readonly WorkflowRoute[]
-  /** Published aliases and their canonical workflows. */
+  /** Upstream workflow aliases and their canonical workflows. */
   readonly aliases: readonly RoutingAlias[]
   /** Flow ownership recorded over the routes. */
   readonly ownership: RoutingOwnership

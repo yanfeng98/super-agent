@@ -164,7 +164,7 @@ const POINTS = [
   },
 ]
 
-/** Published commands that keep their own body but resolve to the same workflow. */
+/** Upstream workflow aliases that keep their own name but resolve to the same workflow. */
 const ALIASES = [
   { id: 'help', workflow: 'next-step' },
   { id: 'settings', workflow: 'project-settings' },
@@ -557,7 +557,7 @@ function tableRow(cells) {
   return '| ' + cells.map(cell => cell === '' ? '—' : cell).join(' | ') + ' |'
 }
 
-/** Render the workflow rows of one stage step, including any published alias. */
+/** Render the workflow rows of one stage step, including any alias. */
 function stepRows(record, stage, step) {
   if (step.workflow === null) {
     return [tableRow([step.name, step.satisfiedBy, ''])]

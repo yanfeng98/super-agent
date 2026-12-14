@@ -14,6 +14,8 @@ Game Studio 是一个可选 bundle，把 DSH 变成一间游戏工作室：19 �
 | 参考 | 固定的上游整树：78 条工作流说明、61 份题材芯片集、Godot/Unity/Unreal/Web 的引擎笔记 |
 | Web 手工艺 | 十个随包 Three.js 手工艺技能，其中 `threejs-game-director` 是 Web 手工艺路线，另有九个专家；随包的脚手架、VFX 套件、画布检查器与证据校验器 |
 
+只有 `game-studio` 是命令。其余工作流名是随包正文，入口选中时以文件方式读取。
+
 ## 开启
 
 在 Web 或 Desktop 的**插件**页打开 Game Studio，或把它加入 profile：

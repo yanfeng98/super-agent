@@ -173,7 +173,7 @@ Use DSH questions for decisions and Superagent tickets when the work is assigned
 
 ## help
 
-Old upstream name of `next-step`. Keep it working as an alias that runs that workflow; it must not carry its own separate guidance.
+Old upstream name of `next-step`. The routing record resolves it to that workflow, so it must not carry its own separate guidance.
 
 ## next-step
 

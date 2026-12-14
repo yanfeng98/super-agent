@@ -101,7 +101,7 @@ Web 游戏从技能包随附的脚手架起步，它取代薄的 three.js 起步
 
 不运行付费提供方、不安装引擎，也不重新验证或重新评定上游的视觉评分卡、工作流评估或已记录门禁。不新增工作室角色，不改变十九个工作流的阶段模型或门禁规则，也不在固定快照及其记录的重同步流程之外自动跟踪上游仓库。
 
-部分内容已被 Game Studio 技能融合（`docs/specs/game-studio-skill-fusion/spec.md`）取代：`game-studio` 入口现在是全部三十个 Game Studio 技能的唯一模型可见路由，因此这十个条目不再由模型单独路由。它们的已发布命令、正文、基目录寻址与手工艺内容保持不变，本说明只记录路由与可见性的取代关系。
+部分内容已被 Game Studio 技能融合（`docs/specs/game-studio-skill-fusion/spec.md`）取代：`game-studio` 入口现在是全部三十个 Game Studio 技能的唯一模型可见路由，因此这十个条目不再由模型单独路由。它们的正文、基目录寻址与手工艺内容保持不变，本说明记录路由与可见性的取代关系。它们的已发布命令随后被 [游戏工作室只发布一个命令](../../upgrade-guide/v0.3.0-alpha.1/game-studio-single-entry/guide.zh.md) 移除，因此 `/game-studio` 是唯一的游戏工作室命令。
 
 ## 补充说明
 
