@@ -127,3 +127,43 @@ _Avoid_: sub-skill, hidden skill, doc
 The skills advertised to the model with their names and descriptions, and the only skills the model may load; a skill outside it is invisible to the model even when a person can invoke it.
 向模型展示名称与描述、且模型可加载的技能集合；不在此集合中的技能对模型不可见，即使人仍可调用它。
 _Avoid_: skill list, menu, tool catalog
+
+**persistent continuation mode** (持久续跑模式):
+An opt-in session mode in which, after answering a person's request, an agent may continue directly supporting that work without new human input until it declares completion, its run's budget or continuation cap ends, or the person turns the mode off. It also refers to the session that carries the mode. It grants no new authority and does not keep any execution environment alive.
+一种按会话选择加入的模式：Agent 回答完人的请求后，可以在没有新人类输入的情况下继续直接支持那项工作，直到它声明完成、本次运行的预算或续跑上限结束，或人关闭该模式。也可指承载该模式的会话。它不授予新权限，也不保留任何执行环境。
+_Avoid_: persistent execution mode, autonomous mode, auto mode
+
+**persistent execution mode** (持久执行模式):
+The PTC runtime setting that keeps one program execution environment alive across tool calls. It describes where code runs between calls; it is not the session behavior that continues an agent's work after an answer, and the two names must not be used for each other.
+PTC 运行时的一种设置：在多次工具调用之间保留同一个程序执行环境。它描述代码在调用之间在哪里运行，不是 Agent 回答之后继续工作的会话行为；这两个名称不能互相代用。
+_Avoid_: persistent mode (when persistent continuation mode is meant)
+
+**persistent run** (持久运行):
+The bounded span that starts at a human request while persistent continuation mode is active and ends when the agent declares completion, the run's budget or continuation cap ends, the person disables or leaves the mode, or the turn ends abnormally. One run has one budget, one deadline and one continuation count, shared by every persistent continuation inside it.
+在持久续跑模式激活时从一次人类请求开始、到 Agent 声明完成、运行的预算或续跑上限结束、人关闭或离开该模式、或该回合异常结束时为止的有界区间。一次运行只有一个预算、一个截止时间与一个续跑计数，由其中每次持久续跑共享。
+_Avoid_: session, task, goal round
+
+**persistent continuation** (持久续跑):
+One automatic turn that the continuation driver starts inside a persistent run without new human input. It is attributed to the mode rather than to the person, appears in the conversation as a trigger notice, and counts against the run's continuation cap.
+续跑驱动在一次持久运行内、没有新人类输入时启动的一个自动回合。它归属于该模式而不是人，在对话中显示为触发通知，并计入运行的续跑上限。
+_Avoid_: round, goal round, automatic message
+
+**persistent budget** (持久预算):
+The wall-clock time granted to one persistent run, twelve hours by default and shared by all of its persistent continuations. A new human request starts a new run with a fresh budget; the budget does not meter tokens, currency or provider quotas.
+授予一次持久运行的墙钟时间，默认十二小时，由其中所有持久续跑共享。新的人类请求会开启一次拥有新预算的新运行；该预算不计量 token、货币或提供方配额。
+_Avoid_: timeout, token budget
+
+**persistent deadline** (持久截止时间):
+The instant at which a persistent run's budget is exhausted. Reaching it stops new persistent continuations but does not cancel a turn already running; the mode itself stays active for the person's next request.
+一次持久运行的预算耗尽的时刻。到达该时刻会停止新的持久续跑，但不会取消已经在运行的回合；模式本身仍然对下一次人类请求保持激活。
+_Avoid_: timeout, deadline (alone)
+
+**completion declaration** (完成声明):
+The agent's explicit statement, through the mode's completion action, that no further authorized and useful follow-up remains. It ends the current persistent run without turning the mode off, so the person's next request starts a new run.
+Agent 通过该模式的完成操作明确声明已经没有进一步获得授权且有价值的后续工作。它结束当前持久运行，但不关闭模式，因此人的下一次请求会开启一次新运行。
+_Avoid_: done, completion
+
+**bounded wait** (有界等待):
+A model-requested pause with a maximum duration that the person can cancel through the same Stop control that cancels the turn. An agent uses it to wait for external progress instead of polling tightly or ending the turn only to be continued immediately.
+由模型请求、有最长时长、可由人通过取消该回合的同一个 Stop 控件取消的暂停。Agent 用它等待外部进展，而不是密集轮询，或结束回合后立刻又被续跑。
+_Avoid_: sleep, polling
