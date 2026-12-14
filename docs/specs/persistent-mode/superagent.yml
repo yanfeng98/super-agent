@@ -1,0 +1,44 @@
+feature: persistent-mode
+spec: docs/specs/persistent-mode/spec.md
+tickets:
+  - key: continuation-fence
+    title: Extract the shared continuation reservation fence
+    worktree_name: continuation-fence
+    depends_on: []
+    acceptance:
+      - The goal round driver passes its complete existing test suite without a change in observable behavior, including pending-input, cancellation, disposal, checkpoint and goal-mutation race cases.
+      - One shared internal helper owns the reserved-attempt identity check, claim tracking, stale rejection and displaced-message restoration, and both continuation drivers consume it instead of keeping a second copy.
+      - Focused tests cover an identity mismatch, a stale attempt, competing input, displaced-message restoration and plugin unload.
+      - The ticket changes no user-visible behavior, session event, tool, command or configuration key, and the duplication gate reports no new clone.
+  - key: persistent-mode-surface
+    title: Persistent continuation mode, command and composer surface
+    worktree_name: persistent-mode
+    depends_on: []
+    acceptance:
+      - "`/persistent` enables the mode, `/persistent off` disables and disarms it, and `/persistent <message>` enables it and submits that message as the next request; status reports the active state, run state, remaining minutes and used versus limit continuations without branded ids."
+      - "The `persistent/mode` session event and the `persistent` projection fold correctly, and resume and fork restore the active mode while automatic continuation stays disarmed until a human message is admitted."
+      - "An active run adds the policy section, the status section and the cache-safe budget context to the model request; the text is re-admitted after compaction and contains no per-second content."
+      - "`persistent_wait` accepts only positive whole seconds up to the configured maximum, cancels with the turn, clamps to the remaining budget and returns current UTC time and remaining minutes; `persistent_done` ends the run without disabling the mode; both return the typed unavailable codes outside an active run."
+      - "The composer chip shows absent, active and pending states and dispatches `/persistent off`; Chat renders a `persistent` continuation as a collapsed trigger notice rather than a human bubble; every shipped locale carries the new copy."
+      - "Configuration rejects a non-positive or non-integer budget, continuation cap and wait maximum at load; the event, tool, config and persistence catalogs are fresh; focused service, projection, prompt, tool and client tests pass, and this ticket starts no automatic continuation."
+  - key: persistent-auto-continuation
+    title: Automatic continuation driver with budget, cap and precedence
+    worktree_name: persistent-driver
+    depends_on: [continuation-fence, persistent-mode-surface]
+    acceptance:
+      - After a normal turn ends in an active, armed run, exactly one continuation is submitted after the configured delay, attributed to the persistent source, and the next model request sees the continuation instruction, the policy and the remaining budget.
+      - "Human input, active or pending plan mode, and an armed goal with remaining rounds each supersede a pending or queued continuation; the driver withdraws its own attempt, restores displaced messages, and resumes persistent continuation only after that turn or state clears and budget remains."
+      - "Scheduling stops at the deadline, at the continuation cap, after `persistent_done`, after `/persistent off`, after a cancelled or max-token turn, after an agent error, on agent disposal and on plugin unload; the mode stays as the person left it and the Host keeps running."
+      - The driver waits for the agent's subagent tree to settle, serializes per agent, counts a continuation only when its message is admitted, and re-checks every eligibility condition after the delay.
+      - Resume, fork and restart keep the mode but never start a continuation until the next human request, and each new human request starts a fresh run with the full budget and cap.
+      - Scripted-LLM integration tests cover the happy path, every stop condition, the precedence rules, the delay race, resume, fork and failure containment.
+  - key: persistent-docs
+    title: Documentation, catalogs and recorded-session proof for persistent mode
+    worktree_name: persistent-docs
+    depends_on: [persistent-mode-surface, persistent-auto-continuation]
+    acceptance:
+      - Package references in English and Chinese describe the mode, run, actions, command, configuration, limits and model experience, and a subsystem page plus a Web user-guide section describe the user-visible behavior.
+      - The product glossary gains the resolved terms and distinguishes persistent continuation mode from the PTC runtime's persistent execution mode, with the Chinese pair updated.
+      - The English spec's Chinese counterpart and consistency record exist and the bilingual pairing gate passes.
+      - The event, tool, config and persistence catalogs are fresh, and the TypeScript and Python SDK expected outputs are updated where their fixtures enumerate the new event.
+      - "One keyless recorded-session snapshot covers the policy, the budget context, the wait action, the completion action and one continuation, and `doc-sync` and the documentation gates pass."
