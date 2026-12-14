@@ -3,13 +3,14 @@
  * @module @deepseek-ai/dsh-goal-round-driver
  */
 
-import { isDeepStrictEqual } from 'node:util'
 import { FiberState } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
+import { ContinuationFence } from '@deepseek-ai/dsh-agent/continuation-fence'
+import type { ContinuationFenceSpec } from '@deepseek-ai/dsh-agent/continuation-fence'
 import type { GoalMessageSource, GoalRef, GoalView } from '@deepseek-ai/dsh-goal'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { ContentBlock, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, MessageSource } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, UserMessage } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { renderGoalRoundPrompt } from './prompt.ts'
@@ -20,26 +21,12 @@ export const name = 'goal-round-driver'
 export const inject = ['agents', 'goals', 'sessions']
 
 /** Identity reserved before a goal continuation enters the agent inbox. */
-interface RoundIdentity {
-  readonly goalId: GoalRef['id']
-  readonly revision: number
-  readonly round: number
-}
-
-/** One queued, claimed, or admitted goal message retained until whole-agent quiescence. */
-interface RoundAttempt extends RoundIdentity {
-  readonly messageId: MessageId
-  readonly content: ContentBlock[]
-  phase: 'queued' | 'claimed' | 'admitted'
-  cancelled: boolean
-  stale: boolean
-}
+type GoalRoundIdentity = GoalMessageSource
 
 /** Serialized process-local scheduling state for one exact Agent lifecycle. */
 interface DriverState {
   readonly agent: Agent
-  attempt: RoundAttempt | undefined
-  competingQueued: boolean
+  readonly fence: ContinuationFence<GoalRoundIdentity>
   needsCheckpoint: boolean
   requested: boolean
   run: Promise<void> | undefined
@@ -51,16 +38,13 @@ function isGoalRoundSource(source: MessageSource): source is GoalMessageSource {
   return source.kind === 'goal' && source.round > 0
 }
 
-/** Compare a source to one reserved identity. */
-function sameRound(source: GoalMessageSource, round: RoundIdentity): boolean {
-  return source.goalId === round.goalId
-    && source.revision === round.revision
-    && source.round === round.round
-}
-
-/** Compare the complete queued record to the driver's reservation. */
-function sameQueued(content: readonly ContentBlock[], source: MessageSource, attempt: RoundAttempt): boolean {
-  return isGoalRoundSource(source) && sameRound(source, attempt) && isDeepStrictEqual(content, attempt.content)
+/** Source vocabulary the shared fence uses for goal rounds. */
+const goalFenceSpec: ContinuationFenceSpec<GoalRoundIdentity> = {
+  identityOf: source => isGoalRoundSource(source) ? source : undefined,
+  sameIdentity: (left, right) => left.goalId === right.goalId
+    && left.revision === right.revision
+    && left.round === right.round,
+  displaced: source => source.kind === 'goal' && source.round === 0,
 }
 
 /** Exact current ref for a view. */
@@ -85,8 +69,7 @@ export function apply(ctx: Context): void {
     if (existing !== undefined) return existing
     const state: DriverState = {
       agent,
-      attempt: undefined,
-      competingQueued: false,
+      fence: new ContinuationFence(goalFenceSpec),
       needsCheckpoint: false,
       requested: false,
       run: undefined,
@@ -113,7 +96,7 @@ export function apply(ctx: Context): void {
       && !state.stopping
       && ctx.agents.get(state.agent.id) === state.agent
       && state.agent.status === 'idle'
-      && !state.competingQueued
+      && !state.fence.competing
   }
 
   /** Recheck every condition that an awaited checkpoint may have changed. */
@@ -128,17 +111,6 @@ export function apply(ctx: Context): void {
       if (goal?.activation === 'armed') ctx.goals.disarm(state.agent)
     } catch (error: unknown) {
       ctx.logger.warn(`goal-round-driver: could not disarm agent "${state.agent.id}": ${renderThrown(error)}`)
-    }
-  }
-
-  /** Preserve claimed step context when this driver drops only its own round. */
-  function restoreOtherClaimed(agent: Agent, messages: UserMessage[], messageId: MessageId): void {
-    const retained = messages.filter(message => message.id !== messageId
-      && !(message.source.kind === 'goal' && message.source.round === 0))
-    for (const message of retained.toReversed()) {
-      if (agent.inbox.nextStep.some(candidate => candidate.id === message.id)
-        || agent.inbox.nextTurn.some(candidate => candidate.id === message.id)) continue
-      agent.inbox.prepend('next-step', message)
     }
   }
 
@@ -161,9 +133,9 @@ export function apply(ctx: Context): void {
       if (!readyAfterCheckpoint(state)) return
     }
 
-    const attempt = state.attempt
+    const attempt = state.fence.attempt
     if (attempt !== undefined) {
-      state.attempt = undefined
+      state.fence.clear()
       state.needsCheckpoint = true
       state.requested = true
       return
@@ -193,21 +165,11 @@ export function apply(ctx: Context): void {
       content,
       source: { kind: 'goal', goalId: goal.id, revision: goal.revision, round },
     })
-    const reservation: RoundAttempt = {
-      goalId: goal.id,
-      revision: goal.revision,
-      round,
-      messageId: message.id,
-      content,
-      phase: 'queued',
-      cancelled: false,
-      stale: false,
-    }
-    state.attempt = reservation
+    state.fence.reserve({ kind: 'goal', goalId: goal.id, revision: goal.revision, round }, message)
     try {
       agent.followup(message)
     } catch (error: unknown) {
-      state.attempt = undefined
+      state.fence.clear()
       ctx.logger.warn(`goal-round-driver: could not queue round ${round} for agent "${agent.id}": ${renderThrown(error)}`)
       const latest = currentGoal(state)
       if (latest !== undefined && latest.id === goal.id && latest.revision === goal.revision
@@ -267,15 +229,14 @@ export function apply(ctx: Context): void {
     ctx.on('agent/disposed', ({ agent }) => { states.delete(agent) })
     ctx.on('agent/created', ({ agent }) => {
       const state = stateFor(agent)
-      state.attempt = undefined
-      state.competingQueued = false
+      state.fence.reset()
       state.needsCheckpoint = false
     })
     ctx.on('agent/status', ({ agent, status }) => {
       const state = stateFor(agent)
       if (status === 'idle') {
-        state.competingQueued = false
-        const attempt = state.attempt
+        state.fence.settleCompeting()
+        const attempt = state.fence.attempt
         const goal = currentGoal(state)
         // Fence the pause to the exact dropped attempt's ref. A resume bumps
         // the revision, so a host pause followed by an immediate resume (before
@@ -283,11 +244,11 @@ export function apply(ctx: Context): void {
         const pause = attempt !== undefined
           && (attempt.phase === 'queued' || attempt.phase === 'claimed' || attempt.cancelled)
           && goal !== undefined && goal.phase === 'active' && goal.activation === 'armed'
-          && attempt.goalId === goal.id && attempt.revision === goal.revision
+          && attempt.identity.goalId === goal.id && attempt.identity.revision === goal.revision
         // A reservation still queued when the agent reaches idle cannot run:
         // withdraw it so human input queued behind it is not stranded.
         if (pause || attempt?.phase === 'queued') {
-          state.attempt = undefined
+          state.fence.clear()
           try {
             if (attempt.phase === 'queued') agent.inbox.remove(attempt.messageId)
             if (pause) ctx.goals.pause(agent, goalRef(goal))
@@ -315,24 +276,15 @@ export function apply(ctx: Context): void {
     ctx.on('agent/inbox/inserted', ({ agent, message }) => {
       if (!agent.inbox.nextTurn.some(candidate => candidate.id === message.id)) return
       const state = stateFor(agent)
-      const attempt = state.attempt
-      if (attempt !== undefined && sameQueued(message.content, message.source, attempt)) return
-      state.competingQueued = true
-      if (attempt?.phase === 'queued') attempt.stale = true
+      state.fence.trackInsertion(message)
     })
     ctx.on('agent/inbox/claimed', ({ agent, message }) => {
       const state = stateFor(agent)
-      const attempt = state.attempt
-      if (attempt !== undefined && sameQueued(message.content, message.source, attempt)) {
-        attempt.phase = 'claimed'
-      }
+      state.fence.trackClaim(message)
     })
     ctx.on('agent/inbox/discarded', ({ agent, message }) => {
       const state = stateFor(agent)
-      const attempt = state.attempt
-      if (attempt !== undefined && sameQueued(message.content, message.source, attempt)) {
-        attempt.cancelled = true
-      }
+      state.fence.trackDiscard(message)
     })
 
     ctx.on('session/event', (session: Session, event: SessionEvent) => {
@@ -341,9 +293,7 @@ export function apply(ctx: Context): void {
       const state = stateFor(agent)
       switch (event.type) {
         case 'user/message':
-          if (state.attempt !== undefined && event.data.id === state.attempt.messageId) {
-            state.attempt.phase = 'admitted'
-          }
+          state.fence.trackAdmission(event.data.id)
           return
         case 'turn/end':
           if (event.data.reason.kind === 'max-tokens') {
@@ -358,10 +308,7 @@ export function apply(ctx: Context): void {
             disarm(state)
             return
           }
-          if (state.attempt?.phase === 'claimed' || state.attempt?.phase === 'admitted') {
-            state.attempt.cancelled = true
-          }
-          else disarm(state)
+          if (!state.fence.trackAbort()) disarm(state)
           return
         default:
           return
@@ -374,11 +321,9 @@ export function apply(ctx: Context): void {
       content: readonly ContentBlock[],
       source: GoalMessageSource,
     ): boolean {
-      const attempt = state.attempt
       const goal = currentGoal(state)
       return ctx.fiber.state === FiberState.ACTIVE
-        && !state.stopping && attempt !== undefined && attempt.phase === 'claimed'
-      && !attempt.stale && sameQueued(content, source, attempt)
+        && !state.stopping && state.fence.claimable(content, source)
       && goal !== undefined && goal.id === source.goalId && goal.revision === source.revision
       && goal.phase === 'active' && goal.activation === 'armed'
       && source.round === goal.roundsStarted + 1
@@ -398,12 +343,8 @@ export function apply(ctx: Context): void {
         disarm(state)
       }
       if (!valid) {
-        const attempt = state.attempt
-        if (attempt !== undefined && sameRound(source, attempt)) {
-          attempt.stale = true
-          state.attempt = undefined
-        }
-        restoreOtherClaimed(agent, messages, submitted.id)
+        state.fence.expire(source)
+        state.fence.restoreDisplaced(agent.inbox, messages, submitted.id)
         requestDrive(state)
         return { kind: 'reject' }
       }
@@ -415,16 +356,16 @@ export function apply(ctx: Context): void {
         // A throwing downstream hook drops the whole step proposal. Clear the
         // reservation before the balanced no-step turn returns to idle so the
         // next drive pass can reschedule the round.
-        state.attempt = undefined
+        state.fence.clear()
         requestDrive(state)
         throw error
       }
       if (signal.aborted) {
-        if (decision.kind === 'enter') restoreOtherClaimed(agent, decision.messages, submitted.id)
+        if (decision.kind === 'enter') state.fence.restoreDisplaced(agent.inbox, decision.messages, submitted.id)
         return decision
       }
       if (decision.kind === 'reject') {
-        state.attempt = undefined
+        state.fence.clear()
         const goal = currentGoal(state)
         if (goal !== undefined && goal.id === source.goalId && goal.revision === source.revision
           && goal.phase === 'active' && goal.activation === 'armed') {
@@ -443,8 +384,8 @@ export function apply(ctx: Context): void {
         valid = false
       }
       if (!valid) {
-        state.attempt = undefined
-        restoreOtherClaimed(agent, decision.messages, submitted.id)
+        state.fence.clear()
+        state.fence.restoreDisplaced(agent.inbox, decision.messages, submitted.id)
         requestDrive(state)
         return { kind: 'reject' }
       }
@@ -466,9 +407,9 @@ export function apply(ctx: Context): void {
       for (const state of states.values()) {
         state.stopping = true
         disarm(state)
-        const attempt = state.attempt
+        const attempt = state.fence.attempt
         if (attempt !== undefined) {
-          attempt.stale = true
+          state.fence.invalidate()
           /* v8 ignore next -- followup reserves the live agent before publishing a queued attempt */
           if (state.agent.status === 'running') {
             state.agent.cancel({ kind: 'parent' })

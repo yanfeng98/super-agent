@@ -107,6 +107,10 @@ await handle.agent.whenIdle()
 
 `Inbox` 暴露待处理的 `nextTurn` 与 `nextStep` 消息，并通过 `append`、`prepend`、`replace`、`remove`、`clear` 与 `splice` 变更它们。普通删除和 `clear()` 都是持久取消。在步骤边界，循环的内部实现会通过纯删除 splice 领取待处理输入。实时通知刻意采用逐消息的最小载荷：`agent/inbox/inserted { message }`、`agent/inbox/claimed { message, turn }` 与 `agent/inbox/discarded { message }`。
 
+### 续行保留围栏
+
+同会话续行驱动器会保留一条自动用户消息，并且必须在每个准入点证明它仍是确切的那次保留。`ContinuationFence` 拥有该记录：它把消息来源匹配到驱动器身份、跟踪排队、领取与准入的生命周期、在竞争输入或步骤拒绝使其失效时把尝试标记为 stale，并恢复拒绝时被挤出的其他已领取消息。驱动器只提供自己的来源词汇并保留自己的资格策略；`dsh-goal-round-driver` 是当前消费方。该围栏只持有单个 agent 生命周期的进程本地状态，因此 teardown 使其失效而不触碰持久历史。
+
 ### 持久模型选择
 
 `Model` 和 `modelSelection` 投影类型在本包定义。默认驱动器与 inbox 一起创建每个 `AgentModel` 并拥有投影注册。每个实例绑定 Session、实时选项和投影读取器，不维护选择的第二份副本。投影包含继承的 fork 历史：`lastUsed` 是日志中最近一次请求的模型，`pending` 是尚未被匹配请求消费的后续选择。循环在步骤准备前捕获独立选择，并在重试间保留它。
@@ -120,6 +124,7 @@ await handle.agent.whenIdle()
 | [`src/types.ts`](src/types.ts) | `AgentOptions`、取消原因与收件箱投影词汇 |
 | [`src/dispatch.ts`](src/dispatch.ts) | `agentEvents` 融合分发器与 `assembleContextFor(agent)` |
 | [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`、持久投影与 `installModelSelection` 切换提示 |
+| [`src/continuation-fence.ts`](src/continuation-fence.ts) | `ContinuationFence`：续行驱动器共享的保留身份、领取跟踪、陈旧拒绝与被挤出消息恢复 |
 | [`src/consumed-work.ts`](src/consumed-work.ts) | `foldConsumedWork(events)` 报告已消费工作的结果。逐事件版本 `foldConsumedWorkForEvent(state, event)` 在轮次结束时释放该轮次编号 |
 | [`src/archive-admission.ts`](src/archive-admission.ts) | Workspace 注册表归档准入中的 `turn` 族：运行中的回合及其用户原因取消 |
 

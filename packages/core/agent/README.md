@@ -107,6 +107,10 @@ The package is built on one separation: the public `Agent` surface and registry 
 
 `Inbox` exposes pending `nextTurn` and `nextStep` messages and mutates them through `append`, `prepend`, `replace`, `remove`, `clear`, and `splice`. Ordinary removals and `clear()` are durable cancellations. At a step boundary, the loop's internal implementation claims pending input through pure deletion splices. Live notifications are deliberately per-message and minimal: `agent/inbox/inserted { message }`, `agent/inbox/claimed { message, turn }`, and `agent/inbox/discarded { message }`.
 
+### Continuation reservation fence
+
+Same-session continuation drivers reserve one automatic user message and must prove at every admission point that it is still their exact reservation. `ContinuationFence` owns that record: it matches a message source to the driver's identity, tracks the queued, claimed, and admitted lifecycle, marks an attempt stale when competing input or a rejected step invalidates it, and restores the other claimed messages a rejection displaced. A driver supplies only its source vocabulary and keeps its own eligibility policy; `dsh-goal-round-driver` is the current consumer. The fence holds process-local state for one agent lifecycle, so teardown invalidates it without touching durable history.
+
 ### Durable model selection
 
 `Model` and the `modelSelection` projection types live here. The default driver creates each `AgentModel` and owns projection registration alongside its inbox. Each instance binds the Session, live options, and a projection reader; it holds no second copy of the choice. The projection includes inherited fork history: `lastUsed` is the latest request in the log, and `pending` is a later choice not yet consumed by a matching request. The loop captures a detached selection before step preparation and retains it across retries.
@@ -120,6 +124,7 @@ The package is built on one separation: the public `Agent` surface and registry 
 | [`src/types.ts`](src/types.ts) | `AgentOptions`, cancellation causes, and inbox projection vocabulary |
 | [`src/dispatch.ts`](src/dispatch.ts) | `agentEvents` fused dispatcher and `assembleContextFor(agent)` |
 | [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`, its durable projection, and `installModelSelection` switch notices |
+| [`src/continuation-fence.ts`](src/continuation-fence.ts) | `ContinuationFence`: reservation identity, claim tracking, stale rejection, and displaced-message restoration shared by continuation drivers |
 | [`src/consumed-work.ts`](src/consumed-work.ts) | `foldConsumedWork(events)` reports the outcome of consumed work. Its incremental form `foldConsumedWorkForEvent(state, event)` retains turn numbers only until those turns close |
 | [`src/archive-admission.ts`](src/archive-admission.ts) | The `turn` family of the Workspace registry's archive admission: a running turn and its user-cause cancel |
 
