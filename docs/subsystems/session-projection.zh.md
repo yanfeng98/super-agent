@@ -346,9 +346,21 @@ checkpointRowsForHeader(header: SessionHeader, options?: CachedSnapshotOptions):
  * @returns resolution after durability and event emission.
  */
 async write(session: Session): Promise<void>
+
+/**
+ * Delete one Session's stored checkpoint so it can never seed a fold again.
+ * The caller owns the moment: a live Session may overwrite the deletion with
+ * its next checkpoint, so this serves a Session whose stored log was
+ * replaced and whose live state was released. A checkpoint taken before the
+ * replacement would still be skipped by commit-time watermarks, but its
+ * rows must not outlive the events they were folded from.
+ * @param id - Session whose record is removed.
+ * @returns resolution after the record is gone from the domain.
+ */
+async purge(id: SessionId): Promise<void>
 ```
 
-Types: [ReadonlySessionData](session.zh.md) · [Session](session.zh.md) · [SessionHeader](persistence.zh.md)
+Types: [ReadonlySessionData](session.zh.md) · [Session](session.zh.md) · [SessionHeader](persistence.zh.md) · [SessionId](core.zh.md)
 
 Source: [`packages/session/session-projection-cache/src/index.ts`](../../packages/session/session-projection-cache/src/index.ts)
 

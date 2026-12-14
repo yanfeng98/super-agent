@@ -413,6 +413,18 @@ abstract searchSessions( request: SessionSearchRequest, exec?: SessionSearchExec
 abstract searchEvents( request: SessionEventSearchRequest, exec?: SessionSearchExecContext, ): Promise<SessionEventSearchPage>
 
 /**
+ * Drop this backend's derived rows for one Session whose stored log was
+ * replaced. Exact reads, filters, and traces never consult derived rows; a
+ * backend that maintains a full-text index deletes that Session's rows so
+ * discarded content stops matching immediately, and its normal
+ * reconciliation rebuilds them from the rewritten log. The base
+ * implementation maintains no derived index and performs no work.
+ * @param _sessionId - Session whose derived rows must not survive its log.
+ * @returns resolution after the rows are gone.
+ */
+invalidateSession(_sessionId: SessionId): Promise<void>
+
+/**
  * List the complete logical corpus using live-preferred records.
  * @param signal - optional cancellation for persistence listing.
  * @returns deterministic newest-first cloned session records.

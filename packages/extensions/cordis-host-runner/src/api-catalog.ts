@@ -4426,6 +4426,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'confirmation that the Session and its artifacts are gone.',
       },
       {
+        signature: '@Remote(\'edit\') async edit(request: SessionEditRequest, signal: AbortSignal): Promise<SessionEditValue>',
+        description: 'Replace one sent user message in place: cancel and settle any running Turn, truncate the stored log at the target Turn, discard unsent queued input, rewrite the log, purge derived rows, re-open the Session from the rewritten log, and admit the edited text as exactly one new Turn. The Session id, header, title prefix and workspace slot are preserved.',
+        parameters: [{ name: 'request', description: 'Session, durable target message, replacement text, and prompt identity.' }, { name: 'signal', description: 'cancellation before the command takes exclusive control.' }],
+        returns: 'acknowledgement that the replacement text was admitted as the next Turn.',
+      },
+      {
         signature: '@Remote(\'fork\') fork(request: SessionForkRequest): Promise<SessionForkValue>',
         description: 'Fork one cold-readable exact event prefix into a new Session. An omitted boundary selects the latest completed-turn prefix; an open cut receives synthetic fork closers.',
         parameters: [{ name: 'request', description: 'source Session, optional exact inclusive event boundary, migration preflight choice, and child origin.' }],
@@ -4689,6 +4695,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'session', description: 'the live session to checkpoint.' }],
         returns: 'resolution after durability and event emission.',
       },
+      {
+        signature: 'async purge(id: SessionId): Promise<void>',
+        description: 'Delete one Session\'s stored checkpoint so it can never seed a fold again. The caller owns the moment: a live Session may overwrite the deletion with its next checkpoint, so this serves a Session whose stored log was replaced and whose live state was released. A checkpoint taken before the replacement would still be skipped by commit-time watermarks, but its rows must not outlive the events they were folded from.',
+        parameters: [{ name: 'id', description: 'Session whose record is removed.' }],
+        returns: 'resolution after the record is gone from the domain.',
+      },
     ],
   },
   {
@@ -4768,6 +4780,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Search events within one live-preferred logical session.',
         parameters: [{ name: 'request', description: 'target session, query text, filters, page size, and cursor.' }, { name: 'exec', description: 'optional cancellation control.' }],
         returns: 'matching event hits and their target header from one indexed generation.',
+      },
+      {
+        signature: 'invalidateSession(_sessionId: SessionId): Promise<void>',
+        description: 'Drop this backend\'s derived rows for one Session whose stored log was replaced. Exact reads, filters, and traces never consult derived rows; a backend that maintains a full-text index deletes that Session\'s rows so discarded content stops matching immediately, and its normal reconciliation rebuilds them from the rewritten log. The base implementation maintains no derived index and performs no work.',
+        parameters: [{ name: '_sessionId', description: 'Session whose derived rows must not survive its log.' }],
+        returns: 'resolution after the rows are gone.',
       },
       {
         signature: 'listSessions(signal?: AbortSignal): Promise<SessionRecord[]>',
@@ -12209,6 +12227,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionDeleteValue',
     declaration: 'export interface SessionDeleteValue {\n    readonly deleted: true;\n}',
+  },
+  {
+    name: 'SessionEditRequest',
+    declaration: 'export interface SessionEditRequest {\n    readonly sessionId: SessionId;\n    readonly messageId: MessageId;\n    readonly requestId: SessionRequestId;\n    readonly text: string;\n    readonly clientTimeZone?: string;\n}',
+  },
+  {
+    name: 'SessionEditValue',
+    declaration: 'export interface SessionEditValue {\n    readonly accepted: true;\n}',
   },
   {
     name: 'SessionEndInput',

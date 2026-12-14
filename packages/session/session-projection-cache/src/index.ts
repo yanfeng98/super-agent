@@ -235,6 +235,20 @@ export class SessionProjectionCache extends Service {
     )
   }
 
+  /**
+   * Delete one Session's stored checkpoint so it can never seed a fold again.
+   * The caller owns the moment: a live Session may overwrite the deletion with
+   * its next checkpoint, so this serves a Session whose stored log was
+   * replaced and whose live state was released. A checkpoint taken before the
+   * replacement would still be skipped by commit-time watermarks, but its
+   * rows must not outlive the events they were folded from.
+   * @param id - Session whose record is removed.
+   * @returns resolution after the record is gone from the domain.
+   */
+  async purge(id: SessionId): Promise<void> {
+    await this.requireTable().delete(id)
+  }
+
   // --- write-behind (throttle + mandatory points) ---
 
   private installWritePath(): void {

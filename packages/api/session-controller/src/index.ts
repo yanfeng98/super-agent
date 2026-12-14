@@ -17,6 +17,7 @@ import {
 } from './agent.ts'
 import { SessionCommandController, hasPromptContent } from './commands.ts'
 import { SessionDeletion } from './delete.ts'
+import { SessionEditCommand } from './edit.ts'
 import { resolveSessionResource } from './session-resource.ts'
 import { SessionControlController } from './control.ts'
 import { HistoryController } from './history/controller.ts'
@@ -37,6 +38,8 @@ import type {
   SessionCreateValue,
   SessionDeleteRequest,
   SessionDeleteValue,
+  SessionEditRequest,
+  SessionEditValue,
   SessionFollowFrame,
   SessionFollowRequest,
   SessionForkRequest,
@@ -111,6 +114,7 @@ export class SessionController extends TypertRemoteService {
   private agents!: ApiSessionAgentController
   private commands!: SessionCommandController
   private deletion!: SessionDeletion
+  private editor!: SessionEditCommand
   private controlState!: SessionControlController
   private listState!: ApiSessionList
   private readonly listWorkSliceMs: number
@@ -132,6 +136,7 @@ export class SessionController extends TypertRemoteService {
     this.agents.initialize()
     this.commands = new SessionCommandController(ctx, this.agents, process.cwd())
     this.deletion = new SessionDeletion(ctx, this.agents)
+    this.editor = new SessionEditCommand(ctx, this.agents, this.commands)
     ctx.effect(() => ctx.fileUploads.registerAgentResolver(async (sessionId) => {
       const result = await this.agents.resolveAgent(sessionId)
       if ('error' in result) throw result.error
@@ -164,6 +169,9 @@ export class SessionController extends TypertRemoteService {
       ctx.emit('api-session/added', this.listState.summaryFor(session))
     })
     ctx.on('session/disposed', (session) => {
+      // An in-place edit releases the Agent only to re-open the same Session;
+      // its catalog row persists, so only a real removal publishes this edge.
+      if (this.agents.isEditing(session.id)) return
       ctx.emit('api-session/removed', session.id)
     })
     const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
@@ -299,6 +307,43 @@ export class SessionController extends TypertRemoteService {
   @Remote('delete')
   delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
     return this.deletion.delete(request)
+  }
+
+  /**
+   * Replace one sent user message in place: cancel and settle any running
+   * Turn, truncate the stored log at the target Turn, discard unsent queued
+   * input, rewrite the log, purge derived rows, re-open the Session from the
+   * rewritten log, and admit the edited text as exactly one new Turn. The
+   * Session id, header, title prefix and workspace slot are preserved.
+   * @param request - Session, durable target message, replacement text, and prompt identity.
+   * @param signal - cancellation before the command takes exclusive control.
+   * @returns acknowledgement that the replacement text was admitted as the next Turn.
+   */
+  @Remote('edit')
+  async edit(request: SessionEditRequest, signal: AbortSignal): Promise<SessionEditValue> {
+    signal.throwIfAborted()
+    if (request.text.trim().length === 0) {
+      throw new RemoteError('gateway/bad-request', 'edited text must include non-whitespace text', {})
+    }
+    const clientTimeZone = request.clientTimeZone === undefined
+      ? undefined
+      : canonicalClientTimeZone(request.clientTimeZone)
+    if (request.clientTimeZone !== undefined && clientTimeZone === undefined) {
+      throw new RemoteError(
+        'session/invalid-time-zone',
+        'clientTimeZone must be UTC or a valid IANA Area/Location name',
+        { value: request.clientTimeZone },
+      )
+    }
+    // The caller is recorded only when it is not the owner, as for a prompt.
+    const principal = principalOf(this.ctx.invocation)
+    const source: MessageSource = {
+      kind: 'user',
+      rpcId: request.requestId,
+      ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
+      ...(principal === undefined ? {} : { principal }),
+    }
+    return this.editor.edit(request, source, signal)
   }
 
   /**

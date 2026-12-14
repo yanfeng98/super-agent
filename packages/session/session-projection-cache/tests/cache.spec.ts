@@ -292,6 +292,21 @@ describe('SessionProjectionCache write policy', () => {
       .toEqual({ marks: ['seed'] })
   })
 
+  it('purges one stored checkpoint so no later read can serve it', async () => {
+    const { ctx, root, cache } = await harness()
+    const id = brandString<SessionId>('purged')
+    const created = whenWritten(ctx, id)
+    const session = await createLiveSession(ctx, { id })
+    await created
+    expect(await storedRecord(root, id)).toBeDefined()
+    expect(cache.checkpointRowsForHeader(session.header)).toBeDefined()
+
+    await cache.purge(id)
+
+    expect(await storedRecord(root, id)).toBeUndefined()
+    expect(cache.checkpointRowsForHeader(session.header)).toBeUndefined()
+  })
+
   it('writes at session disposal (detach, the live-to-cold moment)', async () => {
     const { ctx, root } = await harness()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })

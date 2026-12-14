@@ -42,6 +42,9 @@ kind: "package-reference"
 | `traceSession(id)` | 已知祖先链与递归后代树 |
 | `traceEvent(request)` | 一个事件的位置替换与被引用源事件关系 |
 | `searchSessions(request)` / `searchEvents(request)` | 全文搜索分页结果，由挂载的后端实现 |
+| `invalidateSession(id)` | 丢弃挂载后端中某个已替换存储日志的 Session 的派生行 |
+
+`invalidateSession(id)` 是派生索引的维护钩子。精确读取、过滤与追踪本就读取日志，因此持有全文索引的后端会删除该 Session 的行，让被丢弃的内容立即不再命中；基类实现不持有索引，因此什么都不做。下一次被接受的搜索会从持久化重新对账该 Session，因此清除动作不会隐藏修正后的历史。
 
 不带正文的记录只公开 `SessionHeader.isSeeded`。返回事件正文的读取（`readSession`、`readSurface`、`readEvent`）与保留的 `SessionObservation` 值还携带精确 `inheritedEventCount`，因此调用方无需从日志推断切点即可区分继承事件与自有事件。
 

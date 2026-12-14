@@ -1251,6 +1251,18 @@ resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult>
 @Remote('delete') delete(request: SessionDeleteRequest): Promise<SessionDeleteValue>
 
 /**
+ * Replace one sent user message in place: cancel and settle any running
+ * Turn, truncate the stored log at the target Turn, discard unsent queued
+ * input, rewrite the log, purge derived rows, re-open the Session from the
+ * rewritten log, and admit the edited text as exactly one new Turn. The
+ * Session id, header, title prefix and workspace slot are preserved.
+ * @param request - Session, durable target message, replacement text, and prompt identity.
+ * @param signal - cancellation before the command takes exclusive control.
+ * @returns acknowledgement that the replacement text was admitted as the next Turn.
+ */
+@Remote('edit') async edit(request: SessionEditRequest, signal: AbortSignal): Promise<SessionEditValue>
+
+/**
  * Fork one cold-readable exact event prefix into a new Session. An omitted
  * boundary selects the latest completed-turn prefix; an open cut receives
  * synthetic fork closers.

@@ -64,6 +64,8 @@ The `unicode61` tokenizer matches tokens and phrases, not arbitrary substrings: 
 
 ### When to defer or disable search
 
+`invalidateSession(id)` deletes one Session's persisted and connection-local live documents in one transaction and advances the global generation, so a cursor issued before the purge cannot page into removed rows. The next accepted search reconciles the Session from persistence, so the purge cannot hide corrected history. Under `openAt: 'never'` the service owns no index and does nothing.
+
 With `openAt: first-search`, the service activates without importing `node:sqlite` or opening the index, deferring SQLite's experimental warning until the first actual search; an invalid database fails that first search instead of service activation. With `openAt: never`, full-text search is off for the deployment: `searchSessions` and `searchEvents` fail with `SESSION_QUERY_SEARCH_DISABLED` before any request normalization, while every inherited exact read, filter, and trace keeps working. Requests that exceed the compiled-predicate budget (14 combined predicates across sessions, 13 within a session) or SQLite's portable 32,766-binding limit fail with `SESSION_QUERY_INVALID_FILTER` before statement preparation.
 
 ### Failures and recovery

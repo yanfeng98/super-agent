@@ -154,6 +154,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'directoryPicker/list': 'owner-only', // owner filesystem picker
   'directoryPicker/pick': 'owner-only', // owner filesystem picker
   'session/delete': 'owner-only', // owner permanently deletes a Session; no viewer role names it
+  'session/edit': 'owner-only', // owner rewrites a Session's stored log in place; no viewer role names it
   'workspace/archiveSession': 'owner-only', // owner archives a Session
   'workspace/archiveAllSessions': 'owner-only', // owner archives a Workspace's Sessions
   'workspace/create': 'owner-only', // owner creates a Workspace

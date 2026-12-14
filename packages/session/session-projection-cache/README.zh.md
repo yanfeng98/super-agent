@@ -62,6 +62,8 @@ kind: "package-reference"
 
 `checkpointRowsFor(data)` 是读打开背后的 fold 面：`sessionData` provider 向它索取完整身份（含精确的 `inheritedEventCount`）与所打开数据匹配的行，把它们安装为 State Map 的起点 cell，并把每个播种的 key 折叠到日志末尾；State Map 无法解码或折不过日志的行只让它自己的 key 回到 `init`，其它行照常播种。由于观察可能包含尚未持久化的修复事件，打开不写入检查点。
 
+`purge(id)` 在某个 Session 的存储日志被破坏性重写替换后删除它的存储记录。检查点绝不能从它自己的日志已不再包含的事件播种 fold，而替换后的日志会在下一次打开时重新写入检查点。删除与检查点写入走同一条持久化域写入链，因此之后开始的读取会观察到该记录不存在。
+
 ### 缓存保证什么
 
 日志领先，缓存跟随：活会话检查点先把会话的缓冲事件持久化，然后才保存缓存记录。因此崩溃可能让缓存落后于日志，但绝不会让缓存领先。读取和写入共享存储域内一致的内存状态；逐单元写入链只在持久化成功后修改内存。每个带版本戳的记录必须匹配当前运行单元的 schema 与生命周期身份（`formatVersion`、`createdAt`、`cwd`、`isSeeded`）；fold 面（`checkpointRowsFor` 与检查点写入）还要求精确的 `inheritedEventCount`，因此从另一会话格式代或 fork 切点折叠出的行不能播种调用方。JSON 后端把每条记录存于仅所有者可访问的 `<root>/session_projcache/sessions/<id>.json` 目录树中。存储域读取时校验记录身份以及每行的 `ver` 与 `seq`，然后直接引用解码出的每个检查点值，既不遍历也不复制，因此所有自有 JSON 键都会保留，包括不透明元数据中的 `__proto__` 与 `constructor`。随后，State Map 用已注册的 `stateSchema` 校验每个恢复出的状态；承载不透明 JSON 的字段需要使用保留其键的校验器。检查点写入拒绝无法无损完成 JSON 往返的状态。

@@ -15,6 +15,7 @@
     "src/catalog.ts",
     "src/commands.ts",
     "src/delete.ts",
+    "src/edit.ts",
     "src/control.ts",
     "src/history.ts",
     "src/history/controller.ts",
@@ -90,6 +91,9 @@
     },
     {
       "path": "../../session/session-projection"
+    },
+    {
+      "path": "../../session/session-projection-cache"
     },
     {
       "path": "../../session/session-title"

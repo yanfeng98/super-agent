@@ -64,6 +64,8 @@ kind: "package-reference"
 
 ### 何时推迟或关闭搜索
 
+`invalidateSession(id)` 在一个事务中删除某个 Session 的持久化文档与连接内 live 文档，并推进全局 generation，因此在清除前签发的 cursor 无法翻到已删除的行。下一次被接受的搜索会从持久化重新对账该 Session，因此清除动作不会隐藏修正后的历史。在 `openAt: 'never'` 下服务不持有索引，因此什么都不做。
+
 使用 `openAt: first-search` 时，服务在不导入 `node:sqlite`、不打开索引的情况下激活，把 SQLite 的实验性警告推迟到首次实际搜索；无效数据库让首次搜索失败，而不是服务激活失败。使用 `openAt: never` 时，全文搜索对该部署关闭：`searchSessions` 与 `searchEvents` 在任何请求规范化之前就以 `SESSION_QUERY_SEARCH_DISABLED` 失败，而继承的全部精确读取、过滤与追踪保持可用。请求超过编译谓词预算（跨会话 14 个组合谓词、会话内 13 个）或 SQLite 可移植的 32,766 绑定上限时，会在准备语句前以 `SESSION_QUERY_INVALID_FILTER` 失败。
 
 ### 失败与恢复

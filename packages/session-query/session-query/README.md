@@ -42,6 +42,9 @@ Use `ctx.sessionQuery` from application code when you need to read or search ses
 | `traceSession(id)` | The known ancestor chain and recursive descendant trees |
 | `traceEvent(request)` | One event's positional replacements and cited source-event relationships |
 | `searchSessions(request)` / `searchEvents(request)` | Full-text search pages, implemented by the mounted backend |
+| `invalidateSession(id)` | Drop the mounted backend's derived rows for one Session whose stored log was replaced |
+
+`invalidateSession(id)` is a derived-index maintenance hook. Exact reads, filters, and traces already read the log, so a backend that maintains a full-text index deletes that Session's rows to stop discarded content from matching immediately; the base implementation owns no index and does nothing. The next accepted search reconciles the Session from persistence, so the purge cannot hide corrected history.
 
 Body-free records expose only `SessionHeader.isSeeded`. Reads that return event bodies (`readSession`, `readSurface`, `readEvent`) and retained `SessionObservation` values also carry the exact `inheritedEventCount`, so callers can distinguish inherited and owned events without inferring a cut from the log.
 

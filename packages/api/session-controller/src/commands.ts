@@ -345,6 +345,19 @@ export class SessionCommandController {
    */
   async prompt(request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {
     const agent = await this.resolveAgent(request.sessionId)
+    return this.admitPrompt(agent, request, source)
+  }
+
+  /**
+   * Admit one prompt to an Agent the caller already resolved. The in-place
+   * edit reuses this path so a replacement message reaches the Session exactly
+   * the way a prompt does, including request-id recovery for a transport retry.
+   * @param agent - live Agent that owns the addressed Session.
+   * @param request - Session identity, prompt content, and delivery mode.
+   * @param source - caller metadata recorded on the accepted message.
+   * @returns acknowledgement that the Agent accepted the prompt.
+   */
+  async admitPrompt(agent: Agent, request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {
     if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
     if (request.content.length === 0) {
       try {
@@ -413,8 +426,14 @@ export class SessionCommandController {
     return hasImage ? this.agents.serializeImageAdmission(agent, admit) : admit()
   }
 
-  /** Recover first input acceptance, including claimed or removed messages, from unseen log entries. */
-  private hasPromptRequest(session: Session, requestId: SessionRequestId): boolean {
+  /**
+   * Recover first input acceptance, including claimed or removed messages,
+   * from unseen log entries.
+   * @param session - Session whose durable log records admitted request ids.
+   * @param requestId - client-minted prompt identity to look up.
+   * @returns whether this Session already admitted the request.
+   */
+  hasPromptRequest(session: Session, requestId: SessionRequestId): boolean {
     let receipts = this.promptReceipts.get(session)
     if (receipts === undefined) {
       receipts = { offset: SessionLogOffset(0), messages: new Set(), requests: new Set() }

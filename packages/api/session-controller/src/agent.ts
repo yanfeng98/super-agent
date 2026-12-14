@@ -127,6 +127,13 @@ export class ApiSessionAgentController {
   private readonly handles = new Map<SessionId, AgentHandle>()
   /** Sessions currently being deleted, fenced against a concurrent resume. */
   private readonly deleting = new Set<SessionId>()
+  /** Per-Session exclusive operations: edits and deletion run one at a time. */
+  private readonly exclusive = new Map<SessionId, Promise<void>>()
+  /**
+   * Sessions whose exclusive owner is rewriting the stored log, mapped to that
+   * owner's token. Other resolutions and compositions refuse until it ends.
+   */
+  private readonly editing = new Map<SessionId, symbol>()
 
   /** @param ctx - Host context carrying Agent, model, persistence, and Typert services. */
   constructor(private readonly ctx: Context) {}
@@ -171,12 +178,86 @@ export class ApiSessionAgentController {
     return this.resolve(observation.header.id, observation)
   }
 
+  /**
+   * Resolve or resume one Session for the exclusive owner rewriting its log.
+   * The owner token admits its own re-open while every other caller is refused.
+   * @param sessionId - Session being edited in place.
+   * @param token - token returned by {@link beginEdit} for this operation.
+   * @returns the live Agent or a stable Session-domain failure.
+   */
+  async resolveAgentForEdit(sessionId: SessionId, token: symbol): Promise<ApiSessionAgentResult> {
+    return this.resolve(sessionId, undefined, token)
+  }
+
+  /**
+   * Serialize one destructive Session operation against every other edit and
+   * deletion of the same identity.
+   * @param sessionId - Session whose exclusive use is requested.
+   * @param operation - work that runs after the previous holder resolves.
+   * @returns the operation result or rejection.
+   */
+  async runExclusive<Value>(sessionId: SessionId, operation: () => Promise<Value>): Promise<Value> {
+    const prior = this.exclusive.get(sessionId) ?? Promise.resolve()
+    const gate = Promise.withResolvers<void>()
+    const tail = prior.then(() => gate.promise)
+    this.exclusive.set(sessionId, tail)
+    await prior
+    try {
+      return await operation()
+    } finally {
+      gate.resolve()
+      if (this.exclusive.get(sessionId) === tail) this.exclusive.delete(sessionId)
+    }
+  }
+
+  /**
+   * Fence the Session against every other resolution while its exclusive owner
+   * rewrites the stored log.
+   * @param sessionId - Session entering the rewrite.
+   * @returns the owner token {@link resolveAgentForEdit} requires.
+   */
+  beginEdit(sessionId: SessionId): symbol {
+    const token = Symbol(`session-edit:${sessionId}`)
+    this.editing.set(sessionId, token)
+    return token
+  }
+
+  /**
+   * Release the rewrite fence if this owner still holds it.
+   * @param sessionId - Session whose rewrite ends.
+   * @param token - token returned by {@link beginEdit}.
+   */
+  endEdit(sessionId: SessionId, token: symbol): void {
+    if (this.editing.get(sessionId) === token) this.editing.delete(sessionId)
+  }
+
+  /**
+   * Whether one Session is inside an in-place rewrite. The Session keeps its
+   * catalog identity across that release, so its disposal is not a removal.
+   * @param sessionId - Session identity to test.
+   * @returns whether an exclusive owner is rewriting its log.
+   */
+  isEditing(sessionId: SessionId): boolean {
+    return this.editing.has(sessionId)
+  }
+
   private async resolve(
     sessionId: SessionId,
     observation?: SessionObservation,
+    editToken?: symbol,
   ): Promise<ApiSessionAgentResult> {
     if (this.deleting.has(sessionId)) {
       return { error: new RemoteError('session/not-found', `session "${sessionId}" is being deleted`, { sessionId }) }
+    }
+    const editing = this.editing.get(sessionId)
+    if (editing !== undefined && editing !== editToken) {
+      return {
+        error: new RemoteError(
+          'session/agent-busy',
+          `session "${sessionId}" is being rewritten in place`,
+          { reason: 'SESSION_EDIT_IN_PROGRESS' },
+        ),
+      }
     }
     const live = this.liveAgent(sessionId)
     if (live !== undefined) return live
@@ -389,6 +470,15 @@ export class ApiSessionAgentController {
     // instead of resuming or recreating the one its log is being deleted from.
     if (this.deleting.has(sessionId)) {
       return this.createMinted(request.cwd, await this.composeAgent(request.agentPreset))
+    }
+    // An in-place edit owns the identity while its log is being replaced; a
+    // create naming it must not resume the log mid-rewrite.
+    if (this.editing.has(sessionId)) {
+      throw new RemoteError(
+        'session/agent-busy',
+        `session "${sessionId}" is being rewritten in place`,
+        { reason: 'SESSION_EDIT_IN_PROGRESS' },
+      )
     }
     const attached = this.ctx.sessions.get(sessionId)
     const live = this.ctx.agents.get(sessionId)

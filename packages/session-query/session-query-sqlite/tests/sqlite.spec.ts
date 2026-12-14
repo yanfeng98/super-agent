@@ -1956,6 +1956,38 @@ describe('SQLite schema, cancellation, and real persistence integration', () => 
     await persistence.dispose()
   })
 
+  it('purges one Session\'s indexed rows and lets the next search reconcile them from its log', async () => {
+    const persistenceRoot = await temporaryPath('sessions-purge')
+    const searchPath = await temporaryPath('derived-purge.db')
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    const persistence = await ctx.plugin(JsonlSessionPersistence, { root: persistenceRoot, compression: 'none' })
+    await ctx.plugin(SqliteSessionQueryEngine, { path: searchPath })
+    const meta = header('purge', 10, { cwd: '/work' })
+    const writer = await ctx.sessionPersistence.create(meta)
+    await writer.append(messageEvents('discarded needle'))
+    await writer.close()
+
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: [{ header: meta, persisted: true, live: false }] })
+    const indexed = new DatabaseSync(searchPath)
+    expect(indexed.prepare('SELECT count(*) AS n FROM persisted_docs WHERE session_id = ?').get(meta.id)).toMatchObject({ n: 1 })
+    indexed.close()
+
+    await ctx.sessionQuery.invalidateSession(meta.id)
+
+    const purged = new DatabaseSync(searchPath)
+    expect(purged.prepare('SELECT count(*) AS n FROM persisted_docs WHERE session_id = ?').get(meta.id)).toMatchObject({ n: 0 })
+    expect(purged.prepare('SELECT count(*) AS n FROM persisted_sessions WHERE id = ?').get(meta.id)).toMatchObject({ n: 0 })
+    purged.close()
+
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: [{ header: meta, persisted: true, live: false }] })
+    await persistence.dispose()
+  })
+
   it('reconciles a reopened derived index: unchanged revisions skip reads, another store reloads', async () => {
     const persistenceRootA = await temporaryPath('sessions-a')
     const persistenceRootB = await temporaryPath('sessions-b')

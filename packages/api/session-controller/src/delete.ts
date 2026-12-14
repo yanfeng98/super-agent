@@ -29,7 +29,8 @@ export class SessionDeletion {
 
   /**
    * Remove one Session's stored log and every Host reference to it. Requests
-   * run one at a time so a repeated delete observes the first one's outcome.
+   * run one at a time so a repeated delete observes the first one's outcome,
+   * and each Session's removal is serialized with its in-place edits.
    * @param request - Session identity to remove.
    * @returns confirmation that the Session and its artifacts are gone.
    * @throws {RemoteError} `session/not-found`, `session/subagent`,
@@ -37,7 +38,8 @@ export class SessionDeletion {
    *   `gateway/internal`.
    */
   delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
-    const result = this.tail.then(async () => this.remove(request))
+    const result = this.tail.then(async () =>
+      this.agents.runExclusive(request.sessionId, () => this.remove(request)))
     this.tail = result.then(() => undefined, () => undefined)
     return result
   }

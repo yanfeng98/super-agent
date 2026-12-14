@@ -210,6 +210,30 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
      * committed Sessions append-only; nothing was removed.
      */
     'session/delete-unsupported': { readonly sessionId: SessionId }
+    /**
+     * The named message cannot be edited in place; `reason` names the durable
+     * fact that rules it out and nothing was changed.
+     */
+    'session/edit-invalid': {
+      readonly sessionId: SessionId
+      readonly messageId: MessageId
+      readonly reason: SessionEditRejectionReason
+    }
+    /**
+     * In-place editing is unavailable because the configured storage backend
+     * keeps committed Sessions append-only; nothing was changed.
+     */
+    'session/edit-unsupported': { readonly sessionId: SessionId }
+    /**
+     * The edit failed after target validation. Stage `rewrite` means the
+     * replacement was refused or failed and the stored Session is unchanged;
+     * `reopen` and `admission` mean the rewrite succeeded and the Session is
+     * consistent from the rewritten log without a replacement Turn.
+     */
+    'session/edit-failed': {
+      readonly sessionId: SessionId
+      readonly stage: 'rewrite' | 'reopen' | 'admission'
+    }
     'subagent/not-found': {
       readonly parentSessionId: SessionId
       readonly childSessionId: SessionId
@@ -332,6 +356,41 @@ export interface SessionDeleteRequest {
 /** Confirmation that the Session and its stored artifacts are gone. */
 export interface SessionDeleteValue {
   readonly deleted: true
+}
+
+/**
+ * Why one sent message cannot be edited in place: it is absent, is not a
+ * durable user message that opened its Turn, was produced by compaction, or
+ * carries content this operation does not replace.
+ */
+export type SessionEditRejectionReason =
+  | 'not-found'
+  | 'not-user-message'
+  | 'not-turn-opener'
+  | 'replaced'
+  | 'non-text-content'
+  | 'empty-content'
+  | 'inherited'
+
+/**
+ * In-place replacement of one sent user message: the durable target message,
+ * the complete replacement text, and the prompt identity that correlates the
+ * admitted replacement with its optimistic echo.
+ */
+export interface SessionEditRequest {
+  readonly sessionId: SessionId
+  /** Durable message id of the user message that opened its Turn. */
+  readonly messageId: MessageId
+  /** Identity persisted on the replacement message, for retry recovery and echo reconciliation. */
+  readonly requestId: SessionRequestId
+  /** Complete plain-text replacement; the target message and everything after it are deleted. */
+  readonly text: string
+  readonly clientTimeZone?: string
+}
+
+/** Acknowledgement that the replacement text was admitted as one new Turn. */
+export interface SessionEditValue {
+  readonly accepted: true
 }
 
 /** Session fork request. */

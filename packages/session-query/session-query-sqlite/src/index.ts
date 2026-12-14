@@ -332,6 +332,50 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   }
 
   /**
+   * Delete one Session's indexed documents and advance the generation so a
+   * cursor issued before the purge cannot page into rows that are gone. A
+   * disabled index owns no rows. The next accepted search reconciles the
+   * Session back from persistence, so the purge can never hide corrected
+   * history.
+   * @param sessionId - Session whose indexed rows are removed.
+   * @returns resolution after the deletion commits.
+   */
+  override async invalidateSession(sessionId: SessionId): Promise<void> {
+    if (this.config.openAt === 'never') return
+    await this._serialized(undefined, async () => {
+      await this._ensureReady(undefined)
+      const db = this._requireDb()
+      let began = false
+      try {
+        db.exec('BEGIN IMMEDIATE')
+        began = true
+        this._deleteSession('persisted', sessionId)
+        this._deleteSession('live', sessionId)
+        const next = this._mainGeneration() + 1
+        db.prepare('UPDATE search_state SET global_generation = ? WHERE singleton = 1').run(next)
+        db.exec('COMMIT')
+        this._globalGeneration = next
+        this._localGeneration = Math.max(this._localGeneration, next)
+      } catch (error: unknown) {
+        /* v8 ignore next -- a BEGIN failure has no transaction to roll back. */
+        if (began) {
+          /* v8 ignore next 5 -- ROLLBACK failure requires a SQLite double fault; the original failure remains actionable. */
+          try {
+            db.exec('ROLLBACK')
+          } catch (_rollbackFailed) {
+            // The original SQLite failure remains the actionable cause.
+          }
+        }
+        throw new SessionQueryError(
+          `session-search invalidation failed: ${errorMessage(error)}`,
+          'SESSION_QUERY_INDEX_FAILED',
+          { cause: error },
+        )
+      }
+    })
+  }
+
+  /**
    * Refuse full-text calls under `openAt: 'never'` before any request
    * normalization or SQLite work, so a disabled deployment never imports
    * node:sqlite, opens the index, or observes sources.
