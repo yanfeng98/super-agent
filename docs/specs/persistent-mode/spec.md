@@ -1,5 +1,7 @@
 # Persistent continuation mode for authorized follow-ups in Web sessions
 
+English | [中文](spec.zh.md)
+
 ## Problem Statement
 
 People doing long-running work in a Web session often have useful, already-authorized follow-ups left after the agent's final answer: a background job, CI run, deployment, pull request or external service still needs checking, a fix still needs verification, or a created pull request needs watching to its conclusion. Today the agent stops at the end of its turn, so the person keeps the session open and sends one "check again" message after another. DeepSeek Harness already has goals (one durable objective with user-armed rounds), host schedules, background jobs and subagents, but no session mode that lets an agent continue directly supporting the work it just finished, pace itself while waiting, and stop when nothing authorized remains.

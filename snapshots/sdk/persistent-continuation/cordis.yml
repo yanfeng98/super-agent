@@ -1,0 +1,56 @@
+# TypeScript SDK snapshot-record patch over `dsh --profile sdk`.
+
+# The fixture corpus must not depend on the developer's personal skill roots.
+# Ordinary product launches retain the sdk profile's default skill discovery.
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    includeDefaultRoots: false
+
+- id: llm-deepseek
+  name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+  config:
+    thinking: enabled
+    reasoningEffort: max
+
+- id: session-persistence-jsonl
+  name: '@deepseek-ai/dsh-session-persistence-jsonl'
+  config:
+    root: !!js dshHomePath('sessions')
+    compression: !!js "process.env.DSH_SNAPSHOT === undefined ? 'zstd' : 'none'"
+
+- id: tool-subagent
+  name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: spawn
+    toolName: subagent
+    maxDepth: 1
+
+# The process-local clock is deterministic; native timers remain live.
+- insert:
+    - id: snapshot-clock
+      name: './clock.mjs'
+    - id: persistent-scenario-start
+      name: './enable-mode.mjs'
+
+# Persistent continuation mode is normally composed by the Web application
+# bundle. This scenario mounts the same packages so the SDK profile can drive
+# one recorded continuation without a browser.
+- insert:
+    - id: persistent-mode
+      name: '@deepseek-ai/dsh-persistent-mode'
+      config:
+        section: |
+          You are continuing work in persistent mode. Work only on follow-ups that directly support the work you just completed, within the scope the user already authorized. This mode grants no new permissions. When no authorized, useful follow-up remains, call persistent_done.
+        budgetSeconds: 3600
+        maxContinuations: 64
+        maxWaitSeconds: 5
+
+    - id: persistent-round-driver
+      name: '@deepseek-ai/dsh-persistent-round-driver'
+      config:
+        recheckDelayMs: 100
+
+- id: time-context
+  config:
+    timeZone: UTC

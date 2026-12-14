@@ -171,6 +171,14 @@ const homeAndGuide = pairedPages([
     order: 7,
   },
   {
+    source: 'docs/user/guide/persistent-mode.md',
+    route: 'guide/persistent-mode.md',
+    label: { root: '持久续跑模式', en: 'Persistent mode' },
+    sidebar: { root: 'zh-guide', en: 'en-guide' },
+    section: { root: '入门', en: 'Guide' },
+    order: 8,
+  },
+  {
     source: 'docs/user/guide/python-sdk.md',
     route: 'guide/python-sdk.md',
     label: { root: 'Python', en: 'Python' },

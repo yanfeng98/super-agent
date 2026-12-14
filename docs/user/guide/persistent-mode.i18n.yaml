@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for persistent-mode.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/user/guide/persistent-mode.md
+/keep-working-after-an-answer-with-persistent-mode:
+  en: 9f4cbfb726210962
+  zh: d70a4ca50f8f9a42
+/keep-working-after-an-answer-with-persistent-mode/summary:
+  en: b000615dc65d932a
+  zh: 56039d8203131e7f
+/keep-working-after-an-answer-with-persistent-mode/table-of-contents:
+  en: 9d86e4b202974c7d
+  zh: 729cc49896c0f478
+/keep-working-after-an-answer-with-persistent-mode/turn-the-mode-on-and-off:
+  en: 01a737bf845e79e1
+  zh: d9fff9fc70de7de2
+/keep-working-after-an-answer-with-persistent-mode/what-the-agent-does:
+  en: 6d74dc1e98dd5dd3
+  zh: 5172799d026d027b
+/keep-working-after-an-answer-with-persistent-mode/read-the-run-status:
+  en: d33a60b1f0263bf0
+  zh: c7e85c0d03a29342
+/keep-working-after-an-answer-with-persistent-mode/limits-and-precedence:
+  en: dec2245f7c6efb00
+  zh: 48d12fa5ce5634a7
+/keep-working-after-an-answer-with-persistent-mode/where-the-mode-runs:
+  en: 541d9aa37e1de1a8
+  zh: 68f9746bf59d7c85
+/keep-working-after-an-answer-with-persistent-mode/further-exploration:
+  en: 9288eec06c47e7db
+  zh: f788f434dde8ba89
+/keep-working-after-an-answer-with-persistent-mode/dev-note:
+  en: b75c8458928b72b9
+  zh: a1f8a33fb09d661a

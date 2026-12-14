@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for spec.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/specs/persistent-mode/spec.md
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions:
+  en: 5e794540d3d29636
+  zh: 26531bccf23e8866
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/problem-statement:
+  en: 923f93b15e65ecee
+  zh: e50a360268d14b99
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/solution:
+  en: cc99166b6516fe0e
+  zh: ab86c8842ff33c15
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/user-stories:
+  en: b7ea788243a51b81
+  zh: ebcd9649e9022a6f
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/implementation-decisions:
+  en: dc06771a3946f2a1
+  zh: 14b7e79acddc1c4e
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/testing-decisions:
+  en: bfd96623b5156937
+  zh: 96ee42f941fbd2bd
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/out-of-scope:
+  en: 1e5a2de2252fbaf2
+  zh: ebb6418679b6d088
+/persistent-continuation-mode-for-authorized-follow-ups-in-web-sessions/further-notes:
+  en: 1e639f113a50991c
+  zh: 2cab24738545e8c7

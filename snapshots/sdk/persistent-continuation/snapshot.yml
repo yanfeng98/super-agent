@@ -1,0 +1,9 @@
+version: 1
+scenario: persistent-continuation
+profile: sdk
+composition: sdk-persistent
+recording: authored
+header:
+  class: sdk-persistent
+  pin: true
+  promptChanges: 1

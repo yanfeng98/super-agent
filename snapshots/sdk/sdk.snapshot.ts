@@ -236,6 +236,13 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
     modelRequestsFile: 'goal-requests.jsonl',
     replayStandaloneCommands: true,
   },
+  'persistent-continuation': {
+    expectedFinalResponse: 'The background job finished and no follow-up remains.',
+    environment: { DSH_PERMISSION_MODE: 'workspace-write' },
+    patches: [fileURLToPath(new URL('./persistent-continuation/runtime.cordis.yml', import.meta.url))],
+    modelRequestsFile: 'persistent-requests.jsonl',
+    replayStandaloneCommands: true,
+  },
   'command-attachments': {
     environment: { DSH_PERMISSION_MODE: 'workspace-write' },
     patches: [fileURLToPath(new URL('./command-attachments/capture.cordis.yml', import.meta.url))],
@@ -1424,6 +1431,46 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
           const event = notificationEvent(notification)
           return event?.type === 'goal/change' ? [event] : []
         })).toEqual(events.filter(event => event.type === 'goal/change'))
+      }
+      if (scenario.name === 'persistent-continuation') {
+        const parent = ordered[0]
+        if (parent === undefined) throw new Error('persistent continuation has no persisted Session')
+        const events = parseSessionLog(parent.content)
+        expect(events.filter(event => event.type === 'persistent/mode').map(event => event.data.active))
+          .toEqual([true])
+        expect(events.filter(event => event.type === 'turn/end').map(event => event.data.reason))
+          .toEqual([{ kind: 'completed' }, { kind: 'completed' }])
+        const human = events.filter(event => event.type === 'user/message' && event.data.source.kind === 'user')
+        expect(human.map(event => event.data.content)).toEqual([
+          [{ type: 'text', text: 'Wait for the background job, then report whether anything remains.' }],
+        ])
+        const continuations = events.filter(event => event.type === 'user/message' && event.data.source.kind === 'persistent')
+        expect(continuations).toHaveLength(1)
+        expect(continuations[0]?.data.source).toEqual({ kind: 'persistent', round: 1 })
+        const continuationText = JSON.stringify(continuations[0]?.data.content)
+        expect(continuationText).toContain('<persistent_round>')
+        expect(continuationText).toContain('Continuation: 1/64')
+        expect(continuationText).toContain('Time left before the run deadline: 60 minutes (deadline 2026-10-16T01:00:00.000Z, UTC).')
+        const calls = events.filter(event => event.type === 'tool/call')
+        expect(calls.map(event => event.data.name)).toEqual(['persistent_wait', 'persistent_done'])
+        const results = events.filter(event => event.type === 'tool/result')
+        expect(results[0]?.data.message.content).toEqual([{
+          type: 'text',
+          text: 'Current UTC time: 2026-10-16T00:00:00.000Z. Persistent mode: active; the run is active with 60 minutes remaining.',
+        }])
+        expect(JSON.stringify(results[1]?.data)).toContain('Persistent run ended')
+        expect(events.filter(event => event.type === 'assistant/message').at(-1)).toMatchObject({
+          data: { message: { content: [{ type: 'text', text: 'PERSISTENT_DONE_OK' }] } },
+        })
+        expect(modelRequests).toHaveLength(4)
+        const requestTexts = modelRequests.map(request => JSON.stringify(request.messages))
+        expect(requestTexts[0]).toContain('Persistent run budget: the run started at 2026-10-16T00:00:00.000Z (UTC)')
+        expect(requestTexts[0]).toContain('You are continuing work in persistent mode.')
+        expect(requestTexts[2]).toContain('<persistent_round>')
+        expect(requestTexts[3]).toContain('Persistent mode is paused: the current run has ended.')
+        const lastContexts = (modelRequests[3]?.messages as { source?: { kind?: string } }[])
+          .filter(message => message.source?.kind === 'runtime-context')
+        expect(JSON.stringify(lastContexts.at(-1))).not.toContain('Persistent run budget:')
       }
       if (scenario.name === 'plan-review') {
         const parent = ordered[0]
