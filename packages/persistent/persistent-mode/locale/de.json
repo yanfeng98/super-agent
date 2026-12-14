@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Persistenter Modus",
+    "description": "Arbeitet nach jeder Antwort an der Aufgabe weiter, bis keine autorisierte Arbeit mehr übrig ist."
+  }
+}

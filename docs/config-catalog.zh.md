@@ -3964,6 +3964,29 @@ export interface PresetSpec {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-permission-presets -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-persistent-mode -->
+<a id="deepseek-aidsh-persistent-mode"></a>
+
+## `@deepseek-ai/dsh-persistent-mode`
+
+- `inject`: `tools` · `systemPrompt` · `sessionProjections` · `agents`
+- `source`: [`packages/persistent/persistent-mode/src/config.ts:18`](../packages/persistent/persistent-mode/src/config.ts)
+
+```ts config-catalog
+/** Deployment-owned persistent-mode configuration. */
+export interface PersistentModeConfig {
+  /** Policy rendered as the `persistent:policy` prompt section while the mode is active. */
+  section: string
+  /** Wall-clock budget of one run, in seconds; defaults to {@link DEFAULT_BUDGET_SECONDS}. */
+  budgetSeconds?: number
+  /** Automatic continuations allowed in one run; defaults to {@link DEFAULT_MAX_CONTINUATIONS}. */
+  maxContinuations?: number
+  /** Largest accepted `persistent_wait` interval, in seconds; defaults to {@link DEFAULT_MAX_WAIT_SECONDS}. */
+  maxWaitSeconds?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-persistent-mode -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-persona -->
 <a id="deepseek-aidsh-persona"></a>
 
@@ -5557,7 +5580,7 @@ export interface Config {
 
 - `inject`: `sessionProjections`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/core/system-prompt/src/index.ts:317`](../packages/core/system-prompt/src/index.ts)
+- `source`: [`packages/core/system-prompt/src/index.ts:319`](../packages/core/system-prompt/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.personaPrefix} for its contract). */
@@ -7011,6 +7034,7 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-model-selection` | — | [`packages/client/ui-model-selection/src/index.ts`](../packages/client/ui-model-selection/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-open-in-app` | — | [`packages/client/ui-open-in-app/src/index.ts`](../packages/client/ui-open-in-app/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-permission-presets` | — | [`packages/client/ui-permission-presets/src/index.ts`](../packages/client/ui-permission-presets/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-persistent` | — | [`packages/client/ui-persistent/src/index.ts`](../packages/client/ui-persistent/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plan` | — | [`packages/client/ui-plan/src/index.ts`](../packages/client/ui-plan/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plugin-market` | — | [`packages/client/ui-plugin-market/src/index.ts`](../packages/client/ui-plugin-market/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | — | [`packages/client/ui-plugin-recommendations/src/index.ts`](../packages/client/ui-plugin-recommendations/src/index.ts) |

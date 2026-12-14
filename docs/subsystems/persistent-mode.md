@@ -1,0 +1,131 @@
+# Persistent Mode
+
+English | [中文](persistent-mode.zh.md)
+
+Persistent continuation mode is an opt-in, session-scoped Web capability owned by [dsh-persistent-mode](../../packages/persistent/persistent-mode) (`ctx.persistentMode`, `PersistentModeController`). While the mode is active, each model request carries a deployment-owned policy, a status line and a bounded run's budget context, and the model may pace itself with `persistent_wait` or declare completion with `persistent_done`. `/persistent` is the human entry point. The mode grants no new authority: [sandbox mode](sandbox.md), approval policy, tool access and workspace scope are unchanged.
+
+This package owns the mode, the process-local run, the command and the two model-facing actions. A separate same-session continuation driver may schedule automatic follow-up turns when it is composed; it reads the run state this package publishes and is not part of this package.
+
+Source: [`packages/persistent/persistent-mode/src/index.ts`](../../packages/persistent/persistent-mode/src/index.ts)
+
+## Logged state and recovery
+
+`persistent/mode` (`{ active: boolean }`) is a log-only, whole-value-replace [session event](session.md): durable and replayable, never in the model transcript. The `persistent` projection folds committed mode and the `/persistent` command lifecycle into `{ active, pending }` at state version 1, where `pending` is a requested switch waiting for the next accepted in-step. Resume and fork restore the mode from the log. The run, its deadline, its continuation count and its armed flag are process-local and never durable: a resumed, forked or compacted session therefore starts disarmed until the next human request. The complete event declaration is in the [persistence log event catalog](../persistence-catalog.md).
+
+A mode switch commits immediately when no turn is open; during an open turn it stays pending until the next accepted in-turn `agent/pre-step`, the only append point while an agent runs. A committed user switch appends one short logged notice through a `persistent-mode` user message. The service publishes `persistent/state-changed` after each commit and run change so a continuation driver can withdraw its own work.
+
+## The run
+
+A run starts when a human message is admitted under an active mode, or when the mode is committed during an open human turn; its anchor defaults to that admission or commit time. A later human message resets the run's anchor, deadline and continuation count. The run carries a wall-clock budget (twelve hours by default), an absolute deadline and a continuation cap (sixty-four by default); a continuation is counted when its logged `persistent` user message is admitted. The run ends at its deadline, at the cap, when the mode is turned off, when a turn ends cancelled, at the output-token limit or on an error, when the session is disposed, or when `persistent_done` runs. Ending the run leaves the mode as the person left it, and the next human request starts a fresh run with the full budget and cap.
+
+## Configuration
+
+- `section` (required) — the deployment-owned policy text rendered as the `persistent:policy` prompt section while the mode is active.
+- `budgetSeconds` — wall-clock budget of one run; a positive safe integer, default 43200.
+- `maxContinuations` — automatic continuations allowed in one run; a positive safe integer, default 64.
+- `maxWaitSeconds` — largest accepted `persistent_wait` interval; a positive safe integer, default 300.
+
+A missing, blank or non-string section, a non-positive or non-integer limit, and any unknown key fail at plugin load rather than being ignored. The generated [configuration catalog](../config-catalog.md#deepseek-aidsh-persistent-mode) is the exhaustive field reference.
+
+## Model-visible context
+
+While the mode has been entered, the `persistent:policy` section renders the deployment section behind a conditional introduction; after the mode is turned off the section text retires and the `persistent:status` section reports that the instructions no longer apply. The status section states whether the mode is active or paused and names the pause reason: plan mode is active, an armed goal owns the next continuation, the current run has ended, the session was compacted, or a mode switch is pending. The `persistent:budget` runtime context appears only during a live run and carries the run start, the absolute deadline and the total budget; it deliberately omits any per-second countdown or changing counter, so repeated steps render identical text. The existing time context supplies the current clock. After compaction the policy, status and budget context are re-admitted with the next request.
+
+## The command
+
+When [`ctx.commands`](commands.md) is composed, the plugin registers `/persistent [off|message]`. Bare `/persistent` enables the mode, or reports its status when the mode is already active: whether a run is live, the remaining minutes, the used and limit continuations, and any pause reason. `/persistent off` disables the mode, ends and disarms the run, and cancels a pending entry; it leaves a running turn alone, with Stop remaining the way to cancel it. `/persistent <message>` enables the mode and submits the message, with admitted attachments in selection order, through `agent.steer()` as the next request. Command output stays outside model history.
+
+## The actions
+
+`persistent_wait` accepts a positive whole number of seconds no greater than `maxWaitSeconds`, rejects larger, fractional or non-positive values with a typed argument error, waits on a timer aborted by turn cancellation, clamps the wait to the remaining run budget, and returns the current UTC time, the remaining budget in whole minutes, and whether the mode and run are still active. `persistent_done` ends the run without disabling the mode and reports that no further automatic continuation starts until the next human request. Outside an active run, `persistent_wait` and `persistent_done` fail with the typed codes `PERSISTENT_NOT_ACTIVE` (mode off) or `PERSISTENT_RUN_INACTIVE` (mode on, no live run). Both actions are disclosed from the first mode activation for the rest of the session, keeping the tool catalog stable, and are available under native and PTC roots.
+
+## The service
+
+`ctx.persistentMode` owns logged mode state, the process-local run, the policy/status sections, the budget context, the `/persistent` command and the two actions. `get(agent)` returns `{ active, pending? }`; `set(agent, active)` returns `committed`, `queued`, `cancelled` or `noop`; `runOf(agent)` returns the current run snapshot (including a finished run's final counters); `status(agent)` returns the mode, run and pause reason the command reports. Method signatures are in the generated [service catalog](#ctxpersistentmode--persistentmodecontroller).
+
+<!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
+
+<a id="cordis-surface"></a>
+
+## Cordis API
+
+Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
+
+<a id="ctxpersistentmode--persistentmodecontroller"></a>
+
+### `ctx.persistentMode` — `PersistentModeController`
+
+The projection's logged value plus the live pause reasons of neighbouring modes.
+
+```ts cordis-catalog
+/**
+ * Read the logged persistent state and any selected state awaiting the next
+ * accepted in-turn pre-step.
+ *
+ * @param agent The agent to read.
+ * @returns Current logged state plus a pending selection, when present.
+ */
+get(agent: Agent): { active: boolean; pending?: boolean }
+
+/**
+ * Select whether persistent mode should be active. Between turns the method
+ * appends the change immediately because no in-turn pre-step will run until
+ * another prompt starts a turn. During an open turn the selection remains
+ * pending until the next accepted in-turn pre-step. Selecting the current or
+ * already-pending state is a no-op.
+ *
+ * Switching off withdrawals automatic continuation at once, even while the
+ * logged commit still waits for the step boundary, so a run cannot race a
+ * human's stop request.
+ *
+ * @param agent The agent to switch.
+ * @param active Whether persistent mode should be active.
+ * @returns what happened: `committed`, `queued`, `cancelled`, or `noop`.
+ */
+set(agent: Agent, active: boolean): 'committed' | 'queued' | 'cancelled' | 'noop'
+
+/**
+ * Read the current process-local run, including a run that has ended.
+ *
+ * @param agent The agent to read.
+ * @returns the run snapshot, or undefined before the first run in this process.
+ */
+runOf(agent: Agent): PersistentRunView | undefined
+
+/**
+ * Read the mode, its run and the current pause reason.
+ *
+ * @param agent The agent to read.
+ * @returns the status the `/persistent` command reports.
+ */
+status(agent: Agent): PersistentStatusView
+```
+
+Types: [Agent](core.md)
+
+Source: [`packages/persistent/persistent-mode/src/index.ts`](../../packages/persistent/persistent-mode/src/index.ts)
+
+<a id="persistent-events"></a>
+
+### `persistent/*` events
+
+<a id="persistentstate-changed--emit"></a>
+
+#### `persistent/state-changed` — emit
+
+Process-local persistent mode or run state changed for one session, so a continuation driver can withdraw or re-evaluate its own work.
+
+```ts cordis-catalog
+/**
+ * Process-local persistent mode or run state changed for one session, so a
+ * continuation driver can withdraw or re-evaluate its own work.
+ * @mode emit
+ * @param payload - the agent, its logged mode, and its current run snapshot.
+ */
+'persistent/state-changed'(payload: { agent: Agent active: boolean run: PersistentRunView | undefined }): void
+```
+
+Types: [Agent](core.md)
+
+Source: [`packages/persistent/persistent-mode/src/index.ts`](../../packages/persistent/persistent-mode/src/index.ts)
+<!-- END GENERATED cordis-surface -->

@@ -64,8 +64,11 @@ function snapshotOf(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
 
 interface BenchOptions {
   planEntry?: React.ReactNode
+  persistentEntry?: React.ReactNode
   /** The `plan` projection value the standard-kit useProjection serves. */
   plan?: { active: boolean; pending: boolean }
+  /** The `persistent` projection value the standard-kit useProjection serves. */
+  persistent?: { active: boolean; pending: boolean }
   /** The `goal` projection value used only to prove attachment intake remains ordinary. */
   goal?: { phase: 'active'; objective: string }
   modelEntry?: React.ReactNode
@@ -182,6 +185,7 @@ function bench(over?: BenchOptions) {
     if (key === 'conversation.input.right') return over?.rightItems ?? null
     if (key === 'conversation.composer.dock') return over?.footer ?? null
     if (key === 'conversation.input.plan') return over?.planEntry ?? null
+    if (key === 'conversation.input.persistent') return over?.persistentEntry ?? null
     if (key === 'conversation.input.permission') return over?.permissionEntry ?? null
     if (key === 'conversation.input.model') return over?.modelEntry ?? null
     if (key === 'conversation.input.activity') return over?.activityEntry?.(owner as InputActivityOwnerProps) ?? null
@@ -207,14 +211,18 @@ function bench(over?: BenchOptions) {
     useContextMenu: contextMenuHook(),
     ...responsiveHooks({ mobile: over?.mobile ?? false }), ...themeHooks(),
     useAccess: endpoint => !(over?.deniedEndpoints ?? []).includes(endpoint),
-    useProjection: ((key: string, selector: (v: unknown) => unknown = v => v) =>
-      selector(key === 'plan'
-        ? over?.plan
-        : key === 'goal' ? over?.goal
-          : key === 'conversationContinuation' ? over?.retryableFailure
-            : key === 'inbox' ? { 'next-turn': over?.queue ?? [], 'next-step': over?.nextStep ?? [] }
-              : key === 'imageLimits' ? over?.imageLimits
-                : key === 'contextPressure' ? over?.contextPressure : undefined)),
+    useProjection: ((key: string, selector: (v: unknown) => unknown = v => v) => {
+      const projections: Record<string, unknown> = {
+        plan: over?.plan,
+        persistent: over?.persistent,
+        goal: over?.goal,
+        conversationContinuation: over?.retryableFailure,
+        inbox: { 'next-turn': over?.queue ?? [], 'next-step': over?.nextStep ?? [] },
+        imageLimits: over?.imageLimits,
+        contextPressure: over?.contextPressure,
+      }
+      return selector(projections[key])
+    }),
     useInput: bindSnapshotSelector(shell.state),
     inputActions: shell.actions,
     keyboard: shell,
@@ -2214,7 +2222,8 @@ describe('command launcher chrome and control seats', () => {
     // seat set is the contract).
     expect([...new Set(slotCalls.map(c => c.key))]).toEqual([
       'conversation.input.overlay', 'conversation.input.attachments',
-      'conversation.input.permission', 'conversation.input.plan', 'conversation.input.left',
+      'conversation.input.permission', 'conversation.input.plan', 'conversation.input.persistent',
+      'conversation.input.left',
       'conversation.input.right', 'conversation.input.model', 'conversation.input.activity',
       'conversation.composer.dock',
     ])
@@ -2265,15 +2274,18 @@ describe('command launcher chrome and control seats', () => {
     const { view, slotCalls } = bench({
       disabled: true,
       planEntry: <i data-testid="plan-entry" />,
+      persistentEntry: <i data-testid="persistent-entry" />,
       permissionEntry: <i data-testid="permission-entry" />,
       modelEntry: <i data-testid="model-entry" />,
     })
     expect(view.getByTestId('plan-entry')).toBeTruthy()
+    expect(view.getByTestId('persistent-entry')).toBeTruthy()
     expect(view.getByTestId('permission-entry')).toBeTruthy()
     expect(view.getByTestId('model-entry')).toBeTruthy()
     // The bar hands its chrome disable state to the filling entry.
     const controlKeys = new Set([
-      'conversation.input.permission', 'conversation.input.plan', 'conversation.input.model',
+      'conversation.input.permission', 'conversation.input.plan', 'conversation.input.persistent',
+      'conversation.input.model',
     ])
     const controls = slotCalls.filter(call => controlKeys.has(call.key))
     expect(controls.every(c => (c.owner as { locked: boolean }).locked)).toBe(true)

@@ -4,6 +4,7 @@ import {
   IconAgentsOutlineRegular, IconClockOutlineRegular, IconBranchOutlineRegular,
   IconChevronDownOutlineRegular, IconContextInjectionOutlineRegular, IconCordisPluginOutlineRegular,
   IconGoalOutlineRegular, IconGlobeOutlineRegular, IconPaperPlaneOutlineRegular, IconPlayOutlineRegular,
+  IconRefreshOutlineRegular,
   IconTerminalOutlineRegular, type IconProps,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatNodeViewProps } from '../contract/slots.ts'
@@ -24,6 +25,7 @@ const TRIGGER_ICONS: Record<TurnTriggerIcon, ComponentType<IconProps>> = {
   schedule: IconClockOutlineRegular,
   job: IconTerminalOutlineRegular,
   plugin: IconCordisPluginOutlineRegular,
+  persistent: IconRefreshOutlineRegular,
 }
 
 /** Render recorded trigger attribution above the whole-Turn disclosure. */

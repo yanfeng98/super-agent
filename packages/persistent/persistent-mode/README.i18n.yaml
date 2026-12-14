@@ -1,0 +1,127 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/persistent/persistent-mode/README.md
+/:
+  en: 0c05f65d6d764019
+  zh: b81922b6eba34a7a
+/deepseek-ai-dsh-persistent-mode:
+  en: 0ded8126e3b3b35e
+  zh: b3f0eb669208c728
+/deepseek-ai-dsh-persistent-mode/summary:
+  en: f952e0b01b34b69f
+  zh: 606630c08c0f2861
+/deepseek-ai-dsh-persistent-mode/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: d152484eb41ac6b4
+/deepseek-ai-dsh-persistent-mode/use-this-package:
+  en: 96a870570abad8c7
+  zh: 48c705f18d59401b
+/deepseek-ai-dsh-persistent-mode/use-this-package/when-to-choose-it:
+  en: 157262dd534783d3
+  zh: d23a749cc8ce6366
+/deepseek-ai-dsh-persistent-mode/use-this-package/minimal-configuration:
+  en: 59794ac993bcc525
+  zh: bb7af2ece7f4c091
+/deepseek-ai-dsh-persistent-mode/use-this-package/the-command:
+  en: 9588e30175c8a10e
+  zh: 4134d99d8636fbc1
+/deepseek-ai-dsh-persistent-mode/use-this-package/the-run:
+  en: 77b462ca73168619
+  zh: 3f610196bc4a5792
+/deepseek-ai-dsh-persistent-mode/use-this-package/the-actions:
+  en: 8545a5eab712dfca
+  zh: a95af9fd1b795873
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation:
+  en: 42b15ac6321706aa
+  zh: 42b15ac6321706aa
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation/design-philosophy:
+  en: 7476f317d19cb7b4
+  zh: 1a11a024ee508da1
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation/durable-state-and-step-boundary-appends:
+  en: 7ca11d44912f9c9c
+  zh: fec8e79df9a1a53b
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation/the-run-and-its-context:
+  en: c19b20df8fa07aee
+  zh: e1e34859d3864097
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation/the-actions-and-their-disclosure:
+  en: d40b0c076ac0fb80
+  zh: 8598ff4ab36df00b
+/deepseek-ai-dsh-persistent-mode/understand-the-implementation/source-map:
+  en: f7bd0706ab4a2d3e
+  zh: 0c02e22164a219d6
+/deepseek-ai-dsh-persistent-mode/further-exploration:
+  en: 828ea9786bc4cc05
+  zh: 6fcb52a61de8df0b
+/deepseek-ai-dsh-persistent-mode/model-experience:
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt:
+  en: b4067cfbd1df24c0
+  zh: b4067cfbd1df24c0
+/deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/what-the-model-sees:
+  en: ee9d2ca88d4603d5
+  zh: 04a716b011de60ba
+/deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/what-the-model-sees/configuration-example:
+  en: 85ceebb0d1aae24f
+  zh: 85ceebb0d1aae24f
+/deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/token-effect:
+  en: a95365c473ecb86b
+  zh: ee6c26c24da12146
+/deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/kv-cache-effect:
+  en: 24f3a6b0799e6161
+  zh: fb5419784a9f3fca
+/deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context:
+  en: 0f4c1ab241474c6b
+  zh: 0f4c1ab241474c6b
+/deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/what-the-model-sees:
+  en: b938d498d5500be2
+  zh: 823cb684852dc6c5
+/deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/token-effect:
+  en: 0cff7358e87ecc7a
+  zh: 0863d9b663dd24f7
+/deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/kv-cache-effect:
+  en: 226e4f210d6af4fd
+  zh: e0c12ba2d045dcf3
+/deepseek-ai-dsh-persistent-mode/model-experience/human-command:
+  en: 4d1ec2182c2ac7ec
+  zh: 4d1ec2182c2ac7ec
+/deepseek-ai-dsh-persistent-mode/model-experience/human-command/what-the-model-sees:
+  en: 7f75543c452efb10
+  zh: f4ea791e6b31ebba
+/deepseek-ai-dsh-persistent-mode/model-experience/human-command/token-effect:
+  en: d1285fcd7faa44d8
+  zh: 97d0a46fd843754b
+/deepseek-ai-dsh-persistent-mode/model-experience/human-command/kv-cache-effect:
+  en: 71c05153847e2fd9
+  zh: 7e7d6c3550730d16
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action:
+  en: 8f396de2aa104c6b
+  zh: 8f396de2aa104c6b
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/what-the-model-sees:
+  en: 2b5ab2a2e5bbe904
+  zh: 4c0432c49fd3043f
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/token-effect:
+  en: 7f81e360849658bb
+  zh: 86809d30adea6281
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/kv-cache-effect:
+  en: 7c0be5a4b4b09a08
+  zh: ad57612570c49bbd
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action:
+  en: c0dda32fee813b67
+  zh: c0dda32fee813b67
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/what-the-model-sees:
+  en: a6ef2ddc678ad26a
+  zh: 2ede5da8eb7faf2f
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/token-effect:
+  en: faa725be5d6d5593
+  zh: 0ee1be5103299679
+/deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/kv-cache-effect:
+  en: 38b177d72d59b37f
+  zh: db9ef731872455f0
+/deepseek-ai-dsh-persistent-mode/known-limitations-and-deferred-work:
+  en: 3d5d2bb9411bd5fe
+  zh: 8e9e2db7c5e6aa14
+/deepseek-ai-dsh-persistent-mode/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e67f633dc6fe7773

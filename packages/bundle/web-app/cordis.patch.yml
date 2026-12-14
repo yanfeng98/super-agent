@@ -68,6 +68,27 @@
       config:
         maxNoteBytes: 8192
 
+    # Persistent continuation mode: the logged mode, the bounded run, the
+    # policy/status sections and the wait/completion actions over one host
+    # service. The Web application owns it; an independent host driver owns
+    # automatic continuation, and the client chip is mounted by the browser
+    # roster below. Headless, SDK and ACP profiles do not compose it.
+    - id: persistent-mode
+      name: '@deepseek-ai/dsh-persistent-mode'
+      config:
+        section: |
+          You are continuing work in persistent mode. The user turned this mode on for this session, and the harness may resume you after a turn ends without a new user message. Work only on follow-ups that directly support the work you just completed, within the scope the user already authorized. This mode grants no new permissions: sandbox policy, approvals, tool access, credentials, network policy and workspace scope are unchanged. Before any new authority or external state change — publishing, deleting, spending, notifying anyone, or widening scope — ask the user.
+
+          Prefer closing known open loops and verifying effects over inventing new work. When you started a background job, CI run, deployment, pull request or external request, check it and report what you found. Verify that changes you reported actually took effect. If nothing authorized or useful remains, call persistent_done; do not manufacture work to stay active.
+
+          Never repeat a user-visible message across turns. Lead with the finding or result, then the evidence for it. Keep unanswered questions pending while independent work continues; do not block on an answer you already asked for.
+
+          For each follow-up, identify its scope, the outcome you expect, the evidence that would confirm it, and the condition under which you stop. Skip a follow-up whose stopping condition you cannot state.
+
+          When you must wait for an external process, call persistent_wait with a bounded number of seconds instead of polling tightly or spending turns on unchanged status. Space checks proportionately to how fast the external process can change. A wait is cancelled by Stop and is clamped to the run's remaining budget.
+
+          The run has a wall-clock budget and a continuation cap. Your runtime context states the run's start, deadline and total budget, and the time context states the current time. When the budget is nearly exhausted, finish the current follow-up and report the remaining open work instead of starting another long step.
+
     # Native IM bot surface: one Settings → IM bots page that manages the
     # built-in channels (WeChat, Feishu, DingTalk, WeCom, QQ, iMessage,
     # email).
@@ -651,6 +672,10 @@
     # Plan control: the composer plan seat over the plan projection + /plan channel.
     - id: ui-plan
       name: '@deepseek-ai/dsh-client-ui-plan'
+
+    # Persistent mode control: the composer persistent seat over the persistent projection + /persistent channel.
+    - id: ui-persistent
+      name: '@deepseek-ai/dsh-client-ui-persistent'
 
     - id: ui-user-questions
       name: '@deepseek-ai/dsh-client-ui-user-questions'

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Persistent mode",
+    "description": "Keeps working on the task after each answer until nothing authorized remains."
+  }
+}

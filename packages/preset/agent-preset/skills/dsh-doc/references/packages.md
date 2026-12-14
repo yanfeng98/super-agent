@@ -109,6 +109,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-model-selection` | no | Model selection over the shared model catalog, Session projection, and session.selectModel |
 | `@deepseek-ai/dsh-client-ui-open-in-app` | no | Session application submenus and native opening controls for directories and previewed files |
 | `@deepseek-ai/dsh-client-ui-permission-presets` | no | Permission surfaces: a new-session default in General settings and a current-session /permission popup over the permissions projection |
+| `@deepseek-ai/dsh-client-ui-persistent` | no | Persistent-mode composer chip and Chat attribution |
 | `@deepseek-ai/dsh-client-ui-plan` | no | Plan mode controls, persistent transcript plan cards, and sidebar Markdown previews |
 | `@deepseek-ai/dsh-client-ui-plugin-manager` | yes | Plugin management for the dsh web client: the sidebar Plugins panel installs, enables, disables, retries, and composes installed plugin packages |
 | `@deepseek-ai/dsh-client-ui-plugin-market` | no | Discover tab of the dsh web Plugins page: browse configured plugin market indexes and install their bundles |
@@ -414,6 +415,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-mcp-resources` | no | Scoped MCP resource discovery and reading through shared model tools |
 | `@deepseek-ai/dsh-rea` | yes | Mounts the rea MCP server (evidence-based reverse engineering of binaries, apps and runtime behavior) from the source vendored at native/rea |
 | `@deepseek-ai/dsh-rust-anything` | yes | Mounts the rust-anything MCP server (verified, unit-by-unit ports to Rust) from the crate vendored at native/rust-anything |
+
+## persistent
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-persistent-mode` | yes | Logged persistent continuation mode with a bounded run, a deployment policy, a direct slash command, and bounded wait and completion actions |
 
 ## plan
 

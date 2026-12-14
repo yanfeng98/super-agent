@@ -1,0 +1,49 @@
+---
+description: "Package map for the persistent group: the persistent continuation mode that keeps a Web session working on authorized follow-ups after each answer, for users and maintainers navigating the group."
+kind: "package-group"
+---
+
+# persistent/ — persistent continuation mode
+
+English | [中文](README.zh.md)
+
+## Summary
+
+The `persistent/` group provides persistent continuation mode: an opt-in, session-scoped Web mode in which the agent may keep working after an answer on follow-ups that directly support the completed work, within the authority the person already granted. The mode is logged and survives resume and fork; each run is bounded by a wall-clock budget and a continuation cap, and the model paces itself with a bounded wait action and declares completion explicitly. The group contains one package, `persistent-mode`; a same-session continuation driver that schedules the automatic turns is composed separately.
+
+## Table of Contents
+
+- [Packages](#packages)
+- [Related documentation](#related-documentation)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="packages"></a>
+## Packages
+
+One package provides the mode, run, command and model-facing actions; the subsystem reference owns the exhaustive contracts.
+
+| Package | Role | ctx key |
+|---|---|---|
+| [`persistent-mode/`](persistent-mode/README.md) | Provides persistent continuation mode: `/persistent` enters and leaves it, a bounded run carries the policy and budget, and `persistent_wait`/`persistent_done` pace and finish the work | `ctx.persistentMode` |
+
+-----
+
+<a id="related-documentation"></a>
+## Related documentation
+
+Start with the subsystem reference for the mode and run semantics, then read the package reference for its configuration and model experience.
+
+- [Persistent mode subsystem reference](../../docs/subsystems/persistent-mode.md) — the log-only mode state, the process-local run and budget, the command and the two actions.
+- [Persistent mode package](persistent-mode/README.md) — configuration, extension points and known limitations.
+
+<a id="dev-note"></a>
+## Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

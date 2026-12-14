@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for persistent-mode.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/subsystems/persistent-mode.md
+/persistent-mode:
+  en: 962495e0dad6e874
+  zh: 280c80bfbba98ed4
+/persistent-mode/logged-state-and-recovery:
+  en: 88f8e2a8580fb942
+  zh: e519a2f5368e9d00
+/persistent-mode/the-run:
+  en: 9be5a00759a41c13
+  zh: 7a0a9019e418ee0f
+/persistent-mode/configuration:
+  en: b4f8ad4eea2cd321
+  zh: 84a4279adda3d0bc
+/persistent-mode/model-visible-context:
+  en: 44defc336a34dda0
+  zh: 246c508dd6a3317b
+/persistent-mode/the-command:
+  en: 1fe599ba2bea5e1f
+  zh: 71a44108fc2b94c3
+/persistent-mode/the-actions:
+  en: c44f1b80d7397050
+  zh: 38dc45a45921a148
+/persistent-mode/the-service:
+  en: 8e75f0464548b197
+  zh: 2ded0f66dd2a78d3

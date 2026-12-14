@@ -205,7 +205,7 @@ function mount(
     { id: 'trajectory', label: 'Trajectory' },
   ]
   const useConversationViews: SessionSlotProps['useConversationViews'] = selector => selector(viewTabs)
-  /** Owner share handed to the two composer tool-row seats, per render. */
+  /** Owner share handed to the composer tool-row control seats, per render. */
   const seatOwners: { key: string; owner: unknown }[] = []
   let pickerOwner: unknown
   const frameOwners: HeroFrameOwnerProps[] = []
@@ -213,7 +213,11 @@ function mount(
   const setPinned = vi.fn<(id: string, pinned: boolean) => void>()
   const renderSlot = ((key: string, owner: object, opts?: { only?: string; fallback?: ReactNode; children?: ReactNode }) => {
     slotCalls.push(key)
-    if (key === 'conversation.input.model' || key === 'conversation.input.plan') {
+    if (
+      key === 'conversation.input.model'
+      || key === 'conversation.input.plan'
+      || key === 'conversation.input.persistent'
+    ) {
       seatOwners.push({ key, owner })
     }
     if (key === 'conversation.hero.workspace') { pickerOwner = owner; return null }
@@ -502,6 +506,7 @@ describe('ConversationRoot resident composer', () => {
     const seat = (key: string) => b.seatOwners.filter(call => call.key === key).at(-1)?.owner
     expect(seat('conversation.input.model')).toEqual({ locked: false })
     expect(seat('conversation.input.plan')).toEqual({ locked: true })
+    expect(seat('conversation.input.persistent')).toEqual({ locked: true })
   })
 
   it('lets the no-workspace posture win over a block', () => {

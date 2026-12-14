@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: d7b7af09ac0e6687
-  zh: 3017dfa744b120f4
+  en: 5b060d06cfedd3d1
+  zh: 7c409830ff4e7a40
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -105,8 +105,17 @@
   en: b500b530845e26a9
   zh: b500b530845e26a9
 /tool-schema-catalog/deepseek-ai-dsh-plan-mode/exit-plan-mode:
-  en: b410483c2bd0c1a1
-  zh: a07ceea6abf1dda3
+  en: 97fbed3e842a10af
+  zh: 21cac97fe9f040e6
+/tool-schema-catalog/deepseek-ai-dsh-persistent-mode:
+  en: 491592c0add7f2a5
+  zh: 491592c0add7f2a5
+/tool-schema-catalog/deepseek-ai-dsh-persistent-mode/persistent-done:
+  en: 15ae86a2110b9cd4
+  zh: f37e9ef804386d17
+/tool-schema-catalog/deepseek-ai-dsh-persistent-mode/persistent-wait:
+  en: 0d737bca43a4c568
+  zh: 2b57c82f5d7bfa8a
 /tool-schema-catalog/deepseek-ai-dsh-tool-bash:
   en: 408ff0a5189bd7ec
   zh: 408ff0a5189bd7ec

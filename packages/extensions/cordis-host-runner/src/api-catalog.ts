@@ -3704,6 +3704,37 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'persistentMode',
+    summary: 'The projection\'s logged value plus the live pause reasons of neighbouring modes.',
+    description: 'The projection\'s logged value plus the live pause reasons of neighbouring modes.',
+    methods: [
+      {
+        signature: 'get(agent: Agent): { active: boolean; pending?: boolean }',
+        description: 'Read the logged persistent state and any selected state awaiting the next accepted in-turn pre-step.',
+        parameters: [{ name: 'agent', description: 'The agent to read.' }],
+        returns: 'Current logged state plus a pending selection, when present.',
+      },
+      {
+        signature: 'set(agent: Agent, active: boolean): \'committed\' | \'queued\' | \'cancelled\' | \'noop\'',
+        description: 'Select whether persistent mode should be active. Between turns the method appends the change immediately because no in-turn pre-step will run until another prompt starts a turn. During an open turn the selection remains pending until the next accepted in-turn pre-step. Selecting the current or already-pending state is a no-op.\n\nSwitching off withdrawals automatic continuation at once, even while the logged commit still waits for the step boundary, so a run cannot race a human\'s stop request.',
+        parameters: [{ name: 'agent', description: 'The agent to switch.' }, { name: 'active', description: 'Whether persistent mode should be active.' }],
+        returns: 'what happened: `committed`, `queued`, `cancelled`, or `noop`.',
+      },
+      {
+        signature: 'runOf(agent: Agent): PersistentRunView | undefined',
+        description: 'Read the current process-local run, including a run that has ended.',
+        parameters: [{ name: 'agent', description: 'The agent to read.' }],
+        returns: 'the run snapshot, or undefined before the first run in this process.',
+      },
+      {
+        signature: 'status(agent: Agent): PersistentStatusView',
+        description: 'Read the mode, its run and the current pause reason.',
+        parameters: [{ name: 'agent', description: 'The agent to read.' }],
+        returns: 'the status the `/persistent` command reports.',
+      },
+    ],
+  },
+  {
     key: 'piAiProviders',
     summary: 'Service through which provider rows add their routes to the pi-ai adapter.',
     description: 'Service through which provider rows add their routes to the pi-ai adapter.',
@@ -7146,6 +7177,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'The selectable process catalog changed.',
     description: 'The selectable process catalog changed. Payload-free by design: consumers subscribe first, then re-read the complete catalog.',
     parameters: [],
+  },
+  {
+    name: 'persistent/state-changed',
+    mode: 'emit',
+    signature: '\'persistent/state-changed\'(payload: { agent: Agent active: boolean run: PersistentRunView | undefined }): void',
+    summary: 'Process-local persistent mode or run state changed for one session, so a continuation driver can withdraw or re-evaluate its own work.',
+    description: 'Process-local persistent mode or run state changed for one session, so a continuation driver can withdraw or re-evaluate its own work.',
+    parameters: [{ name: 'payload', description: 'the agent, its logged mode, and its current run snapshot.' }],
   },
   {
     name: 'plugin-manager/changed',
@@ -11094,6 +11133,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'PermissionSelection',
     declaration: 'export interface PermissionSelection {\n    currentValue: string;\n}',
+  },
+  {
+    name: 'PersistentPauseReason',
+    declaration: 'export type PersistentPauseReason = \'plan-mode\' | \'goal\' | \'run-ended\' | \'compacted\' | \'mode-switch\';',
+  },
+  {
+    name: 'PersistentRunEndReason',
+    declaration: 'export type PersistentRunEndReason = \'done\' | \'deadline\' | \'continuation-limit\' | \'mode-off\' | \'turn-cancelled\' | \'max-tokens\' | \'agent-error\' | \'disposed\';',
+  },
+  {
+    name: 'PersistentRunView',
+    declaration: 'export interface PersistentRunView {\n    readonly startedAt: number;\n    readonly deadline: number;\n    readonly budgetSeconds: number;\n    readonly continuations: number;\n    readonly maxContinuations: number;\n    readonly armed: boolean;\n    readonly ended?: {\n        readonly reason: PersistentRunEndReason;\n        readonly at: number;\n    };\n}',
+  },
+  {
+    name: 'PersistentStatusView',
+    declaration: 'export interface PersistentStatusView {\n    readonly active: boolean;\n    readonly pending: boolean;\n    readonly run?: PersistentRunView;\n    readonly pause?: PersistentPauseReason;\n    readonly maxContinuations: number;\n}',
   },
   {
     name: 'Phase',

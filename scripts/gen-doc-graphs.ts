@@ -842,6 +842,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Folds logged plan/mode state, flushes user selections at turn boundaries, renders deployment-owned guidance, registers /plan, and keeps the plan-exit schema stable across transitions.',
   },
   {
+    key: 'persistentMode',
+    pkg: 'persistent-mode',
+    title: 'Persistent continuation state',
+    mode: 'core',
+    note: 'Owns the logged persistent mode, the process-local run and its budget, the policy/status/budget model context, /persistent and the bounded wait and completion actions.',
+  },
+  {
     key: 'agentPresets',
     pkg: 'agent-preset-registry',
     title: 'Per-session agent composition',

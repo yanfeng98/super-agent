@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
-import { IconAgentsOutlineRegular, IconClockOutlineRegular, IconTerminalOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import {
+  IconAgentsOutlineRegular, IconClockOutlineRegular, IconRefreshOutlineRegular, IconTerminalOutlineRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatNode } from '../src/client/contract/chat-nodes.ts'
 import { TurnTriggerNodeView } from '../src/client/chat/TurnTriggerNodeView.tsx'
 import { turnTriggerDetails } from '../src/client/chat/turn-trigger.ts'
@@ -43,6 +45,7 @@ describe('Turn trigger notices', () => {
     [{ kind: 'tool-jobs' }, 'job', 'Background task updated'],
     [{ kind: 'cordis-host-runner' }, 'plugin', 'Plugin status updated'],
     [{ kind: 'goal' }, 'goal', 'Continuing goal'],
+    [{ kind: 'persistent' }, 'persistent', 'Persistent work continued'],
     [{ kind: 'agent-message' }, 'agent', 'Task message received'],
     [{ kind: 'team-message' }, 'team', 'Team message received'],
     [{ kind: 'subagent-settled' }, 'subagent', 'Subtask status updated'],
@@ -72,6 +75,21 @@ describe('Turn trigger notices', () => {
     expect(view.getByRole('button').textContent).toContain(title)
     fireEvent.click(view.getByRole('button'))
     expect(view.container.querySelector('[data-context-text]')?.textContent).toContain('Team message from reviewer-2:')
+  })
+
+  it('attributes an automatic persistent continuation to the collapsed trigger, never a user bubble', () => {
+    const node = trigger({ kind: 'persistent', round: 2 })
+    expect(turnTriggerDetails(node.data)).toEqual({ title: 'message.trigger.persistent', icon: 'persistent' })
+    const view = render(<TurnTriggerNodeView node={node} t={makeTranslate(en)} />)
+    const button = view.getByRole('button')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.textContent).toContain('Persistent work continued')
+    expect(button.querySelector('svg')).not.toBeNull()
+    expect(view.container.querySelector('[data-turn-trigger]')).not.toBeNull()
+    expect(view.container.querySelector('[data-message-bubble]')).toBeNull()
+    // The continuation family marker is the shared refresh glyph.
+    const reference = render(<IconRefreshOutlineRegular size={14} />)
+    expect(button.querySelector('svg')?.outerHTML).toBe(reference.container.querySelector('svg')?.outerHTML)
   })
 
   it.each([

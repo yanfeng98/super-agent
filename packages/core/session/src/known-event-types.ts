@@ -49,6 +49,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'llm/retry-started',
   'model/selection',
   'permission/preset',
+  'persistent/mode',
   'plan/mode',
   'request/context',
   'request/header',

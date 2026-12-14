@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interfaz del modo persistente",
+    "description": "Muestra el estado del modo persistente y su control de salida en el compositor."
+  }
+}

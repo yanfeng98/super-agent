@@ -40,6 +40,7 @@ import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
 import UserQuestionService from '@deepseek-ai/dsh-user-questions'
 import PlanModeController from '@deepseek-ai/dsh-plan-mode'
+import PersistentModeController from '@deepseek-ai/dsh-persistent-mode'
 import WebRuntime from '@deepseek-ai/dsh-web'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
 import * as WebDeepSeekApi from '@deepseek-ai/dsh-web-deepseek-api'
@@ -345,6 +346,19 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'exit_plan_mode stays in the model-facing schema while planning is inactive so transitions add no tool-catalog churn on top of the plan-policy change. Its execute path rejects calls outside plan mode; in plan mode it presents the plan over the user-questions seam (approve / keep planning with feedback), and approval logs plan mode inactive at the step boundary.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-persistent-mode',
+    dir: 'persistent-mode',
+    source: 'packages/persistent/persistent-mode/src/index.ts',
+    requires: ['ctx.tools', 'ctx.systemPrompt', 'ctx.sessionProjections', 'ctx.agents'],
+    writes: ['persistent/mode', 'user/message persistent-mode notices', 'tool/call', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(PersistentModeController, { section: 'Tool catalog schema harvest.' })
+    },
+    note:
+      'persistent_wait and persistent_done are disclosed from the first mode activation for the rest of the Session, so the declared tool set stays stable across mode transitions; calls outside a live run fail with typed PERSISTENT_NOT_ACTIVE or PERSISTENT_RUN_INACTIVE codes.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-bash',

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interface du mode persistant",
+    "description": "Affiche l'état du mode persistant et sa commande de sortie dans le compositeur."
+  }
+}
