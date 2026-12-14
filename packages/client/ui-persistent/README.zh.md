@@ -18,6 +18,7 @@ kind: "package-reference"
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
 
 -----
 
@@ -79,3 +80,13 @@ kind: "package-reference"
 - **徽章只负责关闭模式**——进入使用共享的 `/persistent` 命令 source；未激活的会话在工具行不显示持续入口。
 - **徽章属于默认 composer**——待处理的涉及整个 composer 的交互（如 plan 评审）会临时取代 InputBar 及其徽章。
 - **不展示运行状态**——剩余预算、继续次数与暂停原因留在宿主域和 `/persistent` 状态输出中；徽章只报告模式本身。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者的工作上下文——点击展开</summary>
+
+无。
+
+</details>

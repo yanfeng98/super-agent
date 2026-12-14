@@ -235,6 +235,7 @@ export class PersistentModeController extends Service {
     ctx.on('agent/disposed', ({ agent }) => { this.finishRun(agent.session, 'disposed') })
     ctx.on('agent/created', ({ agent, source }) => {
       if (source === 'compact') this.disarmRun(agent.session, true, 'compacted')
+      this.adoptLoggedSelection(agent)
       this.offerActions(agent)
       return undefined
     })
@@ -309,7 +310,25 @@ export class PersistentModeController extends Service {
     })
 
     // Agents created before this service loaded receive no creation event.
-    for (const agent of ctx.agents.list()) this.offerActions(agent)
+    for (const agent of ctx.agents.list()) {
+      this.adoptLoggedSelection(agent)
+      this.offerActions(agent)
+    }
+  }
+
+  /**
+   * Adopt a selection the projection still reports as pending but no live
+   * process holds: a switch logged by a command whose step boundary never ran
+   * (a restart, resume, fork or compaction) is otherwise never applied and
+   * leaves the client waiting forever.
+   */
+  private adoptLoggedSelection(agent: Agent): void {
+    const state = this.stateOf(agent.session)
+    if (state.pending !== undefined) return
+    const wanted = this.persistentState(agent.session).wanted
+    if (wanted === null || wanted === this.loggedActive(agent.session)) return
+    state.pending = wanted
+    if (!wanted) this.disarmRun(agent.session, false, 'mode-switch')
   }
 
   private stateOf(session: Session): PersistentSessionState {

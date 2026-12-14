@@ -12,8 +12,8 @@
   en: 12977b57728558c0
   zh: e3eaa6ff7886745d
 /deepseek-ai-dsh-client-ui-persistent/table-of-contents:
-  en: b563e4ec4727d0de
-  zh: 44ebe7ceeda3dff6
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-persistent/use-this-package:
   en: 3d2f8d78524735a3
   zh: 977af8eecb806958
@@ -36,5 +36,8 @@
   en: ba1ca61dc0009897
   zh: ddf6470535b6a1d0
 /deepseek-ai-dsh-client-ui-persistent/known-limitations-and-deferred-work:
-  en: 2f267ec8bb97ed14
-  zh: 9190498da71eb79b
+  en: df347b158e54e3ea
+  zh: 571036879daa1476
+/deepseek-ai-dsh-client-ui-persistent/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

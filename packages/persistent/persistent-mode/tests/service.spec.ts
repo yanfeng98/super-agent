@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { agentEvents } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
+import type { CommandId } from '@deepseek-ai/dsh-commands'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
@@ -267,6 +268,44 @@ describe('the run lifecycle', () => {
     expect(ctx.persistentMode.set(agent, false)).toBe('queued')
     expect(ctx.persistentMode.runOf(agent)).toMatchObject({ armed: false })
     expect(ctx.persistentMode.status(agent)).toMatchObject({ active: false, pending: true })
+  })
+
+  it('re-adopts a logged selection whose step boundary never ran', async () => {
+    const ctx = await setup()
+    const resumed = await agentWithSession(ctx, 'run-revived-on', {
+      source: 'resume',
+      seed: (session) => {
+        const commandId = brandString<CommandId>('stale-on')
+        session.append('command/run', { commandId, name: 'persistent', args: '', source: { kind: 'user' } })
+        session.append('command/done', { commandId, kind: 'success', text: 'Persistent mode on.' })
+      },
+    })
+    expect(ctx.persistentMode.get(resumed)).toEqual({ active: false, pending: true })
+    expect(ctx.tools.getAll(resumed).some(tool => tool.name === PERSISTENT_WAIT)).toBe(true)
+    // Adopting the selection does not start a run by itself.
+    expect(ctx.persistentMode.runOf(resumed)).toBeUndefined()
+    await boundary(ctx, resumed, 'pre-step')
+    expect(foldPersistent(resumed.session.snapshotEvents()).active).toBe(true)
+    expect(ctx.persistentMode.get(resumed)).toEqual({ active: true })
+    expect(ctx.persistentMode.runOf(resumed)?.armed).toBe(true)
+  })
+
+  it('re-adopts a logged exit whose step boundary never ran', async () => {
+    const ctx = await setup()
+    const resumed = await agentWithSession(ctx, 'run-revived-off', {
+      logged: [true],
+      source: 'resume',
+      seed: (session) => {
+        const commandId = brandString<CommandId>('stale-off')
+        session.append('command/run', { commandId, name: 'persistent', args: 'off', source: { kind: 'user' } })
+        session.append('command/done', { commandId, kind: 'success', text: 'Persistent mode off.' })
+      },
+    })
+    expect(ctx.persistentMode.get(resumed)).toEqual({ active: true, pending: false })
+    expect(ctx.persistentMode.runOf(resumed)).toBeUndefined()
+    await boundary(ctx, resumed, 'pre-step', { human: false })
+    expect(foldPersistent(resumed.session.snapshotEvents()).active).toBe(false)
+    expect(ctx.persistentMode.get(resumed)).toEqual({ active: false })
   })
 })
 

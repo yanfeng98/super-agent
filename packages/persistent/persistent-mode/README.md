@@ -76,11 +76,11 @@ A run starts when a human message is admitted under the active mode, or when the
 
 ### Design philosophy
 
-Persistent mode is a product package: the logged mode, the process-local run, the policy and status sections, the budget context, the command and the two actions live together because they share one lifecycle. The durable stance is one log-only whole-value-replace event, `persistent/mode`, and one projection unit that folds it with the command lifecycle. Everything time-bounded — the run, deadline, continuation count, armed flag and pending switch — is process-local, so opening a session never starts work by itself.
+Persistent mode is a product package: the logged mode, the process-local run, the policy and status sections, the budget context, the command and the two actions live together because they share one lifecycle. The durable stance is one log-only whole-value-replace event, `persistent/mode`, and one projection unit that folds it with the command lifecycle. Everything time-bounded — the run, deadline, continuation count and armed flag — is process-local; only the logged mode and the projection's pending selection outlive the process, and the selection is re-adopted when the session reopens. Opening a session therefore never starts work by itself.
 
 ### Durable state and step-boundary appends
 
-The package appends `persistent/mode` immediately when no turn is open. During an open turn the switch stays pending until the next accepted in-turn `agent/pre-step`, the only append point while an agent runs; a failed append leaves the switch retryable and cannot block the turn. A committed user switch appends one short logged notice. `/persistent off` also ends and disarms the run at once, even while its log entry still waits for the step boundary, so no continuation can race the person's stop request. The `persistent` projection folds committed mode, the selection and its paired settlement at state version 1; `pending` is true only while a selection targets a state other than the logged one.
+The package appends `persistent/mode` immediately when no turn is open. During an open turn the switch stays pending until the next accepted in-turn `agent/pre-step`, the only append point while an agent runs; a failed append leaves the switch retryable and cannot block the turn. A selection logged by a command whose step boundary never ran is re-adopted when the session next opens, so it still commits at the next accepted in-step. A committed user switch appends one short logged notice. `/persistent off` also ends and disarms the run at once, even while its log entry still waits for the step boundary, so no continuation can race the person's stop request. The `persistent` projection folds committed mode, the selection and its paired settlement at state version 1; `pending` is true only while a selection targets a state other than the logged one.
 
 ### The run and its context
 
@@ -203,7 +203,7 @@ The declaration is stable; the result appends after the conversation prefix.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Automatic continuation is separate** — this package records the mode and run and exposes the run snapshot, but it schedules no turn. A same-session continuation driver composed alongside it owns the delay, eligibility and message.
-- **The run is process-local** — the mode survives resume and fork through the log, but the run, deadline, continuation count, armed flag and a pending switch are lost if the process exits. A resumed or compacted session starts disarmed until the next human request.
+- **The run is process-local** — the mode survives resume and fork through the log, but the run, deadline, continuation count and armed flag are lost if the process exits; a logged pending selection is re-adopted when the session reopens. A resumed or compacted session starts disarmed until the next human request.
 - **Pause reasons depend on neighbours** — plan-mode and goal pauses are read through the composed services; a composition without them reports only run-ended, compacted and pending-switch pauses.
 - **The actions stay disclosed** — after the first activation both actions remain in the Session's tool declarations for request-cache stability, and calls after the run ends fail with a typed unavailable code rather than disappearing.
 - **Web composition only** — the host service is mounted by the Web application bundle; headless, SDK, ACP and IM compositions do not mount it in this version.

@@ -10,118 +10,118 @@
   zh: b3f0eb669208c728
 /deepseek-ai-dsh-persistent-mode/summary:
   en: f952e0b01b34b69f
-  zh: 606630c08c0f2861
+  zh: 438228820125dcd2
 /deepseek-ai-dsh-persistent-mode/table-of-contents:
   en: d152484eb41ac6b4
-  zh: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
 /deepseek-ai-dsh-persistent-mode/use-this-package:
   en: 96a870570abad8c7
-  zh: 48c705f18d59401b
+  zh: 928063ea42abd0eb
 /deepseek-ai-dsh-persistent-mode/use-this-package/when-to-choose-it:
   en: 157262dd534783d3
-  zh: d23a749cc8ce6366
+  zh: 79ec18fa3a6cd46c
 /deepseek-ai-dsh-persistent-mode/use-this-package/minimal-configuration:
   en: 59794ac993bcc525
-  zh: bb7af2ece7f4c091
+  zh: 8352ed03926ae8cc
 /deepseek-ai-dsh-persistent-mode/use-this-package/the-command:
   en: 9588e30175c8a10e
-  zh: 4134d99d8636fbc1
+  zh: 28f4bc8cbcb6793b
 /deepseek-ai-dsh-persistent-mode/use-this-package/the-run:
   en: 77b462ca73168619
-  zh: 3f610196bc4a5792
+  zh: 4cfaa8927a141fd8
 /deepseek-ai-dsh-persistent-mode/use-this-package/the-actions:
   en: 8545a5eab712dfca
-  zh: a95af9fd1b795873
+  zh: 9aa9d7bccce10507
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation:
   en: 42b15ac6321706aa
-  zh: 42b15ac6321706aa
+  zh: 8d8e9843515830f6
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation/design-philosophy:
-  en: 7476f317d19cb7b4
-  zh: 1a11a024ee508da1
+  en: f463f8291c81a984
+  zh: 477e1712b0d239de
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation/durable-state-and-step-boundary-appends:
-  en: 7ca11d44912f9c9c
-  zh: fec8e79df9a1a53b
+  en: 5d2e25f139bc17f6
+  zh: eca4b9901a29ebb5
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation/the-run-and-its-context:
   en: c19b20df8fa07aee
-  zh: e1e34859d3864097
+  zh: 64c2fba3dc192648
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation/the-actions-and-their-disclosure:
   en: d40b0c076ac0fb80
-  zh: 8598ff4ab36df00b
+  zh: 80fd42a01d4f7f57
 /deepseek-ai-dsh-persistent-mode/understand-the-implementation/source-map:
   en: f7bd0706ab4a2d3e
-  zh: 0c02e22164a219d6
+  zh: e535f3206203af21
 /deepseek-ai-dsh-persistent-mode/further-exploration:
   en: 828ea9786bc4cc05
-  zh: 6fcb52a61de8df0b
+  zh: 09c8f7904cf34321
 /deepseek-ai-dsh-persistent-mode/model-experience:
   en: 215e7ba838619b7b
-  zh: 215e7ba838619b7b
+  zh: a311da3843709f90
 /deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt:
   en: b4067cfbd1df24c0
-  zh: b4067cfbd1df24c0
+  zh: 242325cb1ae0d657
 /deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/what-the-model-sees:
   en: ee9d2ca88d4603d5
-  zh: 04a716b011de60ba
+  zh: 5c96268927940a0f
 /deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/what-the-model-sees/configuration-example:
   en: 85ceebb0d1aae24f
   zh: 85ceebb0d1aae24f
 /deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/token-effect:
   en: a95365c473ecb86b
-  zh: ee6c26c24da12146
+  zh: c73cdba27dd88207
 /deepseek-ai-dsh-persistent-mode/model-experience/policy-and-status-system-prompt/kv-cache-effect:
   en: 24f3a6b0799e6161
-  zh: fb5419784a9f3fca
+  zh: 14bef3168f8ab9cc
 /deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context:
   en: 0f4c1ab241474c6b
-  zh: 0f4c1ab241474c6b
+  zh: e65c7c0deb98a647
 /deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/what-the-model-sees:
   en: b938d498d5500be2
-  zh: 823cb684852dc6c5
+  zh: b65d5d5fb965c75b
 /deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/token-effect:
   en: 0cff7358e87ecc7a
-  zh: 0863d9b663dd24f7
+  zh: 332f46829e8ca48b
 /deepseek-ai-dsh-persistent-mode/model-experience/run-budget-runtime-context/kv-cache-effect:
   en: 226e4f210d6af4fd
-  zh: e0c12ba2d045dcf3
+  zh: 95081f0134599fff
 /deepseek-ai-dsh-persistent-mode/model-experience/human-command:
   en: 4d1ec2182c2ac7ec
-  zh: 4d1ec2182c2ac7ec
+  zh: 1c9c4a30d8a89075
 /deepseek-ai-dsh-persistent-mode/model-experience/human-command/what-the-model-sees:
   en: 7f75543c452efb10
-  zh: f4ea791e6b31ebba
+  zh: 882a55446302bd1f
 /deepseek-ai-dsh-persistent-mode/model-experience/human-command/token-effect:
   en: d1285fcd7faa44d8
-  zh: 97d0a46fd843754b
+  zh: acd1e50b2810f398
 /deepseek-ai-dsh-persistent-mode/model-experience/human-command/kv-cache-effect:
   en: 71c05153847e2fd9
-  zh: 7e7d6c3550730d16
+  zh: c1a2c94cb22c8871
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action:
   en: 8f396de2aa104c6b
-  zh: 8f396de2aa104c6b
+  zh: 5b46b7d22679bbe2
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/what-the-model-sees:
   en: 2b5ab2a2e5bbe904
-  zh: 4c0432c49fd3043f
+  zh: 653714ee113b9dc0
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/token-effect:
   en: 7f81e360849658bb
-  zh: 86809d30adea6281
+  zh: 4ca96c8eb2e82db1
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-wait-action/kv-cache-effect:
   en: 7c0be5a4b4b09a08
-  zh: ad57612570c49bbd
+  zh: d21935cf50bc1ab2
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action:
   en: c0dda32fee813b67
-  zh: c0dda32fee813b67
+  zh: 04796ca2efd637e9
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/what-the-model-sees:
   en: a6ef2ddc678ad26a
-  zh: 2ede5da8eb7faf2f
+  zh: 70a3710dfc0a6663
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/token-effect:
   en: faa725be5d6d5593
-  zh: 0ee1be5103299679
+  zh: 70d0cc447d025a13
 /deepseek-ai-dsh-persistent-mode/model-experience/the-persistent-done-action/kv-cache-effect:
   en: 38b177d72d59b37f
-  zh: db9ef731872455f0
+  zh: de3a5a76d1ccdcc8
 /deepseek-ai-dsh-persistent-mode/known-limitations-and-deferred-work:
-  en: 3d5d2bb9411bd5fe
-  zh: 8e9e2db7c5e6aa14
+  en: 83e2a70fd9ab0654
+  zh: d25d6c2c05434bcf
 /deepseek-ai-dsh-persistent-mode/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
-  zh: e67f633dc6fe7773
+  zh: cdd2a143b725accd

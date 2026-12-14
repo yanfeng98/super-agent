@@ -18,6 +18,7 @@ Persistent mode keeps the agent working after each answer until the called work 
 - [Further Exploration](#further-exploration)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
 
 -----
 
@@ -79,3 +80,13 @@ These limits define the current persistent chip. They are current package constr
 - **The chip only turns the mode off** — entry uses the shared `/persistent` command source; an inactive Session shows no persistent affordance in the tool row.
 - **The chip belongs to the default composer** — a pending whole-composer interaction such as plan review temporarily replaces the InputBar and its chip.
 - **The run is not shown** — remaining budget, continuation count, and pause reasons stay with the host domain and `/persistent` status output; the chip reports the mode alone.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

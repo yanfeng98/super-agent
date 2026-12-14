@@ -120,6 +120,8 @@ export function statusReport(status: PersistentStatusView, now: number): string 
     }
     lines.push(`Continuations: ${String(run.continuations)}/${String(run.maxContinuations)}`)
   }
-  if (status.active) lines.push(`Automatic continuation: ${status.pause === undefined ? 'armed' : pauseReport(status.pause)}`)
+  if (status.active && run !== undefined) {
+    lines.push(`Automatic continuation: ${status.pause === undefined ? 'armed' : pauseReport(status.pause)}`)
+  }
   return lines.join('\n')
 }

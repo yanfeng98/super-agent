@@ -52,6 +52,7 @@ export async function agentWithSession(
   id = 'agent-1',
   options: {
     logged?: readonly boolean[]
+    seed?: (session: Session) => void
     source?: 'startup' | 'resume' | 'clear' | 'compact'
   } = {},
 ): Promise<Agent & { session: Session }> {
@@ -67,6 +68,7 @@ export async function agentWithSession(
   await ctx.plugin(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, { inject: ['tools'] }))
   ;(agent as { ctx?: Context }).ctx = scoped
   for (const value of options.logged ?? []) session.append('persistent/mode', { active: value })
+  options.seed?.(session)
   const agents = ctx.get('agents')
   if (agents === undefined) await ctx.serial('agent/created', { agent, source: options.source ?? 'startup' })
   else {

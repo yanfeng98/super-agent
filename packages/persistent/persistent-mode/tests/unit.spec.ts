@@ -169,6 +169,8 @@ describe('prompt text', () => {
   it('reports a not-yet-started and an ended run', () => {
     expect(statusReport({ active: true, pending: false, maxContinuations: 4 }, NOW))
       .toContain('Run: not started')
+    expect(statusReport({ active: true, pending: false, maxContinuations: 4 }, NOW))
+      .not.toContain('Automatic continuation')
     expect(statusReport({
       active: true,
       pending: false,
