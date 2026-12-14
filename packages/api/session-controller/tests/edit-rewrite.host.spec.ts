@@ -6,6 +6,8 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { MessageId } from '@deepseek-ai/dsh-llm'
 import {
   SessionLogOffset,
+  SessionSeq,
+  checkSessionLog,
   type Session,
   type SessionEvent,
   type SessionId,
@@ -73,7 +75,7 @@ describe('locateEditTarget', () => {
     turn(session, 1, opener)
     const events = await session.readEvents()
 
-    const target = locateEditTarget(events, opener.id, 0)
+    const target = locateEditTarget(events, opener.id)
 
     expect(events[target.turnStartSeq]?.type).toBe('turn/start')
     expect(events[target.turnStartSeq]?.seq).toBe(1)
@@ -112,14 +114,14 @@ describe('locateEditTarget', () => {
     session.append('turn/end', { turn: 4, reason: { kind: 'completed' } })
     const events = await session.readEvents()
 
-    expect(() => locateEditTarget(events, brandString<MessageId>('missing'), 0)).toThrow('not-found')
-    expect(() => locateEditTarget(events, steering.id, 0)).toThrow('not-turn-opener')
-    expect(() => locateEditTarget(events, replacement.id, 0)).toThrow('replaced')
-    expect(() => locateEditTarget(events, empty.id, 0)).toThrow('empty-content')
-    expect(() => locateEditTarget(events, picture.id, 0)).toThrow('non-text-content')
+    expect(() => locateEditTarget(events, brandString<MessageId>('missing'))).toThrow('not-found')
+    expect(() => locateEditTarget(events, steering.id)).toThrow('not-turn-opener')
+    expect(() => locateEditTarget(events, replacement.id)).toThrow('replaced')
+    expect(() => locateEditTarget(events, empty.id)).toThrow('empty-content')
+    expect(() => locateEditTarget(events, picture.id)).toThrow('non-text-content')
   })
 
-  it('refuses a message inside a fork-inherited prefix', async () => {
+  it('locates a message inside a fork-inherited prefix', async () => {
     const ctx = await context()
     const parent = await createLiveSession(ctx, { id: sid('parent') })
     const inherited = text('parent question')
@@ -140,9 +142,8 @@ describe('locateEditTarget', () => {
     child.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
     const events = await child.readEvents()
 
-    expect(() => locateEditTarget(events, inherited.id, child.inheritedEventCount)).toThrow('inherited')
-    expect(locateEditTarget(events, own.id, child.inheritedEventCount).turnStartSeq).toBeGreaterThan(seed.length)
-    expect(locateEditTarget(events, inherited.id, 0).turnStartSeq).toBeGreaterThan(0)
+    expect(locateEditTarget(events, inherited.id).turnStartSeq).toBe(1)
+    expect(locateEditTarget(events, own.id).turnStartSeq).toBeGreaterThan(seed.length)
   })
 })
 
@@ -168,7 +169,7 @@ describe('buildEditReplacement', () => {
     session.append('user/message', target, { surfaceOp: 'append' })
     session.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
     const events = await session.readEvents()
-    const boundary = locateEditTarget(events, target.id, 0)
+    const boundary = locateEditTarget(events, target.id)
 
     const replacement = buildEditReplacement(events, boundary, session)
 
@@ -195,7 +196,7 @@ describe('buildEditReplacement', () => {
     turn(session, 1, first)
     const events = await session.readEvents()
 
-    const replacement = buildEditReplacement(events, locateEditTarget(events, first.id, 0), session)
+    const replacement = buildEditReplacement(events, locateEditTarget(events, first.id), session)
 
     // The event stays in place with an empty insertion, so no sequence number is renumbered.
     expect(replacement.events).toHaveLength(1)
@@ -215,12 +216,147 @@ describe('buildEditReplacement', () => {
     turn(session, 3, third)
     const events = await session.readEvents()
 
-    const replacement = buildEditReplacement(events, locateEditTarget(events, third.id, 0), session)
+    const replacement = buildEditReplacement(events, locateEditTarget(events, third.id), session)
 
     const retained = replacement.events.flatMap(event => event.type === 'user/message'
       ? event.data.content.flatMap(block => block.type === 'text' ? [block.text] : [])
       : [])
     expect(retained).toEqual(['first question', 'second question'])
     expect(openerOf(replacement.events).content).toEqual([{ type: 'text', text: 'first question' }])
+  })
+
+  it('shrinks the inherited cut and places the inherited marker at the new boundary', async () => {
+    const ctx = await context()
+    const parent = await createLiveSession(ctx, { id: sid('fork-parent') })
+    turn(parent, 1, text('parent first'))
+    const inherited = text('parent second')
+    turn(parent, 2, inherited)
+    const seed = await parent.readEvents()
+    const child = await createLiveSession(ctx, {
+      id: sid('fork-child'),
+      seed,
+      inheritedEventCount: SessionLogOffset(seed.length),
+      meta: { isSeeded: true, parentSession: parent.id },
+    })
+    const own = text('child own')
+    turn(child, 3, own)
+    const events = await child.readEvents()
+    const boundary = locateEditTarget(events, inherited.id)
+
+    const replacement = buildEditReplacement(events, boundary, child)
+
+    expect(replacement.header).toMatchObject({ id: 'fork-child', isSeeded: true, parentSession: 'fork-parent' })
+    expect(replacement.inheritedEventCount).toBe(boundary.turnStartSeq)
+    expect(replacement.events).toHaveLength(boundary.turnStartSeq + 1)
+    const marker = replacement.events.at(-1)
+    expect(marker).toMatchObject({
+      type: 'session/end-seed', seq: boundary.turnStartSeq, data: { inherited: true },
+    })
+    expect(marker?.time).toBe(replacement.events[boundary.turnStartSeq - 1]?.time)
+    // The discarded inherited Turn's admission is emptied in place; no later event survives.
+    expect(replacement.events[boundary.turnStartSeq - 1]).toMatchObject({
+      type: 'agent/inbox/spliced', seq: boundary.turnStartSeq - 1, data: { target: 'next-turn', start: 0, inserted: [] },
+    })
+    expect(JSON.stringify(replacement.events)).not.toContain('parent second')
+    expect(JSON.stringify(replacement.events)).not.toContain('child own')
+    const checked = checkSessionLog(
+      child.id, replacement.header, replacement.events, replacement.inheritedEventCount, 'snapshot',
+    )
+    expect(checked.inheritedEventCount).toBe(boundary.turnStartSeq)
+  })
+
+  it('clears isSeeded when the first inherited message is edited', async () => {
+    const ctx = await context()
+    const parent = await createLiveSession(ctx, { id: sid('first-fork-parent') })
+    const inherited = text('parent only')
+    turn(parent, 1, inherited)
+    const seed = await parent.readEvents()
+    const child = await createLiveSession(ctx, {
+      id: sid('first-fork-child'),
+      seed,
+      inheritedEventCount: SessionLogOffset(seed.length),
+      meta: { isSeeded: true, parentSession: parent.id },
+    })
+    const events = await child.readEvents()
+
+    const replacement = buildEditReplacement(events, locateEditTarget(events, inherited.id), child)
+
+    expect(replacement.header).toMatchObject({ id: 'first-fork-child', isSeeded: false, parentSession: 'first-fork-parent' })
+    expect(replacement.inheritedEventCount).toBe(0)
+    expect(replacement.events).toEqual([
+      expect.objectContaining({
+        type: 'agent/inbox/spliced', seq: 0, data: { target: 'next-turn', start: 0, inserted: [] },
+      }),
+    ])
+    const checked = checkSessionLog(
+      child.id, replacement.header, replacement.events, replacement.inheritedEventCount, 'snapshot',
+    )
+    expect(checked.inheritedEventCount).toBe(0)
+    expect(checked.events.map(event => event.seq)).toEqual([0])
+  })
+
+  it('demotes an earlier inherited marker when restarting from the first inherited message', async () => {
+    const ctx = await context()
+    const parent = await createLiveSession(ctx, { id: sid('nested-parent') })
+    turn(parent, 1, text('grandparent question'))
+    const parentEvents = await parent.readEvents()
+    const childSeed = [
+      parentEvents[0],
+      { type: 'session/end-seed' as const, seq: SessionSeq(1), time: 1, data: { inherited: true as const } },
+    ]
+    const child = await createLiveSession(ctx, {
+      id: sid('nested-child'),
+      seed: childSeed.filter((event): event is SessionEvent => event !== undefined),
+      inheritedEventCount: SessionLogOffset(1),
+      meta: { isSeeded: true, parentSession: parent.id },
+    })
+    const inherited = text('child first message')
+    turn(child, 1, inherited)
+    const seed = await child.readEvents()
+    const grandchild = await createLiveSession(ctx, {
+      id: sid('nested-grandchild'),
+      seed,
+      inheritedEventCount: SessionLogOffset(seed.length),
+      meta: { isSeeded: true, parentSession: child.id },
+    })
+    const events = await grandchild.readEvents()
+
+    const replacement = buildEditReplacement(events, locateEditTarget(events, inherited.id), grandchild)
+
+    expect(replacement.header.isSeeded).toBe(false)
+    expect(replacement.inheritedEventCount).toBe(0)
+    expect(replacement.events[1]).toMatchObject({ type: 'session/end-seed', seq: 1, data: {} })
+    expect(replacement.events.some(event =>
+      event.type === 'session/end-seed' && event.data.inherited === true)).toBe(false)
+    const checked = checkSessionLog(
+      grandchild.id, replacement.header, replacement.events, replacement.inheritedEventCount, 'snapshot',
+    )
+    expect(checked.events.map(event => event.seq)).toEqual([0, 1, 2])
+  })
+
+  it('keeps the inherited cut and marker unchanged when editing own history in a fork', async () => {
+    const ctx = await context()
+    const parent = await createLiveSession(ctx, { id: sid('own-fork-parent') })
+    turn(parent, 1, text('parent question'))
+    const seed = await parent.readEvents()
+    const child = await createLiveSession(ctx, {
+      id: sid('own-fork-child'),
+      seed,
+      inheritedEventCount: SessionLogOffset(seed.length),
+      meta: { isSeeded: true, parentSession: parent.id },
+    })
+    const own = text('own question')
+    turn(child, 2, own)
+    const events = await child.readEvents()
+    const markers = events.filter(event => event.type === 'session/end-seed')
+    expect(markers).toHaveLength(1)
+
+    const replacement = buildEditReplacement(events, locateEditTarget(events, own.id), child)
+
+    expect(replacement.header).toEqual(child.header)
+    expect(replacement.inheritedEventCount).toBe(seed.length)
+    expect(replacement.events.filter(event => event.type === 'session/end-seed')).toEqual(markers)
+    expect(JSON.stringify(replacement.events)).toContain('parent question')
+    expect(JSON.stringify(replacement.events)).not.toContain('own question')
   })
 })

@@ -370,7 +370,6 @@ export type SessionEditRejectionReason =
   | 'replaced'
   | 'non-text-content'
   | 'empty-content'
-  | 'inherited'
 
 /**
  * In-place replacement of one sent user message: the durable target message,

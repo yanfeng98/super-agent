@@ -2284,6 +2284,37 @@ describe('ChatView', () => {
     })
   })
 
+  it('offers in-place edit for an inherited message and submits its durable id', async () => {
+    const messageId = brandString<MessageId>('message-inherited')
+    const base = chatSnapshotFixture({
+      nodes: [
+        userInTurn(1, 'inherited typo', 1, messageId), assistant(2, 'inherited reply', 1),
+        userInTurn(5, 'own question', 2), assistant(6, 'own reply', 2),
+      ],
+      turnTimings: new Map([[1, { startTime: 0, endTime: 4_000 }], [2, { startTime: 5_000, endTime: 8_000 }]]),
+      turnEnds: new Map([[1, 4], [2, 8]]),
+    })
+    const divider: ChatNode<'inherited-history'> = {
+      key: 'fixture:inherited-history', id: 'inherited-history', target: 'chat', kind: 'inherited-history',
+      anchorSeq: 4, visibility: 'visible', location: { kind: 'session' }, data: {},
+    }
+    const chat = new ChatSnapshotBuilder().replace({ nodes: [...base.nodes.values(), divider], timeline: base.timeline })
+    const h = makeHarness({}, {}, chat)
+    const view = render(<h.ChatView {...h.props} />)
+
+    expect(view.getAllByRole('button', { name: '编辑并重新发送' })).toHaveLength(1)
+    fireEvent.click(view.getAllByRole('button', { name: '编辑并重新发送' })[0]!)
+    const dialog = view.getByRole('dialog', { name: '编辑并重新发送' })
+    const editor = within(dialog).getByRole('textbox', { name: '消息内容' }) as HTMLTextAreaElement
+    expect(editor.value).toBe('inherited typo')
+    fireEvent.change(editor, { target: { value: 'corrected inherited' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '重新发送' }))
+
+    await waitFor(() => {
+      expect(h.editMessage).toHaveBeenCalledExactlyOnceWith({ messageId, text: 'corrected inherited' })
+    })
+  })
+
   it('renders the edited echo and the reloaded durable message as one bubble', async () => {
     const messageId = brandString<MessageId>('message-edited')
     const requestId = 'edit-request' as SessionSnapshot['pendingSubmissions'][number]['requestId']

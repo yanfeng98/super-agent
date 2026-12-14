@@ -1,8 +1,9 @@
 /**
  * Destructive in-place edit of one sent prompt: truncate the stored log at the
- * target Turn, scrub its inbox admission together with every unsent queued
- * input, rewrite the log, purge derived rows, re-open the Session from the
- * rewritten log, and admit the edited text as exactly one new Turn.
+ * target Turn, shrink or clear a fork-inherited cut so its end-seed marker sits
+ * at the new boundary, scrub the target inbox admission together with every
+ * unsent queued input, rewrite the log, purge derived rows, re-open the Session
+ * from the rewritten log, and admit the edited text as exactly one new Turn.
  * @module @deepseek-ai/dsh-api-session-controller/edit
  */
 
@@ -11,6 +12,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
 import {
   SessionLogOffset,
+  SessionSeq,
   type Session,
   type SessionEvent,
   type SessionEventMap,
@@ -192,14 +194,12 @@ function turnOpeners(events: readonly SessionEvent[]): Map<number, UserMessage> 
  * Locate and validate one editable message, resolving the Turn it opened.
  * @param events - complete session log.
  * @param messageId - durable message identity the caller asked to edit.
- * @param inheritedEventCount - number of fork-inherited events the Host refuses to rewrite.
  * @returns the Turn boundary the rewrite truncates at.
  * @throws {EditTargetError} naming why the message is not editable.
  */
 export function locateEditTarget(
   events: readonly SessionEvent[],
   messageId: MessageId,
-  inheritedEventCount: number,
 ): EditTarget {
   const targetIndex = events.findIndex(event => event.type === 'user/message' && event.data.id === messageId)
   if (targetIndex < 0) throw new EditTargetError('not-found')
@@ -220,19 +220,22 @@ export function locateEditTarget(
   }
   if (turnStart === undefined) throw new EditTargetError('not-turn-opener')
   if (turnOpeners(events).get(turnStart.data.turn)?.id !== messageId) throw new EditTargetError('not-turn-opener')
-  if (turnStart.seq < inheritedEventCount) throw new EditTargetError('inherited')
   return { turnStartSeq: turnStart.seq }
 }
 
 /**
  * Build the replacement log for one edit: every retained inbox admission drops
  * the messages the truncation would otherwise leave pending, with its position
- * and removal count recomputed so no sequence number is renumbered.
+ * and removal count recomputed so no sequence number is renumbered. A target
+ * inside a fork's inherited prefix shrinks the inherited cut to the new
+ * boundary and places the tagged end-seed marker there. Editing the first
+ * inherited Turn leaves no inherited history to preserve: the retained
+ * records become this Session's own history, the header is no longer seeded,
+ * and any earlier inherited marker loses its tag.
  * @param events - complete session log.
  * @param target - validated Turn boundary.
  * @param session - live Session supplying the preserved header and inherited cut.
  * @returns the complete atomic replacement for the persistence rewrite.
- * @throws {EditTargetError} when the target Turn lies in the inherited prefix.
  * @throws {EditLogError} when the rewritten admissions cannot fold consistently.
  */
 export function buildEditReplacement(
@@ -240,8 +243,16 @@ export function buildEditReplacement(
   target: EditTarget,
   session: Pick<Session, 'header' | 'inheritedEventCount'>,
 ): SessionRewrite {
-  if (target.turnStartSeq < session.inheritedEventCount) throw new EditTargetError('inherited')
   const retained = events.filter(event => event.seq < target.turnStartSeq)
+  const insideInherited = target.turnStartSeq < session.inheritedEventCount
+  // Retained records before the first Turn are setup scaffolding with no
+  // inherited message; the edited Turn restarts the conversation as unseeded.
+  const clearsSeed = insideInherited && !retained.some(event => event.type === 'turn/start')
+  const inheritedEventCount = clearsSeed
+    ? 0
+    : insideInherited ? target.turnStartSeq : session.inheritedEventCount
+  const clonedHeader = structuredClone(session.header)
+  const header = clearsSeed ? { ...clonedHeader, isSeeded: false } : clonedHeader
   const { state, splices } = foldRetained(retained)
   // Everything still queued, or still claimed for an unopened step, is content
   // the edit discards: the target message, unsent queued input, and a claim an
@@ -256,6 +267,12 @@ export function buildEditReplacement(
   const rewritten: SessionEvent[] = []
   for (const event of retained) {
     if (event.type !== 'agent/inbox/spliced') {
+      if (clearsSeed && event.type === 'session/end-seed' && event.data.inherited === true) {
+        const demoted: SessionEvent<'session/end-seed'> = { ...event, data: {} }
+        applyClaimEvent(rewrittenState, demoted)
+        rewritten.push(demoted)
+        continue
+      }
       applyClaimEvent(rewrittenState, event)
       rewritten.push(event)
       continue
@@ -283,9 +300,20 @@ export function buildEditReplacement(
     || rewrittenState.claim.interrupted.length > 0) {
     throw new EditLogError('rewritten inbox admissions still leave discarded input')
   }
+  if (insideInherited && !clearsSeed) {
+    // A retained Turn start before the boundary guarantees the prefix is not empty.
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const boundary = rewritten.at(-1)!
+    rewritten.push({
+      type: 'session/end-seed',
+      seq: SessionSeq(inheritedEventCount),
+      time: boundary.time,
+      data: { inherited: true },
+    })
+  }
   return {
-    header: structuredClone(session.header),
-    inheritedEventCount: SessionLogOffset(session.inheritedEventCount),
+    header,
+    inheritedEventCount: SessionLogOffset(inheritedEventCount),
     events: rewritten,
   }
 }
@@ -346,13 +374,13 @@ export class SessionEditCommand {
       const agent = opened.agent
       // A transport retry of a committed edit observes its admitted message.
       if (this.commands.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
-      const target = this.locate(await agent.session.readEvents(), request, agent.session.inheritedEventCount)
+      const target = this.locate(await agent.session.readEvents(), request)
       if (agent.status === 'running' || agent.inbox.nextTurn.length > 0 || agent.inbox.nextStep.length > 0) {
         agent.cancel({ kind: 'user' })
         await agent.whenIdle()
       }
       const events = await agent.session.readEvents()
-      const settled = this.locate(events, request, agent.session.inheritedEventCount)
+      const settled = this.locate(events, request)
       if (settled.turnStartSeq !== target.turnStartSeq) {
         throw new RemoteError(
           'session/edit-failed',
@@ -408,13 +436,9 @@ export class SessionEditCommand {
   }
 
   /** Read the target from the log, mapping one refusal to the wire failure. */
-  private locate(
-    events: readonly SessionEvent[],
-    request: SessionEditRequest,
-    inheritedEventCount: number,
-  ): EditTarget {
+  private locate(events: readonly SessionEvent[], request: SessionEditRequest): EditTarget {
     try {
-      return locateEditTarget(events, request.messageId, inheritedEventCount)
+      return locateEditTarget(events, request.messageId)
     } catch (error: unknown) {
       if (error instanceof EditTargetError) {
         throw new RemoteError(

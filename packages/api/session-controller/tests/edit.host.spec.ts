@@ -29,6 +29,7 @@ async function setup(options: SetupOptions) {
   await mountAgentLoopTestDependencies(ctx)
   await mountTestPersistence(ctx)
   await ctx.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
+  ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [] } as never)
   // Let the optional-persistence fiber bind the JSONL backend mounted above.
   await Promise.resolve()
   await ctx.plugin(AgentLoop, {})
@@ -74,6 +75,17 @@ async function storedText(ctx: Context, sessionId: SessionId): Promise<string> {
   try {
     const read = await handle.read()
     return JSON.stringify(read.events)
+  } finally {
+    await handle.close()
+  }
+}
+
+async function storedSession(ctx: Context, sessionId: SessionId) {
+  await ctx.sessionPersistence.flush()
+  const handle = await ctx.sessionPersistence.open(sessionId, 'read')
+  try {
+    const read = await handle.read()
+    return { header: handle.header, inheritedEventCount: handle.inheritedEventCount, events: read.events }
   } finally {
     await handle.close()
   }
@@ -307,4 +319,142 @@ it('refuses append-only storage without cancelling or rewriting anything', async
     details: { sessionId },
   })
   expect(rewrite).not.toHaveBeenCalled()
+})
+
+it('edits a message inside a fork inherited prefix and continues from the corrected Turn', async () => {
+  const { ctx, remote, adapter } = await setup({
+    script: [
+      textResponse('answer one'),
+      textResponse('answer two'),
+      textResponse('child own answer'),
+      textResponse('answer corrected'),
+      textResponse('own answer later'),
+      textResponse('own answer edited'),
+    ],
+  })
+  const parentId = sid('edit-inherited-parent')
+  const parent = await open(remote, ctx, parentId)
+  for (const [id, text] of [['p1', 'first question'], ['p2', 'second question']] as const) {
+    expect((await remote.prompt(prompt(parentId, id, text))).ok).toBe(true)
+    await parent.whenIdle()
+  }
+  const parentEvents = (await ctx.sessionQuery.readSession(parentId)).events
+  const targetBoundary = parentEvents.find(event => event.type === 'turn/start' && event.data.turn === 2)
+  if (targetBoundary === undefined) throw new Error('fixture parent has no second Turn')
+  const boundarySeq = targetBoundary.seq
+  const forked = await remote.fork({ sessionId: parentId })
+  if (!forked.ok) throw forked.error
+  const childId = forked.value.sessionId
+  expect((await remote.prompt(prompt(childId, 'p3', 'third question'))).ok).toBe(true)
+  await ctx.agents.get(childId)?.whenIdle()
+  const inherited = (await userMessages(ctx, childId))[1]
+  expect(inherited?.content).toEqual([{ type: 'text', text: 'second question' }])
+
+  const result = await remote.edit(edit(childId, inherited?.id ?? '', 'edit-inherited', 'corrected question'))
+
+  expect(result).toEqual({ ok: true, value: { accepted: true } })
+  const reopened = ctx.agents.get(childId)
+  expect(reopened).toBeDefined()
+  await reopened?.whenIdle()
+  expect(reopened?.session.inheritedEventCount).toBe(boundarySeq)
+  const persisted = await storedSession(ctx, childId)
+  expect(persisted.header).toMatchObject({ id: childId, isSeeded: true })
+  expect(persisted.inheritedEventCount).toBe(boundarySeq)
+  expect(persisted.events.map(event => event.seq)).toEqual(persisted.events.map((_, index) => index))
+  expect(persisted.events[boundarySeq]).toMatchObject({
+    type: 'session/end-seed', seq: boundarySeq, data: { inherited: true },
+  })
+  expect(persisted.events.filter(event =>
+    event.type === 'session/end-seed' && event.data.inherited === true)).toEqual([
+    expect.objectContaining({ seq: boundarySeq, data: { inherited: true } }),
+  ])
+  const stored = JSON.stringify(persisted.events)
+  expect(stored).toContain('first question')
+  expect(stored).toContain('corrected question')
+  expect(stored).not.toContain('second question')
+  expect(stored).not.toContain('answer two')
+  expect(stored).not.toContain('third question')
+  expect(stored).not.toContain('child own answer')
+  const events = (await ctx.sessionQuery.readSession(childId)).events
+  expect(events.flatMap(event => event.type === 'turn/start' ? [event.data.turn] : [])).toEqual([1, 2])
+  const latestRequest = adapter.requests.at(-1)
+  const latestUser = JSON.stringify(latestRequest?.messages.filter(message => message.role === 'user'))
+  expect(latestUser).toContain('corrected question')
+  expect(latestUser).not.toContain('second question')
+  expect(latestUser).not.toContain('third question')
+  const secondHits = await remote.search({ query: 'second question' })
+  expect(secondHits.ok && secondHits.value.items.map(item => item.sessionId)).not.toContain(childId)
+  const correctedHits = await remote.search({ query: 'corrected question' })
+  expect(correctedHits.ok && correctedHits.value.items.map(item => item.sessionId)).toContain(childId)
+
+  // Own-history edits in the same fork keep the rewritten inherited cut intact.
+  expect((await remote.prompt(prompt(childId, 'p4', 'later own question'))).ok).toBe(true)
+  await ctx.agents.get(childId)?.whenIdle()
+  const own = (await userMessages(ctx, childId)).at(-1)
+  expect(own?.content).toEqual([{ type: 'text', text: 'later own question' }])
+  const ownEdit = await remote.edit(edit(childId, own?.id ?? '', 'edit-own-in-fork', 'corrected own question'))
+  expect(ownEdit).toEqual({ ok: true, value: { accepted: true } })
+  await ctx.agents.get(childId)?.whenIdle()
+  const afterOwn = await storedSession(ctx, childId)
+  expect(afterOwn.inheritedEventCount).toBe(boundarySeq)
+  expect(afterOwn.events[boundarySeq]).toMatchObject({
+    type: 'session/end-seed', seq: boundarySeq, data: { inherited: true },
+  })
+  expect(JSON.stringify(afterOwn.events)).toContain('corrected own question')
+  expect(JSON.stringify(afterOwn.events)).not.toContain('later own question')
+  expect((await ctx.sessionQuery.readSession(childId)).events.flatMap(event =>
+    event.type === 'turn/start' ? [event.data.turn] : [])).toEqual([1, 2, 3])
+})
+
+it('clears isSeeded when editing the first inherited message of a fork', async () => {
+  const { ctx, remote, adapter } = await setup({
+    script: [
+      textResponse('answer one'),
+      textResponse('answer two'),
+      textResponse('answer first edited'),
+    ],
+  })
+  const parentId = sid('edit-first-inherited-parent')
+  const parent = await open(remote, ctx, parentId)
+  for (const [id, text] of [['p1', 'first question'], ['p2', 'second question']] as const) {
+    expect((await remote.prompt(prompt(parentId, id, text))).ok).toBe(true)
+    await parent.whenIdle()
+  }
+  const forked = await remote.fork({ sessionId: parentId })
+  if (!forked.ok) throw forked.error
+  const childId = forked.value.sessionId
+  const inherited = (await userMessages(ctx, childId))[0]
+  expect(inherited?.content).toEqual([{ type: 'text', text: 'first question' }])
+
+  const result = await remote.edit(edit(childId, inherited?.id ?? '', 'edit-first-inherited', 'edited first question'))
+
+  expect(result).toEqual({ ok: true, value: { accepted: true } })
+  const reopened = ctx.agents.get(childId)
+  expect(reopened).toBeDefined()
+  await reopened?.whenIdle()
+  expect(reopened?.session.header.isSeeded).toBe(false)
+  expect(reopened?.session.inheritedEventCount).toBe(0)
+  const persisted = await storedSession(ctx, childId)
+  expect(persisted.header).toMatchObject({ id: childId, isSeeded: false })
+  expect(persisted.inheritedEventCount).toBe(0)
+  expect(persisted.events.map(event => event.seq)).toEqual(persisted.events.map((_, index) => index))
+  expect(persisted.events.some(event =>
+    event.type === 'session/end-seed' && event.data.inherited === true)).toBe(false)
+  const stored = JSON.stringify(persisted.events)
+  expect(stored).toContain('edited first question')
+  expect(stored).toContain('answer first edited')
+  expect(stored).not.toContain('"text":"first question"')
+  expect(stored).not.toContain('second question')
+  expect(stored).not.toContain('answer one')
+  expect(stored).not.toContain('answer two')
+  const events = (await ctx.sessionQuery.readSession(childId)).events
+  expect(events.flatMap(event => event.type === 'turn/start' ? [event.data.turn] : [])).toEqual([1])
+  const users = events.flatMap(event => event.type === 'user/message' ? [event.data] : [])
+  expect(users).toHaveLength(1)
+  expect(users[0]?.content).toEqual([{ type: 'text', text: 'edited first question' }])
+  const latestRequest = adapter.requests.at(-1)
+  const latestUser = JSON.stringify(latestRequest?.messages.filter(message => message.role === 'user'))
+  expect(latestUser).toContain('edited first question')
+  expect(latestUser).not.toContain('"text":"first question"')
+  expect(latestUser).not.toContain('second question')
 })

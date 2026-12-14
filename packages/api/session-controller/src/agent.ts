@@ -119,10 +119,11 @@ export class ApiSessionAgentController {
   private readonly claims = new Map<SessionId, Promise<void>>()
   private readonly imageAdmissionChains = new WeakMap<Agent, Promise<void>>()
   /**
-   * Handles for every Agent this controller created or resumed. The handle is
-   * the only capability that can tear one agent down, and Session deletion
-   * needs it: without it a live agent keeps its persistence write handle open
-   * for the Host lifetime, so its log can never be removed.
+   * Handles for every Agent this controller created, resumed, or adopted from a
+   * fork. The handle is the only capability that can tear one agent down, and
+   * Session edit and deletion need it: without it a live agent keeps its
+   * persistence write handle open for the Host lifetime, so its log can never
+   * be rewritten or removed.
    */
   private readonly handles = new Map<SessionId, AgentHandle>()
   /** Sessions currently being deleted, fenced against a concurrent resume. */
@@ -187,6 +188,15 @@ export class ApiSessionAgentController {
    */
   async resolveAgentForEdit(sessionId: SessionId, token: symbol): Promise<ApiSessionAgentResult> {
     return this.resolve(sessionId, undefined, token)
+  }
+
+  /**
+   * Retain the handle of an Agent created outside this controller, such as a
+   * forked Session, so exclusive edit and deletion can release it.
+   * @param handle - live Agent handle published under its Agent's Session id.
+   */
+  retainHandle(handle: AgentHandle): void {
+    this.handles.set(handle.agent.id, handle)
   }
 
   /**
