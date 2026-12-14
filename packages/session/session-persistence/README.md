@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package lets applications persist and resume session event logs through a backend-independent API. Readers can create, open, inspect, list, remove, append to, read, flush, and close stored sessions while preserving contiguous append-only history. A completed flush is the durability barrier; readers never receive torn tails or invalid records, and only one writer per session is allowed within a backend instance. Use the shipped [JSONL backend](../session-persistence-jsonl/README.md) for one compressed log per session, or implement another backend with the same observable guarantees.
+This package lets applications persist and resume session event logs through a backend-independent API. Readers can create, open, inspect, list, remove, rewrite, append to, read, flush, and close stored sessions while preserving contiguous history; the explicit destructive rewrite is the one exception to append-only storage. A completed flush is the durability barrier; readers never receive torn tails or invalid records, and only one writer per session is allowed within a backend instance. Use the shipped [JSONL backend](../session-persistence-jsonl/README.md) for one compressed log per session, or implement another backend with the same observable guarantees.
 
 ## Table of Contents
 
@@ -33,7 +33,7 @@ Shipped profiles use the [JSONL](../session-persistence-jsonl/README.md) backend
 
 ### What the service provides
 
-With a backend mounted, five service methods address stored sessions:
+With a backend mounted, seven service methods address stored sessions:
 
 ```text
 const handle = await ctx.sessionPersistence.create(header)     // store a new session, take write ownership
@@ -42,6 +42,7 @@ const reader = await ctx.sessionPersistence.open(id, 'read')   // observe withou
 const snap = await ctx.sessionPersistence.stat(id)             // header + revision (+ eventCount / sizeBytes) without a log read
 const all = await ctx.sessionPersistence.list()                // one snapshot per visible stored session
 await ctx.sessionPersistence.remove(id)                        // permanently delete one stored session's artifacts
+await ctx.sessionPersistence.rewrite(id, replacement)          // atomically replace one stored session's log
 await ctx.sessionPersistence.flush()                           // backend-wide durability barrier over every active write handle
 ```
 
@@ -52,6 +53,8 @@ Service-level `flush()` drains every active write handle's routed events and mat
 Every log read and write flows through the returned `SessionHandle`; there are no id-addressed append or load methods. `handle.read(offset?, length?)` returns `{ eventState, events }`: the outer slice belongs to the caller, while `eventState` distinguishes an exclusively `detached` event graph from a `shared-frozen` graph that may also reside in a backend cache. The producer establishes this state and slices preserve it even when empty. Both states are safe to adopt without copying; a consumer that needs mutable events clones them first. Reads never include a torn tail, repeated reads on one handle never observe an older state than a prior read, and a write handle reads its own successful appends. `handle.append(events)` appends a contiguous batch whose first `seq` equals the stored next-seq; persistence is best-effort on resolution — the batch is accepted, ordered, and visible to reads on this backend instance, and only a resolved `flush` promises it survives a crash (the shipped JSONL backend happens to persist each batch immediately). `handle.flush()` is the durability barrier and also materializes an empty created session so it becomes durably listable. `handle.close()` is idempotent and uncancellable: a read handle frees local resources; a write handle completes pending durability and releases write ownership. Once an `append` or `flush` resolves, reads started afterwards on the same backend instance — on any handle, or through `stat`/`list` — observe at least that prefix.
 
 `remove(id)` is the one operation that makes an existing identity unobservable: it deletes the session's complete artifact set, not one generation, and afterwards `stat`/`list` no longer report the id and `open` rejects as not found. It requires exclusive access, so a backend refuses with `SessionPersistenceBusyError` while an open handle or pending creation holds the session in this process and while another process holds its write lease; an absent session rejects with `SessionPersistenceNotFoundError`. A live writer must be closed first — removal never waits for or preempts one. A backend that keeps its committed artifacts append-only cannot delete one: it reports `canRemove` as `false` and refuses with `SessionPersistenceRemoveUnsupportedError`. The shipped SQLite backend does this and the JSONL backend implements removal. Host operations read `canRemove` first, so a refusal leaves the Session open.
+
+`rewrite(id, { header, inheritedEventCount, events })` is the single destructive exception to append-only history: it atomically replaces the stored header, inherited cut, and complete event log, and the events it omits are permanently gone. A fresh reader then observes exactly the replacement and appends continue from its end. The replacement must keep the Session's id and stored location — its header id and cwd must identify the stored Session — and its events must be contiguous from seq 0. Rewrite has the same exclusive-access rules as removal: a backend refuses with `SessionPersistenceBusyError` while an open handle or pending creation holds the Session in this process and while another process holds its write lease. A failed rewrite leaves the stored Session unchanged and readable. A backend that keeps its committed artifacts append-only reports `canRewrite` as `false` and refuses with `SessionPersistenceRewriteUnsupportedError`; the shipped JSONL backend implements the rewrite and the SQLite backend refuses it. Host operations read `canRewrite` first, so a refusal leaves the Session open.
 
 ### Ownership and visibility
 
@@ -87,13 +90,14 @@ The package is a seam, not a backend framework: it exports the abstract `Session
 
 ### The invariants every backend honors
 
-- **Append-only, contiguous `seq`.** Committed events are never rewritten; `append`'s first `seq` must equal the stored next-seq, and a gap rejects.
+- **Contiguous `seq`.** Committed events are rewritten only by the explicit destructive `rewrite`; every other write path preserves history, and `append`'s first `seq` must equal the stored next-seq, so a gap rejects.
 - **A torn physical tail never reaches a reader.** It belongs to an append that never resolved; the write path truncates it durably before its first new append.
 - **Lossless JSON data.** Batches and headers pass the shared one-pass validate-and-snapshot boundary (`materializeAppendBatch`/`materializeCreateHeader`); non-serializable payloads reject at the call site.
 - **Durability.** `append` persists best-effort; `flush` — per handle or service-wide — is the barrier that promises storage and also materializes an empty session.
 - **Fail-closed reads.** `validateStoredEvents` refuses unknown event vocabulary and retired pre-release shapes; `assertVersion` refuses foreign format versions.
 - **Single writer per backend instance.** The provider's in-process claim is taken at `create`/`open('write')` and released at handle close.
 - **Removal is exclusive and complete.** `remove` deletes every generation of one session and no other, refuses while any handle, pending creation, or foreign write lease holds it, and leaves the identity absent from `stat`, `list`, and `open` on every instance sharing the storage. Only a backend whose storage can delete a committed session implements it; the SQLite backend reports `canRemove` as `false` and refuses with `SessionPersistenceRemoveUnsupportedError`.
+- **Rewrite is exclusive and atomic.** `rewrite` replaces one session's complete log under the same exclusive-access rules as removal, publishes the replacement atomically per backend, and keeps the identity and its stored location. A failure before publication leaves the stored Session unchanged; only a backend whose storage can replace a committed artifact implements it, and the SQLite backend reports `canRewrite` as `false` and refuses with `SessionPersistenceRewriteUnsupportedError`.
 
 ### Source map
 

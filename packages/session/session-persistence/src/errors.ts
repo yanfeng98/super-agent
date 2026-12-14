@@ -37,14 +37,14 @@ export class SessionAlreadyOwnedError extends Error {
 }
 
 /**
- * Removal found the session still held by an open handle in this process, a
- * pending creation, or another process's write lease. Nothing was removed;
- * the session is available again once the holder releases it.
+ * Removal or rewrite found the session still held by an open handle in this
+ * process, a pending creation, or another process's write lease. Nothing was
+ * changed; the session is available again once the holder releases it.
  */
 export class SessionPersistenceBusyError extends Error {
   /** @param sessionId - the session that is still in use. */
   constructor(readonly sessionId: SessionId) {
-    super(`session "${sessionId}" is still in use; close its handles before removing it`)
+    super(`session "${sessionId}" is still in use; close its handles before changing it`)
     this.name = 'SessionPersistenceBusyError'
   }
 }
@@ -59,6 +59,19 @@ export class SessionPersistenceRemoveUnsupportedError extends Error {
   constructor(readonly sessionId: SessionId) {
     super(`session "${sessionId}": this storage backend cannot remove a committed session`)
     this.name = 'SessionPersistenceRemoveUnsupportedError'
+  }
+}
+
+/**
+ * Rewrite is not available for this backend: its storage keeps committed
+ * Sessions as an append-only artifact set that the backend cannot replace.
+ * Nothing was rewritten, and the identity keeps every artifact it had.
+ */
+export class SessionPersistenceRewriteUnsupportedError extends Error {
+  /** @param sessionId - the session the backend cannot rewrite. */
+  constructor(readonly sessionId: SessionId) {
+    super(`session "${sessionId}": this storage backend cannot rewrite a committed session`)
+    this.name = 'SessionPersistenceRewriteUnsupportedError'
   }
 }
 

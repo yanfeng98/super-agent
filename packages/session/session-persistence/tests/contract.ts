@@ -12,7 +12,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { SessionSeq, SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
+import { SessionSeq, SessionLogOffset, SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
 import { type MessageId, freezeMessage } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -24,6 +24,7 @@ import {
   SessionPersistenceBusyError,
   SessionPersistenceNotFoundError,
   SessionPersistenceRemoveUnsupportedError,
+  SessionPersistenceRewriteUnsupportedError,
   SessionReadOnlyError,
 } from '../src/index.ts'
 import type { SessionHandle, SessionPersistence } from '../src/index.ts'
@@ -54,6 +55,12 @@ export interface ContractBackend extends ContractBackendInstance {
    * append-only and is held to refusing removal instead.
    */
   removal?: 'supported' | 'unsupported'
+  /**
+   * Whether the backend replaces a committed session's log in place. Omitted
+   * means `supported`; an `unsupported` backend keeps committed artifacts
+   * append-only and is held to refusing rewrite instead.
+   */
+  rewrite?: 'supported' | 'unsupported'
 }
 
 /** Build a minimal {@link SessionHeader} for a session id. */
@@ -615,6 +622,207 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
         await writer.close()
 
         expect(await persistence.stat(brandString<SessionId>('absent-stat'))).toBeUndefined()
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('rewrite replaces the stored header and log, and appends continue from its end', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite === 'unsupported') return
+      try {
+        const m = meta('rewrite-target', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+        expect(persistence.canRewrite).toBe(true)
+
+        const replacementHeader: SessionHeader = { ...meta('rewrite-target', '/work'), createdAt: 2000, delegationDepth: 0 }
+        // A complete turn, so the stored log remains appendable from its end.
+        const replacement = oneTurnLog().slice(0, 6)
+        await persistence.rewrite(m.id, {
+          header: replacementHeader,
+          inheritedEventCount: SessionLogOffset(0),
+          events: replacement,
+        })
+
+        const reader = await persistence.open(m.id, 'read')
+        expect(reader.header).toEqual(replacementHeader)
+        expect((await reader.read()).events).toEqual(replacement)
+        await reader.close()
+        expect((await persistence.stat(m.id))?.header).toEqual(replacementHeader)
+        expect((await persistence.list()).find(snapshot => snapshot.header.id === m.id)?.header)
+          .toEqual(replacementHeader)
+
+        // The rewritten log is a normal stored log: a write open continues at
+        // the replacement's end without renumbering.
+        const resumed = await persistence.open(m.id, 'write')
+        await resumed.append(secondTurn(replacement.length))
+        expect((await resumed.read()).events.map(event => event.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+        await resumed.close()
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('a fresh instance observes exactly the rewritten session', async () => {
+      const backend = await make()
+      try {
+        if (backend.reopen === undefined || backend.rewrite === 'unsupported') return
+        const m = meta('rewrite-reopen', '/work')
+        const writer = await backend.persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+
+        const replacementHeader: SessionHeader = { ...meta('rewrite-reopen', '/work'), createdAt: 2000, delegationDepth: 0 }
+        const replacement = oneTurnLog().slice(0, 2)
+        await backend.persistence.rewrite(m.id, {
+          header: replacementHeader,
+          inheritedEventCount: SessionLogOffset(0),
+          events: replacement,
+        })
+
+        const reopened = await backend.reopen()
+        try {
+          const reader = await reopened.persistence.open(m.id, 'read')
+          expect(reader.header).toEqual(replacementHeader)
+          expect((await reader.read()).events).toEqual(replacement)
+          await reader.close()
+          expect((await reopened.persistence.stat(m.id))?.header).toEqual(replacementHeader)
+        } finally {
+          await reopened.dispose()
+        }
+      } finally {
+        await backend.dispose()
+      }
+    })
+
+    it('rewrite of an absent session rejects as not found', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite === 'unsupported') return
+      try {
+        await expect(persistence.rewrite(brandString<SessionId>('rewrite-absent'), {
+          header: meta('rewrite-absent', '/work'),
+          inheritedEventCount: SessionLogOffset(0),
+          events: oneTurnLog().slice(0, 2),
+        })).rejects.toBeInstanceOf(SessionPersistenceNotFoundError)
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('rewrite refuses while a handle still holds the session, then succeeds after close', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite === 'unsupported') return
+      try {
+        const m = meta('rewrite-busy', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await expect(persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(0),
+          events: oneTurnLog(),
+        })).rejects.toBeInstanceOf(SessionPersistenceBusyError)
+        await writer.close()
+
+        await persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(0),
+          events: oneTurnLog().slice(0, 2),
+        })
+        const reader = await persistence.open(m.id, 'read')
+        expect((await reader.read()).events).toEqual(oneTurnLog().slice(0, 2))
+        await reader.close()
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('rewrite observes cancellation before touching storage', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite === 'unsupported') return
+      try {
+        const m = meta('rewrite-abort', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+        const controller = new AbortController()
+        controller.abort(new Error('abort the rewrite'))
+
+        await expect(persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(0),
+          events: oneTurnLog().slice(0, 2),
+        }, { signal: controller.signal })).rejects.toThrow('abort the rewrite')
+        const reader = await persistence.open(m.id, 'read')
+        expect((await reader.read()).events).toEqual(oneTurnLog())
+        await reader.close()
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('a rejected replacement leaves the stored session unchanged and readable', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite === 'unsupported') return
+      try {
+        const m = meta('rewrite-rejected', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+        const replacement = oneTurnLog().slice(0, 2)
+
+        // A gap in the replacement events is refused.
+        await expect(persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(0),
+          events: [replacement[0] as SessionEvent, { ...(replacement[1] as SessionEvent), seq: SessionSeq(5) }],
+        })).rejects.toThrow()
+
+        // A replacement header that identifies another session is refused.
+        await expect(persistence.rewrite(m.id, {
+          header: meta('rewrite-other', '/work'),
+          inheritedEventCount: SessionLogOffset(0),
+          events: replacement,
+        })).rejects.toThrow()
+
+        // An inherited cut that contradicts the header is refused.
+        await expect(persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(1),
+          events: replacement,
+        })).rejects.toThrow()
+
+
+        const reader = await persistence.open(m.id, 'read')
+        expect(reader.header).toMatchObject(m)
+        expect((await reader.read()).events).toEqual(oneTurnLog())
+        await reader.close()
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('an append-only backend refuses rewrite and keeps the stored session', async () => {
+      const { persistence, dispose, rewrite } = await make()
+      if (rewrite !== 'unsupported') return
+      try {
+        const m = meta('rewrite-unsupported', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+        expect(persistence.canRewrite).toBe(false)
+
+        await expect(persistence.rewrite(m.id, {
+          header: m,
+          inheritedEventCount: SessionLogOffset(0),
+          events: oneTurnLog().slice(0, 2),
+        })).rejects.toBeInstanceOf(SessionPersistenceRewriteUnsupportedError)
+
+        expect(await persistence.stat(m.id)).toBeDefined()
+        const reader = await persistence.open(m.id, 'read')
+        expect((await reader.read()).events).toEqual(oneTurnLog())
+        await reader.close()
       } finally {
         await dispose()
       }

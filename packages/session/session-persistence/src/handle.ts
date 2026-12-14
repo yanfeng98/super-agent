@@ -54,7 +54,8 @@ export interface SessionHandleFlushOptions {
  * handle, every read STARTED afterwards on the same backend instance — on any
  * handle, or through `stat`/`list` — observes at least that prefix.
  * Reads concurrent with a mutation carry no ordering promise beyond the valid
- * contiguous prefix.
+ * contiguous prefix. A handle must be closed before `SessionPersistence.rewrite`
+ * replaces the session: any open handle makes the rewrite refuse.
  */
 export interface SessionHandle extends AsyncDisposable {
   /** The stored session this handle addresses. */

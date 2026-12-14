@@ -9,7 +9,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { scheduler } from 'node:timers/promises'
 import { SESSION_FORMAT_VERSION, SessionLogOffset, SessionSeq, type SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import { SessionPersistenceBusyError, type SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
+import { SessionFormatUnsupportedError, SessionPersistenceBusyError, type SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import {
   assertNoRetiredHeaderFields, encodeSegment, eventLines, generationLogFilename, generationLogPath,
@@ -39,6 +39,11 @@ const statFailure = vi.hoisted(() => ({
 }))
 
 const readdirFailure = vi.hoisted(() => ({
+  path: undefined as string | undefined,
+  error: undefined as Error | undefined,
+}))
+
+const renameFailure = vi.hoisted(() => ({
   path: undefined as string | undefined,
   error: undefined as Error | undefined,
 }))
@@ -132,6 +137,12 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       }
       return actual.readdir(...args)
     }) as typeof actual.readdir,
+    rename: (async (...args: Parameters<typeof actual.rename>) => {
+      if (String(args[1]) === renameFailure.path && renameFailure.error !== undefined) {
+        throw renameFailure.error
+      }
+      return actual.rename(...args)
+    }) as typeof actual.rename,
   }
 })
 
@@ -334,6 +345,8 @@ afterEach(async () => {
   statFailure.error = undefined
   readdirFailure.path = undefined
   readdirFailure.error = undefined
+  renameFailure.path = undefined
+  renameFailure.error = undefined
   vi.restoreAllMocks()
   const results = await Promise.allSettled(contexts.map(ctx => ctx.fiber.dispose()))
   for (const d of directories) await rm(d, { recursive: true, force: true })
@@ -459,6 +472,181 @@ describe('JsonlSessionPersistence: permanent removal', () => {
     await expect(ctx.sessionPersistence.remove(m.id, { signal: controller.signal }))
       .rejects.toThrow('stop the removal')
     expect(await ctx.sessionPersistence.stat(m.id)).toBeDefined()
+    await fiber.dispose()
+  })
+})
+
+describe('JsonlSessionPersistence: destructive rewrite', () => {
+  it('replaces the current generation, removes superseded generations, and leaves no discarded bytes', async () => {
+    const instanceRoot = await freshRoot()
+    const ctx = new Context()
+    dirs.push(instanceRoot)
+    const fiber = await ctx.plugin(JsonlSessionPersistence, { root: instanceRoot, compression: 'none' })
+    const m = meta('rewrite-generations', '/work')
+    await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    const dir = sessionDir(instanceRoot, m.cwd, m.id)
+    // A superseded historical generation holds bytes the rewrite discards.
+    const superseded = join(dir, 'session.v1.jsonl')
+    await writeFile(superseded, '{"discarded":"do-not-survive"}\n')
+
+    const replacement = oneTurnLog().slice(0, 2)
+    const replacementHeader: SessionHeader = { ...m, createdAt: 2000, delegationDepth: 0 }
+    await ctx.sessionPersistence.rewrite(m.id, {
+      header: replacementHeader,
+      inheritedEventCount: SessionLogOffset(0),
+      events: replacement,
+    })
+
+    const { meta: stored, events } = await readAll(ctx.sessionPersistence, m.id)
+    expect(stored).toEqual(replacementHeader)
+    expect(events).toEqual(replacement)
+    await expect(stat(superseded)).rejects.toMatchObject({ code: 'ENOENT' })
+    for (const name of await readdir(dir)) {
+      expect(await readFile(join(dir, name), 'utf8')).not.toContain('do-not-survive')
+    }
+    await fiber.dispose()
+  })
+
+  it('a failed publication leaves the stored log unchanged and removes its stage', async () => {
+    const instanceRoot = await freshRoot()
+    const ctx = new Context()
+    const fiber = await ctx.plugin(JsonlSessionPersistence, { root: instanceRoot, compression: 'none' })
+    const m = meta('rewrite-rollback', '/work')
+    await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    const dir = sessionDir(instanceRoot, m.cwd, m.id)
+    const currentPath = join(dir, 'session.v4.jsonl')
+    const original = await readFile(currentPath)
+
+    renameFailure.path = currentPath
+    renameFailure.error = new Error('rename failed')
+    await expect(ctx.sessionPersistence.rewrite(m.id, {
+      header: m,
+      inheritedEventCount: SessionLogOffset(0),
+      events: oneTurnLog().slice(0, 2),
+    })).rejects.toThrow('rename failed')
+
+    expect(await readFile(currentPath)).toEqual(original)
+    expect((await readdir(dir)).filter(name => name.endsWith('.tmp'))).toEqual([])
+    const { events } = await readAll(ctx.sessionPersistence, m.id)
+    expect(events).toEqual(oneTurnLog())
+
+    // The same rewrite succeeds once publication is possible again.
+    renameFailure.path = undefined
+    renameFailure.error = undefined
+    await ctx.sessionPersistence.rewrite(m.id, {
+      header: m,
+      inheritedEventCount: SessionLogOffset(0),
+      events: oneTurnLog().slice(0, 2),
+    })
+    expect((await readAll(ctx.sessionPersistence, m.id)).events).toEqual(oneTurnLog().slice(0, 2))
+    await fiber.dispose()
+  })
+
+  it('refuses a stored generation newer than this build reads', async () => {
+    const instanceRoot = await freshRoot()
+    const ctx = new Context()
+    const fiber = await ctx.plugin(JsonlSessionPersistence, { root: instanceRoot, compression: 'none' })
+    const m = meta('rewrite-future', '/work')
+    await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    const dir = sessionDir(instanceRoot, m.cwd, m.id)
+    const currentPath = join(dir, 'session.v4.jsonl')
+    const original = await readFile(currentPath)
+    const future = join(dir, 'session.v99.jsonl')
+    await writeFile(future, `${JSON.stringify({ type: 'session', version: 99, id: m.id, createdAt: 1, isSeeded: false, delegationDepth: 0 })}\n`)
+
+    await expect(ctx.sessionPersistence.rewrite(m.id, {
+      header: m,
+      inheritedEventCount: SessionLogOffset(0),
+      events: oneTurnLog().slice(0, 2),
+    })).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
+    // The refusal changed nothing: the future artifact and current log remain.
+    expect((await stat(future)).isFile()).toBe(true)
+    expect(await readFile(currentPath)).toEqual(original)
+    await fiber.dispose()
+  })
+
+  it('refuses while another process holds the session write lease', async () => {
+    const instanceRoot = await freshRoot()
+    const ctx = new Context()
+    const fiber = await ctx.plugin(JsonlSessionPersistence, { root: instanceRoot, compression: 'none' })
+    const m = meta('rewrite-lease', '/work')
+    await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    const dir = sessionDir(instanceRoot, m.cwd, m.id)
+
+    const held = await SessionWriteLease.acquire(dir, m.id)
+    try {
+      await expect(ctx.sessionPersistence.rewrite(m.id, {
+        header: m,
+        inheritedEventCount: SessionLogOffset(0),
+        events: oneTurnLog().slice(0, 2),
+      })).rejects.toBeInstanceOf(SessionPersistenceBusyError)
+      expect((await readAll(ctx.sessionPersistence, m.id)).events).toEqual(oneTurnLog())
+    } finally {
+      await held.release()
+    }
+    await ctx.sessionPersistence.rewrite(m.id, {
+      header: m,
+      inheritedEventCount: SessionLogOffset(0),
+      events: oneTurnLog().slice(0, 2),
+    })
+    expect((await readAll(ctx.sessionPersistence, m.id)).events).toEqual(oneTurnLog().slice(0, 2))
+    await fiber.dispose()
+  })
+
+  it('replaces a seeded inherited cut and can clear it', async () => {
+    const instanceRoot = await freshRoot()
+    const ctx = new Context()
+    const fiber = await ctx.plugin(JsonlSessionPersistence, { root: instanceRoot, compression: 'none' })
+    const m: SessionHeader = {
+      ...meta('rewrite-seeded', '/work'),
+      parentSession: brandString<SessionId>('rewrite-parent'),
+      isSeeded: true,
+      delegationDepth: 0,
+    }
+    const dir = sessionDir(instanceRoot, m.cwd, m.id)
+    await mkdir(dir, { recursive: true })
+    const seededEvents: SessionEvent[] = [
+      { type: 'feedback/record', seq: SessionSeq(0), time: 1, data: { text: 'inherited-0' } },
+      { type: 'feedback/record', seq: SessionSeq(1), time: 2, data: { text: 'inherited-1' } },
+      { type: 'session/end-seed', seq: SessionSeq(2), time: 3, data: { inherited: true } },
+    ]
+    await writeFile(
+      join(dir, 'session.v4.jsonl'),
+      `${[toHeaderLine(m, SessionLogOffset(2)), ...seededEvents].map(value => JSON.stringify(value)).join('\n')}\n`,
+    )
+
+    const shortened: SessionEvent[] = [
+      { type: 'feedback/record', seq: SessionSeq(0), time: 1, data: { text: 'inherited-0' } },
+      { type: 'session/end-seed', seq: SessionSeq(1), time: 2, data: { inherited: true } },
+    ]
+    await ctx.sessionPersistence.rewrite(m.id, {
+      header: m,
+      inheritedEventCount: SessionLogOffset(1),
+      events: shortened,
+    })
+    const rewritten = await ctx.sessionPersistence.open(m.id, 'read')
+    try {
+      expect(rewritten.header).toEqual(m)
+      expect(rewritten.inheritedEventCount).toBe(1)
+      expect((await rewritten.read()).events).toEqual(shortened)
+    } finally {
+      await rewritten.close()
+    }
+
+    const unseeded: SessionHeader = { ...meta('rewrite-seeded', '/work'), delegationDepth: 0 }
+    await ctx.sessionPersistence.rewrite(m.id, {
+      header: unseeded,
+      inheritedEventCount: SessionLogOffset(0),
+      events: [shortened[0] as SessionEvent],
+    })
+    const cleared = await ctx.sessionPersistence.open(m.id, 'read')
+    try {
+      expect(cleared.header.isSeeded).toBe(false)
+      expect(cleared.inheritedEventCount).toBe(0)
+      expect((await cleared.read()).events).toEqual([shortened[0] as SessionEvent])
+    } finally {
+      await cleared.close()
+    }
     await fiber.dispose()
   })
 })

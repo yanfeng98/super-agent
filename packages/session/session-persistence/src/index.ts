@@ -9,7 +9,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionHandle, SessionAccess } from './handle.ts'
-import { SessionPersistenceRemoveUnsupportedError } from './errors.ts'
+import { SessionPersistenceRemoveUnsupportedError, SessionPersistenceRewriteUnsupportedError } from './errors.ts'
 import type { SessionLocation } from './errors.ts'
 import type { SessionPersistenceRevision } from './revision.ts'
 
@@ -30,6 +30,7 @@ export {
   SessionFormatUnsupportedError,
   SessionPersistenceBusyError,
   SessionPersistenceRemoveUnsupportedError,
+  SessionPersistenceRewriteUnsupportedError,
   SessionHandleClosedError,
   SessionOwnershipLostError,
   SessionPersistenceCorruptionError,
@@ -140,6 +141,28 @@ export interface SessionPersistenceRemoveOptions {
   readonly signal?: AbortSignal
 }
 
+/**
+ * Complete replacement stored by {@link SessionPersistence.rewrite}: the
+ * header, its exact inherited cut, and the complete event log from seq 0.
+ */
+export interface SessionRewrite {
+  /**
+   * Replacement immutable header. Its id and cwd must identify the stored
+   * Session, so the replacement keeps the same stored location.
+   */
+  readonly header: SessionHeader
+  /** Exact fork-inherited prefix length paired with the replacement events. */
+  readonly inheritedEventCount: SessionLogOffset
+  /** Complete replacement log, contiguous from seq 0. */
+  readonly events: readonly SessionEvent[]
+}
+
+/** Options for {@link SessionPersistence.rewrite}. */
+export interface SessionPersistenceRewriteOptions {
+  /** Optional cancellation observed before the rewrite starts and before publication. */
+  readonly signal?: AbortSignal
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     sessionPersistence: SessionPersistence
@@ -150,11 +173,12 @@ declare module '@deepseek-ai/cordis' {
  * Durable append-only session storage addressed through per-session handles.
  *
  * Storage semantics shared by every backend: events are contiguous from seq 0
- * and never rewritten; a torn physical tail is never returned to a reader and
- * is truncated by the write path before its first append; reads validate
- * current-format records only and refuse unknown vocabulary fail-closed.
- * `append` persists best-effort; `flush` — per handle or service-wide — is
- * the durability barrier.
+ * and are never rewritten except by the explicit destructive {@link rewrite};
+ * a torn physical tail is never returned to a reader and is truncated by the
+ * write path before its first append; reads validate current-format records
+ * only and refuse unknown vocabulary fail-closed. `append` persists
+ * best-effort; `flush` — per handle or service-wide — is the durability
+ * barrier.
  *
  * Visibility: a created session is observable through `stat`/`list`/`open`
  * in this process from the moment `create` resolves, even while a backend
@@ -169,6 +193,17 @@ declare module '@deepseek-ai/cordis' {
  * Removal deletes one session's durable artifacts in full, including every
  * committed generation; it requires exclusive access to that session and is
  * the only storage operation that makes an existing identity unobservable.
+ *
+ * Rewrite is the single destructive exception to append-only history: it
+ * replaces one stored Session's header, inherited cut, and complete event log
+ * with a caller-supplied replacement, after which a fresh reader observes
+ * exactly the replacement and the identity keeps its id and stored location.
+ * Like removal it requires exclusive access, refusing while an open handle or
+ * pending creation holds the session in this process or another process holds
+ * its write lease, and a failed rewrite leaves the stored Session unchanged
+ * and readable. A backend whose storage cannot replace a committed artifact
+ * reports `canRewrite` as `false` and refuses with
+ * {@link SessionPersistenceRewriteUnsupportedError}.
  */
 export abstract class SessionPersistence extends Service {
   /** Process-local instance identity, stable through Context proxies and distinct after service replacement. */
@@ -276,6 +311,55 @@ export abstract class SessionPersistence extends Service {
     return Promise.resolve().then(() => {
       options?.signal?.throwIfAborted()
       throw new SessionPersistenceRemoveUnsupportedError(id)
+    })
+  }
+
+  /**
+   * Whether {@link rewrite} replaces a stored Session. A backend whose storage
+   * keeps committed artifacts append-only leaves this `false`; callers check it
+   * before preparing a destructive edit on that backend.
+   */
+  readonly canRewrite: boolean = false
+
+  /**
+   * Replace one stored Session's header, inherited cut, and complete event log
+   * atomically.
+   *
+   * This is the one destructive exception to the append-only contract:
+   * committed events the replacement omits are permanently gone, and there is
+   * no recovery or undo. The replacement keeps the Session's identity and
+   * stored location: its header id and cwd must identify the stored Session,
+   * and its events must be contiguous from seq 0. Once the operation
+   * resolves, a fresh reader observes exactly the replacement — header,
+   * inherited cut, and events — and appends continue from its end.
+   *
+   * Rewrite requires the same exclusive access as removal: a backend refuses
+   * while an open handle or a pending creation holds the session in this
+   * process, or while another process holds its write lease. It writes and
+   * publishes the replacement atomically per backend, so a failed rewrite
+   * leaves the stored Session unchanged and readable.
+   * @param id - the stored session to rewrite.
+   * @param replacement - the complete replacement header, inherited cut, and events.
+   * @param options - optional cancellation observed before the rewrite starts
+   *   and before publication.
+   * @returns resolution after the replacement is the stored Session.
+   * @throws {SessionPersistenceNotFoundError} when the session does not exist.
+   * @throws {SessionPersistenceBusyError} while the session is still in use.
+   * @throws {SessionPersistenceRewriteUnsupportedError} when the backend keeps
+   *   its committed artifacts append-only and cannot replace them.
+   */
+  rewrite(
+    id: SessionId,
+    replacement: SessionRewrite,
+    options?: SessionPersistenceRewriteOptions,
+  ): Promise<void> {
+    // A Promise-returning method reports every refusal through the returned
+    // promise, including one raised by the caller's own abort signal.
+    return Promise.resolve().then(() => {
+      options?.signal?.throwIfAborted()
+      // An append-only backend refuses before inspecting the replacement.
+      void replacement
+      throw new SessionPersistenceRewriteUnsupportedError(id)
     })
   }
 }

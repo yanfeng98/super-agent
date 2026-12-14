@@ -36,6 +36,7 @@ interface Win32ErrnoException extends NodeJS.ErrnoException {
   dest: string
 }
 
+const MOVEFILE_REPLACE_EXISTING = 0x00000001
 const MOVEFILE_WRITE_THROUGH = 0x00000008
 const WAIT_OBJECT_0 = 0
 const WAIT_TIMEOUT = 0x00000102
@@ -134,6 +135,24 @@ async function assertDirectory(path: string): Promise<boolean> {
 export async function publishNewFileWin32(existing: string, replacement: string): Promise<void> {
   const api = await win32()
   const ok = api.moveFileExW(toNamespacedPath(existing), toNamespacedPath(replacement), MOVEFILE_WRITE_THROUGH)
+  if (ok === 0) throw win32Error('MoveFileExW', api.getLastError(), existing, replacement)
+}
+
+/**
+ * Atomically replace `replacement` with the synced staging file `existing`
+ * using Windows write-through rename semantics. The destination is replaced in
+ * one namespace operation, so a crash leaves either the old file or the staged
+ * one, never a partial file; the move must stay within the volume.
+ * @param existing - the synced staging path to move.
+ * @param replacement - the final path whose current file is replaced.
+ */
+export async function replaceFileWin32(existing: string, replacement: string): Promise<void> {
+  const api = await win32()
+  const ok = api.moveFileExW(
+    toNamespacedPath(existing),
+    toNamespacedPath(replacement),
+    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+  )
   if (ok === 0) throw win32Error('MoveFileExW', api.getLastError(), existing, replacement)
 }
 

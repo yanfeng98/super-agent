@@ -10,11 +10,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+const MOVEFILE_REPLACE_EXISTING = 0x00000001
 const MOVEFILE_WRITE_THROUGH = 0x00000008
 const ERROR_FILE_NOT_FOUND = 2
 const ERROR_PATH_NOT_FOUND = 3
 const ERROR_ACCESS_DENIED = 5
 const ERROR_NOT_SAME_DEVICE = 17
+const ERROR_SHARING_VIOLATION = 32
 const ERROR_FILE_EXISTS = 80
 const ERROR_INVALID_NAME = 123
 const ERROR_ALREADY_EXISTS = 183
@@ -90,6 +92,17 @@ async function importWithFilesystemMove(): Promise<typeof import('../src/win32.t
   })
 }
 
+async function importWithReplaceMove(): Promise<typeof import('../src/win32.ts')> {
+  return importWithMove((existing, replacement, flags, setLastError) => {
+    expect(flags).toBe(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+    const from = stripNamespace(existing)
+    const to = stripNamespace(replacement)
+    if (!existsSync(from)) { setLastError(ERROR_FILE_NOT_FOUND); return 0 }
+    renameSync(from, to)
+    return 1
+  })
+}
+
 afterEach(async () => {
   vi.doUnmock('koffi')
   vi.doUnmock('node:fs/promises')
@@ -139,6 +152,24 @@ describe('Windows durable namespace helpers', () => {
     await publishNewFileWin32(tmp, final)
     expect(existsSync(tmp)).toBe(false)
     expect(readFileSync(final, 'utf8')).toBe('content')
+  })
+
+  it('atomically replaces an existing file with write-through semantics', async () => {
+    const { replaceFileWin32 } = await importWithReplaceMove()
+    const root = await tempRoot()
+    const tmp = join(root, 'log.tmp')
+    const final = join(root, 'log.jsonl')
+    await writeFile(tmp, 'replacement')
+    await writeFile(final, 'old')
+
+    await replaceFileWin32(tmp, final)
+    expect(existsSync(tmp)).toBe(false)
+    expect(readFileSync(final, 'utf8')).toBe('replacement')
+  })
+
+  it('maps Win32 replace failures to Node-style errno codes', async () => {
+    const { replaceFileWin32 } = await importWithError(ERROR_SHARING_VIOLATION)
+    await expect(replaceFileWin32('from', 'to')).rejects.toMatchObject({ code: 'EBUSY', win32Code: ERROR_SHARING_VIOLATION })
   })
 
   it('maps Win32 publish failures to Node-style errno codes', async () => {

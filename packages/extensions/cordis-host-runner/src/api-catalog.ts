@@ -4600,7 +4600,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'sessionPersistence',
     summary: 'Durable append-only session storage addressed through per-session handles.',
-    description: 'Durable append-only session storage addressed through per-session handles.\n\nStorage semantics shared by every backend: events are contiguous from seq 0 and never rewritten; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records only and refuse unknown vocabulary fail-closed. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.\n\nVisibility: a created session is observable through `stat`/`list`/`open` in this process from the moment `create` resolves, even while a backend defers physical materialization (a pure optimization); other processes see the session only once it materializes, and a session that never materialized before a crash never existed. `SessionHandle.flush` forces materialization.\n\nFreshness: once an `append` or `flush` resolves, reads started afterwards on this backend instance observe at least that prefix.\n\nRemoval deletes one session\'s durable artifacts in full, including every committed generation; it requires exclusive access to that session and is the only storage operation that makes an existing identity unobservable.',
+    description: 'Durable append-only session storage addressed through per-session handles.\n\nStorage semantics shared by every backend: events are contiguous from seq 0 and are never rewritten except by the explicit destructive rewrite; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records only and refuse unknown vocabulary fail-closed. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.\n\nVisibility: a created session is observable through `stat`/`list`/`open` in this process from the moment `create` resolves, even while a backend defers physical materialization (a pure optimization); other processes see the session only once it materializes, and a session that never materialized before a crash never existed. `SessionHandle.flush` forces materialization.\n\nFreshness: once an `append` or `flush` resolves, reads started afterwards on this backend instance observe at least that prefix.\n\nRemoval deletes one session\'s durable artifacts in full, including every committed generation; it requires exclusive access to that session and is the only storage operation that makes an existing identity unobservable.\n\nRewrite is the single destructive exception to append-only history: it replaces one stored Session\'s header, inherited cut, and complete event log with a caller-supplied replacement, after which a fresh reader observes exactly the replacement and the identity keeps its id and stored location. Like removal it requires exclusive access, refusing while an open handle or pending creation holds the session in this process or another process holds its write lease, and a failed rewrite leaves the stored Session unchanged and readable. A backend whose storage cannot replace a committed artifact reports `canRewrite` as `false` and refuses with SessionPersistenceRewriteUnsupportedError.',
     methods: [
       {
         signature: 'readonly identity: symbol = Symbol(\'sessionPersistence\')',
@@ -4651,6 +4651,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'id', description: 'the stored session to remove.' }, { name: 'options', description: 'optional cancellation observed before removal work starts.' }],
         returns: 'resolution after the session\'s artifacts are gone.',
         throws: ['{SessionPersistenceNotFoundError} when the session does not exist.', '{SessionPersistenceBusyError} while the session is still in use.', '{SessionPersistenceRemoveUnsupportedError} when the backend keeps its committed artifacts append-only and cannot delete them.'],
+      },
+      {
+        signature: 'readonly canRewrite: boolean = false',
+        description: 'Whether rewrite replaces a stored Session. A backend whose storage keeps committed artifacts append-only leaves this `false`; callers check it before preparing a destructive edit on that backend.',
+        parameters: [],
+      },
+      {
+        signature: 'rewrite( id: SessionId, replacement: SessionRewrite, options?: SessionPersistenceRewriteOptions, ): Promise<void>',
+        description: 'Replace one stored Session\'s header, inherited cut, and complete event log atomically.\n\nThis is the one destructive exception to the append-only contract: committed events the replacement omits are permanently gone, and there is no recovery or undo. The replacement keeps the Session\'s identity and stored location: its header id and cwd must identify the stored Session, and its events must be contiguous from seq 0. Once the operation resolves, a fresh reader observes exactly the replacement — header, inherited cut, and events — and appends continue from its end.\n\nRewrite requires the same exclusive access as removal: a backend refuses while an open handle or a pending creation holds the session in this process, or while another process holds its write lease. It writes and publishes the replacement atomically per backend, so a failed rewrite leaves the stored Session unchanged and readable.',
+        parameters: [{ name: 'id', description: 'the stored session to rewrite.' }, { name: 'replacement', description: 'the complete replacement header, inherited cut, and events.' }, { name: 'options', description: 'optional cancellation observed before the rewrite starts and before publication.' }],
+        returns: 'resolution after the replacement is the stored Session.',
+        throws: ['{SessionPersistenceNotFoundError} when the session does not exist.', '{SessionPersistenceBusyError} while the session is still in use.', '{SessionPersistenceRewriteUnsupportedError} when the backend keeps its committed artifacts append-only and cannot replace them.'],
       },
     ],
   },
@@ -12487,6 +12499,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type SessionPersistenceRevision = Branded<\'SessionPersistenceRevision\'>;',
   },
   {
+    name: 'SessionPersistenceRewriteOptions',
+    declaration: 'export interface SessionPersistenceRewriteOptions {\n    readonly signal?: AbortSignal;\n}',
+  },
+  {
     name: 'SessionPersistenceSnapshot',
     declaration: 'export interface SessionPersistenceSnapshot {\n    readonly header: SessionHeader;\n    readonly formatStatus?: \'current\' | \'migration-required\';\n    readonly revision: SessionPersistenceRevision;\n    readonly eventCount?: number;\n    readonly sizeBytes?: number;\n    readonly location?: SessionLocation;\n}',
   },
@@ -12613,6 +12629,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionResultRange',
     declaration: 'export interface SessionResultRange {\n    from?: number;\n    to?: number;\n}',
+  },
+  {
+    name: 'SessionRewrite',
+    declaration: 'export interface SessionRewrite {\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n    readonly events: readonly SessionEvent[];\n}',
   },
   {
     name: 'SessionSearchCursor',

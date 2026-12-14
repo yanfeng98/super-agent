@@ -111,7 +111,7 @@ The bulk V4 migration command shares one JSONL persistence Context across a boun
 
 ### Durable format and publication rules
 
-Canonical filenames encode physical format generation: v0 is `session.jsonl[.zstd]` and positive generations use `session.vN.jsonl[.zstd]`. Migration never moves, replaces, or deletes a committed generation and writes only the final current target; intermediate versions exist only as stage state.
+Canonical filenames encode physical format generation: v0 is `session.jsonl[.zstd]` and positive generations use `session.vN.jsonl[.zstd]`. Migration never moves, replaces, or deletes a committed generation and writes only the final current target; intermediate versions exist only as stage state. The explicit destructive Session rewrite is the one exception: it replaces the current generation and removes superseded generations so discarded events do not survive in an older artifact (see [editing a sent message rewrites the committed Session log](../process/2026-12-14-editing-a-sent-message-rewrites-the-committed-session-log.md)).
 
 POSIX publication uses hard-link creation plus directory sync. Windows uses no-overwrite, write-through `MoveFileExW`. An existing target is accepted only when its verified migration prefix equals the staged bytes; any append tail belongs to current-generation reading rather than migration winner verification.
 

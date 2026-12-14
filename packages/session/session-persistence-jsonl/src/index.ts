@@ -14,8 +14,8 @@ import {
   sessionFormatCatalog,
 } from '@deepseek-ai/dsh-session-format-catalog'
 import { readdirSync, type Dirent } from 'node:fs'
-import { open, mkdir, readdir, realpath, link, rm, stat, truncate } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { open, mkdir, readdir, realpath, link, rename, rm, stat, truncate } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { scheduler } from 'node:timers/promises'
 import { createHash, randomBytes } from 'node:crypto'
@@ -24,13 +24,15 @@ import {
   SessionPersistence, SessionFormatUnsupportedError,
   SessionPersistenceCorruptionError, SessionPersistenceBusyError,
   SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionPersistenceNotFoundError,
-  assertStoredId, materializeCreateHeader, sessionFormatVersionRefusal, validateStoredEvents,
+  assertStoredId, assertVersion, materializeCreateHeader, sessionFormatVersionRefusal, validateStoredEvents,
+  assertContiguous, materializeAppendBatch,
   type SessionAccess, type SessionHandle,
   type SessionHandleReadResult,
   type SessionLocation, type SessionPersistenceCreateOptions,
   type SessionPersistenceListOptions, type SessionPersistenceOpenOptions,
   type SessionPersistenceSnapshot, type SessionPersistenceStatOptions,
   type SessionPersistenceRemoveOptions,
+  type SessionPersistenceRewriteOptions, type SessionRewrite,
   type SessionPersistenceRevision as PersistenceRevision,
 } from '@deepseek-ai/dsh-session-persistence'
 import { JsonlBackendTracker, JsonlSessionHandle, type StorageHandleState } from './storage.ts'
@@ -46,7 +48,7 @@ import {
 import {
   compressZstdFrame, createZstdFrameDecoder, decompressZstdFrame, decompressZstdPrefix, scanZstdFrames,
 } from './zstd.ts'
-import { ensureDurableDirectoryWin32, publishNewFileWin32 } from './win32.ts'
+import { ensureDurableDirectoryWin32, publishNewFileWin32, replaceFileWin32 } from './win32.ts'
 import { verifyCurrentGenerationInWorker } from './migration-verifier.ts'
 import { prepareCatalogFacts } from './catalog-migration.ts'
 import {
@@ -714,6 +716,170 @@ export class JsonlSessionPersistence extends SessionPersistence {
       this.listedHeaders.clear()
     } finally {
       await lease.release()
+    }
+  }
+
+  override readonly canRewrite = true
+
+  /**
+   * Atomically replace one stored session's header, inherited cut, and
+   * complete event log. The replacement is written and verified as a staged
+   * current generation, then published over the current generation in one
+   * rename, so a crash or failure before publication leaves the old session
+   * untouched. Superseded historical generations in the session directory are
+   * removed after publication, so the discarded events do not survive in an
+   * older artifact. Exclusive access is enforced twice — in-process open
+   * handles or claims, then the cross-process write lease — exactly as removal.
+   * @param id - the stored session to rewrite.
+   * @param replacement - the complete replacement header, inherited cut, and events.
+   * @param options - optional cancellation before the rewrite starts and before publication.
+   * @returns resolution after the replacement is the stored session.
+   * @throws {SessionPersistenceNotFoundError} when no artifact exists for the id.
+   * @throws {SessionPersistenceBusyError} while any handle, claim, or foreign writer holds it.
+   * @throws {SessionFormatUnsupportedError} for a stored generation newer than this build reads.
+   */
+  override async rewrite(
+    id: SessionId,
+    replacement: SessionRewrite,
+    options?: SessionPersistenceRewriteOptions,
+  ): Promise<void> {
+    options?.signal?.throwIfAborted()
+    await this.ensureRootEncoding()
+    options?.signal?.throwIfAborted()
+    if (this.tracker.holdsSession(id)) throw new SessionPersistenceBusyError(id)
+    const selected = await this.findLog(id, options?.signal)
+    if (selected === undefined) throw new SessionPersistenceNotFoundError(id)
+    if (selected.sourceVersion > SESSION_FORMAT_VERSION) {
+      throw new SessionFormatUnsupportedError(
+        `${sessionFormatVersionRefusal(id, selected.sourceVersion)} (raw log: ${selected.sourcePath})`,
+        { kind: 'jsonl', path: selected.sourcePath },
+      )
+    }
+    const dir = dirname(selected.sourcePath)
+    let lease: SessionWriteLease
+    try {
+      lease = await SessionWriteLease.acquire(dir, id)
+    } catch (error: unknown) {
+      if (error instanceof SessionAlreadyOwnedError) throw new SessionPersistenceBusyError(id)
+      throw error
+    }
+    try {
+      options?.signal?.throwIfAborted()
+      // A handle may have opened while the lease was acquired; the in-process
+      // claim is the same authority every other write path honors.
+      /* v8 ignore next 3 -- a handle opening between the lease and this check is a genuine race with no deterministic seam. */
+      if (this.tracker.holdsSession(id)) throw new SessionPersistenceBusyError(id)
+      await this.replaceStoredGeneration(id, selected, replacement, options?.signal)
+      this.coldLogMemo.delete(id)
+      this.migrationPreparations.delete(id)
+      // Path-keyed header reuse never outlives a listing; dropping it here
+      // keeps superseded headers from being reused by a later stale lookup.
+      this.listedHeaders.clear()
+    } finally {
+      await lease.release()
+    }
+  }
+
+  /**
+   * Validate, stage, verify, and publish one replacement generation.
+   * @param id - the stored session being rewritten.
+   * @param selected - the generation the rewrite replaces.
+   * @param replacement - the caller's complete replacement log.
+   * @param signal - optional cancellation before publication.
+   */
+  private async replaceStoredGeneration(
+    id: SessionId,
+    selected: ResolvedJsonlGeneration,
+    replacement: SessionRewrite,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const header = materializeCreateHeader(replacement.header)
+    assertStoredId(id, header)
+    assertVersion(header, { kind: 'jsonl', path: selected.sourcePath })
+    // The replacement must keep the Session's stored location, so the header's
+    // id and cwd must identify the generation being replaced.
+    await this.assertStoredIdentity(selected.sourcePath, selected.sourceVersion, header, id, signal)
+    const events = materializeAppendBatch(replacement.events)
+    assertContiguous(id, events, 0)
+    // Validate the seeded/cut pair before encoding, with the same refusal the
+    // header-line writer enforces; an unseeded replacement must supply cut 0.
+    toHeaderLine(header, replacement.inheritedEventCount)
+    signal?.throwIfAborted()
+    const content = await this.encodeMaterialization(header, replacement.inheritedEventCount, events)
+    signal?.throwIfAborted()
+    const staged = await this.writeSyncedTempFile(selected.currentPath, content)
+    try {
+      await verifyCurrentGenerationInWorker(
+        staged,
+        this.compression,
+        id,
+        events.length,
+        undefined,
+        signal,
+      )
+      signal?.throwIfAborted()
+      await this.publishReplacement(staged, selected.currentPath)
+    } catch (error: unknown) {
+      // The stage is gone after a successful rename; a force remove keeps a
+      // publication failure from leaving uncommitted bytes behind.
+      try {
+        await rm(staged, { force: true })
+      } catch (cleanupFailure: unknown) {
+        /* v8 ignore next 4 -- a stage remove fault is an I/O edge; it joins the primary failure. */
+        throw new AggregateError(
+          [error, cleanupFailure],
+          `failed to remove the uncommitted replacement stage "${staged}"`,
+        )
+      }
+      throw error
+    }
+    await this.removeSupersededGenerations(dirname(selected.currentPath), selected.currentPath)
+  }
+
+  /**
+   * Publish the verified stage over the current generation in one atomic
+   * namespace operation, then make the new directory entry crash-durable on
+   * POSIX. Windows uses write-through replacement rename semantics.
+   * @param staged - the verified, synced replacement stage.
+   * @param currentPath - the current generation the stage replaces.
+   */
+  private async publishReplacement(staged: string, currentPath: string): Promise<void> {
+    /* v8 ignore next -- native Windows coverage exercises this platform dispatch; Linux covers the POSIX peer */
+    if (process.platform === 'win32') {
+      await replaceFileWin32(staged, currentPath)
+      return
+    }
+    await rename(staged, currentPath)
+    await this.syncDirPosix(dirname(currentPath))
+  }
+
+  /**
+   * Remove historical generations superseded by the replacement. Their bytes
+   * predate the rewrite and may hold the discarded events, so they must not
+   * survive it. A cleanup failure is reported and does not turn a published
+   * replacement into a failed rewrite.
+   * @param dir - the session directory holding the generations.
+   * @param keep - the published current-generation path.
+   */
+  private async removeSupersededGenerations(dir: string, keep: string): Promise<void> {
+    let entries: Dirent[]
+    try {
+      entries = await readdir(dir, { withFileTypes: true })
+    } catch (error: unknown) {
+      /* v8 ignore next 2 -- a listing fault after publication only degrades no-trace cleanup. */
+      this.ctx.logger.warn(`${name}: session "${dir}": failed to list superseded generations after a rewrite: ${String(error)}`)
+      return
+    }
+    const keepName = basename(keep)
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.name === keepName) continue
+      if (parseGenerationLogFilename(entry.name, this.compression) === undefined) continue
+      try {
+        await rm(join(dir, entry.name), { force: true })
+      } catch (error: unknown) {
+        /* v8 ignore next 2 -- a remove fault after publication only degrades no-trace cleanup. */
+        this.ctx.logger.warn(`${name}: session "${dir}": failed to remove superseded generation "${entry.name}" after a rewrite: ${String(error)}`)
+      }
     }
   }
 

@@ -15,8 +15,10 @@ runPersistenceContract('sqlite', async () => {
     persistence: backend.persistence,
     dispose: () => backend.context.fiber.dispose(),
     // Segments and frames are append-only under schema triggers, so a committed
-    // session cannot be deleted; the contract holds this backend to the refusal.
+    // session cannot be deleted or replaced; the contract holds this backend to
+    // both refusals.
     removal: 'unsupported',
+    rewrite: 'unsupported',
     reopen: async () => {
       const reopened = await fixture.mount('sqlite')
       return { persistence: reopened.persistence, dispose: () => reopened.context.fiber.dispose() }

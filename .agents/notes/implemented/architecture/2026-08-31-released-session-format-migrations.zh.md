@@ -111,7 +111,7 @@ Stage pipeline 终止于一份 prepared current artifact。[历史 Session 只�
 
 ### Durable format 与 publication 规则
 
-规范文件名编码 physical format generation：v0 使用 `session.jsonl[.zstd]`，正 generation 使用 `session.vN.jsonl[.zstd]`。Migration 不会移动、覆盖或删除任何 committed generation，并且只写最终 current target；中间版本只存在于 stage state。
+规范文件名编码 physical format generation：v0 使用 `session.jsonl[.zstd]`，正 generation 使用 `session.vN.jsonl[.zstd]`。Migration 不会移动、覆盖或删除任何 committed generation，并且只写最终 current target；中间版本只存在于 stage state。显式的破坏性 Session 重写是唯一例外：它替换 current generation 并删除被取代的 generation，使被丢弃的事件不会留在更旧的制品中（见[编辑已发送消息会重写已提交的 Session 日志](../process/2026-12-14-editing-a-sent-message-rewrites-the-committed-session-log.zh.md)）。
 
 POSIX publication 使用 hard-link creation 加目录 sync；Windows 使用 no-overwrite、write-through 的 `MoveFileExW`。已有 target 只有在其已校验 migration prefix 等于 staged bytes 时才会被接受；任何 append tail 都属于 current-generation reader，而不是 migration winner verification。
 

@@ -27,11 +27,11 @@
   en: e20cf32540d7c785
   zh: 67e182529e9211ca
 /deepseek-ai-dsh-session-persistence-jsonl/use-this-package/durability-and-crash-semantics:
-  en: 96498792672f6d50
-  zh: d767a9c69dced889
+  en: f3d604a8a97b94de
+  zh: 8c38d73d86e254dc
 /deepseek-ai-dsh-session-persistence-jsonl/use-this-package/reading-the-logs:
-  en: 591f9812c273a85e
-  zh: 8ad1887e45a634b9
+  en: b6faf0d651f50373
+  zh: 678d765c19552e4d
 /deepseek-ai-dsh-session-persistence-jsonl/understand-the-implementation:
   en: a35407bb25671e7e
   zh: 6a00f9510c85adcb
@@ -63,8 +63,8 @@
   en: 53ce4da7ce68d21c
   zh: 10f40bc354100f77
 /deepseek-ai-dsh-session-persistence-jsonl/known-limitations-and-deferred-work:
-  en: 87ecac7e104dfd26
-  zh: 2c4649cfa550ce9a
+  en: 7227abeb4a6f61da
+  zh: b2c35c11b71fdbd1
 /deepseek-ai-dsh-session-persistence-jsonl/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

@@ -36,7 +36,8 @@ interface SessionHandleReadResult {
  * handle, every read STARTED afterwards on the same backend instance — on any
  * handle, or through `stat`/`list` — observes at least that prefix.
  * Reads concurrent with a mutation carry no ordering promise beyond the valid
- * contiguous prefix.
+ * contiguous prefix. A handle must be closed before `SessionPersistence.rewrite`
+ * replaces the session: any open handle makes the rewrite refuse.
  */
 interface SessionHandle extends AsyncDisposable {
   /** The stored session this handle addresses. */
@@ -320,10 +321,10 @@ The optional `eventCount`/`sizeBytes` fields remain cheap backend observations f
 
 ## The backend
 
-The shipped providers implement the abstract `SessionPersistence` contract (`create`/`open`/`stat`/`list`/`remove`, with per-session `SessionHandle`s carrying `read`/`append`/`flush`/`close` and optional cancellation throughout) and pass the shared persistence contract suite:
+The shipped providers implement the abstract `SessionPersistence` contract (`create`/`open`/`stat`/`list`/`remove`/`rewrite`, with per-session `SessionHandle`s carrying `read`/`append`/`flush`/`close` and optional cancellation throughout) and pass the shared persistence contract suite:
 
-- **[dsh-session-persistence-jsonl](../../packages/session/session-persistence-jsonl)** — an append-only logical JSONL log per session, stored as checksummed concatenated Zstandard frames by default or raw lines by configuration, with crash-safe atomic materialization, per-batch `fsync` appends, and torn-tail truncation before the first new append. `stat`/`list` carry `sizeBytes` and a best-effort `fs.stat`-derived revision. `remove` takes the session's write lease, deletes its whole session directory, and refuses while any handle, write claim, or foreign lease still holds the identity.
-- **[dsh-session-persistence-sqlite](../../packages/session/session-persistence-sqlite)** — logical JSON event storage with indexed metadata and predecessor-linked Segments, one row per event with its sequence, type and time as columns and large payloads Zstandard-compressed by default, plus derived tables for SQL over model calls, tool calls and compactions. The optional provider imports existing JSONL on first open and coordinates concurrent readers with a single writer per Session; `stat`/`list` do not import history. Its Segments and frames are append-only: `canRemove` is `false` and `remove` reports `SessionPersistenceRemoveUnsupportedError`, so the delete command refuses before releasing the Session; only the JSONL backend deletes a committed session.
+- **[dsh-session-persistence-jsonl](../../packages/session/session-persistence-jsonl)** — an append-only logical JSONL log per session, stored as checksummed concatenated Zstandard frames by default or raw lines by configuration, with crash-safe atomic materialization, per-batch `fsync` appends, and torn-tail truncation before the first new append. `stat`/`list` carry `sizeBytes` and a best-effort `fs.stat`-derived revision. `remove` takes the session's write lease, deletes its whole session directory, and refuses while any handle, write claim, or foreign lease still holds the identity. `rewrite` stages, verifies, and atomically renames a complete replacement over the current generation, then removes superseded historical generations, so a fresh reader sees exactly the replacement and a failure before publication leaves the stored log unchanged.
+- **[dsh-session-persistence-sqlite](../../packages/session/session-persistence-sqlite)** — logical JSON event storage with indexed metadata and predecessor-linked Segments, one row per event with its sequence, type and time as columns and large payloads Zstandard-compressed by default, plus derived tables for SQL over model calls, tool calls and compactions. The optional provider imports existing JSONL on first open and coordinates concurrent readers with a single writer per Session; `stat`/`list` do not import history. Its Segments and frames are append-only: `canRemove` and `canRewrite` are `false`, `remove` reports `SessionPersistenceRemoveUnsupportedError`, and `rewrite` reports `SessionPersistenceRewriteUnsupportedError`, so callers can refuse before releasing the Session; only the JSONL backend deletes or rewrites a committed session.
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>
@@ -358,13 +359,15 @@ Source: [`packages/account/deepseek-chat-import/src/index.ts`](../../packages/ac
 
 Durable append-only session storage addressed through per-session handles.
 
-Storage semantics shared by every backend: events are contiguous from seq 0 and never rewritten; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records only and refuse unknown vocabulary fail-closed. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.
+Storage semantics shared by every backend: events are contiguous from seq 0 and are never rewritten except by the explicit destructive rewrite; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records only and refuse unknown vocabulary fail-closed. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.
 
 Visibility: a created session is observable through `stat`/`list`/`open` in this process from the moment `create` resolves, even while a backend defers physical materialization (a pure optimization); other processes see the session only once it materializes, and a session that never materialized before a crash never existed. `SessionHandle.flush` forces materialization.
 
 Freshness: once an `append` or `flush` resolves, reads started afterwards on this backend instance observe at least that prefix.
 
 Removal deletes one session's durable artifacts in full, including every committed generation; it requires exclusive access to that session and is the only storage operation that makes an existing identity unobservable.
+
+Rewrite is the single destructive exception to append-only history: it replaces one stored Session's header, inherited cut, and complete event log with a caller-supplied replacement, after which a fresh reader observes exactly the replacement and the identity keeps its id and stored location. Like removal it requires exclusive access, refusing while an open handle or pending creation holds the session in this process or another process holds its write lease, and a failed rewrite leaves the stored Session unchanged and readable. A backend whose storage cannot replace a committed artifact reports `canRewrite` as `false` and refuses with SessionPersistenceRewriteUnsupportedError.
 
 ```ts cordis-catalog
 /**
@@ -452,6 +455,35 @@ abstract list(options?: SessionPersistenceListOptions): Promise<readonly Session
  *   its committed artifacts append-only and cannot delete them.
  */
 remove(id: SessionId, options?: SessionPersistenceRemoveOptions): Promise<void>
+
+/**
+ * Replace one stored Session's header, inherited cut, and complete event log
+ * atomically.
+ *
+ * This is the one destructive exception to the append-only contract:
+ * committed events the replacement omits are permanently gone, and there is
+ * no recovery or undo. The replacement keeps the Session's identity and
+ * stored location: its header id and cwd must identify the stored Session,
+ * and its events must be contiguous from seq 0. Once the operation
+ * resolves, a fresh reader observes exactly the replacement — header,
+ * inherited cut, and events — and appends continue from its end.
+ *
+ * Rewrite requires the same exclusive access as removal: a backend refuses
+ * while an open handle or a pending creation holds the session in this
+ * process, or while another process holds its write lease. It writes and
+ * publishes the replacement atomically per backend, so a failed rewrite
+ * leaves the stored Session unchanged and readable.
+ * @param id - the stored session to rewrite.
+ * @param replacement - the complete replacement header, inherited cut, and events.
+ * @param options - optional cancellation observed before the rewrite starts
+ *   and before publication.
+ * @returns resolution after the replacement is the stored Session.
+ * @throws {SessionPersistenceNotFoundError} when the session does not exist.
+ * @throws {SessionPersistenceBusyError} while the session is still in use.
+ * @throws {SessionPersistenceRewriteUnsupportedError} when the backend keeps
+ *   its committed artifacts append-only and cannot replace them.
+ */
+rewrite( id: SessionId, replacement: SessionRewrite, options?: SessionPersistenceRewriteOptions, ): Promise<void>
 ```
 
 Types: [SessionId](core.md)
