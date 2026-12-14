@@ -1,7 +1,7 @@
 ---
 name: game-studio-production
 description: "Track game milestones, epics, sprint goals, and cross-system decisions in DSH."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

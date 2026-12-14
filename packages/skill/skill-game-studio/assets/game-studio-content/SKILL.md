@@ -1,7 +1,7 @@
 ---
 name: game-studio-content
 description: "Plan game art, audio, narrative, interface, accessibility, and localization content."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

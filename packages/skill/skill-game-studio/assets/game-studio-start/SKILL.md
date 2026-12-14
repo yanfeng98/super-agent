@@ -1,7 +1,7 @@
 ---
 name: game-studio-start
 description: "Start a game project: find a concept, then write the approved brief."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

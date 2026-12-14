@@ -59,7 +59,7 @@ function missingReferences(body: string, base: string): string[] {
     .map(reference => reference.path)
 }
 
-it('states the file-reference rule in every hidden body so a direct alias stays complete', () => {
+it('states the file-reference rule in every reference body so a direct read stays complete', () => {
   const bodies = hiddenBodies()
   expect(bodies).toHaveLength(29)
   for (const body of bodies) {

@@ -1,4 +1,4 @@
-/** Verify the vendored implementation kit: its catalog, files, attribution and one published skill. */
+/** Verify the vendored implementation kit: its catalog, files, attribution and one reference body. */
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
@@ -129,7 +129,7 @@ it('gives every engine and family an index that names each topic guide', async (
   }
 })
 
-it('publishes exactly one catalog entry with the Apache upstream and the packaged base directory', async () => {
+it('registers exactly one reference body with the Apache upstream and the packaged base directory', async () => {
   const ctx = new Context()
   try {
     await ctx.plugin(SkillRegistry)
@@ -142,6 +142,7 @@ it('publishes exactly one catalog entry with the Apache upstream and the package
     expect(entry.upstream).toBe('gamedev-skills/awesome-gamedev-agent-skills')
     expect(entry.source).toBe('bundled')
     expect(entry.description.length).toBeLessThanOrEqual(500)
+    expect(entry.invocation).toEqual({ modelInvocable: false, userInvocable: false })
     if (entry.resourceBase?.kind !== 'directory') throw new Error('implementation entry has no base directory')
     expect(entry.resourceBase.path).toBe(skillRoot.split(sep).join('/'))
 

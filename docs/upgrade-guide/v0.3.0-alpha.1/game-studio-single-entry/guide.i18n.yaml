@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-alpha.1/game-studio-single-entry/guide.md
 /:
-  en: 8b03e4d3632bc1ef
-  zh: 4fda1bff6082dbe6
-/game-studio-publishes-one-model-visible-skill:
-  en: 0350881c6b0b3d93
-  zh: cf5b6202ff436821
-/game-studio-publishes-one-model-visible-skill/change:
-  en: 4a422a9780d61b1c
-  zh: a49af299a5d7dcec
-/game-studio-publishes-one-model-visible-skill/migration:
-  en: c377a00c8a0ee976
-  zh: c1618da26b7a9db2
+  en: 25ab44d58515b3d7
+  zh: d577207ac47d69ad
+/game-studio-publishes-one-command:
+  en: 4034eaa9ad2bc79f
+  zh: 7d1af42d01038787
+/game-studio-publishes-one-command/change:
+  en: 82903141522b0130
+  zh: a9e079eb236fcc0f
+/game-studio-publishes-one-command/migration:
+  en: 4f348f8021968bb6
+  zh: 708c030e4f4e9701

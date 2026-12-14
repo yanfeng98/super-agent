@@ -1,7 +1,7 @@
 ---
 name: game-studio-review
 description: "Review game design, architecture, code and build readiness in DSH."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

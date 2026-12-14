@@ -1,7 +1,7 @@
 ---
 name: game-studio-design
 description: "Design a game system or a small change, section by section, with approval."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

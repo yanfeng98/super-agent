@@ -1,7 +1,7 @@
 ---
 name: game-studio-story
 description: "Turn an approved epic into implementable stories and carry each one to done."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

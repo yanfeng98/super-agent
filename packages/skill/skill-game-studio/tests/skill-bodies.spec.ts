@@ -9,7 +9,7 @@ const assets = fileURLToPath(new URL('../assets/', import.meta.url))
 const craftAssets = join(assets, 'threejs-craft', 'skills')
 const implementationAssets = join(assets, 'implementation-kit', 'skills')
 
-it('parses all thirty skill bodies and hides every body except the entry from the model', async () => {
+it('parses all thirty packaged bodies and publishes only the entry', async () => {
   const studioDirectories = (await readdir(assets, { withFileTypes: true }))
     .filter(entry => entry.isDirectory() && entry.name.startsWith('game-studio'))
     .map(entry => entry.name)
@@ -36,10 +36,11 @@ it('parses all thirty skill bodies and hides every body except the entry from th
     const skill = parse(directory, body, `${directory}/SKILL.md`)
     expect(skill.description.length, directory).toBeGreaterThan(20)
     expect(skill.content.length, directory).toBeGreaterThan(200)
-    expect(skill.invocation.userInvocable, directory).toBe(true)
     const entry = directory === 'game-studio'
+    // Only the entry is a command or a model entry; every other body is a packaged reference.
+    expect(skill.invocation.userInvocable, directory).toBe(entry)
     expect(skill.invocation.modelInvocable, directory).toBe(entry)
-    // A hidden body declares the flag instead of relying on the parser's model-invocable default.
+    expect(/^user-invocable: false$/mu.test(body), directory).toBe(!entry)
     expect(/^disable-model-invocation: true$/mu.test(body), directory).toBe(!entry)
   }
 })

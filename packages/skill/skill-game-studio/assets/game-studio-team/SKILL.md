@@ -1,7 +1,7 @@
 ---
 name: game-studio-team
 description: "Coordinate game design, gameplay engineering, technical art, audio, and QA through DSH delegation."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

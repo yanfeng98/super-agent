@@ -1,7 +1,7 @@
 ---
 name: game-studio-cut
 description: "Cut scope deliberately: what leaves the release, what it costs, and who decides."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

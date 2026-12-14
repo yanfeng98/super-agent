@@ -1,7 +1,7 @@
 ---
 name: game-studio-combat
 description: "Integrate and polish a 3D game character's attack animation, input, and game hit timing."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

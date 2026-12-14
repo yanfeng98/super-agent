@@ -1,7 +1,7 @@
 ---
 name: game-studio-engine
 description: "Choose, pin and verify the game engine, and adopt an existing project safely."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

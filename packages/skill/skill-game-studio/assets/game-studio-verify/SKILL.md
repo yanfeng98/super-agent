@@ -1,7 +1,7 @@
 ---
 name: game-studio-verify
 description: "Plan QA coverage and run the smoke gate before a QA hand-off."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

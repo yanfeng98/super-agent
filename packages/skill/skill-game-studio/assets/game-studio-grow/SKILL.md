@@ -1,7 +1,7 @@
 ---
 name: game-studio-grow
 description: "Evolve an approved browser prototype into a maintainable Web game with repeatable playtests."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

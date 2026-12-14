@@ -1,7 +1,7 @@
 ---
 name: game-studio-release
 description: "Release and launch readiness: checklists, gates and the release team pass."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

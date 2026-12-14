@@ -1,4 +1,4 @@
-/** Verify the published commands still inject their bodies while the model only sees the studio entry. */
+/** Verify only the entry is a command and every procedure stays readable as a reference. */
 import { readFileSync } from 'node:fs'
 import { Context } from '@deepseek-ai/cordis'
 import {
@@ -66,7 +66,7 @@ async function agentFor(ctx: Context): Promise<Agent> {
   }
 }
 
-it('injects a published command body while the skill tool rejects the hidden name', async () => {
+it('injects the one published command while the skill tool rejects a retired name', async () => {
   const ctx = await mount()
   try {
     const hidden = await executeToolFixture(ctx, {
@@ -91,26 +91,34 @@ it('injects a published command body while the skill tool rejects the hidden nam
     if (entry.isError) throw new Error('the studio entry must load for the model')
 
     const agent = await agentFor(ctx)
-    const decision = await ctx.waterfall('agent/pre-step', {
-      agent,
-      messages: [createUserMessage({
-        content: [{ type: 'text', text: '/game-studio-combat fix the attack contact window' }],
-        source: { kind: 'user' },
-      })],
-      turn: 1,
-      step: 1,
-      signal,
-      modelSelection: { provider: 'mock', model: 'mock' },
-    }, () => Promise.resolve({ kind: 'enter' as const, messages: [] }))
-    if (decision.kind !== 'enter') throw new Error('expected the step to enter')
+    const step = async (text: string, turn: number) => {
+      const decision = await ctx.waterfall('agent/pre-step', {
+        agent,
+        messages: [createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })],
+        turn,
+        step: 1,
+        signal,
+        modelSelection: { provider: 'mock', model: 'mock' },
+      }, () => Promise.resolve({ kind: 'enter' as const, messages: [] }))
+      if (decision.kind !== 'enter') throw new Error('expected the step to enter')
+      return decision
+    }
 
+    // A retired command is ordinary prose: the boundary injects no body for it.
+    const retired = await step('/game-studio-combat fix the attack contact window', 1)
+    expect(retired.messages.filter(message => message.source.kind === 'skill-invocation')).toHaveLength(0)
+    expect(retired.messages.flatMap(message => message.source.kind === 'skill-catalog'
+      ? message.source.entries.map(entry => entry.name)
+      : [])).toEqual(['game-studio'])
+
+    const decision = await step('/game-studio plan the concept phase', 2)
     const invocations = decision.messages.filter(message => message.source.kind === 'skill-invocation')
     expect(invocations).toHaveLength(1)
-    expect(invocations[0]?.source).toMatchObject({ kind: 'skill-invocation', name: 'game-studio-combat' })
+    expect(invocations[0]?.source).toMatchObject({ kind: 'skill-invocation', name: 'game-studio' })
     const body = invocations[0]?.content[0]
     if (body?.type !== 'text') throw new Error('expected the injected body as text')
     expect(body.text).toContain('<skill_instructions>')
-    expect(body.text).toContain('contact window')
+    expect(body.text).toContain('END ROUTING TABLE')
 
     const catalog = decision.messages.flatMap(message => message.source.kind === 'skill-catalog'
       ? message.source.entries.map(entry => entry.name)
@@ -121,28 +129,28 @@ it('injects a published command body while the skill tool rejects the hidden nam
   }
 })
 
-it('removes the entry, the aliases and every referenced body when the bundle is disabled', async () => {
+it('removes the entry and every reference body when the bundle is disabled', async () => {
   const ctx = new Context()
   try {
     await ctx.plugin(SkillRegistry)
     const bundle = await ctx.plugin(GameStudio)
     const enabled = await ctx.skills.list()
     expect(enabled).toHaveLength(30)
-    const aliases = enabled.filter(skill => skill.name !== 'game-studio').map(skill => skill.name)
-    for (const name of ['game-studio', ...aliases]) {
+    const references = enabled.filter(skill => skill.name !== 'game-studio').map(skill => skill.name)
+    for (const name of ['game-studio', ...references]) {
       expect((await ctx.skills.get(name))?.content.length, name).toBeGreaterThan(200)
     }
-    // Every routed workflow names one of the alias bodies, and the entry cites them as references.
+    // Every routed workflow names one of the reference bodies, and the entry cites them as references.
     const record = JSON.parse(
       readFileSync(new URL('../assets/workflow-routing.json', import.meta.url), 'utf8'),
     ) as { workflows: { owner: string }[] }
     const owners = [...new Set(record.workflows.map(workflow => workflow.owner))]
     expect(owners.length, 'routed owner bodies').toBe(16)
-    for (const owner of owners) expect(['game-studio', ...aliases], owner).toContain(owner)
+    for (const owner of owners) expect(['game-studio', ...references], owner).toContain(owner)
 
     await bundle.dispose()
     expect(await ctx.skills.list()).toEqual([])
-    for (const name of ['game-studio', ...aliases, ...owners]) {
+    for (const name of ['game-studio', ...references, ...owners]) {
       expect(await ctx.skills.get(name), name).toBeUndefined()
     }
   } finally {

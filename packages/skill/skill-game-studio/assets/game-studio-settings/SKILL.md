@@ -1,7 +1,7 @@
 ---
 name: game-studio-settings
 description: "Inspect and change Game Studio project settings, and keep skill quality measurable."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

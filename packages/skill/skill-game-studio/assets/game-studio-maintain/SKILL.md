@@ -1,7 +1,7 @@
 ---
 name: game-studio-maintain
 description: "Changelogs, patch notes, hotfixes and live operations after a game ships."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

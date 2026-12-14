@@ -1,7 +1,7 @@
 ---
 name: game-studio-prototype
 description: "Build a first playable game from an approved brief and prove it plays."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

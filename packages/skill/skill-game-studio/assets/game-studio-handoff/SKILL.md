@@ -1,7 +1,7 @@
 ---
 name: game-studio-handoff
 description: "Hand approved Game Studio work to Superagent as dependency-ordered tickets with playable acceptance and evidence."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

@@ -123,11 +123,6 @@ The read-only procedure body of a studio skill that the studio entry reads as a 
 工作室技能的只读流程正文；工作室入口为选中的工作流以文件方式读取它，而不把它作为独立技能加载。
 _Avoid_: sub-skill, hidden skill, doc
 
-**Hidden alias** (隐藏别名):
-A registered studio skill that a person can still invoke by its published command but that is neither advertised to nor loadable by the model; its body is also a workflow reference.
-仍可由人通过已发布命令调用的已注册工作室技能，但既不向模型展示，也不能由模型加载；其正文同时是工作流参考。
-_Avoid_: legacy command, stub, removed skill
-
 **Model-visible skill catalog** (模型可见技能目录):
 The skills advertised to the model with their names and descriptions, and the only skills the model may load; a skill outside it is invisible to the model even when a person can invoke it.
 向模型展示名称与描述、且模型可加载的技能集合；不在此集合中的技能对模型不可见，即使人仍可调用它。

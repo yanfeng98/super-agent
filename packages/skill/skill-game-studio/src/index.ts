@@ -28,8 +28,8 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * Make the studio workflows and the vendored craft skills available in profiles that mount this plugin.
- * @param ctx - Context whose skill registry receives the bundled skills.
+ * Make the studio entry and the packages its workflows read available in profiles that mount this plugin.
+ * @param ctx - Context whose skill registry receives the bundled bodies.
  * @param config - Configuration for the design-document and asset checks.
  */
 export function apply(ctx: Context, config: Config): void {
@@ -44,6 +44,8 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.inject(['fs', 'workingDirectory', 'systemPrompt'], registerWorkspaceContext)
   ctx.inject(['fs', 'workingDirectory', 'tools', 'agents', 'subprocess'], registerSessionArchive)
+  // `game-studio` is the bundle's only command: every procedure body declares
+  // `user-invocable: false` and `disable-model-invocation: true`, and the entry reads it as a file.
   registerBundledSkillProvider(ctx, {
     providerName: 'dsh-game-studio',
     logPrefix: name,
@@ -71,8 +73,8 @@ export function apply(ctx: Context, config: Config): void {
     ],
     parse: strictSkillParser(name),
   }, bundledAssetRoot(undefined, assets, name))
-  // The pack ships its own upstream and license, so it needs its own provider rather than
-  // sharing the studio workflow provider's attribution.
+  // The pack ships its own upstream and license, so it keeps its own provider and attribution,
+  // with the craft bodies published as references rather than as commands.
   registerBundledSkillProvider(ctx, {
     providerName: 'dsh-game-studio-craft',
     logPrefix: `${name}-craft`,
@@ -92,7 +94,7 @@ export function apply(ctx: Context, config: Config): void {
     parse: strictSkillParser(`${name}-craft`),
   }, bundledAssetRoot(undefined, craft, `${name}-craft`))
   // The implementation kit vendors a second, Apache-2.0 upstream, so it keeps its own provider,
-  // attribution and base directory; it publishes one entry rather than one per topic.
+  // attribution and base directory; it publishes one reference body rather than one per topic.
   registerBundledSkillProvider(ctx, {
     providerName: 'dsh-game-studio-implementation',
     logPrefix: `${name}-implementation`,

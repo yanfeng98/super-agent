@@ -1,7 +1,7 @@
 ---
 name: threejs-debug-profiler
 description: "Debug and profile Three.js browser games: blank canvases, HDR bloom NaN blackouts, composer/depth feedback bugs, render and runtime errors, asset and audio loading, animation/retargeting bugs, resize, mobile input, plus performance profiling of draw calls, triangles, textures, memory, shader/VFX/post-processing cost, and bundle size. Use when diagnosing defects or optimizing frame times; not for greenfield feature authoring."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

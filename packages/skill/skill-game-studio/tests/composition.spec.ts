@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import SkillRegistry, { isModelInvocable, renderSkillContent } from '@deepseek-ai/dsh-skill'
+import SkillRegistry, { isModelInvocable, isUserInvocable, renderSkillContent } from '@deepseek-ai/dsh-skill'
 import * as GameStudio from '@deepseek-ai/dsh-skill-game-studio'
 import { expect, it } from 'vitest'
 
@@ -73,8 +73,9 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
     expect(skills.map(skill => skill.name).sort())
       .toEqual([...studioSkills, ...craftSkills, ...implementationSkills].sort())
     expect(skills).toHaveLength(30)
-    // The entry is the only model-visible skill; every other body stays a user-invocable alias.
+    // The entry is the only command and the only model-visible skill; every other body is a reference.
     expect(skills.filter(isModelInvocable).map(skill => skill.name)).toEqual(['game-studio'])
+    expect(skills.filter(isUserInvocable).map(skill => skill.name)).toEqual(['game-studio'])
     expect((await ctx.skills.get('game-studio-combat'))?.content).toContain('contact window')
     const fiber = ctx.loader.resolve(include).fiber!
     ctx.loader.remove(include)
@@ -86,7 +87,7 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
   }
 })
 
-it('catalogs the craft entries with the pack upstream and a packaged base directory', async () => {
+it('registers the craft bodies as references with the pack upstream and a packaged base directory', async () => {
   const ctx = new Context()
   try {
     await ctx.plugin(SkillRegistry)
@@ -102,6 +103,7 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
       expect(entry.description.length, entry.name).toBeGreaterThan(20)
       expect(entry.description, entry.name).toMatch(/three\.js/iu)
       expect(isModelInvocable(entry), entry.name).toBe(false)
+      expect(isUserInvocable(entry), entry.name).toBe(false)
       if (entry.resourceBase?.kind !== 'directory') throw new Error(`${entry.name} has no packaged base directory`)
       expect(entry.resourceBase.path, entry.name).toBe(join(craftRoot, entry.name).split(sep).join('/'))
     }
@@ -121,7 +123,7 @@ it('catalogs the craft entries with the pack upstream and a packaged base direct
   }
 })
 
-it('catalogs the implementation kit with the Apache upstream and a packaged base directory', async () => {
+it('registers the implementation kit body as a reference with the Apache upstream and a packaged base directory', async () => {
   const ctx = new Context()
   try {
     await ctx.plugin(SkillRegistry)
@@ -133,6 +135,7 @@ it('catalogs the implementation kit with the Apache upstream and a packaged base
     expect(entry.source).toBe('bundled')
     expect(entry.upstream).toBe('gamedev-skills/awesome-gamedev-agent-skills')
     expect(entry.description.length).toBeLessThanOrEqual(500)
+    expect(isUserInvocable(entry)).toBe(false)
     if (entry.resourceBase?.kind !== 'directory') throw new Error('implementation entry has no base directory')
     expect(entry.resourceBase.path).toBe(join(implementationRoot, entry.name).split(sep).join('/'))
 

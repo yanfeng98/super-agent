@@ -30,16 +30,16 @@ kind: "package-bundle"
 1. 开启本包：Web 或 Desktop 的插件页，或执行 `dsh plugin --profile <名称> add @deepseek-ai/dsh-skill-game-studio`。它默认关闭，未启用的 profile 行为与之前一致。
 2. 打开游戏工作区并调用 `/game-studio`。路由技能按已记录阶段选择流程，每条流程在任何判断之前先读 `game_studio_artifacts` 的 `view: settings`。
 3. 先看再决定：`view: gate` 看阶段推进判据，`view: stage` 看推断阶段，`view: engine` 与 `view: coherence` 看引擎设置与实际值，`view: registries` 与 `view: design` 看标识符与章节覆盖，`view: qa` 看故事验收证据，`view: rules` 看可机械判定的规则，`view: roles` 看单个角色的工具授权，`view: parity` 看流程与上游阶段的对应。
-4. 读某一步背后的上游原文：`view: reference` 配 `reference: workflow:<名称>`；`reference: genre:<题材>` 打开题材芯片集；`reference: engine:<引擎>` 打开该引擎的 VERSION 说明与模块文档。引擎级实现细节（场景与节点、输入、物理、存档、UI、shader、多人、导出或发行）加载 `/game-studio-implementation`；它的家族索引给出每个主题的指南与检查器。
+4. 读某一步背后的上游原文：`view: reference` 配 `reference: workflow:<名称>`；`reference: genre:<题材>` 打开题材芯片集；`reference: engine:<引擎>` 打开该引擎的 VERSION 说明与模块文档。引擎级实现细节（场景与节点、输入、物理、存档、UI、shader、多人、导出或发行）由入口读取随包实现配方库正文；它的家族索引给出每个主题的指南与检查器。
 5. 用随包检查做合并门禁：`assets/` 下的 `check-phase.mjs --head`、`check-registries.mjs --head`、`check-coherence.mjs --head --platform <系统>`、`check-assets.mjs --head`、`check-rules.mjs --head`、`inspect-project.mjs --head --require <route:step>`。Superagent 会注入 `DSH_SUPERAGENT_CHECK_BASE` 与 `DSH_SUPERAGENT_CHECK_HEAD`；`prepare-phase.mjs --base <提交> --to "<阶段>"` 预览两处阶段文件修改，只有加 `--apply` 才真正写入。 引擎与文档检查以只读 Python 脚本随包：`assets/game-studio-engine/checks/`、`assets/game-studio-design/checks/` 与 `assets/game-studio-release/checks/` 下的 `check_godot_project.py <工程>`、`check_unity_project.py <工程>`、`check_unity_build_size.py <工程>`、`check_docs.py <文档目录>` 与 `check_steam_build.py <app-build.vdf>`。退出码 1 表示发现问题，2 表示无法检查；跳过的运行不会记成通过。
-6. 用 `/game-studio-handoff` 把已批准的故事交给 Superagent，它在游戏工作区内写出规格与交接清单。
+6. 从入口的交接点把已批准的故事交给 Superagent，它在游戏工作区内写出规格与交接清单。
 
 <a id="use-this-package"></a>
 ## 使用本包
 
 游戏工作室提供可选的 DSH 游戏简报、可玩原型、攻击动画接入与试玩验证工作流。在 Web 或 Desktop 的插件页开启游戏工作室，打开游戏工作区并调用 `/game-studio`。工作室使用当前 DSH 模型、工具和审批策略。
 
-用 `/game-studio-handoff` 将已批准的游戏故事交给 Superagent。技能在选定的游戏工作区准备规格和交接清单。工单的启动和合并由现有导入授权、依赖检查、独立 worktree 与评审决定。技能内附 Three.js 普攻示例，展示三张有依赖关系的工单和可复现的验收项。
+用入口的交接流程将已批准的游戏故事交给 Superagent。它在选定的游戏工作区准备规格和交接清单。工单的启动和合并由现有导入授权、依赖检查、独立 worktree 与评审决定。技能内附 Three.js 普攻示例，展示三张有依赖关系的工单和可复现的验收项。
 
 在识别出的游戏工作区，DSH 和 Superagent 执行器会收到有关引擎标记、已记录的项目阶段、简报和试玩证据缺口的简短提示。检查以会话当前目录为准，审批和阶段记录由原流程管理。
 
@@ -90,11 +90,11 @@ cd game && npm ci && npm run dev
 
 #### 模型可见内容
 
-提供方注册三十个技能正文，其中只有一个对模型可见：`game-studio` 条目，它的描述列出七个阶段。其余十九个工作室工作流、十个手工艺技能和一个实现配方库条目仍是用户可调用的别名，模型看不到它们。条目为所选工作流指明其随包正文，因此阶段步骤以文件方式读取，而不会作为第二个技能加载。bundle 还为委派工具添加 49 个角色选项，子会话收到选定角色的说明。工件工具返回选定路线的清单状态和路径模式。design/gdd 下的默认读取超过预算时，返回章节标题和分段读取提示。
+提供方注册三十个流程正文，其中只有一个既是命令又对模型可见：`game-studio` 条目，它的描述列出七个阶段。其余十九个工作室工作流、十个手工艺技能和一个实现配方库条目都是参考正文：模型和人都不再调用它们；条目为所选工作流指明其随包正文，因此流程以文件方式读取，而不会作为第二个技能加载。bundle 还为委派工具添加 49 个角色选项，子会话收到选定角色的说明。工件工具返回选定路线的清单状态和路径模式。design/gdd 下的默认读取超过预算时，返回章节标题和分段读取提示。
 
 #### Token 影响
 
-启用后，只有条目的描述进入模型可见目录；其余二十九条描述仍是合法的 frontmatter，但不再参与路由。角色选项占用提示词 token。实现配方库条目的十四个家族索引与七十六篇指南仅在步骤读取时进入上下文。技能正文按需读取。工件工具的结果不含文件正文，章节导航能缩短过长的读取结果。识别出的游戏工作区会在上下文快照中增加一段简短的提示。上游归档中的文件仅在选中读取时进入上下文。
+启用后，只有条目的描述进入模型可见目录；其余二十九个正文只作为文件读取。角色选项占用提示词 token。实现配方库正文的十四个家族索引与七十六篇指南仅在步骤读取时进入上下文。技能正文按需读取。工件工具的结果不含文件正文，章节导航能缩短过长的读取结果。识别出的游戏工作区会在上下文快照中增加一段简短的提示。上游归档中的文件仅在选中读取时进入上下文。
 
 #### KV Cache effect
 
@@ -118,7 +118,7 @@ cd game && npm ci && npm run dev
 <details>
 <summary>给维护者的工作上下文 — 点击展开</summary>
 
-固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。`assets/workflow-routing.json` 将每条工作流与其归属正文、阶段步骤或横切点以及随包参考路径对应起来，并记录验证链、唯一的委派面以及创作/评审分工；`scripts/generate-workflow-routing.mjs` 从工作流目录与阶段目录重写该记录，测试会拒绝缺失、重复、指向包外、归属未知、双重归属、一个步骤两个工作流或冒领他人裁决的条目。Three.js 手工艺技能包作为第二个、单独署名的随包家族存放在 `assets/threejs-craft/`：`upstream.json` 记录其仓库、固定提交、MIT 声明、随包文件树、排除项与重同步步骤，`scripts/generate-craft-record.mjs` 重写该记录，目录与工作流对照记录将其列为随包技能而非工作流移植。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。实现配方库作为第三个单独署名的随包家族存放在 `assets/implementation-kit/`：`upstream/upstream.json` 记录其仓库、固定提交、Apache-2.0 许可、排除项与重同步步骤，`upstream/catalog.json` 按家族索引随包指南，一个 `SKILL.md` 公开唯一的目录条目。测试断言主题目录、逐文件哈希、家族索引，以及恰好一个目录条目被公开。
+固定版本的上游提交以只读参考素材存放在 `assets/upstream-tree/` 与 `upstream/`，由生成的 `assets/upstream-tree.catalog.json` 建立索引；`game_studio_artifacts` 的 `reference` 视图读取它，`MIGRATION.md` 记录每条上游工作流由哪条 DSH 路由承接。`assets/workflow-routing.json` 将每条工作流与其归属正文、阶段步骤或横切点以及随包参考路径对应起来，并记录验证链、唯一的委派面以及创作/评审分工；`scripts/generate-workflow-routing.mjs` 从工作流目录与阶段目录重写该记录，测试会拒绝缺失、重复、指向包外、归属未知、双重归属、一个步骤两个工作流或冒领他人裁决的条目。Three.js 手工艺技能包作为第二个、单独署名的随包家族存放在 `assets/threejs-craft/`：`upstream.json` 记录其仓库、固定提交、MIT 声明、随包文件树、排除项与重同步步骤，`scripts/generate-craft-record.mjs` 重写该记录，目录与工作流对照记录将其列为随包技能而非工作流移植。测试断言目录与已解压的树一致，并断言每个随包发布的工作流名称都有路由。实现配方库作为第三个单独署名的随包家族存放在 `assets/implementation-kit/`：`upstream/upstream.json` 记录其仓库、固定提交、Apache-2.0 许可、排除项与重同步步骤，`upstream/catalog.json` 按家族索引随包指南，一个 `SKILL.md` 注册唯一的参考正文。测试断言主题目录、逐文件哈希、家族索引，以及恰好一个参考正文被注册。
 
 用 `scripts/` 下的脚本重新生成派生目录（`generate-craft-record.mjs`、`generate-upstream-catalog.mjs`、`generate-artifact-catalog.mjs`、`generate-workflow-parity.mjs`、`generate-workflow-routing.mjs`、`generate-role-permissions.mjs`），然后运行本包测试。新增工作流或角色时，目录与技能改动必须在同一提交内完成；尚未覆盖的部分继续记录在 `MIGRATION.md`，不要写成已覆盖。
 

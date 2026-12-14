@@ -1,7 +1,7 @@
 ---
 name: game-studio-implementation
 description: "Engine-level implementation recipes for the engines Game Studio detects: scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export and shipping, plus the checks that prove them."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

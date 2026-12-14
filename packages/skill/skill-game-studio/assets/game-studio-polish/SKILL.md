@@ -1,7 +1,7 @@
 ---
 name: game-studio-polish
 description: "Balance, performance, QA evidence and test health for a game in DSH."
-user-invocable: true
+user-invocable: false
 disable-model-invocation: true
 ---
 

@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-14-remove-game-studio-alias-commands.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/simplification/2026-12-14-remove-game-studio-alias-commands.md
+/agent-note-remove-game-studio-s-alias-commands:
+  en: 0f86efac30559062
+  zh: 3c22f9c85af61f49
+/agent-note-remove-game-studio-s-alias-commands/problem:
+  en: 97d77a486f72a595
+  zh: aae48c159ce86eef
+/agent-note-remove-game-studio-s-alias-commands/decision:
+  en: 16b0148853c827aa
+  zh: 261e91e5e585f8df
+/agent-note-remove-game-studio-s-alias-commands/alternatives-considered:
+  en: 699057fc7e383925
+  zh: 8a93a41018c8d496
+/agent-note-remove-game-studio-s-alias-commands/consequences:
+  en: c3c09e6592438268
+  zh: 7c8c57f0036101e1

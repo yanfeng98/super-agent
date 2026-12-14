@@ -4,7 +4,7 @@ description: "Plan, build, and verify game projects in DSH. One Game Studio entr
 user-invocable: true
 ---
 
-Game Studio publishes this entry to the model; the other Game Studio skills remain available to people as model-hidden aliases. Every procedure is a packaged body beside this file: read the body a workflow names instead of calling the `skill` tool for another Game Studio skill. Resolve each reference against this skill's base directory, and read the heading named after `#`. A missing reference stops the workflow; do not substitute a shorter flow or a guessed skill.
+Game Studio publishes this entry as its only command. Every procedure is a packaged body beside this file: read the body a workflow names instead of calling the `skill` tool for another Game Studio body. Resolve each reference against this skill's base directory, and read the heading named after `#`. A missing reference stops the workflow; do not substitute a shorter flow or a guessed skill.
 
 Use the game workspace selected by the person. If the workspace or engine is ambiguous, ask before writing anything. Review existing project settings and preserve any existing source and configuration. Use the Game Studio workspace facts when present to locate an engine conflict, missing brief, or missing QA evidence. A recorded stage or evidence file still needs review against the current build.
 
