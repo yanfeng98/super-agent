@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-14-editing-a-sent-message-rewrites-the-committed-session-log.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-14-editing-a-sent-message-rewrites-the-committed-session-log.md
+/agent-note-editing-a-sent-message-rewrites-the-committed-session-log:
+  en: 51c9572b969811e9
+  zh: ad9e58b0bbb44c75
+/agent-note-editing-a-sent-message-rewrites-the-committed-session-log/problem:
+  en: 302a20e1a8b6dd75
+  zh: 00030c03203c7de7
+/agent-note-editing-a-sent-message-rewrites-the-committed-session-log/decision:
+  en: e139d5e0f2ef40e3
+  zh: 036a56de28d3b3e2
+/agent-note-editing-a-sent-message-rewrites-the-committed-session-log/alternatives-considered:
+  en: 0365979d32c8b2da
+  zh: 813288291745a46b
+/agent-note-editing-a-sent-message-rewrites-the-committed-session-log/consequences:
+  en: 469cb36a7c92a9ab
+  zh: ab656aa398472c01
