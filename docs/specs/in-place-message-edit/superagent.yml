@@ -1,0 +1,51 @@
+feature: in-place-message-edit
+spec: docs/specs/in-place-message-edit/spec.md
+tickets:
+  - key: session-log-rewrite
+    title: Add the destructive Session log rewrite capability
+    worktree_name: session-log-rewrite
+    depends_on: []
+    acceptance:
+      - "Rewriting a stored Session replaces its header, inherited cut and events atomically; a fresh reader sees exactly the replacement."
+      - A failed rewrite leaves the stored Session unchanged and readable.
+      - The JSONL session backend implements the rewrite and the SQLite session backend refuses it with a typed error.
+      - The persistence contract documents the single destructive exception and the rewrite's exclusivity rules.
+      - Tests cover atomic replacement, sequence continuity, failed-rewrite rollback and the unsupported backend.
+  - key: host-in-place-edit
+    title: Add the destructive in-place edit command to the Host
+    worktree_name: host-in-place-edit
+    depends_on: [session-log-rewrite]
+    acceptance:
+      - The edit command truncates the stored log at the target Turn and scrubs the target message and every queued unsent input from the retained inbox admissions, leaving no discarded event or text in the log.
+      - The Session re-opens from the rewritten log with a consistent inbox, and the edited text is admitted as exactly one new user message and one Turn.
+      - The Session's projection-cache rows and full-text search rows are purged, so a fresh open and a search see only the corrected history.
+      - A running Turn is cancelled and settled before the rewrite.
+      - A failed rewrite leaves the stored Session unchanged and reports a typed failure.
+  - key: client-in-place-edit
+    title: Edit a sent message in place from the Chat view
+    worktree_name: client-in-place-edit
+    depends_on: [host-in-place-edit]
+    acceptance:
+      - "The edit action calls the Host command and keeps the same Session id, sidebar row, title and workspace position; no fork or new Session is created."
+      - After the edit the conversation shows the corrected message and nothing after it, with exactly one edited bubble and one Turn.
+      - The dialog states that the message and everything after it are permanently deleted from the record and from search and cannot be undone.
+      - The old fork-based edit-and-resend path and its fork/create access requirements are removed.
+      - Component tests and a Web end-to-end test cover the flow, including the reported double-bubble regression.
+  - key: inherited-prefix-edit
+    title: Edit messages inside a fork's inherited prefix
+    worktree_name: inherited-prefix-edit
+    depends_on: [host-in-place-edit, client-in-place-edit]
+    acceptance:
+      - Editing a message inside a fork's inherited prefix rewrites the persisted inherited count and places the session/end-seed marker at the new boundary.
+      - Editing the first inherited message clears isSeeded and leaves a valid, contiguous log.
+      - The conversation continues from the edited point and own-history edits are unaffected.
+      - The UI offers the action for inherited messages and the Host accepts them.
+  - key: rewrite-invalidation
+    title: Reload other clients after a Session rewrite
+    worktree_name: rewrite-invalidation
+    depends_on: [host-in-place-edit, client-in-place-edit]
+    acceptance:
+      - The Host publishes a rewrite notification carrying the Session id after a successful edit.
+      - A connected client reloads that Session on the notification and no longer renders the discarded events.
+      - A client does not automatically submit a stale draft against the rewritten Session.
+      - Tests cover two clients viewing the same Session.
