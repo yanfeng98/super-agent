@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-14-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-dri.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-14-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-dri.md
+/agent-note-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-driver:
+  en: 84a52337abe66665
+  zh: 70010cdc3c31b881
+/agent-note-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-driver/problem:
+  en: 55c593f2cec348ad
+  zh: 0cacc08b8ae1f869
+/agent-note-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-driver/decision:
+  en: deaf6356a0159371
+  zh: 0dc5d9ae0c0a494a
+/agent-note-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-driver/alternatives-considered:
+  en: c45e80a6da80773e
+  zh: 914e17cb0e3014b1
+/agent-note-persistent-continuation-mode-is-a-session-mode-with-a-dedicated-continuation-driver/consequences:
+  en: 4c8b538789de52ba
+  zh: 94bea3823ae890c7
