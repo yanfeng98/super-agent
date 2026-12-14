@@ -421,6 +421,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@deepseek-ai/dsh-persistent-mode` | yes | Logged persistent continuation mode with a bounded run, a deployment policy, a direct slash command, and bounded wait and completion actions |
+| `@deepseek-ai/dsh-persistent-round-driver` | yes | Race-fenced same-session automatic continuation driver for persistent mode |
 
 ## plan
 

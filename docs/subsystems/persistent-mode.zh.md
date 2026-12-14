@@ -4,7 +4,7 @@
 
 持续续行模式是由 [dsh-persistent-mode](../../packages/persistent/persistent-mode)（`ctx.persistentMode`，`PersistentModeController`）拥有的、可选的、按会话生效的 Web 能力。模式激活期间，每个模型请求都携带部署持有的策略、一行状态和一次有界运行的预算上下文，模型可以用 `persistent_wait` 自行控制等待节奏，或用 `persistent_done` 声明完成。`/persistent` 是人类入口。该模式不授予任何新权限：[沙箱模式](sandbox.zh.md)、审批策略、工具访问与工作区范围都保持不变。
 
-该包拥有模式、进程内运行、命令和两个面向模型的动作。一个独立的同会话续行驱动在组合时才会调度自动后续轮次；它读取本包发布的运行状态，但不属于本包。
+该包拥有模式、进程内运行、命令和两个面向模型的动作。[`dsh-persistent-round-driver`](../../packages/persistent/persistent-round-driver) 读取本包发布的运行状态并调度自动后续轮次；它与本包一同组合，自身不拥有任何模式状态。
 
 源码：[`packages/persistent/persistent-mode/src/index.ts`](../../packages/persistent/persistent-mode/src/index.ts)
 
@@ -38,6 +38,12 @@
 ## 动作
 
 `persistent_wait` 接受不超过 `maxWaitSeconds` 的正整数秒；对更大、小数或非正数值以类型化参数错误拒绝；它等待一个可被轮次取消中止的定时器，把等待裁剪到运行剩余预算，并返回当前 UTC 时间、按整分钟计的剩余预算，以及模式与运行是否仍然激活。`persistent_done` 结束运行但不关闭模式，并报告在下一个人类请求之前不会再自动续行。没有存活的运行时，`persistent_wait` 与 `persistent_done` 以类型化代码失败：`PERSISTENT_NOT_ACTIVE`（模式关闭）或 `PERSISTENT_RUN_INACTIVE`（模式开启但无存活运行）。两个动作从模式首次激活起就对本次会话余下部分披露，从而保持工具目录稳定，并在原生与 PTC 根下都可用。
+
+## 自动续行
+
+`dsh-persistent-round-driver` 在正常轮次结束后提交一次带来源的续行。它要求 agent 空闲、模式激活、运行存活且待命并处于预算与续行上限之内、本服务没有暂停原因（计划模式、待命目标、运行已结束、会话被压缩或切换待生效），且没有排队的人类提示。它等待 `recheckDelayMs`（默认 2000 毫秒），重新检查全部条件，等待 agent 的 subagent 树收敛，然后排入一条带 `persistent` 来源和正数轮次的提示。提示写明轮次、剩余分钟数、截止时间与持续模式策略，并指示模型继续已完成的工作、用 `persistent_wait` 控制等待节奏，并用 `persistent_done` 结束。
+
+只有被准入的 `persistent` 消息才消耗一次续行，因此被撤回或被拒绝的预留不计入。当用户提示加入同一批次时，驱动撤回排队的续行；若已认领的续行在准入前其运行、模式、计划模式或目标归属发生变化，则拒绝该续行并还原它挤占的消息。调度在截止时间、达到上限、执行 `persistent_done`、`/persistent off`、轮次因取消/最大 token/出错结束、agent 销毁以及驱动卸载时停止；模式保持用户留下的取值。恢复、fork 与重启只恢复模式而没有运行，因此在下一个人类请求之前不会开始续行。它唯一的配置是 `recheckDelayMs`；Web 应用把它组合在本服务旁边。
 
 ## 服务
 

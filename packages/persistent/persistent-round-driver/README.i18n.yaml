@@ -1,0 +1,67 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/persistent/persistent-round-driver/README.md
+/:
+  en: 9c76ef22993260a8
+  zh: ffd8e9abb4b36a8a
+/deepseek-ai-dsh-persistent-round-driver:
+  en: 41cc72c65a0ea1cb
+  zh: 567985d04ae0040e
+/deepseek-ai-dsh-persistent-round-driver/summary:
+  en: 1665c40bb618ddf6
+  zh: a3a3938a801a41d5
+/deepseek-ai-dsh-persistent-round-driver/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 1db86285abf6c499
+/deepseek-ai-dsh-persistent-round-driver/use-this-package:
+  en: 365c4e3fba1b2830
+  zh: 9463bce88bfb7f05
+/deepseek-ai-dsh-persistent-round-driver/use-this-package/compose-it:
+  en: 3c16b331d023295e
+  zh: 8fb73735b936d233
+/deepseek-ai-dsh-persistent-round-driver/use-this-package/what-each-continuation-does:
+  en: c1380a040cf72456
+  zh: 653ccc7534bd3654
+/deepseek-ai-dsh-persistent-round-driver/use-this-package/when-continuation-stops:
+  en: d197f650ba799354
+  zh: 89045b5f5acd29ed
+/deepseek-ai-dsh-persistent-round-driver/use-this-package/after-resume-fork-or-unload:
+  en: 757499c94f178459
+  zh: 0585d42758853549
+/deepseek-ai-dsh-persistent-round-driver/understand-the-implementation:
+  en: 69f39b017a3a07b0
+  zh: debf519fa0e5a89a
+/deepseek-ai-dsh-persistent-round-driver/understand-the-implementation/design:
+  en: 5b6befabc98f591a
+  zh: 607e685c1294536a
+/deepseek-ai-dsh-persistent-round-driver/understand-the-implementation/source-map:
+  en: 8b6bb638d3ffb899
+  zh: db8b30315d9d65c1
+/deepseek-ai-dsh-persistent-round-driver/understand-the-implementation/the-continuation-prompt:
+  en: b795c0f6a8c037da
+  zh: 731b4a732a43212d
+/deepseek-ai-dsh-persistent-round-driver/further-exploration:
+  en: 7b3d2204a2440cc1
+  zh: 38bdc9e6c0b1161b
+/deepseek-ai-dsh-persistent-round-driver/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt:
+  en: b86495ffbc1c0765
+  zh: 1c7656c0bda48baa
+/deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt/what-the-model-sees:
+  en: b42083d283136fbe
+  zh: 2ba009893ee7741f
+/deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt/token-effect:
+  en: b5f8ace1bb74c57d
+  zh: 23ecd8487641d934
+/deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt/kv-cache-effect:
+  en: 6b1bd77d0d081707
+  zh: bc3427a0996d2b9a
+/deepseek-ai-dsh-persistent-round-driver/known-limitations-and-deferred-work:
+  en: dabf5a3f5b05a9f7
+  zh: fe0ada1216208c07
+/deepseek-ai-dsh-persistent-round-driver/known-limitations-and-deferred-work/dev-note:
+  en: 38e0ef5ce1c877b0
+  zh: adea584dffa86d28

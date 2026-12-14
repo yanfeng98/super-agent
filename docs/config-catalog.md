@@ -3985,6 +3985,29 @@ export interface PersistentModeConfig {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-persistent-mode -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-persistent-round-driver -->
+<a id="deepseek-aidsh-persistent-round-driver"></a>
+
+## `@deepseek-ai/dsh-persistent-round-driver`
+
+- `inject`: `agents` · `persistentMode`
+- `source`: [`packages/persistent/persistent-round-driver/src/config.ts:18`](../packages/persistent/persistent-round-driver/src/config.ts)
+
+```ts config-catalog
+/**
+ * Deployment-owned driver configuration.
+ *
+ * Every eligibility condition is re-checked after this delay, so a person's
+ * message, plan mode, an armed goal or a run change that lands while the
+ * driver waits still supersedes the pending continuation.
+ */
+export interface Config {
+  /** Delay between becoming eligible and submitting the continuation, in milliseconds; defaults to 2000. */
+  recheckDelayMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-persistent-round-driver -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-persona -->
 <a id="deepseek-aidsh-persona"></a>
 

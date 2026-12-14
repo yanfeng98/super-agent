@@ -4,7 +4,7 @@ English | [中文](persistent-mode.zh.md)
 
 Persistent continuation mode is an opt-in, session-scoped Web capability owned by [dsh-persistent-mode](../../packages/persistent/persistent-mode) (`ctx.persistentMode`, `PersistentModeController`). While the mode is active, each model request carries a deployment-owned policy, a status line and a bounded run's budget context, and the model may pace itself with `persistent_wait` or declare completion with `persistent_done`. `/persistent` is the human entry point. The mode grants no new authority: [sandbox mode](sandbox.md), approval policy, tool access and workspace scope are unchanged.
 
-This package owns the mode, the process-local run, the command and the two model-facing actions. A separate same-session continuation driver may schedule automatic follow-up turns when it is composed; it reads the run state this package publishes and is not part of this package.
+This package owns the mode, the process-local run, the command and the two model-facing actions. [`dsh-persistent-round-driver`](../../packages/persistent/persistent-round-driver) reads the run state this package publishes and schedules the automatic follow-up turns; it is composed beside this package and owns no mode state itself.
 
 Source: [`packages/persistent/persistent-mode/src/index.ts`](../../packages/persistent/persistent-mode/src/index.ts)
 
@@ -38,6 +38,12 @@ When [`ctx.commands`](commands.md) is composed, the plugin registers `/persisten
 ## The actions
 
 `persistent_wait` accepts a positive whole number of seconds no greater than `maxWaitSeconds`, rejects larger, fractional or non-positive values with a typed argument error, waits on a timer aborted by turn cancellation, clamps the wait to the remaining run budget, and returns the current UTC time, the remaining budget in whole minutes, and whether the mode and run are still active. `persistent_done` ends the run without disabling the mode and reports that no further automatic continuation starts until the next human request. Outside an active run, `persistent_wait` and `persistent_done` fail with the typed codes `PERSISTENT_NOT_ACTIVE` (mode off) or `PERSISTENT_RUN_INACTIVE` (mode on, no live run). Both actions are disclosed from the first mode activation for the rest of the session, keeping the tool catalog stable, and are available under native and PTC roots.
+
+## Automatic continuation
+
+`dsh-persistent-round-driver` submits one attributed continuation after a normal turn ends. It requires an idle agent, an active mode, a live armed run inside its budget and continuation cap, no pause reason from this service (plan mode, an armed goal, an ended run, a compacted session or a pending switch), and no queued human prompt. It waits `recheckDelayMs` (2000 by default), re-checks every condition, waits for the agent's subagent tree to settle, then queues a prompt with a `persistent` source and a positive round number. The prompt names the round, the remaining minutes, the deadline and the persistent-mode policy, and instructs the model to continue the completed work, pace waits with `persistent_wait`, and finish with `persistent_done`.
+
+Only an admitted `persistent` message consumes a continuation, so a withdrawn or rejected reservation does not count. The driver withdraws a queued continuation when a person's prompt joins the batch, and rejects a claimed one whose run, mode, plan-mode or goal authority changed before admission, restoring the messages it displaced. Scheduling stops at the deadline, at the cap, after `persistent_done`, after `/persistent off`, after a cancelled, max-token or errored turn, on agent disposal and on driver unload; the mode stays as the person left it. Resume, fork and restart restore the mode with no run, so no continuation starts until the next human request. Its only configuration is `recheckDelayMs`; the composed Web application mounts it beside this service.
 
 ## The service
 

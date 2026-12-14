@@ -89,6 +89,17 @@
 
           The run has a wall-clock budget and a continuation cap. Your runtime context states the run's start, deadline and total budget, and the time context states the current time. When the budget is nearly exhausted, finish the current follow-up and report the remaining open work instead of starting another long step.
 
+    # Automatic continuation for persistent mode: after a normal turn ends in
+    # an armed run, one attributed follow-up turn is submitted once the
+    # configured delay passes and every eligibility condition still holds.
+    # Human input, plan mode and an armed goal supersede it. The driver stays on
+    # the Web host plane beside the mode service, so headless, SDK, ACP and IM
+    # profiles never continue automatically.
+    - id: persistent-round-driver
+      name: '@deepseek-ai/dsh-persistent-round-driver'
+      config:
+        recheckDelayMs: 2000
+
     # Native IM bot surface: one Settings → IM bots page that manages the
     # built-in channels (WeChat, Feishu, DingTalk, WeCom, QQ, iMessage,
     # email).

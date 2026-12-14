@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/persistent-mode.md
 /persistent-mode:
-  en: 962495e0dad6e874
-  zh: 280c80bfbba98ed4
+  en: 096767ed5d887a3c
+  zh: fc4abf1b952b7233
 /persistent-mode/logged-state-and-recovery:
   en: 752a2e3611db7ae7
   zh: 41c9b30521637543
@@ -23,6 +23,9 @@
 /persistent-mode/the-actions:
   en: c44f1b80d7397050
   zh: 38dc45a45921a148
+/persistent-mode/automatic-continuation:
+  en: c0de4a197a101ad4
+  zh: 9f4a8c3dda09baaf
 /persistent-mode/the-service:
   en: 8e75f0464548b197
   zh: 2ded0f66dd2a78d3
