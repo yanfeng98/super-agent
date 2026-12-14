@@ -6,12 +6,14 @@
 import { RemoteStreamCarrierError } from '@deepseek-ai/dsh-api-gateway/client'
 import { ok, type RemoteMock } from '@deepseek-ai/dsh-remote-mock'
 import { createClientTest, type TestClient, webApp } from '@deepseek-ai/dsh-client-test-runtime/src/assembly/index.ts'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { SessionSeq, type SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { isTypertOwnedValue } from '@deepseek-ai/dsh-typert-protocol'
 import { afterEach, describe, expect, vi, type MockInstance } from 'vitest'
 import { ClientSessions } from '../src/client/sessions/service.ts'
 import type { SessionListValue } from '../src/types.ts'
+import { ev, plainTurn } from './event-script.client.ts'
+import { FOLLOW, followScript, history, sessionWorld } from './remote/session.client.ts'
 
 const SELF = '@deepseek-ai/dsh-api-session-controller'
 const ROSTER = webApp.closure([SELF])
@@ -70,6 +72,35 @@ describe('Session Controller Client apply', () => {
     client.connection.reconnect()
     await mock.streams.opened(EVENTS, 2)
     await vi.waitFor(() => { expect(connected).toHaveBeenCalledTimes(2) })
+  }, COLD_BOOT_TIMEOUT_MS)
+
+  it('reloads an open Session when api-session/rewritten arrives on the forwarded-event stream', async ({ mock, start }) => {
+    mock.load(sessionWorld)
+    const { client, sessions } = await bench(start)
+    await vi.waitFor(() => { expect(sessions.list.getSnapshot().phase).toBe('ready') })
+    const sessionId = sid('rewritten-live')
+    sessions.handleSessionAdded({ agentAvailable: true, sessionId, updatedAt: 1, running: false, blank: false })
+    const old = plainTurn(SessionSeq(0), 0, 'old question', 'old answer')
+    mock.stream(FOLLOW, followScript(history(old)))
+    const reference = sessions.retain(sessionId, { source: 'controllerOperation' })
+    try {
+      await reference.ready
+      const binding = sessions.binding(sessionId)
+      expect(binding?.eventSource.getSnapshot().entries.map(entry => entry.event.seq))
+        .toEqual([0, 1, 2, 3, 4, 5])
+      mock.stream(FOLLOW, followScript(history([ev.turnStart(SessionSeq(2), 0)])))
+
+      await emit(mock, 'api-session/rewritten', sessionId)
+
+      await vi.waitFor(() => {
+        expect(sessions.binding(sessionId)?.eventSource.getSnapshot().entries.map(entry => entry.event.seq))
+          .toEqual([2])
+      })
+      expect(mock.log.streams(FOLLOW)).toHaveLength(2)
+    } finally {
+      reference.release()
+    }
+    expect(client.connection.generation.getSnapshot()).toBeDefined()
   }, COLD_BOOT_TIMEOUT_MS)
 
   it('runs handleConnected at apply when the Host is already connected, as a reload of the row does', async ({ start }) => {

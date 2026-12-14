@@ -343,15 +343,30 @@ export class SessionEditCommand {
    *   `session/edit-unsupported`, `session/edit-invalid`, `session/writer-held`,
    *   `session/in-use`, `session/edit-failed`, or the prompt admission failure.
    */
-  edit(request: SessionEditRequest, source: MessageSource, signal?: AbortSignal): Promise<SessionEditValue> {
+  async edit(
+    request: SessionEditRequest,
+    source: MessageSource,
+    signal?: AbortSignal,
+  ): Promise<SessionEditValue> {
     signal?.throwIfAborted()
-    return this.agents.runExclusive(request.sessionId, () => this.perform(request, source, signal))
+    const state = { rewritten: false }
+    try {
+      return await this.agents.runExclusive(
+        request.sessionId,
+        () => this.perform(request, source, signal, state),
+      )
+    } finally {
+      // Publish only after the exclusive operation releases its fence, so a
+      // connected Client's reload can resolve the Session immediately.
+      if (state.rewritten) this.ctx.emit('api-session/rewritten', request.sessionId)
+    }
   }
 
   private async perform(
     request: SessionEditRequest,
     source: MessageSource,
     signal: AbortSignal | undefined,
+    state: { rewritten: boolean },
   ): Promise<SessionEditValue> {
     const sessionId = request.sessionId
     signal?.throwIfAborted()
@@ -400,6 +415,7 @@ export class SessionEditCommand {
       } catch (error: unknown) {
         throw this.rewriteFailure(sessionId, error)
       }
+      state.rewritten = true
       await this.purgeDerived(sessionId)
       const reopened = await this.agents.resolveAgentForEdit(sessionId, token)
       if ('error' in reopened) {

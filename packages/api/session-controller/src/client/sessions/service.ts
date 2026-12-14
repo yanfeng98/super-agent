@@ -450,6 +450,14 @@ export class ClientSessions implements ISessions {
   }
 
   /**
+   * Apply one remotely forwarded Session rewrite notification.
+   * @param sessionId - rewritten Session identity.
+   */
+  handleSessionRewritten(sessionId: SessionId): void {
+    this.manager.handleSessionRewritten(sessionId)
+  }
+
+  /**
    * Apply one remotely forwarded running-state change.
    * @param args - Session identity and current Agent running state.
    */

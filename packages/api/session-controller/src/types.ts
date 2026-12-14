@@ -768,6 +768,13 @@ declare module '@deepseek-ai/cordis' {
      */
     'api-session/removed'(sessionId: SessionId): void
     /**
+     * One Session's stored log was rewritten in place. Consumers drop cached
+     * history and projections for the Session and reload it from the Host.
+     * @mode emit
+     * @param sessionId - rewritten Session identity.
+     */
+    'api-session/rewritten'(sessionId: SessionId): void
+    /**
      * One Agent changed running state.
      * @mode emit
      * @param sessionId - Agent and Session identity.

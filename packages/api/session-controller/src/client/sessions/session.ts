@@ -163,6 +163,12 @@ export class Session implements SessionFace {
   }>()
   /** Owns the addressed page/follow lifecycle while this Session is open. */
   private events: SessionEventStream | undefined
+  /** In-flight in-place edit started here; absorbs the rewrite notification it triggers. */
+  private activeEdit: { notified: boolean } | undefined
+  /** A late notification for the last completed own edit, already answered by its reload. */
+  private ignoreOwnRewriteNotification = false
+  /** Serializes rewrite-triggered reloads so overlapping notifications refetch in order. */
+  private rewriteReload: Promise<void> | undefined
 
   /**
    * Per-session projection value store (push model; see the session-projection
@@ -276,20 +282,74 @@ export class Session implements SessionFace {
     const submission = this.beginSubmission({
       mode: 'queue', text, attachments: [], placement: 'transcript',
     })
-    const result = await this.remote.session.edit({
-      sessionId: this.sessionId,
-      messageId,
-      requestId: submission.requestId,
-      text,
-      clientTimeZone: resolvedClientTimeZone(),
-    }, signal)
-    if (!result.ok) {
-      submission.abandon()
+    const active = { notified: false }
+    this.activeEdit = active
+    let ignoreNotification = false
+    try {
+      const result = await this.remote.session.edit({
+        sessionId: this.sessionId,
+        messageId,
+        requestId: submission.requestId,
+        text,
+        clientTimeZone: resolvedClientTimeZone(),
+      }, signal)
+      if (!result.ok) {
+        submission.abandon()
+        // A rewrite whose re-open or admission failed still replaced the stored log.
+        const committed = result.error.code === 'session/edit-failed'
+          && (result.error.details.stage === 'reopen' || result.error.details.stage === 'admission')
+        if (active.notified || committed) {
+          await this.reloadAfterRewrite()
+          ignoreNotification = committed && !active.notified
+        }
+        return result
+      }
+      this.acceptPrompt(submission.requestId)
+      await this.reloadAfterRewrite(submission.requestId)
+      // The Host announces this edit on the forwarded-event stream; when the
+      // notification lands after the response, one notification still belongs
+      // to the reload already performed here.
+      ignoreNotification = !active.notified
       return result
+    } finally {
+      if (this.activeEdit === active) this.activeEdit = undefined
+      if (ignoreNotification) this.ignoreOwnRewriteNotification = true
     }
-    this.acceptPrompt(submission.requestId)
-    await this.reloadAfterEdit(submission.requestId)
-    return result
+  }
+
+  /**
+   * Apply one Host rewrite notification. An edit this Session started is
+   * already reloading (or will reload) its own result, so its notification is
+   * absorbed; otherwise an open window drops its cached journal, projections,
+   * and discarded submission echoes and refetches the rewritten log. Unsent
+   * local input is never submitted by a reload.
+   * @returns whether this notification starts or belongs to a history reload;
+   *   false when the Session has no open window to reload.
+   */
+  handleRewritten(): boolean {
+    if (this.activeEdit !== undefined) {
+      this.activeEdit.notified = true
+      return true
+    }
+    if (this.ignoreOwnRewriteNotification) {
+      this.ignoreOwnRewriteNotification = false
+      return true
+    }
+    if (this.openState === 'cold') return false
+    void this.reloadAfterRewrite()
+    return true
+  }
+
+  /** Queue one rewrite reload behind any earlier reload of this Session. */
+  private reloadAfterRewrite(keepRequestId?: SessionRequestId): Promise<void> {
+    const run = (this.rewriteReload ?? Promise.resolve())
+      .then(() => this.performRewriteReload(keepRequestId))
+    this.rewriteReload = run
+    const cleanup = (): void => {
+      if (this.rewriteReload === run) this.rewriteReload = undefined
+    }
+    void run.then(cleanup, cleanup)
+    return run
   }
 
   /**
@@ -297,7 +357,7 @@ export class Session implements SessionFace {
    * then refetch the Session from the rewritten log. The replacement echo
    * stays published until the fresh follow window observes its durable message.
    */
-  private async reloadAfterEdit(keepRequestId: SessionRequestId): Promise<void> {
+  private async performRewriteReload(keepRequestId?: SessionRequestId): Promise<void> {
     const disconnecting = this.disconnect()
     this.projections.clear()
     this.pendingHistory = null
@@ -314,7 +374,7 @@ export class Session implements SessionFace {
   }
 
   /** Retire local echoes the rewrite discarded, releasing their draft ownership. */
-  private discardSubmissionsExcept(keep: SessionRequestId): void {
+  private discardSubmissionsExcept(keep: SessionRequestId | undefined): void {
     for (const [requestId, settlement] of [...this.submissionSettlements]) {
       if (requestId === keep) continue
       this.submissionSettlements.delete(requestId)

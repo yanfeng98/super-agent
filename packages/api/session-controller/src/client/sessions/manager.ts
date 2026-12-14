@@ -705,6 +705,25 @@ export class SessionManager {
   }
 
   /**
+   * Apply one Session rewrite forwarded through `ctx.remote.$on`: an open
+   * Session reloads its history from the rewritten log, while cached
+   * projection rows for any other Session restart from the Host so old
+   * watermarks cannot outrank the truncated log.
+   * @param sessionId - rewritten Session identity.
+   */
+  handleSessionRewritten(sessionId: SessionId): void {
+    if (this.sessions.get(sessionId)?.handleRewritten() === true) return
+    const store = this.projectionStores.get(sessionId)
+    if (store === undefined) return
+    store.clear()
+    this.projectionLoads.delete(sessionId)
+    this.projectionInflight.get(sessionId)?.controller.abort()
+    this.projectionInflight.delete(sessionId)
+    this.notifier.markDirty()
+    void this.refreshProjections(sessionId)
+  }
+
+  /**
    * Apply one live Agent running-state change.
    * @param sessionId - Session whose Agent state changed.
    * @param running - current Agent running state.

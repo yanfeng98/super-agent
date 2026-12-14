@@ -17,7 +17,7 @@ import {
   launchWebScaffold, parseSeedFixture, renderSeedFixture, seedSession, watchConsole, webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { newEnglishPage, pinBrowserClock, pinHostClock, saveFailureShot, WEB_FIXTURE_TIME } from './support.ts'
+import { newEnglishPage, pinBrowserClock, pinHostClock, saveFailureShot, WEB_FIXTURE_TIME, writeComposerDraft } from './support.ts'
 
 const MODE = webSnapshotMode()
 const SEED_ID = brandString<SessionId>('in-place-edit-web-e2e')
@@ -28,6 +28,7 @@ const LATER_QUESTION = 'LATER QUESTION must disappear'
 const LATER_ANSWER = 'LATER ANSWER must disappear'
 const CORRECTED_QUESTION = 'CORRECTED QUESTION replaces the middle'
 const CORRECTED_ANSWER = 'CORRECTED ANSWER'
+const STALE_DRAFT = 'STALE DRAFT must stay unsent'
 
 function replyChunks(text: string): StreamChunk[] {
   return [
@@ -177,6 +178,29 @@ describe('web e2e: in-place message edit from the Chat view', () => {
     // Prime the full-text index with the later message that the edit discards.
     await expect.poll(() => searchSessions(LATER_QUESTION), { timeout: 15_000 }).toContain(SEED_ID)
 
+    // A second connected client views the same Session with an unsent draft.
+    const otherPage = await newEnglishPage(browser)
+    await pinBrowserClock(otherPage)
+    const otherTripwire = watchConsole(otherPage)
+    onTestFailed(() => { void saveFailureShot(otherPage, 'web-e2e-in-place-edit-other-client') })
+    const otherPrompts: string[] = []
+    const trackOtherPrompt = (request: BrowserRequest): void => {
+      if (new URL(request.url()).pathname === '/api/session/prompt') otherPrompts.push(request.url())
+    }
+    await otherPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
+    await otherPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
+    const otherGroupRow = otherPage.locator('[role="treeitem"]').first()
+    await otherGroupRow.waitFor({ timeout: 15_000 })
+    if (await otherGroupRow.getAttribute('aria-expanded') === 'false') await otherGroupRow.click()
+    const otherSessionRow = otherPage.locator(`[data-row-key="session:${SEED_ID}"]`)
+    await otherSessionRow.waitFor({ timeout: 10_000 })
+    await otherSessionRow.click()
+    await expect.poll(() => otherPage.getByText(MIDDLE_QUESTION, { exact: true }).count(), { timeout: 15_000 }).toBe(1)
+    await expect.poll(() => otherPage.getByText(LATER_QUESTION, { exact: true }).count(), { timeout: 15_000 }).toBe(1)
+    const otherComposer = otherPage.locator('[data-composer-input][contenteditable="true"]').last()
+    await writeComposerDraft(otherPage, otherComposer, STALE_DRAFT)
+    otherPage.on('request', trackOtherPrompt)
+
     const requests: string[] = []
     const track = (request: BrowserRequest): void => {
       const path = new URL(request.url()).pathname
@@ -198,6 +222,20 @@ describe('web e2e: in-place message edit from the Chat view', () => {
     } finally {
       page.off('request', track)
     }
+    // The other client reloads the rewritten Session through its notification.
+    await expect.poll(() => otherPage.getByText(CORRECTED_QUESTION, { exact: true }).count(), { timeout: 15_000 }).toBe(1)
+    await expect.poll(() => otherPage.getByText(CORRECTED_ANSWER, { exact: true }).count(), { timeout: 15_000 }).toBe(1)
+    await expect.poll(() => otherPage.getByText(FIRST_QUESTION, { exact: true }).count(), { timeout: 15_000 }).toBe(1)
+    expect(await otherPage.getByText(MIDDLE_QUESTION, { exact: true }).count()).toBe(0)
+    expect(await otherPage.getByText(MIDDLE_ANSWER, { exact: true }).count()).toBe(0)
+    expect(await otherPage.getByText(LATER_QUESTION, { exact: true }).count()).toBe(0)
+    expect(await otherPage.getByText(LATER_ANSWER, { exact: true }).count()).toBe(0)
+    // The reload keeps the unsent local draft and never submits it against the rewrite.
+    await expect.poll(() => otherComposer.textContent(), { timeout: 15_000 }).toContain(STALE_DRAFT)
+    expect(otherPrompts).toEqual([])
+    expect(otherTripwire.pageErrors).toEqual([])
+    otherPage.off('request', trackOtherPrompt)
+    await otherPage.close()
 
     // The same Session row, title, and workspace position remain; nothing forked or created.
     expect(requests).toEqual(['/api/session/edit'])
@@ -233,5 +271,5 @@ describe('web e2e: in-place message edit from the Chat view', () => {
     await expect.poll(() => searchSessions(MIDDLE_QUESTION), { timeout: 15_000 }).not.toContain(SEED_ID)
     await expect.poll(() => searchSessions(CORRECTED_QUESTION), { timeout: 15_000 }).toContain(SEED_ID)
     expect(tripwire.pageErrors).toEqual([])
-  }, 60_000)
+  }, 90_000)
 })

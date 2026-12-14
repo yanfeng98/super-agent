@@ -6825,6 +6825,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'sessionId', description: 'removed Session identity.' }],
   },
   {
+    name: 'api-session/rewritten',
+    mode: 'emit',
+    signature: '\'api-session/rewritten\'(sessionId: SessionId): void',
+    summary: 'One Session\'s stored log was rewritten in place.',
+    description: 'One Session\'s stored log was rewritten in place. Consumers drop cached history and projections for the Session and reload it from the Host.',
+    parameters: [{ name: 'sessionId', description: 'rewritten Session identity.' }],
+  },
+  {
     name: 'api-session/status',
     mode: 'emit',
     signature: '\'api-session/status\'(sessionId: SessionId, running: boolean): void',

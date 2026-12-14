@@ -54,6 +54,8 @@ describe('viewer forwarded interactions', () => {
       { event: 'api-session/status', args: ['source', true], resources: sessionArg },
       { event: 'api-session/added', args: [{ sessionId: 'own-child' }], resources: addedSession },
       { event: 'api-session/added', args: [{ sessionId: 'someone-else' }], resources: addedSession },
+      { event: 'api-session/rewritten', args: ['source'], resources: sessionArg },
+      { event: 'api-session/rewritten', args: ['private'], resources: sessionArg },
       { event: 'commands/change', args: [] },
     ]
     const go = Promise.withResolvers<undefined>()
@@ -90,7 +92,7 @@ describe('viewer forwarded interactions', () => {
     const received: unknown[] = []
     for (const _ of emits) received.push((await ownerFrames.next()).value)
     const delivered: unknown[] = []
-    while (delivered.length < 2) {
+    while (delivered.length < 3) {
       const answer = await read.answer('share', { op: 'stream-next', id: 1 }, actor)
       delivered.push(...(answer.body as { readonly values?: readonly unknown[] }).values ?? [])
     }
@@ -100,6 +102,7 @@ describe('viewer forwarded interactions', () => {
     expect(delivered).toEqual([
       { type: 'emit', event: 'api-session/status', args: ['source', true] },
       { type: 'emit', event: 'api-session/added', args: [{ sessionId: 'own-child' }] },
+      { type: 'emit', event: 'api-session/rewritten', args: ['source'] },
     ])
   })
 

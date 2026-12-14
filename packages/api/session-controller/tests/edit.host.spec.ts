@@ -117,6 +117,12 @@ it('replaces a middle message in place and admits exactly one corrected Turn', a
   const purge = vi.fn(() => Promise.resolve())
   const removed: SessionId[] = []
   ctx.on('api-session/removed', (id: SessionId) => { removed.push(id) })
+  const rewritten: SessionId[] = []
+  ctx.on('api-session/rewritten', (id: SessionId) => {
+    // The re-opened Session is live when the notification reaches connected Clients.
+    expect(ctx.sessions.get(id)).toBeDefined()
+    rewritten.push(id)
+  })
   ctx.provide('sessionProjectionCache', {
     purge,
     checkpointRowsFor: () => undefined,
@@ -140,6 +146,7 @@ it('replaces a middle message in place and admits exactly one corrected Turn', a
   expect(purge).toHaveBeenCalledWith(sessionId)
   // Releasing the Agent to re-open the rewritten Session is not a catalog removal.
   expect(removed).not.toContain(sessionId)
+  expect(rewritten).toEqual([sessionId])
   const stored = await storedText(ctx, sessionId)
   expect(stored).toContain('first question')
   expect(stored).toContain('corrected question')
@@ -267,6 +274,8 @@ it('leaves the stored Session unchanged when the rewrite fails, and a retry succ
   const target = (await userMessages(ctx, sessionId))[1]
   expect(target).toBeDefined()
   const before = await storedText(ctx, sessionId)
+  const rewritten: SessionId[] = []
+  ctx.on('api-session/rewritten', (id: SessionId) => { rewritten.push(id) })
   const rewrite = vi.spyOn(ctx.sessionPersistence, 'rewrite')
   rewrite.mockRejectedValueOnce(new Error('disk full'))
 
@@ -282,9 +291,11 @@ it('leaves the stored Session unchanged when the rewrite fails, and a retry succ
     [{ type: 'text', text: 'first question' }],
     [{ type: 'text', text: 'second question' }],
   ])
+  expect(rewritten).toEqual([])
 
   const retried = await remote.edit(edit(sessionId, target?.id ?? '', 'edit-retried', 'corrected question'))
   expect(retried.ok).toBe(true)
+  expect(rewritten).toEqual([sessionId])
   await ctx.agents.get(sessionId)?.whenIdle()
   const after = await storedText(ctx, sessionId)
   expect(after).toContain('corrected question')
@@ -312,7 +323,8 @@ it('refuses append-only storage without cancelling or rewriting anything', async
     messageId: brandString<MessageId>('message'),
     requestId: requestId('edit-append-only'),
     text: 'replacement',
-  }, { kind: 'user', rpcId: requestId('edit-append-only') }).catch((error: unknown) => error)
+  }, { kind: 'user', rpcId: requestId('edit-append-only') })
+    .catch((error: unknown) => error)
 
   expect(remoteErrorOf(failure)).toMatchObject({
     code: 'session/edit-unsupported',

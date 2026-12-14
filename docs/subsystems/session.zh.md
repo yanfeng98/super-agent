@@ -1703,6 +1703,26 @@ Types: [SessionId](core.zh.md)
 
 Source: [`packages/api/session-controller/src/types.ts`](../../packages/api/session-controller/src/types.ts)
 
+<a id="api-sessionrewritten--emit"></a>
+
+#### `api-session/rewritten` — emit
+
+One Session's stored log was rewritten in place. Consumers drop cached history and projections for the Session and reload it from the Host.
+
+```ts cordis-catalog
+/**
+ * One Session's stored log was rewritten in place. Consumers drop cached
+ * history and projections for the Session and reload it from the Host.
+ * @mode emit
+ * @param sessionId - rewritten Session identity.
+ */
+'api-session/rewritten'(sessionId: SessionId): void
+```
+
+Types: [SessionId](core.zh.md)
+
+Source: [`packages/api/session-controller/src/types.ts`](../../packages/api/session-controller/src/types.ts)
+
 <a id="api-sessionstatus--emit"></a>
 
 #### `api-session/status` — emit

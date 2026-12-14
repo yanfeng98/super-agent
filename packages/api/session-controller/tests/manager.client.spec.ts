@@ -147,6 +147,27 @@ describe('SessionManager instances', () => {
     },
   )
 
+  it('refreshes cached projections for a non-resident rewritten Session', async ({ mock, remote }) => {
+    const manager = makeManager(mock, remote)
+    onTestFinished(() => manager.dispose())
+    remote.session.list.mockResolvedValueOnce(ok({ items: [{
+      ...summary(S1),
+      projections: { kind: 'sequenced', asOfSeq: 20, values: { title: 'Old title' } },
+    }] }))
+    await manager.refreshList()
+    expect(manager.projectionValues(S1)?.title).toBe('Old title')
+    remote.session.projections.mockResolvedValueOnce(
+      ok({ kind: 'sequenced', asOfSeq: 2, values: { title: 'New title' } }),
+    )
+
+    manager.handleSessionRewritten(S1)
+
+    await vi.waitFor(() => { expect(manager.projectionValues(S1)?.title).toBe('New title') })
+    expect(remote.session.projections).toHaveBeenCalledTimes(1)
+    manager.handleSessionRewritten(S2)
+    expect(remote.session.projections).toHaveBeenCalledTimes(1)
+  })
+
   it('accepts a later blank baseline without an acceptance or running observation', async ({ mock, remote }) => {
     const manager = makeManager(mock, remote)
     onTestFinished(() => manager.dispose())
