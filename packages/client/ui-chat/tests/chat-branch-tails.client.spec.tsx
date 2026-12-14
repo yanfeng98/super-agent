@@ -1096,6 +1096,27 @@ describe('MessageItem arms', () => {
       <MessageItem t={t} node={{
         kind: 'model-retry',
         retryId: RETRY_ID,
+        seq: 7.5,
+        time: 12_100,
+        retryState: 'started',
+        turn: 3,
+        step: 0,
+        provider: 'mock',
+        mode: 'normal',
+        policyKey: '["connection",true,5,5000,60000,0.1,["STREAM_CLOSED","TRANSPORT"]]',
+        retry: 2,
+        delayMs: 3_500.4,
+        failure: { code: 'TRANSPORT', message: '网络中断' },
+      }}
+      />,
+    )
+    // A normal connection retry chain without an attempt limit reads as infinite.
+    expect(view.getByRole('status').textContent).toBe('已重试模型请求（2/∞） · 4s')
+
+    view.rerender(
+      <MessageItem t={t} node={{
+        kind: 'model-retry',
+        retryId: RETRY_ID,
         seq: 8,
         time: 12_100,
         retryState: 'cancelled',

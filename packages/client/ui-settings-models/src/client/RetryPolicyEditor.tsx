@@ -25,6 +25,8 @@ const LABELS: ReadonlyMap<string, ModelsKey> = new Map([
   ['maxRetries', 'retryMaxRetries'],
   ['retryableCodes', 'retryCodes'],
   ['backoff', 'retryBackoff'],
+  ['connection', 'retryConnection'],
+  ['unbounded', 'retryConnectionUnbounded'],
   ['initialDelayMs', 'retryInitialDelay'],
   ['maxDelayMs', 'retryMaxDelay'],
   ['jitterRatio', 'retryJitter'],
@@ -49,8 +51,11 @@ const CODE_LABELS: ReadonlyMap<string, ModelsKey> = new Map([
 /** Plain decimal text; prefixed forms such as `0x10` stay invalid text. */
 const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/iu
 
-/** The pair `resolveRetryPolicy` orders beyond any single field bound: initial delay at most the maximum. */
-const DELAY_ORDER = [['backoff', 'initialDelayMs'], ['backoff', 'maxDelayMs']] as const
+/** The pairs `resolveRetryPolicy` orders beyond any single field bound: initial delay at most the maximum. */
+const DELAY_ORDER = [
+  [['backoff', 'initialDelayMs'], ['backoff', 'maxDelayMs']],
+  [['connection', 'backoff', 'initialDelayMs'], ['connection', 'backoff', 'maxDelayMs']],
+] as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -194,11 +199,12 @@ export function retryPolicyFailure(
   }
   const failure = check(branch, [])
   if (failure !== undefined) return failure
-  const [lowerPath, upperPath] = DELAY_ORDER
-  const lower = read(lowerPath)
-  const upper = read(upperPath)
-  if (typeof lower === 'number' && typeof upper === 'number' && lower > upper) {
-    return { message: t('retryDelayOrder'), path: lowerPath }
+  for (const [lowerPath, upperPath] of DELAY_ORDER) {
+    const lower = read(lowerPath)
+    const upper = read(upperPath)
+    if (typeof lower === 'number' && typeof upper === 'number' && lower > upper) {
+      return { message: t('retryDelayOrder'), path: lowerPath }
+    }
   }
   return whole()
 }
@@ -281,6 +287,21 @@ function RetryCodeCheckbox({ code, labelText, checked, disabled, choices, select
   return <Checkbox label={labelText} checked={checked} disabled={disabled} onChange={toggle} />
 }
 
+/** One boolean policy field; a stable callback keeps the rendered control pure. */
+function RetryBooleanField({ labelText, checked, disabled, policy, path, onChange }: {
+  readonly labelText: string
+  readonly checked: boolean
+  readonly disabled: boolean
+  readonly policy: Record<string, unknown>
+  readonly path: readonly string[]
+  readonly onChange: (next: Record<string, unknown> | undefined) => void
+}) {
+  const toggle = useCallback((next: boolean): void => {
+    onChange(withField(policy, path, next))
+  }, [onChange, policy, path])
+  return <Checkbox label={labelText} checked={checked} disabled={disabled} onChange={toggle} />
+}
+
 /**
  * Render the retry mode and its policy fields.
  * @param props - drafted policy, inherited values, and the draft writer.
@@ -305,8 +326,8 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
     const id = path.join('.')
     const invalid = invalidAt(path)
     const storedValue = fieldAt(current, path)
-    return (
-      <label key={id} className={className}>
+    const field = (
+      <>
         <span className={styles['modelFieldLabel']}>{label(path[path.length - 1] as string)}</span>
         <input
           className={styles['input']}
@@ -314,6 +335,10 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
           inputMode={node.meta.step === 1 ? 'numeric' : 'decimal'}
           value={texts[id] ?? textOf(storedValue)}
           placeholder={textOf(defaults.value(root, path))}
+          // The connection fold repeats field names such as `initialDelayMs`;
+          // name the owning fold instead of wrapping a second label around an
+          // ambiguous one.
+          {...path[0] === 'connection' ? { 'aria-label': `${label(path[0])}: ${label(path[path.length - 1] as string)}` } : {}}
           aria-invalid={invalid}
           aria-describedby={invalid ? props.failureId : undefined}
           disabled={disabled}
@@ -324,8 +349,10 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
             props.onChange(withField(current, path, value === '' ? undefined : value))
           }}
         />
-      </label>
+      </>
     )
+    if (path[0] === 'connection') return <div key={id} className={className}>{field}</div>
+    return <label key={id} className={className}>{field}</label>
   }
   const codesField = (root: SchemaNode, path: readonly string[], node: SchemaNode): ReactNode => {
     const id = path.join('.')
@@ -411,6 +438,22 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
       return numberField(root, path, node, base.length === 0 ? `${styles['modelField']} ${styles['retryCount']}` : styles['modelField'])
     }
     if (node.type === 'array') return codesField(root, path, node)
+    if (node.type === 'boolean') {
+      const stored = fieldAt(current, path)
+      const checked = typeof stored === 'boolean' ? stored : defaults.value(root, path) === true
+      return (
+        <div key={key} className={styles['modelField']}>
+          <RetryBooleanField
+            labelText={label(key)}
+            checked={checked}
+            disabled={disabled}
+            policy={current}
+            path={path}
+            onChange={props.onChange}
+          />
+        </div>
+      )
+    }
     if (node.type === 'object') {
       return (
         <details key={key} className={styles['retryFold']} open={openFolds.has(key)}>

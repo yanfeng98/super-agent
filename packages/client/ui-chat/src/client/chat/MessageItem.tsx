@@ -89,7 +89,7 @@ function ModelRetryItem({ node, active, inFlight, failed, grouped, inspect, t }:
   // retry node. Host event time and Date.now() may belong to different clocks.
   const deadline = useMemo(() => Date.now() + node.delayMs, [node.delayMs, node.seq])
   const scheduledSeconds = retrySeconds(node.delayMs)
-  const maximum = node.mode === 'normal' ? node.maxRetries : '∞'
+  const maximum = node.mode === 'normal' ? node.maxRetries ?? '∞' : '∞'
   const [countdown, setCountdown] = useState<RetryCountdown>(() => ({
     deadline,
     seconds: retrySeconds(deadline - Date.now()),

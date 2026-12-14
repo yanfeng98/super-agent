@@ -16,14 +16,22 @@ describe('provider retry policy', () => {
     expect(policy).toEqual({
       mode: 'normal',
       maxRetries: 5,
-      retryableCodes: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'],
+      retryableCodes: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED'],
       initialDelayMs: 500,
       maxDelayMs: 10_000,
       jitterRatio: 0.1,
+      connection: {
+        unbounded: true,
+        maxRetries: 5,
+        initialDelayMs: 5_000,
+        maxDelayMs: 60_000,
+        jitterRatio: 0.1,
+      },
     })
     expect(Object.isFrozen(policy)).toBe(true)
     if (policy.mode !== 'normal') throw new Error('expected normal policy')
     expect(Object.isFrozen(policy.retryableCodes)).toBe(true)
+    expect(Object.isFrozen(policy.connection)).toBe(true)
   })
 
   it('resolves and detaches a configured normal policy', () => {
@@ -49,6 +57,40 @@ describe('provider retry policy', () => {
       initialDelayMs: 25,
       maxDelayMs: 100,
       jitterRatio: 0,
+      connection: {
+        unbounded: true,
+        maxRetries: 5,
+        initialDelayMs: 5_000,
+        maxDelayMs: 60_000,
+        jitterRatio: 0.1,
+      },
+    })
+  })
+
+  it('resolves a bounded connection policy without touching the transient budget', () => {
+    const policy = resolveRetryPolicy({
+      mode: 'normal',
+      maxRetries: 2,
+      retryableCodes: ['TRANSPORT'],
+      connection: {
+        unbounded: false,
+        maxRetries: 4,
+        backoff: { initialDelayMs: 50, maxDelayMs: 500, jitterRatio: 0.2 },
+      },
+    }, 'provider.retryPolicy')
+
+    expect(policy).toMatchObject({
+      maxRetries: 2,
+      retryableCodes: ['TRANSPORT'],
+      initialDelayMs: 500,
+      maxDelayMs: 10_000,
+      connection: {
+        unbounded: false,
+        maxRetries: 4,
+        initialDelayMs: 50,
+        maxDelayMs: 500,
+        jitterRatio: 0.2,
+      },
     })
   })
 
@@ -67,6 +109,7 @@ describe('provider retry policy', () => {
       mode: 'always',
       maxRetries: 5,
       retryableCodes: ['SERVER'],
+      connection: { unbounded: false },
     } as unknown as RetryPolicyConfig
 
     expect(resolveRetryPolicy(layered, 'provider.retryPolicy')).toEqual({
@@ -93,6 +136,12 @@ describe('provider retry policy', () => {
     [{ mode: 'normal', retryableCodes: [429] }, /non-empty strings/],
     [{ mode: 'normal', maxRetires: 1 }, /unknown key "maxRetires"/],
     [{ mode: 'always', backoff: { initialDelay: 1 } }, /unknown key "initialDelay"/],
+    [{ mode: 'normal', connection: { unbounded: 'yes' } }, /connection.unbounded must be a boolean/],
+    [{ mode: 'normal', connection: { maxRetries: -1 } }, /connection.maxRetries must be a non-negative safe integer/],
+    [{ mode: 'normal', connection: { maxRetries: 1.5 } }, /connection.maxRetries must be a non-negative safe integer/],
+    [{ mode: 'normal', connection: { backoff: { initialDelayMs: 20, maxDelayMs: 10 } } }, /less than or equal/],
+    [{ mode: 'normal', connection: { backoff: { jitterRatio: 2 } } }, /jitterRatio/],
+    [{ mode: 'normal', connection: { retries: 2 } }, /unknown key "retries"/],
     [{ mode: 'sometimes' }, /mode must be "normal" or "always"/],
   ] as const)('rejects invalid policy %#', (config, message) => {
     expect(() => {
@@ -112,7 +161,8 @@ describe('provider retry policy', () => {
     expect(RetryPolicySchema({ mode: 'normal', retryableCodes: ['X'], backoff: { initialDelayMs: Number.MIN_VALUE } }))
       .toMatchObject({ retryableCodes: ['X'], backoff: { initialDelayMs: Number.MIN_VALUE } })
     expect(RetryPolicySchema({ mode: 'normal' })).toMatchObject({
-      retryableCodes: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'],
+      retryableCodes: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED'],
+      connection: { unbounded: true, maxRetries: 5 },
     })
   })
 
@@ -131,9 +181,10 @@ describe('provider retry policy', () => {
     expect(restored({ mode: 'normal', retryableCodes: ['SERVER', 'Overloaded_529'] }))
       .toMatchObject({ retryableCodes: ['SERVER', 'Overloaded_529'] })
     expect(() => restored({ mode: 'normal', retryableCodes: [''] })).toThrow()
-    // Being a choice does not make a code retried by default.
+    // A connection-loss code joins the default retried set because the same
+    // request can reconnect after a weak network drops its stream.
     expect(RETRY_CODE_CHOICES).toContain('STREAM_CLOSED')
     const defaults = resolveRetryPolicy(undefined, 'provider.retryPolicy')
-    expect(defaults.mode === 'normal' ? defaults.retryableCodes : []).not.toContain('STREAM_CLOSED')
+    expect(defaults.mode === 'normal' ? defaults.retryableCodes : []).toContain('STREAM_CLOSED')
   })
 })

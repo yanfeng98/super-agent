@@ -380,7 +380,7 @@ const trajectoryAssistantDefinition: ConversationNodeDefinition<AssistantState> 
         message: failure.message,
         ...(failure.code === undefined ? {} : { code: failure.code }),
         retry: data.retry,
-        ...(data.mode === 'normal' ? { maxRetries: data.maxRetries } : {}),
+        ...(data.mode !== 'normal' || data.maxRetries === undefined ? {} : { maxRetries: data.maxRetries }),
         delayMs: data.delayMs,
       },
     }

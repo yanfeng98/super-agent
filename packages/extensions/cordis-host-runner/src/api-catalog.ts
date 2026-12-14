@@ -8340,6 +8340,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ConnectionRequestBodyMode = \'buffered\' | \'streaming\';',
   },
   {
+    name: 'ConnectionRetryPolicyConfig',
+    declaration: 'export interface ConnectionRetryPolicyConfig {\n    unbounded?: boolean;\n    maxRetries?: number;\n    backoff?: BackoffConfig;\n}',
+  },
+  {
     name: 'ConnectionRpcAttachment',
     declaration: 'export interface ConnectionRpcAttachment {\n    readonly path: readonly (string | number)[];\n    readonly bytes: Uint8Array;\n}',
   },
@@ -10877,7 +10881,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'NormalRetryPolicyConfig',
-    declaration: 'export interface NormalRetryPolicyConfig {\n    mode: \'normal\';\n    maxRetries?: number;\n    retryableCodes?: string[];\n    backoff?: BackoffConfig;\n}',
+    declaration: 'export interface NormalRetryPolicyConfig {\n    mode: \'normal\';\n    maxRetries?: number;\n    retryableCodes?: string[];\n    backoff?: BackoffConfig;\n    connection?: ConnectionRetryPolicyConfig;\n}',
   },
   {
     name: 'NpmFileSource',
@@ -11708,12 +11712,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ResolvedConfig {\n    readonly thresholdChars: number;\n    readonly headChars: number;\n    readonly tailChars: number;\n}',
   },
   {
+    name: 'ResolvedConnectionRetryPolicy',
+    declaration: 'export interface ResolvedConnectionRetryPolicy extends ResolvedRetryBackoff {\n    readonly unbounded: boolean;\n    readonly maxRetries: number;\n}',
+  },
+  {
     name: 'ResolvedCredential',
     declaration: 'export interface ResolvedCredential {\n    value: string;\n    source: string;\n}',
   },
   {
     name: 'ResolvedNormalRetryPolicy',
-    declaration: 'export interface ResolvedNormalRetryPolicy extends ResolvedRetryBackoff {\n    readonly mode: \'normal\';\n    readonly maxRetries: number;\n    readonly retryableCodes: readonly string[];\n}',
+    declaration: 'export interface ResolvedNormalRetryPolicy extends ResolvedRetryBackoff {\n    readonly mode: \'normal\';\n    readonly maxRetries: number;\n    readonly retryableCodes: readonly string[];\n    readonly connection: ResolvedConnectionRetryPolicy;\n}',
   },
   {
     name: 'ResolvedRetryBackoff',

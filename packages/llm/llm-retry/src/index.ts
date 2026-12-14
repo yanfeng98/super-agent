@@ -10,7 +10,10 @@ import type { Context, Events } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
 import type { Agent, RequestErrorAction } from '@deepseek-ai/dsh-agent'
-import type { LlmFailure, ResolvedRetryPolicy } from '@deepseek-ai/dsh-llm'
+import { isConnectionFailureCode } from '@deepseek-ai/dsh-llm'
+import type {
+  LlmFailure, ResolvedConnectionRetryPolicy, ResolvedNormalRetryPolicy, ResolvedRetryBackoff, ResolvedRetryPolicy,
+} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { RetryId } from './brand.ts'
@@ -57,7 +60,7 @@ async function settleDownstream(
   }
 }
 
-function localDelay(config: ResolvedRetryPolicy, retry: number, random: () => number): number {
+function localDelay(config: ResolvedRetryBackoff, retry: number, random: () => number): number {
   const exponent = Math.min(retry - 1, 1024)
   const exponential = Math.min(config.initialDelayMs * 2 ** exponent, config.maxDelayMs)
   const jitter = 1 - config.jitterRatio + 2 * config.jitterRatio * random()
@@ -77,8 +80,31 @@ function retryPolicyKey(policy: ResolvedRetryPolicy): string {
     ])
 }
 
+function connectionPolicyKey(
+  policy: ResolvedNormalRetryPolicy,
+  connection: ResolvedConnectionRetryPolicy,
+): string {
+  // A connection chain has its own behavior facts, so changing only the
+  // transient budget or backoff must not restart it, and changing its
+  // eligibility or reconnection schedule must.
+  return JSON.stringify([
+    'connection',
+    connection.unbounded,
+    connection.maxRetries,
+    connection.initialDelayMs,
+    connection.maxDelayMs,
+    connection.jitterRatio,
+    [...policy.retryableCodes].sort(),
+  ])
+}
+
 function retryStateKey(provider: string, policyKey: string): string {
   return JSON.stringify([provider, policyKey])
+}
+
+/** The reconnection policy for one failure, when the route and code select it. */
+function connectionFor(policy: ResolvedRetryPolicy, code: string): ResolvedConnectionRetryPolicy | undefined {
+  return policy.mode === 'normal' && isConnectionFailureCode(code) ? policy.connection : undefined
 }
 
 function cancellableDelay(delayMs: number, signal: AbortSignal): Promise<boolean> {
@@ -155,6 +181,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     retry: number,
     retryId: RetryId,
     delayMs: number,
+    maxRetries: number | undefined,
     signal: AbortSignal,
   ): Promise<RequestErrorAction> {
     const fusedSignal = AbortSignal.any([signal, lifetime.signal])
@@ -167,7 +194,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
         mode: policy.mode,
         policyKey,
         retry,
-        maxRetries: policy.maxRetries,
+        ...maxRetries === undefined ? {} : { maxRetries },
         delayMs,
         failure,
       }
@@ -214,28 +241,41 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
       return next()
     }
 
-    const policyKey = retryPolicyKey(policy)
+    const connection = connectionFor(policy, failure.code)
+    const policyKey = connection !== undefined && policy.mode === 'normal'
+      ? connectionPolicyKey(policy, connection)
+      : retryPolicyKey(policy)
     const retryState = llmRetryProjectionHandle.stateOf(agent.session)
     const previous = retryState[retryStateKey(provider, policyKey)]
     const previousRetry = previous?.retry ?? 0
-    if (policy.mode === 'normal' && previousRetry >= policy.maxRetries) return next()
+    // A connection chain has its own budget and backoff; an unbounded chain
+    // keeps reconnecting until success, cancellation, or disposal.
+    const maxRetries = connection === undefined
+      ? policy.mode === 'normal' ? policy.maxRetries : undefined
+      : connection.unbounded ? undefined : connection.maxRetries
+    if (maxRetries !== undefined && previousRetry >= maxRetries) return next()
     const retry = previousRetry + 1
     const retryId = previous?.retryId ?? brandString<RetryId>(randomUUID())
+    const backoffPolicy: ResolvedRetryBackoff = connection ?? policy
     let delayMs: number
     if (failure.providerRetryAfterMs !== undefined
       && Number.isFinite(failure.providerRetryAfterMs)
       && failure.providerRetryAfterMs > 0) {
-      if (failure.providerRetryAfterMs > policy.maxDelayMs) {
-        if (policy.mode === 'normal') return next()
-        delayMs = localDelay(policy, retry, random)
+      if (failure.providerRetryAfterMs > backoffPolicy.maxDelayMs) {
+        // Bounded chains honor the provider instruction by delegating; always
+        // mode and unbounded connection chains keep reconnecting locally.
+        if (maxRetries !== undefined) return next()
+        delayMs = localDelay(backoffPolicy, retry, random)
       } else {
         delayMs = failure.providerRetryAfterMs
       }
     } else {
-      delayMs = localDelay(policy, retry, random)
+      delayMs = localDelay(backoffPolicy, retry, random)
     }
 
-    return backoff(agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, signal)
+    return backoff(
+      agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, maxRetries, signal,
+    )
   }
 
   const disposeListener = ctx.on('agent/request-error', (

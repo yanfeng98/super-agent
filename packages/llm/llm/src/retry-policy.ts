@@ -16,6 +16,17 @@ const DEFAULT_MAX_RETRIES = 5
 const DEFAULT_INITIAL_DELAY_MS = 500
 const DEFAULT_MAX_DELAY_MS = 10_000
 const DEFAULT_JITTER_RATIO = 0.1
+// A lost connection is waited out with a longer, slower schedule than a
+// provider-rejected request: the active turn stays recoverable while a weak
+// network reconnects instead of spending the transient budget in seconds.
+const DEFAULT_CONNECTION_MAX_RETRIES = 5
+const DEFAULT_CONNECTION_INITIAL_DELAY_MS = 5_000
+const DEFAULT_CONNECTION_MAX_DELAY_MS = 60_000
+const DEFAULT_BACKOFF: ResolvedRetryBackoff = Object.freeze({
+  initialDelayMs: DEFAULT_INITIAL_DELAY_MS,
+  maxDelayMs: DEFAULT_MAX_DELAY_MS,
+  jitterRatio: DEFAULT_JITTER_RATIO,
+})
 const DEFAULT_RETRYABLE_CODES: readonly BuiltinLlmFailureCode[] = Object.freeze([
   EMPTY_RESPONSE_CODE,
   'INVALID_TOOL_ARGUMENTS',
@@ -23,6 +34,7 @@ const DEFAULT_RETRYABLE_CODES: readonly BuiltinLlmFailureCode[] = Object.freeze(
   'SERVER',
   'TIMEOUT',
   'TRANSPORT',
+  'STREAM_CLOSED',
 ])
 
 /** Bounded exponential backoff with symmetric jitter around each local delay. */
@@ -35,6 +47,16 @@ export interface BackoffConfig {
   jitterRatio?: number
 }
 
+/** Reconnection behavior for connection-class failures inside normal mode. */
+export interface ConnectionRetryPolicyConfig {
+  /** Keep reconnecting without an attempt limit until success, cancellation, or disposal (default true). */
+  unbounded?: boolean
+  /** Attempt limit when `unbounded` is false (default 5). */
+  maxRetries?: number
+  /** Reconnection backoff (default initial 5000 ms, cap 60000 ms). */
+  backoff?: BackoffConfig
+}
+
 /** Current bounded transient retry behavior for one provider route. */
 export interface NormalRetryPolicyConfig {
   /** Retry only configured transient failure codes. */
@@ -45,6 +67,8 @@ export interface NormalRetryPolicyConfig {
   retryableCodes?: string[]
   /** Local exponential-backoff and jitter configuration. */
   backoff?: BackoffConfig
+  /** Reconnection for `TRANSPORT` and `STREAM_CLOSED`, separate from the transient budget. */
+  connection?: ConnectionRetryPolicyConfig
 }
 
 /** Unbounded retry behavior for every model-request failure on one provider route. */
@@ -65,11 +89,18 @@ export interface ResolvedRetryBackoff {
   readonly jitterRatio: number
 }
 
+/** Fully resolved connection-loss reconnection policy. */
+export interface ResolvedConnectionRetryPolicy extends ResolvedRetryBackoff {
+  readonly unbounded: boolean
+  readonly maxRetries: number
+}
+
 /** Fully resolved bounded transient retry policy. */
 export interface ResolvedNormalRetryPolicy extends ResolvedRetryBackoff {
   readonly mode: 'normal'
   readonly maxRetries: number
   readonly retryableCodes: readonly string[]
+  readonly connection: ResolvedConnectionRetryPolicy
 }
 
 /** Fully resolved unbounded retry policy. */
@@ -88,6 +119,18 @@ const backoffSchema: z<BackoffConfig> = z.object({
   jitterRatio: z.number().min(0).max(1).default(DEFAULT_JITTER_RATIO),
 })
 
+const connectionBackoffSchema: z<BackoffConfig> = z.object({
+  initialDelayMs: z.number().min(Number.MIN_VALUE).max(MAX_TIMER_DELAY_MS).default(DEFAULT_CONNECTION_INITIAL_DELAY_MS),
+  maxDelayMs: z.number().min(Number.MIN_VALUE).max(MAX_TIMER_DELAY_MS).default(DEFAULT_CONNECTION_MAX_DELAY_MS),
+  jitterRatio: z.number().min(0).max(1).default(DEFAULT_JITTER_RATIO),
+})
+
+const connectionPolicySchema: z<ConnectionRetryPolicyConfig> = z.object({
+  unbounded: z.boolean().default(true),
+  maxRetries: z.number().step(1).min(0).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_CONNECTION_MAX_RETRIES),
+  backoff: connectionBackoffSchema,
+})
+
 const normalPolicySchema: z<NormalRetryPolicyConfig> = z.object({
   mode: z.const('normal').required(),
   maxRetries: z.number().step(1).min(0).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_RETRIES),
@@ -96,6 +139,7 @@ const normalPolicySchema: z<NormalRetryPolicyConfig> = z.object({
   retryableCodes: z.array(z.union([...RETRY_CODE_CHOICES.map(code => z.const(code)), z.string().min(1)]))
     .min(1).default([...DEFAULT_RETRYABLE_CODES]),
   backoff: backoffSchema,
+  connection: connectionPolicySchema,
 })
 
 const alwaysPolicySchema: z<AlwaysRetryPolicyConfig> = z.object({
@@ -110,12 +154,13 @@ export const RetryPolicySchema: z<RetryPolicyConfig> = z.union([
 ])
 
 const NORMAL_POLICY_KEYS: ReadonlySet<string> = new Set([
-  'mode', 'maxRetries', 'retryableCodes', 'backoff',
+  'mode', 'maxRetries', 'retryableCodes', 'backoff', 'connection',
 ])
+const CONNECTION_POLICY_KEYS: ReadonlySet<string> = new Set(['unbounded', 'maxRetries', 'backoff'])
 // Layered configuration can retain normal-only fields after switching modes;
 // always mode ignores those inactive values while still rejecting unknown keys.
 const ALWAYS_POLICY_KEYS: ReadonlySet<string> = new Set([
-  'mode', 'maxRetries', 'retryableCodes', 'backoff',
+  'mode', 'maxRetries', 'retryableCodes', 'backoff', 'connection',
 ])
 const BACKOFF_KEYS: ReadonlySet<string> = new Set(['initialDelayMs', 'maxDelayMs', 'jitterRatio'])
 
@@ -125,11 +170,15 @@ function validateKeys(value: object, allowed: ReadonlySet<string>, path: string)
   }
 }
 
-function resolveBackoff(config: BackoffConfig | undefined, path: string): ResolvedRetryBackoff {
+function resolveBackoff(
+  config: BackoffConfig | undefined,
+  path: string,
+  defaults: ResolvedRetryBackoff = DEFAULT_BACKOFF,
+): ResolvedRetryBackoff {
   if (config !== undefined) validateKeys(config, BACKOFF_KEYS, path)
-  const initialDelayMs = config?.initialDelayMs ?? DEFAULT_INITIAL_DELAY_MS
-  const maxDelayMs = config?.maxDelayMs ?? DEFAULT_MAX_DELAY_MS
-  const jitterRatio = config?.jitterRatio ?? DEFAULT_JITTER_RATIO
+  const initialDelayMs = config?.initialDelayMs ?? defaults.initialDelayMs
+  const maxDelayMs = config?.maxDelayMs ?? defaults.maxDelayMs
+  const jitterRatio = config?.jitterRatio ?? defaults.jitterRatio
 
   if (!Number.isFinite(initialDelayMs) || initialDelayMs <= 0 || initialDelayMs > MAX_TIMER_DELAY_MS) {
     throw new Error(`${path}.initialDelayMs must be a positive finite number no greater than ${MAX_TIMER_DELAY_MS}`)
@@ -145,6 +194,32 @@ function resolveBackoff(config: BackoffConfig | undefined, path: string): Resolv
   }
 
   return Object.freeze({ initialDelayMs, maxDelayMs, jitterRatio })
+}
+
+const DEFAULT_CONNECTION_BACKOFF: ResolvedRetryBackoff = Object.freeze({
+  initialDelayMs: DEFAULT_CONNECTION_INITIAL_DELAY_MS,
+  maxDelayMs: DEFAULT_CONNECTION_MAX_DELAY_MS,
+  jitterRatio: DEFAULT_JITTER_RATIO,
+})
+
+function resolveConnection(
+  config: ConnectionRetryPolicyConfig | undefined,
+  path: string,
+): ResolvedConnectionRetryPolicy {
+  if (config !== undefined) validateKeys(config, CONNECTION_POLICY_KEYS, path)
+  const unbounded = config?.unbounded ?? true
+  if (typeof unbounded !== 'boolean') {
+    throw new Error(`${path}.unbounded must be a boolean`)
+  }
+  const maxRetries = config?.maxRetries ?? DEFAULT_CONNECTION_MAX_RETRIES
+  if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) {
+    throw new Error(`${path}.maxRetries must be a non-negative safe integer`)
+  }
+  return Object.freeze({
+    unbounded,
+    maxRetries,
+    ...resolveBackoff(config?.backoff, `${path}.backoff`, DEFAULT_CONNECTION_BACKOFF),
+  })
 }
 
 /**
@@ -163,6 +238,7 @@ export function resolveRetryPolicy(
       maxRetries: DEFAULT_MAX_RETRIES,
       retryableCodes: DEFAULT_RETRYABLE_CODES,
       ...resolveBackoff(undefined, `${path}.backoff`),
+      connection: resolveConnection(undefined, `${path}.connection`),
     })
   }
 
@@ -188,6 +264,7 @@ export function resolveRetryPolicy(
         maxRetries,
         retryableCodes: Object.freeze([...retryableCodes]),
         ...resolveBackoff(config.backoff, `${path}.backoff`),
+        connection: resolveConnection(config.connection, `${path}.connection`),
       })
     }
     case 'always':

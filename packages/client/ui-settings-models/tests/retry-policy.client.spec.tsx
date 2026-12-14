@@ -18,6 +18,11 @@ const backoff = Schema.object({
   maxDelayMs: Schema.number().min(Number.MIN_VALUE).max(2_147_483_647).default(10_000),
   jitterRatio: Schema.number().min(0).max(1).default(0.1),
 })
+const connectionBackoff = Schema.object({
+  initialDelayMs: Schema.number().min(Number.MIN_VALUE).max(2_147_483_647).default(5_000),
+  maxDelayMs: Schema.number().min(Number.MIN_VALUE).max(2_147_483_647).default(60_000),
+  jitterRatio: Schema.number().min(0).max(1).default(0.1),
+})
 const RetryPolicy = Schema.union([
   Schema.object({
     mode: Schema.const('normal').required(),
@@ -26,8 +31,13 @@ const RetryPolicy = Schema.union([
       ...['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED', 'MALFORMED_RESPONSE', 'QUOTA']
         .map(code => Schema.const(code)),
       Schema.string().min(1),
-    ])).min(1).default(['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT']),
+    ])).min(1).default(['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED']),
     backoff,
+    connection: Schema.object({
+      unbounded: Schema.boolean().default(true),
+      maxRetries: Schema.number().step(1).min(0).max(Number.MAX_SAFE_INTEGER).default(5),
+      backoff: connectionBackoff,
+    }),
   }),
   Schema.object({ mode: Schema.const('always').required(), backoff }),
 ])
@@ -114,8 +124,7 @@ describe('retry policy fields', () => {
 
     fireEvent.change(mode(), { target: { value: 'normal' } })
     expect(input(en.retryMaxRetries).placeholder).toBe('5')
-    expect(['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'].every(code => code_(code).checked)).toBe(true)
-    expect(code_('STREAM_CLOSED').checked).toBe(false)
+    expect(['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED'].every(code => code_(code).checked)).toBe(true)
     expect(input(en.retryInitialDelay).placeholder).toBe('500')
     expect(input(en.retryMaxDelay).placeholder).toBe('10000')
     expect(input(en.retryJitter).placeholder).toBe('0.1')
@@ -131,8 +140,36 @@ describe('retry policy fields', () => {
     expect(writeSettings).toHaveBeenCalledWith('llm-deepseek', [
       { op: 'set', path: ['retryPolicy', 'mode'], value: 'normal' },
       { op: 'set', path: ['retryPolicy', 'maxRetries'], value: 3 },
-      { op: 'set', path: ['retryPolicy', 'retryableCodes'], value: ['INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER'] },
+      { op: 'set', path: ['retryPolicy', 'retryableCodes'], value: ['INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'STREAM_CLOSED'] },
       { op: 'set', path: ['retryPolicy', 'backoff', 'jitterRatio'], value: 0.25 },
+    ], 3)
+  })
+
+  it('edits the connection reconnection budget and rejects a nested delay order', async () => {
+    const { writeSettings, onClose } = setup(deepSeekNamespace())
+    fireEvent.change(mode(), { target: { value: 'normal' } })
+    const keepReconnecting = screen.getByRole<HTMLInputElement>('checkbox', { name: en.retryConnectionUnbounded })
+    expect(keepReconnecting.checked).toBe(true)
+    const connectionMaxRetries = screen.getByLabelText<HTMLInputElement>(`${en.retryConnection}: ${en.retryMaxRetries}`)
+    const connectionInitialDelay = screen.getByLabelText<HTMLInputElement>(`${en.retryConnection}: ${en.retryInitialDelay}`)
+    expect(connectionMaxRetries.placeholder).toBe('5')
+    expect(connectionInitialDelay.placeholder).toBe('5000')
+
+    // A nested initial delay above its maximum is refused like the top-level pair.
+    fireEvent.change(connectionInitialDelay, { target: { value: '70000' } })
+    expect(screen.getByText(en.retryDelayOrder)).toBeTruthy()
+    expect(connectionInitialDelay.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(connectionInitialDelay, { target: { value: '' } })
+    expect(screen.queryByText(en.retryDelayOrder)).toBeNull()
+
+    fireEvent.click(keepReconnecting)
+    fireEvent.change(connectionMaxRetries, { target: { value: '2' } })
+    fireEvent.click(apply())
+    await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
+    expect(writeSettings).toHaveBeenCalledWith('llm-deepseek', [
+      { op: 'set', path: ['retryPolicy', 'mode'], value: 'normal' },
+      { op: 'set', path: ['retryPolicy', 'connection', 'unbounded'], value: false },
+      { op: 'set', path: ['retryPolicy', 'connection', 'maxRetries'], value: 2 },
     ], 3)
   })
 
@@ -386,12 +423,13 @@ describe('retry policy fields', () => {
   it('adds a custom code, ignores blanks and duplicates, keeps it after unchecking, and saves it', async () => {
     const { writeSettings, onClose } = setup(deepSeekNamespace())
     fireEvent.change(mode(), { target: { value: 'normal' } })
-    expect(code_('STREAM_CLOSED').checked).toBe(false)
+    expect(code_('STREAM_CLOSED').checked).toBe(true)
     expect(addCode().disabled).toBe(true)
     fireEvent.change(customCode(), { target: { value: '   ' } })
     expect(addCode().disabled).toBe(true)
     fireEvent.keyDown(customCode(), { key: 'Enter' })
-    expect(screen.getAllByRole('checkbox')).toHaveLength(9)
+    // Nine selectable failure codes plus the connection reconnecting switch.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
     fireEvent.change(customCode(), { target: { value: '  Overloaded_529 ' } })
     fireEvent.click(addCode())
     expect(customCode().value).toBe('')
@@ -416,7 +454,7 @@ describe('retry policy fields', () => {
     await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
     expect(writeSettings.mock.calls[0]?.[1]).toEqual([
       { op: 'set', path: ['retryPolicy', 'mode'], value: 'normal' },
-      { op: 'set', path: ['retryPolicy', 'retryableCodes'], value: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'Overloaded_529'] },
+      { op: 'set', path: ['retryPolicy', 'retryableCodes'], value: ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED', 'Overloaded_529'] },
     ])
   })
 

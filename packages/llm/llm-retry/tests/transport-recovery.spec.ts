@@ -50,7 +50,12 @@ function start(
 
 async function harness(
   baseURL: string,
-  options: { streamIdleTimeoutMs?: number; initialDelayMs?: number } = {},
+  options: {
+    streamIdleTimeoutMs?: number
+    initialDelayMs?: number
+    maxRetries?: number
+    connection?: { unbounded: boolean; backoff: { initialDelayMs: number; maxDelayMs: number; jitterRatio: number } }
+  } = {},
 ): Promise<Context> {
   vi.stubEnv('DEEPSEEK_API_KEY', 'mock-key')
   const ctx = new Context()
@@ -61,7 +66,14 @@ async function harness(
     streamIdleTimeoutMs: options.streamIdleTimeoutMs ?? 1_000,
     retryPolicy: {
       mode: 'normal',
-      maxRetries: 2,
+      maxRetries: options.maxRetries ?? 2,
+      // The bounded suite keeps every failure class finite; the unbounded
+      // reconnection case states its own connection policy.
+      connection: options.connection ?? {
+        unbounded: false,
+        maxRetries: options.maxRetries ?? 2,
+        backoff: { initialDelayMs: options.initialDelayMs ?? 10, maxDelayMs: options.initialDelayMs ?? 10, jitterRatio: 0 },
+      },
       backoff: {
         initialDelayMs: options.initialDelayMs ?? 10,
         maxDelayMs: options.initialDelayMs ?? 10,
@@ -192,11 +204,12 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     expect(finalAssistantText(agent)).toBe('recovered from empty')
   })
 
-  it('exposes a clean partial EOF as non-default-retryable STREAM_CLOSED', async () => {
+  it('reconnects a clean partial EOF and discards its chunks', async () => {
     const server = await start(['partial_eof', 'success'], {
       apiKey: 'mock-key',
       partialText: 'discarded clean eof',
       chunkSize: 100,
+      successText: 'recovered after clean eof',
     })
     context = await harness(server.baseURL)
     const agent = await context.agentLoop.create(brandString<SessionId>('wire-partial-eof'), {
@@ -206,15 +219,15 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
 
     await sendAndWait(context, agent)
 
-    expect(server.requests).toHaveLength(1)
+    expect(server.requests).toHaveLength(2)
+    const retryEvent = agent.session.snapshotEvents().find(event => event.type === 'llm/retry')
     const attempt = agent.session.snapshotEvents().find(event => event.type === 'assistant/attempt' && event.data.turn === 1)
     expect(attempt?.type === 'assistant/attempt' ? expandAssistantStream(attempt.data.stream) : []).toHaveLength(3)
-    expect(agent.session.snapshotEvents().some(event => event.type === 'assistant/message')).toBe(false)
-    expect(agent.session.snapshotEvents().some(event => event.type === 'llm/retry')).toBe(false)
-    expect(agent.session.snapshotEvents().at(-1)).toMatchObject({
-      type: 'turn/end',
-      data: { reason: { kind: 'error', error: { message: 'DeepSeek Messages stream ended before message_stop', code: 'STREAM_CLOSED' } } },
-    })
+    expect(retryEvent?.type === 'llm/retry' ? retryEvent.data.failure.code : undefined).toBe('STREAM_CLOSED')
+    expect(agent.session.snapshotEvents().filter(event => event.type === 'assistant/message')
+      .map(event => [event.data.turn, event.data.step]))
+      .toEqual([[1, 1]])
+    expect(finalAssistantText(agent)).toBe('recovered after clean eof')
   })
 
   it('turns a stalled body into TIMEOUT and succeeds on the next request', async () => {
@@ -294,6 +307,33 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     expect(agent.session.snapshotEvents().filter(event => event.type === 'llm/retry').map(event => event.data.failure.code))
       .toEqual(['TIMEOUT'])
     expect(finalAssistantText(agent)).toBe('recovered from an ignored abort')
+  })
+
+  it('keeps reconnecting past the transient budget until the endpoint recovers', async () => {
+    const server = await start(
+      ['connection_reset', 'connection_reset', 'connection_reset', 'success'],
+      { apiKey: 'mock-key', successText: 'recovered after a long outage' },
+    )
+    // The transient budget stays at one retry, so only reconnection can reach
+    // the fourth attempt.
+    context = await harness(server.baseURL, {
+      maxRetries: 1,
+      connection: { unbounded: true, backoff: { initialDelayMs: 10, maxDelayMs: 10, jitterRatio: 0 } },
+    })
+    const agent = await context.agentLoop.create(brandString<SessionId>('wire-unbounded'), {
+      provider: 'deepseek-official',
+      model: 'mock-model',
+    })
+
+    await sendAndWait(context, agent)
+
+    expect(server.requests).toHaveLength(4)
+    expect(agent.session.snapshotEvents().filter(event => event.type === 'llm/retry').map(event => event.data)).toMatchObject([
+      { retry: 1, delayMs: 10 },
+      { retry: 2, delayMs: 10 },
+      { retry: 3, delayMs: 10 },
+    ])
+    expect(finalAssistantText(agent)).toBe('recovered after a long outage')
   })
 
   it('stops after the configured transport retry budget is exhausted', async () => {

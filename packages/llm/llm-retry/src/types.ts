@@ -22,7 +22,11 @@ export type LlmRetryEventData =
     mode: 'normal'
     policyKey: string
     retry: number
-    maxRetries: number
+    /**
+     * Attempt limit of this retry chain, or absent when a connection-retry
+     * chain has no attempt limit.
+     */
+    maxRetries?: number
     delayMs: number
     failure: LlmFailure
   }

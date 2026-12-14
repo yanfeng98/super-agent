@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: 3121ded02222bc37
-  zh: 7f87b45f8442957d
+  en: cc47a679e3d815d9
+  zh: d8ced85a5ae18604
 /session-persistence-event-catalog/event-envelope:
   en: 20e99e0fa1999490
   zh: 63688823fcafc8ff
@@ -1215,14 +1215,14 @@
   en: e977e22261e0761c
   zh: 4b2a6434d475dfe3
 /session-persistence-event-catalog/resolved-persistence-types/llmfailure:
-  en: 1c1591ce9b3cc186
-  zh: 74ebe1b8c58e87d7
+  en: c525755a30d36434
+  zh: c193df07258c7a04
 /session-persistence-event-catalog/resolved-persistence-types/llmretryeventdata:
-  en: 6dbe099c62f7c226
-  zh: 6fd788f63c038c91
+  en: c90764ab402cf07e
+  zh: 8ee2867569d64fb8
 /session-persistence-event-catalog/resolved-persistence-types/llmretrystartedeventdata:
-  en: dea27feeef9024dc
-  zh: 327c01232e07751f
+  en: 4014bed2e0cd5f7d
+  zh: 53138a3387780ae2
 /session-persistence-event-catalog/resolved-persistence-types/message:
   en: 4fbb456784894dee
   zh: 84a406b2aaf9c1fe
@@ -1614,14 +1614,14 @@
   en: c05043cfd1e849c5
   zh: 4180f69438bb7eef
 /session-persistence-event-catalog/resolved-persistence-types/decision-durationms-exitcode-handlerid:
-  en: a99ac57bbec0370f
-  zh: 9073329e324a66e0
+  en: 5888a4157f7192a6
+  zh: b396d08f1b90953d
 /session-persistence-event-catalog/resolved-persistence-types/delayms-failure-maxretries-mode:
-  en: 27987dc154def5d8
-  zh: 7dd493f04daa654f
+  en: 0fea92e6b7c888ea
+  zh: cf3e11ba9ff16716
 /session-persistence-event-catalog/resolved-persistence-types/delayms-failure-mode-policykey:
-  en: 10a2d594b106f6fe
-  zh: 8408379e744ad987
+  en: db3cf653d85b7949
+  zh: e0159ed265e3d66d
 /session-persistence-event-catalog/resolved-persistence-types/description-name:
   en: f9cd00524f2c398d
   zh: 5d0fc34e58a34e1e
@@ -2274,11 +2274,11 @@
   en: 734d3bb283cc6f66
   zh: 75bcb55f71673e34
 /session-persistence-event-catalog/resolved-persistence-types/type-job-settled:
-  en: 742c3a1543414ecb
-  zh: e256fb92d72b8184
+  en: 5023caea84e9efa0
+  zh: a5d717954e6a1106
 /session-persistence-event-catalog/resolved-persistence-types/type-llm-retry:
-  en: 6d026baeac30a0f1
-  zh: 55131683e3d5ed27
+  en: febc9c8da35c2645
+  zh: 8847c30e4954ac22
 /session-persistence-event-catalog/resolved-persistence-types/type-llm-retry-started:
   en: c0ad371b1f636530
   zh: 6b79634088e8d9da

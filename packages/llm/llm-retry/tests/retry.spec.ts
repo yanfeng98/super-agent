@@ -133,7 +133,7 @@ async function harness(
 function normalConfig(
   overrides: Partial<Omit<NormalRetryPolicyConfig, 'mode'>> = {},
 ): NormalRetryPolicyConfig {
-  const { backoff, ...policy } = overrides
+  const { backoff, connection, ...policy } = overrides
   return {
     mode: 'normal',
     maxRetries: 2,
@@ -143,6 +143,18 @@ function normalConfig(
       maxDelayMs: 10_000,
       jitterRatio: 0,
       ...backoff,
+    },
+    // Most suites exercise the bounded transient budget; connection tests
+    // opt into reconnection through this field.
+    connection: {
+      unbounded: false,
+      maxRetries: 2,
+      backoff: {
+        initialDelayMs: 500,
+        maxDelayMs: 10_000,
+        jitterRatio: 0,
+      },
+      ...connection,
     },
   }
 }
@@ -374,6 +386,145 @@ describe('provider-routed retry policy', () => {
       type: 'turn/end',
       data: { reason: { kind: 'error', error: { message: 'busy three', code: 'SERVER' } } },
     })
+  })
+
+  it('reconnects a connection loss past the transient budget until the request succeeds', async () => {
+    vi.useFakeTimers()
+    const adapter = new ScriptedAdapter([
+      new LlmError('offline one', 'TRANSPORT'),
+      new LlmError('offline two', 'TRANSPORT'),
+      new LlmError('offline three', 'TRANSPORT'),
+      textResponse('recovered'),
+    ])
+    ;({ ctx: context } = await harness(adapter, {
+      mock: normalConfig({
+        maxRetries: 1,
+        connection: { unbounded: true, backoff: { initialDelayMs: 7, maxDelayMs: 7, jitterRatio: 0 } },
+      }),
+    }))
+    const agent = await context.agentLoop.create(brandString<SessionId>('retry-connection-unbounded'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    const idle = waitForIdle(context, agent)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await vi.runAllTimersAsync()
+    await idle
+
+    expect(adapter.requests).toHaveLength(4)
+    const retries = agent.session.snapshotEvents()
+      .filter((event): event is SessionEvent<'llm/retry'> => event.type === 'llm/retry')
+      .map(event => event.data)
+    expect(retries).toHaveLength(3)
+    expect(retries.map(retry => ({
+      retry: retry.retry,
+      delayMs: retry.delayMs,
+      maxRetries: retry.mode === 'normal' ? retry.maxRetries : undefined,
+      key: retry.policyKey.startsWith('["connection"'),
+    }))).toEqual([
+      { retry: 1, delayMs: 7, maxRetries: undefined, key: true },
+      { retry: 2, delayMs: 7, maxRetries: undefined, key: true },
+      { retry: 3, delayMs: 7, maxRetries: undefined, key: true },
+    ])
+    expect(agent.session.deriveMessages().at(-1)).toMatchObject({
+      role: 'assistant',
+      content: [{ type: 'text', text: 'recovered' }],
+    })
+  })
+
+  it('counts connection reconnections apart from transient attempts', async () => {
+    vi.useFakeTimers()
+    const adapter = new ScriptedAdapter([
+      new LlmError('busy', 'SERVER'),
+      new LlmError('offline', 'TRANSPORT'),
+      new LlmError('busy again', 'SERVER'),
+      new LlmError('offline again', 'TRANSPORT'),
+      textResponse('done'),
+    ])
+    ;({ ctx: context } = await harness(adapter, {
+      mock: normalConfig({
+        maxRetries: 2,
+        connection: { unbounded: false, maxRetries: 2, backoff: { initialDelayMs: 5, maxDelayMs: 5, jitterRatio: 0 } },
+      }),
+    }))
+    const agent = await context.agentLoop.create(brandString<SessionId>('retry-connection-separate'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    const idle = waitForIdle(context, agent)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await vi.runAllTimersAsync()
+    await idle
+
+    expect(adapter.requests).toHaveLength(5)
+    const retries = agent.session.snapshotEvents()
+      .filter((event): event is SessionEvent<'llm/retry'> => event.type === 'llm/retry')
+      .map(event => event.data)
+    expect(retries.map(retry => retry.retry)).toEqual([1, 1, 2, 2])
+    // The same ordinal appears once per chain, and each chain has its own key.
+    expect(new Set(retries.map(retry => retry.policyKey)).size).toBe(2)
+    expect(retries.filter(retry => retry.policyKey.startsWith('["connection"')).map(retry => retry.retry))
+      .toEqual([1, 2])
+    expect(agent.session.deriveMessages().at(-1)).toMatchObject({
+      role: 'assistant',
+      content: [{ type: 'text', text: 'done' }],
+    })
+  })
+
+  it('delegates when a bounded connection budget is exhausted', async () => {
+    vi.useFakeTimers()
+    const adapter = new ScriptedAdapter([
+      new LlmError('offline one', 'TRANSPORT'),
+      new LlmError('offline two', 'TRANSPORT'),
+      new LlmError('offline three', 'TRANSPORT'),
+    ])
+    ;({ ctx: context } = await harness(adapter, {
+      mock: normalConfig({
+        maxRetries: 5,
+        connection: { unbounded: false, maxRetries: 1, backoff: { initialDelayMs: 5, maxDelayMs: 5, jitterRatio: 0 } },
+      }),
+    }))
+    const agent = await context.agentLoop.create(brandString<SessionId>('retry-connection-bounded'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    const idle = waitForIdle(context, agent)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await vi.runAllTimersAsync()
+    await idle
+
+    expect(adapter.requests).toHaveLength(2)
+    expect(agent.session.snapshotEvents().filter(event => event.type === 'llm/retry')).toHaveLength(1)
+    expect(agent.session.snapshotEvents().at(-1)).toMatchObject({
+      type: 'turn/end',
+      data: { reason: { kind: 'error', error: { code: 'TRANSPORT' } } },
+    })
+  })
+
+  it('uses connection backoff when an unbounded chain receives an over-cap Retry-After', async () => {
+    vi.useFakeTimers()
+    const adapter = new ScriptedAdapter([
+      new LlmError('offline', 'TRANSPORT', { providerRetryAfterMs: 20 }),
+      textResponse('done'),
+    ])
+    ;({ ctx: context } = await harness(adapter, {
+      mock: normalConfig({
+        maxRetries: 1,
+        connection: { unbounded: true, backoff: { initialDelayMs: 3, maxDelayMs: 4, jitterRatio: 0 } },
+      }),
+    }))
+    const agent = await context.agentLoop.create(brandString<SessionId>('retry-connection-over-cap'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    const scheduled = waitForRetry(context, agent, 1)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    expect((await scheduled).data.delayMs).toBe(3)
+    const idle = waitForIdle(context, agent)
+    await vi.advanceTimersByTimeAsync(3)
+    await idle
+
+    expect(adapter.requests).toHaveLength(2)
   })
 
   it('accepts the zero-delay lower jitter bound', async () => {

@@ -62,16 +62,16 @@ export const LLM_FAILURE_CODES = {
   REQUEST_EXTENSION: {},
   REQUEST_HEADERS: {},
   SERVER: { retryChoice: true },
-  STREAM_CLOSED: { retryChoice: true },
+  STREAM_CLOSED: { retryChoice: true, connectionFailure: true },
   TIMEOUT: { retryChoice: true },
-  TRANSPORT: { retryChoice: true },
+  TRANSPORT: { retryChoice: true, connectionFailure: true },
   UNKNOWN: {},
   UNKNOWN_MODEL: {},
   UNSTORABLE_PROVIDER_ID: {},
   UNSUPPORTED_CONTENT: {},
   UNSUPPORTED_OPTION: {},
   UNSUPPORTED_REASONING_EFFORT: {},
-} as const satisfies Readonly<Record<string, { readonly retryChoice?: true }>>
+} as const satisfies Readonly<Record<string, { readonly retryChoice?: true; readonly connectionFailure?: true }>>
 
 /** A failure code from {@link LLM_FAILURE_CODES}, or an unclassified provider HTTP status. */
 export type BuiltinLlmFailureCode = keyof typeof LLM_FAILURE_CODES | `HTTP_${number}`
@@ -81,6 +81,25 @@ export const RETRY_CODE_CHOICES: readonly BuiltinLlmFailureCode[] = Object.freez
   (Object.keys(LLM_FAILURE_CODES) as (keyof typeof LLM_FAILURE_CODES)[])
     .filter(code => 'retryChoice' in LLM_FAILURE_CODES[code]),
 )
+
+/** The {@link LLM_FAILURE_CODES} entries caused by a lost transport, in definition order. */
+export const CONNECTION_FAILURE_CODES: readonly BuiltinLlmFailureCode[] = Object.freeze(
+  (Object.keys(LLM_FAILURE_CODES) as (keyof typeof LLM_FAILURE_CODES)[])
+    .filter(code => 'connectionFailure' in LLM_FAILURE_CODES[code]),
+)
+
+const CONNECTION_FAILURE_SET: ReadonlySet<string> = new Set(CONNECTION_FAILURE_CODES)
+
+/**
+ * Whether a failure code means the request never completed its provider
+ * stream because the connection was lost, so the same request can reconnect
+ * instead of ending the turn.
+ * @param code - stable failure code from a failed model request.
+ * @returns true for transport and premature-stream-close failures.
+ */
+export function isConnectionFailureCode(code: string): boolean {
+  return CONNECTION_FAILURE_SET.has(code)
+}
 
 /** Canonical provider-neutral code for a model request rejected because its context window was exceeded. */
 export const CONTEXT_WINDOW_EXCEEDED_CODE = 'CONTEXT_WINDOW_EXCEEDED' satisfies BuiltinLlmFailureCode
