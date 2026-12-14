@@ -1,4 +1,4 @@
-/** Modal editor for one sent user message that will be resent in a new branch. */
+/** Modal editor for one sent user message replaced in place and resent in the same Session. */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -12,7 +12,7 @@ function failureText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** Props of the Chat-owned edit-and-resend dialog. */
+/** Props of the Chat-owned in-place edit dialog. */
 export interface EditMessageDialogProps {
   readonly request: EditUserMessageRequest
   readonly onClose: () => void
@@ -22,9 +22,9 @@ export interface EditMessageDialogProps {
 
 /**
  * Edit one sent user message and submit its replacement text.
- * @param props.request - original text and branch facts.
+ * @param props.request - durable message identity and original text.
  * @param props.onClose - close request; ignored while submitting.
- * @param props.onSubmit - resend transaction; rejection keeps the dialog open.
+ * @param props.onSubmit - in-place edit transaction; rejection keeps the dialog open.
  * @param props.t - Chat locale.
  * @returns the modal dialog.
  */

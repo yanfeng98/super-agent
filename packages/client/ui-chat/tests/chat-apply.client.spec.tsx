@@ -13,6 +13,9 @@ import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { MessageId } from '@deepseek-ai/dsh-llm/types'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import {
   apply as applyConversation, inject as injectConversation,
@@ -143,24 +146,43 @@ describe('Chat apply wiring', () => {
     }
   })
 
-  it('routes edit-and-resend through the Conversation Session face', async () => {
+  it('routes in-place edit through the Session face without leaving the Session', async () => {
     const b = await bench()
     onTestFinished(() => b.runtime.dispose())
-    await b.runtime.sessions.add({
-      id: SID,
-      session: {
-        prompt: async () => ({ ok: true, value: { accepted: true } }),
-      },
-    })
+    const edit = vi.fn(async () => ({ ok: true as const, value: { accepted: true as const } }))
+    await b.runtime.sessions.add({ id: SID, session: { edit } })
+    using _reference = b.runtime.sessions.retain(SID)
+    const entry = b.runtime.slots.entries('conversation.view')[0]
+    const inject = entry?.inject as ((sessionId: SessionId) => ChatViewInjected) | undefined
+    if (inject === undefined) throw new Error('ui-chat did not register its view inject face')
+    const face = inject(SID)
+    const messageId = brandString<MessageId>('message-3')
+
+    await face.editMessage({ messageId, text: 'corrected' })
+
+    expect(edit).toHaveBeenCalledExactlyOnceWith(messageId, 'corrected')
+    expect(b.openSession).not.toHaveBeenCalled()
+  })
+
+  it('reports a Host edit refusal through the dialog return path', async () => {
+    const b = await bench()
+    onTestFinished(() => b.runtime.dispose())
+    const edit = vi.fn(async () => ({
+      ok: false as const,
+      error: new RemoteError('session/edit-unsupported', 'storage keeps committed sessions', { sessionId: SID }),
+    }))
+    await b.runtime.sessions.add({ id: SID, session: { edit } })
     using _reference = b.runtime.sessions.retain(SID)
     const entry = b.runtime.slots.entries('conversation.view')[0]
     const inject = entry?.inject as ((sessionId: SessionId) => ChatViewInjected) | undefined
     if (inject === undefined) throw new Error('ui-chat did not register its view inject face')
     const face = inject(SID)
 
-    await face.resendEditedMessage({ text: 'corrected', boundarySeq: 3, runningTurn: false })
-
-    expect(b.openSession).toHaveBeenCalledExactlyOnceWith(SID)
+    await expect(face.editMessage({
+      messageId: brandString<MessageId>('message-4'),
+      text: 'corrected',
+    })).rejects.toThrow('session/edit-unsupported: storage keeps committed sessions')
+    expect(b.openSession).not.toHaveBeenCalled()
   })
 
   it('contributes Chat View, node renderers, and stats', async () => {

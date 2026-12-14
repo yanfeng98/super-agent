@@ -46,6 +46,7 @@ function fixture(running = false) {
     subscribe: () => () => undefined,
     projections: { faceOf: () => ({ getSnapshot: () => undefined, subscribe: () => () => undefined }) },
     prompt,
+    edit: vi.fn(),
     beginSubmission: vi.fn(),
     readAttachment: vi.fn(),
     updateQueue: vi.fn(),

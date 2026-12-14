@@ -68,27 +68,21 @@ export interface AssistantActionOwnerProps {
   messageId: MessageId
 }
 
-/** One sent user message offered for editing and resending in a new branch. */
+/** One sent user message offered for in-place editing and resending. */
 export interface EditUserMessageRequest {
+  /** Durable identity of the message the Host replaces in place. */
+  readonly messageId: MessageId
   /** Exact text the edited message should carry. */
   readonly text: string
-  /**
-   * Inclusive source boundary immediately before the message. Omitted when the
-   * message opens the Session's first Turn and therefore has no prefix to inherit.
-   */
-  readonly boundarySeq?: number
-  /** The message belongs to the currently open Turn, which resending must stop. */
-  readonly runningTurn: boolean
 }
 
 /**
  * Effective actions a Chat view may offer for editing sent user messages.
- * `enabled` excludes conversation kinds that never branch, such as subagents.
+ * `enabled` excludes conversation kinds that never edit, such as subagents.
  */
 export interface MessageEditAccess {
   readonly enabled: boolean
   readonly prompt: boolean
-  readonly fork: boolean
   readonly cancel: boolean
 }
 
@@ -396,8 +390,8 @@ export interface ChatViewInjected {
     read: () => ChatScrollPosition | null
   }
   forkAt: (seq: number) => void
-  /** Fork or replace the conversation before one sent user message and resend the edited text. */
-  resendEditedMessage: (request: EditUserMessageRequest) => Promise<void>
+  /** Replace one sent user message in place and resend the edited text in the same Session. */
+  editMessage: (request: EditUserMessageRequest) => Promise<void>
 }
 
 /** Session-owned node sources shared with the view, plus the flow's connection state. */

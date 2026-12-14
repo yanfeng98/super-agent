@@ -243,7 +243,8 @@ export class Session implements SessionFace {
    */
   beginSubmission(input: BeginSubmissionInput): SubmissionHandle {
     const requestId = randomUUID() as SessionRequestId
-    const placement = this.running ? input.mode === 'steer' ? 'steering' : 'queued' : 'transcript'
+    const placement = input.placement
+      ?? (this.running ? input.mode === 'steer' ? 'steering' : 'queued' : 'transcript')
     this.pendingSubmissions = [...this.pendingSubmissions, {
       requestId,
       placement,
@@ -255,6 +256,72 @@ export class Session implements SessionFace {
       placement, accepted: false, onAccept: input.onAccept, onRetire: input.onRetire, retiring: false,
     })
     return { requestId, abandon: () => { this.retireFailedSubmission(requestId) } }
+  }
+
+  /**
+   * Replace one sent user message in place and resend the edited text. The
+   * accepted edit echo is published before the rewritten history reloads so
+   * the render-time request-id match presents one bubble with the durable
+   * replacement; a failed edit retires it and leaves the local journal intact.
+   * @param messageId - durable identity of the editable user message.
+   * @param text - complete plain-text replacement.
+   * @param signal - optional caller cancellation before the Host takes exclusive control.
+   * @returns acceptance after the rewritten history reloads, or the Host's typed failure.
+   */
+  async edit(
+    messageId: MessageId,
+    text: string,
+    signal?: AbortSignal,
+  ): Promise<RemoteResult<{ accepted: true }>> {
+    const submission = this.beginSubmission({
+      mode: 'queue', text, attachments: [], placement: 'transcript',
+    })
+    const result = await this.remote.session.edit({
+      sessionId: this.sessionId,
+      messageId,
+      requestId: submission.requestId,
+      text,
+      clientTimeZone: resolvedClientTimeZone(),
+    }, signal)
+    if (!result.ok) {
+      submission.abandon()
+      return result
+    }
+    this.acceptPrompt(submission.requestId)
+    await this.reloadAfterEdit(submission.requestId)
+    return result
+  }
+
+  /**
+   * Drop the local journal, projections, and superseded submission echoes,
+   * then refetch the Session from the rewritten log. The replacement echo
+   * stays published until the fresh follow window observes its durable message.
+   */
+  private async reloadAfterEdit(keepRequestId: SessionRequestId): Promise<void> {
+    const disconnecting = this.disconnect()
+    this.projections.clear()
+    this.pendingHistory = null
+    this.jumpTargetSeq = null
+    this.jumpPromise = null
+    this.historyLoadStatus = 'idle'
+    this.historyWasPartial = false
+    this.promptError = null
+    this.lastAgentError = null
+    this.discardSubmissionsExcept(keepRequestId)
+    this.notifier.markDirty()
+    await disconnecting
+    await this.open()
+  }
+
+  /** Retire local echoes the rewrite discarded, releasing their draft ownership. */
+  private discardSubmissionsExcept(keep: SessionRequestId): void {
+    for (const [requestId, settlement] of [...this.submissionSettlements]) {
+      if (requestId === keep) continue
+      this.submissionSettlements.delete(requestId)
+      this.pendingSubmissions = this.pendingSubmissions.filter(echo => echo.requestId !== requestId)
+      if (settlement.accepted) this.refreshAcceptedSubmissions()
+      settlement.onRetire?.({ reason: 'failed' })
+    }
   }
 
   /**

@@ -69,7 +69,7 @@ export function ChatView({
   useSession, useChat, useConversation, useSessions, renderSlot, useAccess,
   sessionId, openFile, openExternalLink, resolveFilePath, useContextMenu,
   loadOlder, consumeOlder, loadThrough, loadImage, inspectCall, inspectRequest, chatScroll, forkAt,
-  resendEditedMessage, usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,
+  editMessage, usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,
 }: ChatViewSlotProps) {
   const { getTriggerProps } = useContextMenu()
   const getMarkdownTriggerProps = useCallback((target: MarkdownMenuTarget) => getTriggerProps(() => {
@@ -131,14 +131,12 @@ export function ChatView({
   const running = useSession(s => s.running)
   const ordinaryConversation = useSession(s => s.subagent === null)
   const promptAllowed = useAccess('session/prompt')
-  const forkAllowed = useAccess('session/fork')
   const cancelAllowed = useAccess('session/cancel')
   const editMessageAccess = useMemo<MessageEditAccess>(() => ({
     enabled: ordinaryConversation,
     prompt: promptAllowed,
-    fork: forkAllowed,
     cancel: cancelAllowed,
-  }), [ordinaryConversation, promptAllowed, forkAllowed, cancelAllowed])
+  }), [ordinaryConversation, promptAllowed, cancelAllowed])
   const [editRequest, setEditRequest] = useState<EditUserMessageRequest | null>(null)
   useEffect(() => { setEditRequest(null) }, [sessionId])
   const openEditUserMessage = useCallback((request: EditUserMessageRequest) => {
@@ -147,9 +145,9 @@ export function ChatView({
   const closeEditUserMessage = useCallback(() => { setEditRequest(null) }, [])
   const submitEditedMessage = useCallback(async (text: string): Promise<void> => {
     if (editRequest === null) return
-    await resendEditedMessage({ ...editRequest, text })
+    await editMessage({ ...editRequest, text })
     setEditRequest(null)
-  }, [editRequest, resendEditedMessage])
+  }, [editRequest, editMessage])
   // Fold transitions run while a Turn is live, while an input is pending, and briefly after settling.
   const [motionTail, setMotionTail] = useState(false)
   useEffect(() => {

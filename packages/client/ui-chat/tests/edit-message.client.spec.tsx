@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { MessageId } from '@deepseek-ai/dsh-llm/types'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { ChatViewSlotProps, EditUserMessageRequest } from '../src/client/contract/slots.ts'
 import { zh } from '../src/client/locale.ts'
@@ -12,12 +14,20 @@ afterEach(cleanup)
 const t: ChatViewSlotProps['t'] = makeTranslate(zh, commonZh)
 
 const request: EditUserMessageRequest = {
+  messageId: brandString<MessageId>('message-4'),
   text: 'original message',
-  boundarySeq: 4,
-  runningTurn: false,
 }
 
-describe('edit-and-resend dialog', () => {
+describe('in-place edit dialog', () => {
+  it('states the permanent deletion from the record and from search cannot be undone', () => {
+    render(<EditMessageDialog request={request} onClose={vi.fn()} onSubmit={vi.fn(async () => {})} t={t} />)
+
+    const dialog = screen.getByRole('dialog', { name: '编辑并重新发送' })
+    expect(dialog.textContent).toContain(zh['message.edit.description'])
+    expect(dialog.textContent).toContain('永久删除')
+    expect(dialog.textContent).toContain('搜索')
+    expect(dialog.textContent).toContain('无法撤销')
+  })
   it('prefills the message and submits the edited text', async () => {
     const onSubmit = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
     const onClose = vi.fn()

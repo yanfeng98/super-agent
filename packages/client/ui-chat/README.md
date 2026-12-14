@@ -10,7 +10,7 @@ Desktop product events use the optional [product analytics service](../product-a
 
 ## Summary
 
-Use this package to render a browser chat from recorded Session conversations, including historical images, localized actions, and restored scroll position. Work-details modes control reasoning previews and process visibility without hiding Assistant replies; Verbose keeps completed-turn process rows visible. Local transcript and steering submissions appear immediately, remain in their original surface, and disappear atomically when authoritative Session records arrive, while queued submissions stay outside Chat. Edit-and-resend sends edited text through the ordinary Session prompt path.
+Use this package to render a browser chat from recorded Session conversations, including historical images, localized actions, and restored scroll position. Work-details modes control reasoning previews and process visibility without hiding Assistant replies; Verbose keeps completed-turn process rows visible. Local transcript and steering submissions appear immediately, remain in their original surface, and disappear atomically when authoritative Session records arrive, while queued submissions stay outside Chat. Edit-and-resend replaces one sent user message in place through the Host `session/edit` command and reloads the same Session.
 
 File-mention providers receive the viewed Session ID with the closing-turn owner, so links into inherited history can address the fork itself.
 
@@ -113,7 +113,7 @@ The completed-turn action footer follows the recorded Turn end. Its action row s
 <a id="edit-and-resend"></a>
 ## Edit and resend
 
-A durable text-only user message offers **Edit and resend** beside Copy. Confirming forks the Session immediately before that message's Turn and sends the edited text as the child's first prompt. The child inherits everything before the Turn, receives an incremented title, and is revealed when the Host accepts the prompt. The original Session and every later message remain unchanged. The first user message has no prefix to inherit, so resending creates a new Session in the same Workspace with the source Session's working directory and Agent preset. An open target Turn is cancelled before branching. Attachments, unknown content blocks, a message outside the loaded Turn start, subagent Sessions, and missing `session/prompt`, `session/fork`, or `session/cancel` permission keep the action unavailable. If admission fails after branch creation, the branch opens with the edited text restored in its composer and the failure is reported.
+A durable text-only user message offers **Edit and resend** beside Copy. Confirming calls the Host `session/edit` command, which cancels and settles any running Turn, permanently deletes the message and everything after it from the stored Session record and full-text search, re-opens the same Session, and admits the edited text as the next Turn. The Session id, sidebar row, title, and workspace placement stay unchanged, and the Client reloads the rewritten history. The dialog warns that the message and everything after it are permanently deleted from the record and from search and cannot be undone. Attachments, unknown content blocks, a message outside the loaded Turn start, subagent Sessions, and missing `session/prompt` or running-Turn `session/cancel` permission keep the action unavailable. Failures keep the dialog open with the Host error; an append-only storage backend refuses the edit with an actionable error.
 
 -----
 
@@ -239,7 +239,7 @@ None; Chat presentation does not assemble or mutate provider requests.
 
 - **Manual paging during an active gesture** — manual consumption captures a persistent anchor when its page arrives, even if a touch gesture is already in progress. Subsequent movement can be restored to that anchor, constraining the gesture or its momentum until a new reading input releases it. The automatic touch deferral does not protect this explicit manual path.
 
-- **Editing is text-only and branch-based** — resending does not rewrite the original Session or carry attachments, and messages after the edited one remain only in the original conversation.
+- **Editing is text-only and destructive** — resending replaces the message in place in the same Session, permanently deletes the message and everything after it, and does not carry attachments.
 
 - **Running-icon resolution** — the animated whale uses a 28×28 image at a default 14×14 CSS size. Larger content fonts or device pixel ratios above 2 can soften the raster stroke; the static fallback remains vector-based. Browser image caching owns the animation clock, so remounting does not guarantee playback restarts at the first frame.
 

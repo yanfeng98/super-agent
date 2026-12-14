@@ -13,7 +13,7 @@ import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { PromptContentPart, QueueAction, SessionRequestId } from '../../types.ts'
-import type { PendingSubmissionAttachment, SessionSnapshot } from './snapshot.ts'
+import type { PendingSubmissionAttachment, PendingSubmissionPlacement, SessionSnapshot } from './snapshot.ts'
 
 /**
  * Why a local submission echo left the snapshot: `observed` when its durable
@@ -36,6 +36,12 @@ export interface BeginSubmissionInput {
   readonly text: string
   /** Ordered image previews and durable file metadata matching the upcoming prompt attachments. */
   readonly attachments: readonly PendingSubmissionAttachment[]
+  /**
+   * Surface fixed for this submission; omitted derives from running state and
+   * delivery mode. An edit supplies `transcript` because the replacement opens
+   * the conversation after the truncated Turn.
+   */
+  readonly placement?: PendingSubmissionPlacement | undefined
   /**
    * Called once when the Host accepted the prompt, in the same update that
    * publishes the echo, whether the receipt or an Inbox row showed it first.
@@ -84,6 +90,18 @@ export interface ISession {
    * @returns the minted identity for {@link prompt} plus the pre-prompt abandon path.
    */
   beginSubmission(input: BeginSubmissionInput): SubmissionHandle
+  /**
+   * Replace one sent user message in place and resend the edited text. The
+   * Host cancels any running Turn, rewrites the stored log at the target
+   * Turn's start, re-opens the Session, admits the edited text as one new
+   * Turn, and this Client then refetches the rewritten history. The Session
+   * id, list row, title, and workspace placement stay unchanged.
+   * @param messageId - durable identity of the editable user message.
+   * @param text - complete plain-text replacement.
+   * @param signal - optional caller cancellation before the Host takes exclusive control.
+   * @returns acceptance after the rewritten history reloads, or the Host's typed failure.
+   */
+  edit(messageId: MessageId, text: string, signal?: AbortSignal): Promise<RemoteResult<{ accepted: true }>>
   /**
    * Send a prompt into the session. The Host can hold the prompt at its
    * admission stage, so the call can stay open; acceptance publishes the

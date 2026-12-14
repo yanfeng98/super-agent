@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { MessageId } from '@deepseek-ai/dsh-llm/types'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type {
@@ -252,16 +254,17 @@ describe('MessageItem arms', () => {
     expect(writeText).toHaveBeenCalledWith('hello bubble')
   })
 
-  it('offers edit with the boundary before the Turn and passes the row text', () => {
+  it('offers in-place edit for a durable message and passes its id and row text', () => {
     const editUserMessage = vi.fn<(request: EditUserMessageRequest) => void>()
+    const messageId = brandString<MessageId>('message-4')
     const view = render(
       <MessageItem
         t={t}
         location={turnLocation(5)}
         editUserMessage={editUserMessage}
-        editMessageAccess={{ enabled: true, prompt: true, fork: true, cancel: true }}
+        editMessageAccess={{ enabled: true, prompt: true, cancel: true }}
         node={{
-          kind: 'user', seq: 4, time: 4_000,
+          kind: 'user', messageId, seq: 4, time: 4_000,
           content: [{ type: 'text', text: 'correct this' }],
           source: null,
         }}
@@ -270,10 +273,52 @@ describe('MessageItem arms', () => {
 
     fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
     expect(editUserMessage).toHaveBeenCalledExactlyOnceWith({
+      messageId,
       text: 'correct this',
-      boundarySeq: 4,
-      runningTurn: false,
     })
+  })
+
+  it('hides edit for a synthetic user row or without edit access flags', () => {
+    const editUserMessage = vi.fn<(request: EditUserMessageRequest) => void>()
+    const node = {
+      kind: 'user' as const, seq: 4, time: 4_000,
+      content: [{ type: 'text' as const, text: 'correct this' }],
+      source: null,
+    }
+    const synthetic = render(
+      <MessageItem
+        t={t}
+        location={turnLocation(5)}
+        editUserMessage={editUserMessage}
+        editMessageAccess={{ enabled: true, prompt: true, cancel: true }}
+        node={node}
+      />,
+    )
+    expect(synthetic.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
+    synthetic.unmount()
+
+    const messageId = brandString<MessageId>('message-5')
+    const denied = render(
+      <MessageItem
+        t={t}
+        location={turnLocation(5)}
+        editUserMessage={editUserMessage}
+        node={{ ...node, messageId }}
+      />,
+    )
+    expect(denied.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
+    denied.unmount()
+
+    const noPrompt = render(
+      <MessageItem
+        t={t}
+        location={turnLocation(5)}
+        editUserMessage={editUserMessage}
+        editMessageAccess={{ enabled: true, prompt: false, cancel: true }}
+        node={{ ...node, messageId }}
+      />,
+    )
+    expect(noPrompt.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
   })
 
   it('user copy falls back to execCommand when clipboard.writeText is unavailable', () => {

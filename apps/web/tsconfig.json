@@ -229,6 +229,7 @@
     "tests/web-search-round.e2e.ts",
     "tests/file-upload-round.e2e.ts",
     "tests/message-actions.e2e.ts",
+    "tests/in-place-message-edit.e2e.ts",
     "tests/open-in-app-ssh.e2e.ts",
     "tests/open-in-app-menus.e2e.ts",
     "tests/open-in-app-toolbar.e2e.ts",

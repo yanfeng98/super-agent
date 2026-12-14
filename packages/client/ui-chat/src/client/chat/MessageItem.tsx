@@ -416,30 +416,21 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
     ? node.location.turn
     : undefined
   const runningTurn = turn?.status === 'open'
-  const boundarySeq = turn?.start === undefined || turn.start.seq === 0
-    ? undefined
-    : turn.start.seq - 1
+  const messageId = node.kind === 'user' ? data.messageId : undefined
   const content = useMemo(() => contentParts(data.content), [data.content])
   const textOnly = content.attachments.length === 0 && content.rest.length === 0
     && content.text.trim() !== ''
-  const editAllowed = node.kind === 'user'
-    && editUserMessage !== undefined
-    && editMessageAccess?.enabled === true
-    && editMessageAccess.prompt
-    && (boundarySeq === undefined || editMessageAccess.fork)
-    && (!runningTurn || editMessageAccess.cancel)
   const editUnavailable = turn?.start === undefined
     ? t('message.editUnavailable.location')
     : textOnly ? undefined : t('message.editUnavailable.text')
-  const editAction = useMemo(() => (editUserMessage === undefined || !editAllowed
-    ? undefined
-    : (text: string): void => {
-      editUserMessage({
-        text,
-        runningTurn,
-        ...boundarySeq === undefined ? {} : { boundarySeq },
-      })
-    }), [boundarySeq, editAllowed, editUserMessage, runningTurn])
+  const editAction = useMemo(() => {
+    if (editUserMessage === undefined || messageId === undefined) return undefined
+    if (editMessageAccess?.enabled !== true || !editMessageAccess.prompt) return undefined
+    if (runningTurn && !editMessageAccess.cancel) return undefined
+    return (text: string): void => {
+      editUserMessage({ messageId, text })
+    }
+  }, [editMessageAccess, editUserMessage, messageId, runningTurn])
   // A steering row shares the renderer without the action list; a synthetic projection names no durable message.
   const userActions = node.kind === 'user' && data.messageId !== undefined
     ? renderSlot('conversation.chat.user-actions', { messageId: data.messageId })

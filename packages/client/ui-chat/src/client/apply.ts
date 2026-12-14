@@ -33,7 +33,6 @@ import type {
 import type { ChatSnapshot } from './contract/snapshot.ts'
 import { EMPTY_CHAT_SNAPSHOT } from './contract/snapshot.ts'
 import { ApprovalCommand } from './chat/ApprovalCommand.tsx'
-import { resendEditedMessage } from './chat/edit-resend.ts'
 import { sessionFilePath } from './file-path.ts'
 import { ChatView } from './chat/ChatView.tsx'
 import { ChatFlow } from './chat/ChatFlow.tsx'
@@ -332,13 +331,9 @@ export function apply(ctx: Context): void {
                 // Fork or child-title failure leaves the source view unchanged.
               })
           },
-          resendEditedMessage: async (request) => {
-            await resendEditedMessage({
-              sessions: ctx.sessions,
-              workspaces: ctx.get('workspaces'),
-              conversation: ctx.get('conversation'),
-              openSession: (childId) => { ctx.uiWorkspace.openSession(childId) },
-            }, { sessionId, ...request })
+          editMessage: async (request) => {
+            const result = await session.edit(request.messageId, request.text)
+            if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
           },
         }
       },

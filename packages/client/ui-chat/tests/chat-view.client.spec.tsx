@@ -15,7 +15,7 @@ import type {
   AssistantMessageNode, ChatFlowHookContext, ChatFlowOwnerProps, ChatFlowSlotProps,
   ChatNode, ChatNodeHookContext, ChatNodeOwnerProps, ChatSnapshot, UserActionOwnerProps, UserBeforeOwnerProps,
   ChatViewSlotProps, CommandNode, CompactionSummaryNode, ContextMessageNode, ConversationNode,
-  LegacyConversationSlice, ModelRetryNode, StartedToolCall, SteeringMessageNode,
+  EditUserMessageRequest, LegacyConversationSlice, ModelRetryNode, StartedToolCall, SteeringMessageNode,
   ToolCallBlock, ToolResultNode, TurnErrorNode, TurnMaxTokensNode,
   TranscriptViewMode, UserContentInput, UserMessageNode,
 } from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -168,15 +168,29 @@ function makeChatSource(init: ChatSlice = {}, snapshot?: ChatSnapshot) {
   }
 }
 
-const user = (seq: number, text: string): UserMessageNode => ({
+const user = (
+  seq: number,
+  text: string,
+  messageId?: MessageId,
+  source: unknown = null,
+  content: unknown = [{ type: 'text', text }],
+): UserMessageNode => ({
   kind: 'user',
+  ...(messageId === undefined ? {} : { messageId }),
   seq,
   time: seq * 1000,
-  content: [{ type: 'text', text }] as never,
-  source: null,
+  content: content as never,
+  source,
 })
-const userInTurn = (seq: number, text: string, turn: number): ConversationNode => ({
-  ...user(seq, text),
+const userInTurn = (
+  seq: number,
+  text: string,
+  turn: number,
+  messageId?: MessageId,
+  source: unknown = null,
+  content?: unknown,
+): ConversationNode => ({
+  ...user(seq, text, messageId, source, content),
   // The production Location index owns this association. The legacy fixture
   // accepts the extra coordinate so component tests can build the same view.
   turn,
@@ -456,7 +470,7 @@ function makeHarness(
     read: () => savedScroll,
   }
   const forkAt = vi.fn()
-  const resendEditedMessage = vi.fn<(request: { text: string; boundarySeq?: number; runningTurn: boolean }) => Promise<void>>()
+  const editMessage = vi.fn<(request: EditUserMessageRequest) => Promise<void>>()
     .mockResolvedValue(undefined)
   const openCompaction = vi.fn<(seq: number, signal: AbortSignal) => Promise<string | null>>(async () => null)
   const compactionPreview = createSnapshotStore(true)
@@ -603,7 +617,7 @@ function makeHarness(
     loadImage: vi.fn(() => Promise.reject(new Error('not used'))),
     chatScroll,
     forkAt,
-    resendEditedMessage,
+    editMessage,
     // Absent-service default; mention tests override with a real resolver.
     fileMentions: () => undefined,
     t,
@@ -631,7 +645,7 @@ function makeHarness(
     setConnection: (state: ConnectionState) => { connection.set(state) },
     openFile, openUserFile, loadOlder, consumeOlder, prepareOlder, loadThrough, openView,
     setOutline: (value: unknown) => { outlineValue = value },
-    chatScroll, forkAt, openCompaction, resendEditedMessage, toolOwners, fenceCalls, asideRenders, userActionOwners,
+    chatScroll, forkAt, openCompaction, editMessage, toolOwners, fenceCalls, asideRenders, userActionOwners,
     setCompactionPreview: (available: boolean) => { compactionPreview.set(available) },
     setPerformanceUsage: (mode: 'compact' | 'detailed') => { performanceUsage.set(mode) },
     setGrouped: (value: ConversationGroupedView<ProcessGroupData> | undefined) => {
@@ -2245,39 +2259,87 @@ describe('ChatView', () => {
     expect(h.forkAt).toHaveBeenCalledWith(3)
   }))
 
-  it('edits a sent user message and resends it from the boundary before its Turn', async () => {
+  it('edits a sent user message in place and submits its durable id once', async () => {
+    const messageId = brandString<MessageId>('message-typo')
     const h = makeHarness({
-      nodes: [userInTurn(1, 'typo', 1), assistant(2, 'reply', 1)],
+      nodes: [userInTurn(1, 'typo', 1, messageId), assistant(2, 'reply', 1)],
       turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
       turnEnds: new Map([[1, 4]]),
     })
     const view = render(<h.ChatView {...h.props} />)
 
     fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
-    expect(view.getByRole('dialog', { name: '编辑并重新发送' })).toBeTruthy()
+    const dialog = view.getByRole('dialog', { name: '编辑并重新发送' })
+    expect(dialog.textContent).toContain(zh['message.edit.description'])
+    expect(dialog.textContent).toContain('永久删除')
     const editor = view.getByRole('textbox', { name: '消息内容' })
     fireEvent.change(editor, { target: { value: 'corrected' } })
     fireEvent.click(view.getByRole('button', { name: '重新发送' }))
 
     await waitFor(() => {
-      expect(h.resendEditedMessage).toHaveBeenCalledExactlyOnceWith({
-        text: 'corrected',
-        boundarySeq: 2,
-        runningTurn: false,
-      })
+      expect(h.editMessage).toHaveBeenCalledExactlyOnceWith({ messageId, text: 'corrected' })
     })
     await waitFor(() => {
       expect(view.queryByRole('dialog', { name: '编辑并重新发送' })).toBeNull()
     })
   })
 
-  it('disables editing for non-text messages and messages without a loaded Turn start', () => {
-    const nonText = {
-      ...userInTurn(1, 'caption', 1),
-      content: [{ type: 'text', text: 'caption' }, { type: 'image', data: 'x' }] as never,
-    }
+  it('renders the edited echo and the reloaded durable message as one bubble', async () => {
+    const messageId = brandString<MessageId>('message-edited')
+    const requestId = 'edit-request' as SessionSnapshot['pendingSubmissions'][number]['requestId']
     const h = makeHarness({
-      nodes: [nonText, user(2, 'outside history')],
+      nodes: [userInTurn(1, 'wrong question', 1, messageId), assistant(2, 'old reply', 1)],
+      turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
+      turnEnds: new Map([[1, 4]]),
+    })
+    h.editMessage.mockImplementationOnce(async ({ messageId: target, text }) => {
+      act(() => {
+        h.setSession({ pendingSubmissions: [{
+          requestId, placement: 'transcript', time: 5_000, text, attachments: [],
+        }] })
+        h.setChat({
+          nodes: [userInTurn(1, text, 1, target, { kind: 'user', rpcId: requestId })],
+        })
+      })
+    })
+    const view = render(<h.ChatView {...h.props} />)
+
+    fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
+    fireEvent.change(view.getByRole('textbox', { name: '消息内容' }), { target: { value: 'corrected question' } })
+    fireEvent.click(view.getByRole('button', { name: '重新发送' }))
+
+    await waitFor(() => {
+      expect(h.editMessage).toHaveBeenCalledExactlyOnceWith({ messageId, text: 'corrected question' })
+    })
+    expect(view.getAllByText('corrected question')).toHaveLength(1)
+    expect(view.container.querySelector('[data-submission-echo]')).toBeNull()
+    expect(view.queryByText('wrong question')).toBeNull()
+    expect(view.queryByText('old reply')).toBeNull()
+  })
+
+  it('offers editing with prompt access even when session/fork is denied', () => {
+    const messageId = brandString<MessageId>('message-edit')
+    const h = makeHarness({
+      nodes: [userInTurn(1, 'typo', 1, messageId), assistant(2, 'reply', 1)],
+      turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
+      turnEnds: new Map([[1, 4]]),
+    })
+    const useAccess = vi.fn((endpoint: string) => endpoint !== 'session/fork')
+    Object.assign(h.props, { useAccess })
+    const view = render(<h.ChatView {...h.props} />)
+
+    fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
+    expect(view.getByRole('dialog', { name: '编辑并重新发送' })).toBeTruthy()
+    expect(useAccess).toHaveBeenCalledWith('session/prompt')
+  })
+
+  it('disables editing for non-text messages and messages without a loaded Turn start', () => {
+    const nonText = userInTurn(
+      1, 'caption', 1, brandString<MessageId>('message-caption'), null,
+      [{ type: 'text', text: 'caption' }, { type: 'image', data: 'x' }],
+    )
+    const h = makeHarness({
+      nodes: [nonText, user(2, 'outside history', brandString<MessageId>('message-2'))],
       turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
       turnEnds: new Map([[1, 4]]),
     })
@@ -2291,8 +2353,9 @@ describe('ChatView', () => {
   })
 
   it('hides editing without prompt permission or in a subagent conversation', () => {
+    const messageId = brandString<MessageId>('message-question')
     const h = makeHarness({
-      nodes: [userInTurn(1, 'question', 1), assistant(2, 'reply', 1)],
+      nodes: [userInTurn(1, 'question', 1, messageId), assistant(2, 'reply', 1)],
       turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
       turnEnds: new Map([[1, 4]]),
     })
@@ -2302,7 +2365,7 @@ describe('ChatView', () => {
     denied.unmount()
 
     const subagent = makeHarness({
-      nodes: [userInTurn(1, 'question', 1), assistant(2, 'reply', 1)],
+      nodes: [userInTurn(1, 'question', 1, messageId), assistant(2, 'reply', 1)],
       turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
       turnEnds: new Map([[1, 4]]),
     }, {
@@ -2312,24 +2375,22 @@ describe('ChatView', () => {
     expect(child.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
   })
 
-  it('marks a running Turn in the edit request and requires cancel permission', async () => {
+  it('sends a running Turn edit and requires cancel permission', async () => {
+    const messageId = brandString<MessageId>('message-running')
     const h = makeHarness({
-      nodes: [userInTurn(1, 'typo', 1), assistant(2, 'partial', 1)],
+      nodes: [userInTurn(1, 'typo', 1, messageId), assistant(2, 'partial', 1)],
       turnTimings: new Map([[1, { startTime: 1_000 }]]),
     }, { running: true })
     const view = render(<h.ChatView {...h.props} />)
     fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
     fireEvent.click(view.getByRole('button', { name: '重新发送' }))
     await waitFor(() => {
-      expect(h.resendEditedMessage).toHaveBeenCalledExactlyOnceWith({
-        text: 'typo',
-        runningTurn: true,
-      })
+      expect(h.editMessage).toHaveBeenCalledExactlyOnceWith({ messageId, text: 'typo' })
     })
     view.unmount()
 
     const denied = makeHarness({
-      nodes: [userInTurn(1, 'typo', 1), assistant(2, 'partial', 1)],
+      nodes: [userInTurn(1, 'typo', 1, messageId), assistant(2, 'partial', 1)],
       turnTimings: new Map([[1, { startTime: 1_000 }]]),
     }, { running: true })
     denied.props.useAccess = action => action !== 'session/cancel'
