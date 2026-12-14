@@ -31,7 +31,7 @@ By default nothing runs on its own: the accept mode is `observe`, and a Ticket s
 
 ### Game Studio handoffs
 
-Enable Game Studio in the DSH profile that runs Superagent. Select the game repository as the Superagent design and execution project. Start a design in the main Session with `设计：` and ask for a specific playable slice, or use `/game-studio-handoff` in a game workspace that already has an approved brief. The handoff carries the approved spec, Ticket dependencies, and the Game Studio workflow and playtest evidence each Executor should use.
+Enable Game Studio in the DSH profile that runs Superagent. Select the game repository as the Superagent design and execution project. Start a design in the main Session with `设计：` and ask for a specific playable slice, or invoke `/game-studio` in a game workspace that already has an approved brief and ask for the handoff. The handoff carries the approved spec, Ticket dependencies, and the Game Studio workflow and playtest evidence each Executor should use.
 
 An implementation Executor can use the enabled profile's `game_studio_delegate` tool to start specialist roles. The Ticket's existing tool guard also applies to those children. The main orchestration Session and design Executor retain their usual tool scopes.
 
