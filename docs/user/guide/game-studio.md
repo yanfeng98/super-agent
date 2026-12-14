@@ -74,7 +74,7 @@ A genre chipset or an engine note is one call away: `view: reference` with `refe
 
 `game_studio_artifacts` with `view: engine` first liststhe engines the workspace root identifies — Godot, Unity, Unreal, Web, Ebitengine, Bevy, Defold, LÖVE, pygame and Roblox — with the marker it saw, the support tier (A has native commands and coherence checks; B is recorded in `project.yaml` and takes its commands from the kit) and where the version comes from. A conflict is reported, not resolved: the recorded `project.yaml` engine stays authoritative.
 
-For engine-level detail, load `/game-studio-implementation`. Its family indexes cover 76 topics: engine recipes (scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export), cross-engine disciplines, genre build recipes and shipping workflows. It is a read-only vendored snapshot under Apache-2.0; open findings are listed in its `KNOWN-ISSUES.md`, and three.js work routes to the Web craft pack instead.
+For engine-level detail, the entry reads the packaged implementation body (`game-studio-implementation`). Its family indexes cover 76 topics: engine recipes (scene and node setup, input, physics, save systems, UI, shaders, multiplayer, export), cross-engine disciplines, genre build recipes and shipping workflows. It is a read-only vendored snapshot under Apache-2.0; open findings are listed in its `KNOWN-ISSUES.md`, and three.js work routes to the Web craft pack instead.
 
 Engine, document and Steam checks ship as read-only Python 3.10+: `check_godot_project.py`, `check_unity_project.py`, `check_unity_build_size.py`, `check_docs.py` and `check_steam_build.py` under `assets/.../checks/`. Exit 1 means findings, exit 2 means the checker could not inspect, and a skipped run is never a pass.
 
@@ -95,7 +95,7 @@ Superagent supplies the base and reviewed head; `prepare-phase.mjs --base <sha> 
 
 ## Hand work over
 
-`/game-studio-handoff` turns approved stories into a spec and a handoff manifest inside the game workspace; Superagent's own import, dependency, worktree and review rules decide what starts and merges. Specialists are delegated through `game_studio_delegate`, and each starts with the tool grant its upstream role declares.
+The entry's handoff workflow turns approved stories into a spec and a handoff manifest inside the game workspace; Superagent's own import, dependency, worktree and review rules decide what starts and merges. Specialists are delegated through `game_studio_delegate`, and each starts with the tool grant its upstream role declares.
 
 ## Limits
 

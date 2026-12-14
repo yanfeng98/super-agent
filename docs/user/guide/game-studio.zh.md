@@ -74,7 +74,7 @@ cd game && npm ci && npm run dev
 
 `game_studio_artifacts` 的 `view: engine` 先列出工作区根目录识别到的引擎——Godot、Unity、Unreal、Web、 Ebitengine、Bevy、Defold、LÖVE、pygame 与 Roblox——并给出所见的标记、支持档位（A 有原生命令与一致性检查， B 只检测与记录）以及版本来源。冲突会被报告而不是被解决：`project.yaml` 里记录的引擎仍然是权威。
 
-需要引擎级细节时加载 `/game-studio-implementation`。它的家族索引覆盖 76 个主题：引擎配方（场景与节点、 输入、物理、存档、UI、shader、多人、导出）、跨引擎学科、类型建造配方与发行流程。它是一个 Apache-2.0 的 只读快照；未修问题列在 `KNOWN-ISSUES.md`，three.js 相关工作改道 Web 手工艺包。
+需要引擎级细节时，入口会读取随包的实现正文（`game-studio-implementation`）。它的家族索引覆盖 76 个主题：引擎配方（场景与节点、 输入、物理、存档、UI、shader、多人、导出）、跨引擎学科、类型建造配方与发行流程。它是一个 Apache-2.0 的 只读快照；未修问题列在 `KNOWN-ISSUES.md`，three.js 相关工作改道 Web 手工艺包。
 
 引擎、文档与 Steam 检查以只读 Python 3.10+ 脚本随包：`check_godot_project.py`、`check_unity_project.py`、 `check_unity_build_size.py`、`check_docs.py` 与 `check_steam_build.py`，位于 `assets/.../checks/`。 退出码 1 表示发现问题，2 表示无法检查；跳过的运行不会记成通过。
 
@@ -95,7 +95,7 @@ Superagent 会提供基线与被评审头；`prepare-phase.mjs --base <提交> -
 
 ## 交接工作
 
-`/game-studio-handoff` 把已批准的故事变成规格与交接清单，写到游戏工作区内；启动与合并仍由 Superagent 自己的导入、依赖、worktree 与评审规则决定。专家通过 `game_studio_delegate` 委派，每个专家都从上游角色声明的工具授权起步。
+入口的 handoff 工作流把已批准的故事变成规格与交接清单，写到游戏工作区内；启动与合并仍由 Superagent 自己的导入、依赖、worktree 与评审规则决定。专家通过 `game_studio_delegate` 委派，每个专家都从上游角色声明的工具授权起步。
 
 ## 限制
 

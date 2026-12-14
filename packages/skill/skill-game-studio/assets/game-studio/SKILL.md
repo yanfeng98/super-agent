@@ -179,11 +179,11 @@ Old upstream name of `next-step`. Keep it working as an alias that runs that wor
 
 1. Read the workflow catalog through `game_studio_artifacts` and the project's current stage through
    `view: stage`.
-2. List the skills that exist but are not in the catalog, so an unlisted capability is found rather
-   than missed.
+2. List the workflow bodies that exist but are not in the catalog, so an unlisted capability is found
+   rather than missed.
 3. Read the session context: what was just done, what evidence exists, what is missing.
-4. Recommend the single next step with the reason and the command that starts it, not a menu of every
-   possibility.
+4. Recommend the single next step with the reason and the reference body that carries it, not a menu
+   of every possibility.
 
 ## Upstream reference
 
