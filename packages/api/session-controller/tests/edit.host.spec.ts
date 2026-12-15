@@ -5,6 +5,7 @@ import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-test
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { MessageId } from '@deepseek-ai/dsh-llm'
 import { buildSessionHeader, type SessionId } from '@deepseek-ai/dsh-session'
+import { SessionPersistenceBusyError, SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
@@ -14,7 +15,7 @@ import type { SessionEditRequest, SessionPromptRequest, SessionRequestId } from 
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
 import { SessionEditCommand } from '../src/edit.ts'
-import { createSessionTestRemote, mountTestPersistence, testSessionPersistence } from './test-remote.ts'
+import { createSessionTestRemote, mountTestPersistence, storeSession, testSessionPersistence } from './test-remote.ts'
 
 const sid = (id: string): SessionId => brandString<SessionId>(id)
 const requestId = (id: string): SessionRequestId => brandString<SessionRequestId>(id)
@@ -331,6 +332,171 @@ it('refuses append-only storage without cancelling or rewriting anything', async
     details: { sessionId },
   })
   expect(rewrite).not.toHaveBeenCalled()
+})
+
+it('refuses blank replacement text before touching the Session', async () => {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  const agents = new ApiSessionAgentController(ctx)
+  const editor = new SessionEditCommand(ctx, agents, new SessionCommandController(ctx, agents, process.cwd()))
+
+  const failure = await editor.edit({
+    sessionId: sid('edit-blank'),
+    messageId: brandString<MessageId>('message'),
+    requestId: requestId('edit-blank'),
+    text: '   ',
+  }, { kind: 'user', rpcId: requestId('edit-blank') }).catch((error: unknown) => error)
+
+  expect(remoteErrorOf(failure)).toMatchObject({ code: 'gateway/bad-request' })
+})
+
+it('refuses an invalid target on a cold Session without writing a resume marker', async () => {
+  const { ctx, remote } = await setup({ script: [textResponse('answer one')] })
+  const templateId = sid('cold-invalid-template')
+  const templateAgent = await open(remote, ctx, templateId)
+  expect((await remote.prompt(prompt(templateId, 'template-p', 'template question'))).ok).toBe(true)
+  await templateAgent.whenIdle()
+  const template = await storedSession(ctx, templateId)
+  const coldId = sid('cold-invalid-target')
+  await storeSession(ctx, buildSessionHeader(coldId, { cwd: process.cwd() }), template.events)
+  const before = await storedText(ctx, coldId)
+
+  const result = await remote.edit(edit(coldId, 'missing-message', 'cold-invalid-edit', 'replacement'))
+
+  expect(result.ok ? undefined : remoteErrorOf(result.error)).toMatchObject({
+    code: 'session/edit-invalid',
+    details: { sessionId: coldId, messageId: 'missing-message', reason: 'not-found' },
+  })
+  expect(await storedText(ctx, coldId)).toBe(before)
+  expect(ctx.agents.get(coldId)).toBeUndefined()
+})
+
+it('returns the original acceptance for an already-admitted edit retry on a cold Session', async () => {
+  const { ctx, remote } = await setup({ script: [textResponse('answer one')] })
+  const templateId = sid('cold-retry-template')
+  const templateAgent = await open(remote, ctx, templateId)
+  expect((await remote.prompt(prompt(templateId, 'template-p', 'template question'))).ok).toBe(true)
+  await templateAgent.whenIdle()
+  const template = await storedSession(ctx, templateId)
+  const coldId = sid('cold-retry')
+  await storeSession(ctx, buildSessionHeader(coldId, { cwd: process.cwd() }), template.events)
+  const before = await storedText(ctx, coldId)
+  const rewrite = vi.spyOn(ctx.sessionPersistence, 'rewrite')
+
+  const result = await remote.edit(edit(coldId, 'missing-message', 'template-p', 'replacement'))
+
+  expect(result).toEqual({ ok: true, value: { accepted: true } })
+  expect(rewrite).not.toHaveBeenCalled()
+  expect(await storedText(ctx, coldId)).toBe(before)
+  expect(ctx.agents.get(coldId)).toBeUndefined()
+})
+
+it('maps cold read failures for editing to stable wire errors', async () => {
+  const { ctx, remote } = await setup({ script: [textResponse('answer one')] })
+  const templateId = sid('cold-read-failure-template')
+  const templateAgent = await open(remote, ctx, templateId)
+  expect((await remote.prompt(prompt(templateId, 'template-p', 'template question'))).ok).toBe(true)
+  await templateAgent.whenIdle()
+  const template = await storedSession(ctx, templateId)
+  const coldId = sid('cold-read-failure')
+  await storeSession(ctx, buildSessionHeader(coldId, { cwd: process.cwd() }), template.events)
+  const before = await storedText(ctx, coldId)
+  const openSpy = vi.spyOn(ctx.sessionPersistence, 'open')
+  const attempt = () => remote.edit(edit(coldId, 'missing-message', 'cold-read-edit', 'replacement'))
+
+  openSpy.mockRejectedValueOnce(new SessionPersistenceNotFoundError(coldId))
+  const missing = await attempt()
+  expect(missing.ok ? undefined : remoteErrorOf(missing.error)).toMatchObject({ code: 'session/not-found' })
+  openSpy.mockRejectedValueOnce(new SessionPersistenceBusyError(coldId))
+  const busy = await attempt()
+  expect(busy.ok ? undefined : remoteErrorOf(busy.error)).toMatchObject({ code: 'session/in-use' })
+  openSpy.mockRejectedValueOnce(new Error('read broken'))
+  const broken = await attempt()
+  expect(broken.ok ? undefined : remoteErrorOf(broken.error)).toMatchObject({ code: 'gateway/internal' })
+  const realOpen = ctx.sessionPersistence.open.bind(ctx.sessionPersistence)
+  openSpy.mockImplementationOnce(async (sessionId, access, options) => {
+    const real = await realOpen(sessionId, access, options)
+    return {
+      id: real.id,
+      header: real.header,
+      inheritedEventCount: real.inheritedEventCount,
+      access: real.access,
+      read: () => Promise.reject(new Error('read broken')),
+      close: () => real.close(),
+    } as never
+  })
+  const readFailed = await attempt()
+  expect(readFailed.ok ? undefined : remoteErrorOf(readFailed.error)).toMatchObject({ code: 'gateway/internal' })
+  expect(await storedText(ctx, coldId)).toBe(before)
+})
+
+it('leaves a cold Session unchanged when its rewrite fails', async () => {
+  const { ctx, remote } = await setup({ script: [textResponse('answer one')] })
+  const templateId = sid('cold-failure-template')
+  const templateAgent = await open(remote, ctx, templateId)
+  expect((await remote.prompt(prompt(templateId, 'template-p', 'template question'))).ok).toBe(true)
+  await templateAgent.whenIdle()
+  const template = await storedSession(ctx, templateId)
+  const coldId = sid('cold-failure')
+  await storeSession(ctx, buildSessionHeader(coldId, { cwd: process.cwd() }), template.events)
+  const target = template.events.find(event => event.type === 'user/message')
+  if (target?.type !== 'user/message') throw new Error('template has no user message')
+  const before = await storedText(ctx, coldId)
+  const rewrite = vi.spyOn(ctx.sessionPersistence, 'rewrite').mockRejectedValueOnce(new Error('disk full'))
+
+  const result = await remote.edit(edit(coldId, target.data.id, 'cold-failed-edit', 'corrected cold question'))
+
+  expect(result.ok ? undefined : remoteErrorOf(result.error)).toMatchObject({
+    code: 'session/edit-failed',
+    details: { sessionId: coldId, stage: 'rewrite' },
+  })
+  expect(await storedText(ctx, coldId)).toBe(before)
+  expect(rewrite).toHaveBeenCalledOnce()
+  expect(ctx.agents.get(coldId)).toBeUndefined()
+})
+
+it('edits a cold Session without resuming it before the rewrite', async () => {
+  const { ctx, remote } = await setup({
+    script: [textResponse('answer one'), textResponse('answer cold edited')],
+  })
+  const templateId = sid('cold-edit-template')
+  const templateAgent = await open(remote, ctx, templateId)
+  expect((await remote.prompt(prompt(templateId, 'template-p', 'template question'))).ok).toBe(true)
+  await templateAgent.whenIdle()
+  const template = await storedSession(ctx, templateId)
+  const coldId = sid('cold-edit')
+  await storeSession(ctx, buildSessionHeader(coldId, { cwd: process.cwd() }), template.events)
+  const target = template.events.find(event => event.type === 'user/message')
+  if (target?.type !== 'user/message') throw new Error('template has no user message')
+
+  const result = await remote.edit(edit(coldId, target.data.id, 'cold-edit-request', 'corrected cold question'))
+
+  expect(result).toEqual({ ok: true, value: { accepted: true } })
+  const reopened = ctx.agents.get(coldId)
+  expect(reopened).toBeDefined()
+  await reopened?.whenIdle()
+  const stored = await storedText(ctx, coldId)
+  expect(stored).toContain('corrected cold question')
+  expect(stored).not.toContain('template question')
+  expect(stored).not.toContain('answer one')
+})
+
+it('reports a composition without a persistence backend as an internal error', async () => {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(SessionStore)
+  const agents = new ApiSessionAgentController(ctx)
+  const editor = new SessionEditCommand(ctx, agents, new SessionCommandController(ctx, agents, process.cwd()))
+
+  const failure = await editor.edit({
+    sessionId: sid('edit-no-backend'),
+    messageId: brandString<MessageId>('message'),
+    requestId: requestId('edit-no-backend'),
+    text: 'replacement',
+  }, { kind: 'user', rpcId: requestId('edit-no-backend') })
+    .catch((error: unknown) => error)
+
+  expect(remoteErrorOf(failure)).toMatchObject({ code: 'gateway/internal' })
 })
 
 it('edits a message inside a fork inherited prefix and continues from the corrected Turn', async () => {

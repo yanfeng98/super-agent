@@ -2361,6 +2361,7 @@ describe('ChatView', () => {
 
     fireEvent.click(view.getByRole('button', { name: '编辑并重新发送' }))
     expect(view.getByRole('dialog', { name: '编辑并重新发送' })).toBeTruthy()
+    expect(useAccess).toHaveBeenCalledWith('session/edit')
     expect(useAccess).toHaveBeenCalledWith('session/prompt')
   })
 
@@ -2395,6 +2396,16 @@ describe('ChatView', () => {
     expect(denied.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
     denied.unmount()
 
+    const editDenied = makeHarness({
+      nodes: [userInTurn(1, 'question', 1, messageId), assistant(2, 'reply', 1)],
+      turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
+      turnEnds: new Map([[1, 4]]),
+    })
+    editDenied.props.useAccess = action => action !== 'session/edit'
+    const readOnly = render(<editDenied.ChatView {...editDenied.props} />)
+    expect(readOnly.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
+    readOnly.unmount()
+
     const subagent = makeHarness({
       nodes: [userInTurn(1, 'question', 1, messageId), assistant(2, 'reply', 1)],
       turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
@@ -2427,6 +2438,18 @@ describe('ChatView', () => {
     denied.props.useAccess = action => action !== 'session/cancel'
     const blocked = render(<denied.ChatView {...denied.props} />)
     expect(blocked.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
+    blocked.unmount()
+
+    // Editing an earlier completed Turn still cancels the Session's running
+    // Turn, so it requires cancel permission while the Session is running.
+    const earlier = makeHarness({
+      nodes: [userInTurn(1, 'completed', 1, messageId), assistant(2, 'reply', 1)],
+      turnTimings: new Map([[1, { startTime: 1_000, endTime: 2_000 }]]),
+      turnEnds: new Map([[1, 4]]),
+    }, { running: true })
+    earlier.props.useAccess = action => action !== 'session/cancel'
+    const earlierBlocked = render(<earlier.ChatView {...earlier.props} />)
+    expect(earlierBlocked.queryByRole('button', { name: '编辑并重新发送' })).toBeNull()
   })
 
   it('keeps pending file mentions non-interactive until admission enables the reference injector', () => {

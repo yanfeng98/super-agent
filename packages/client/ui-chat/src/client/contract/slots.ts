@@ -78,7 +78,9 @@ export interface EditUserMessageRequest {
 
 /**
  * Effective actions a Chat view may offer for editing sent user messages.
- * `enabled` excludes conversation kinds that never edit, such as subagents.
+ * `enabled` excludes conversation kinds that never edit, such as subagents,
+ * Sessions whose access snapshot excludes `session/edit` or `session/prompt`,
+ * and Sessions running a Turn while `session/cancel` is excluded.
  */
 export interface MessageEditAccess {
   readonly enabled: boolean

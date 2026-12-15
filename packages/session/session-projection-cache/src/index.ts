@@ -227,7 +227,13 @@ export class SessionProjectionCache extends Service {
     // from events no stored log contains). At detach the store entry is
     // already gone; persistence's own retirement drain covers that path and
     // any residual overreach is caught by the cold read's anchored floor.
-    if (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session)
+    if (this.ctx.sessions.get(session.id) === session) {
+      await this.ctx.sessions.flush(session)
+      // The Session was released while its flush was pending, for example by
+      // an in-place edit that purges the checkpoint after release. A detach
+      // write owns the newer cut; this older snapshot must not land after it.
+      if (this.ctx.sessions.get(session.id) !== session) return
+    }
     await this.put(
       session.id,
       identityOf(session.header, session.inheritedEventCount),

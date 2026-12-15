@@ -328,6 +328,12 @@ export class Session implements SessionFace {
    */
   handleRewritten(): boolean {
     if (this.activeEdit !== undefined) {
+      // Only the first notification while an edit is in flight belongs to
+      // that edit; any later one announces another rewrite and must reload.
+      if (this.activeEdit.notified) {
+        void this.reloadAfterRewrite()
+        return true
+      }
       this.activeEdit.notified = true
       return true
     }

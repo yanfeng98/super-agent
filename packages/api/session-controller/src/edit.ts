@@ -22,12 +22,7 @@ import {
 } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type {} from '@deepseek-ai/dsh-session-query'
-import {
-  SessionPersistenceBusyError,
-  SessionPersistenceNotFoundError,
-  SessionPersistenceRewriteUnsupportedError,
-} from '@deepseek-ai/dsh-session-persistence'
-import type { SessionPersistence, SessionRewrite } from '@deepseek-ai/dsh-session-persistence'
+import type { SessionHandle, SessionPersistence, SessionRewrite } from '@deepseek-ai/dsh-session-persistence'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { ApiSessionAgentController } from './agent.ts'
 import { hasPromptContent, type SessionCommandController } from './commands.ts'
@@ -143,17 +138,30 @@ function applyClaimEvent(state: InboxFoldState, event: SessionEvent): void {
 /**
  * Fold the retained prefix's inbox state and record each splice's facts.
  * @param events - retained events in log order.
+ * @param clearedClaims - when supplied, receives messages whose pending claim
+ *   a later demoted inherited marker clears.
  * @returns the final fold state and facts keyed by event sequence.
  */
-function foldRetained(events: readonly SessionEvent[]): {
+function foldRetained(
+  events: readonly SessionEvent[],
+  clearedClaims?: Set<MessageId>,
+): {
   readonly state: InboxFoldState
   readonly splices: Map<number, SpliceFacts>
 } {
   const state = emptyFoldState()
   const splices = new Map<number, SpliceFacts>()
   for (const event of events) {
-    if (event.type === 'agent/inbox/spliced') splices.set(event.seq, applySplice(state, event.data))
-    else applyClaimEvent(state, event)
+    if (event.type === 'agent/inbox/spliced') {
+      splices.set(event.seq, applySplice(state, event.data))
+      continue
+    }
+    if (clearedClaims !== undefined && event.type === 'session/end-seed' && event.data.inherited === true) {
+      // A retained turn/start would keep the seed; with none, an interrupted
+      // claim cannot exist, so only the pending claim can be set here.
+      for (const message of state.claim.pending) clearedClaims.add(message.id)
+    }
+    applyClaimEvent(state, event)
   }
   return { state, splices }
 }
@@ -188,6 +196,35 @@ function turnOpeners(events: readonly SessionEvent[]): Map<number, UserMessage> 
     }
   }
   return openers
+}
+
+/**
+ * Whether the stored log already admitted a prompt carrying this request identity.
+ * @param events - stored events in log order.
+ * @param requestId - client-minted prompt identity to look up.
+ * @param inheritedEventCount - fork-inherited prefix length whose copied ids are not this Session's requests.
+ * @returns whether this Session already admitted the request.
+ */
+export function eventsContainPromptRequest(
+  events: readonly SessionEvent[],
+  requestId: SessionEditRequest['requestId'],
+  inheritedEventCount: number,
+): boolean {
+  const seen = new Set<MessageId>()
+  for (const event of events) {
+    const messages = event.type === 'agent/inbox/spliced' ? event.data.inserted
+      : event.type === 'user/message' ? [event.data] : undefined
+    if (messages === undefined) continue
+    for (const message of messages) {
+      if (seen.has(message.id)) continue
+      seen.add(message.id)
+      if (event.seq < inheritedEventCount) continue
+      const source = message.source
+      if ((source.kind === 'user' || source.kind === 'retry') && 'rpcId' in source
+        && source.rpcId === requestId) return true
+    }
+  }
+  return false
 }
 
 /**
@@ -253,11 +290,15 @@ export function buildEditReplacement(
     : insideInherited ? target.turnStartSeq : session.inheritedEventCount
   const clonedHeader = structuredClone(session.header)
   const header = clearsSeed ? { ...clonedHeader, isSeeded: false } : clonedHeader
-  const { state, splices } = foldRetained(retained)
+  // Demoting an earlier inherited marker drops its claim-clearing effect, so
+  // messages that marker discarded from an unopened claim must leave the log too.
+  const clearedByMarker = new Set<MessageId>()
+  const { state, splices } = foldRetained(retained, clearsSeed ? clearedByMarker : undefined)
   // Everything still queued, or still claimed for an unopened step, is content
   // the edit discards: the target message, unsent queued input, and a claim an
   // interrupted earlier Turn would restore on the next open.
   const discarded = new Set<MessageId>([
+    ...clearedByMarker,
     ...state.queues['next-turn'].map(message => message.id),
     ...state.queues['next-step'].map(message => message.id),
     ...state.claim.pending.map(message => message.id),
@@ -349,6 +390,9 @@ export class SessionEditCommand {
     signal?: AbortSignal,
   ): Promise<SessionEditValue> {
     signal?.throwIfAborted()
+    if (!hasPromptContent([{ type: 'text', text: request.text }])) {
+      throw new RemoteError('gateway/bad-request', 'edited text must include non-whitespace text', {})
+    }
     const state = { rewritten: false }
     try {
       return await this.agents.runExclusive(
@@ -384,36 +428,12 @@ export class SessionEditCommand {
     if (!persistence.canRewrite) throw this.unsupportedEdit(sessionId)
     const token = this.agents.beginEdit(sessionId)
     try {
-      const opened = await this.agents.resolveAgentForEdit(sessionId, token)
-      if ('error' in opened) throw opened.error
-      const agent = opened.agent
-      // A transport retry of a committed edit observes its admitted message.
-      if (this.commands.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
-      const target = this.locate(await agent.session.readEvents(), request)
-      if (agent.status === 'running' || agent.inbox.nextTurn.length > 0 || agent.inbox.nextStep.length > 0) {
-        agent.cancel({ kind: 'user' })
-        await agent.whenIdle()
-      }
-      const events = await agent.session.readEvents()
-      const settled = this.locate(events, request)
-      if (settled.turnStartSeq !== target.turnStartSeq) {
-        throw new RemoteError(
-          'session/edit-failed',
-          `session "${sessionId}" changed while its message was being edited`,
-          { sessionId, stage: 'rewrite' },
-        )
-      }
-      let replacement: SessionRewrite
-      try {
-        replacement = buildEditReplacement(events, settled, agent.session)
-      } catch (error: unknown) {
-        throw this.rewritePreparationFailure(sessionId, request.messageId, error)
-      }
-      await this.release(agent)
+      const replacement = await this.prepareReplacement(request, persistence, token)
+      if (replacement === null) return { accepted: true }
       try {
         await persistence.rewrite(sessionId, replacement)
       } catch (error: unknown) {
-        throw this.rewriteFailure(sessionId, error)
+        throw await this.rewriteFailure(sessionId, error)
       }
       state.rewritten = true
       await this.purgeDerived(sessionId)
@@ -432,9 +452,6 @@ export class SessionEditCommand {
         mode: 'queue',
         content: [{ type: 'text', text: request.text }],
       }
-      if (!hasPromptContent(prompt.content)) {
-        throw new RemoteError('gateway/bad-request', 'edited text must include non-whitespace text', {})
-      }
       try {
         return await this.commands.admitPrompt(reopened.agent, prompt, source)
       } catch (error: unknown) {
@@ -449,6 +466,105 @@ export class SessionEditCommand {
     } finally {
       this.agents.endEdit(sessionId, token)
     }
+  }
+
+  /**
+   * Prepare the replacement log and release any live Agent. A cold Session is
+   * read without resuming it, so an invalid target or failed rewrite never
+   * writes the resume marker into its stored log.
+   * @param request - validated edit request.
+   * @param persistence - mounted storage backend.
+   * @param token - exclusive edit fence token for the post-rewrite reopen.
+   * @returns the replacement, or null when the request was already admitted.
+   */
+  private async prepareReplacement(
+    request: SessionEditRequest,
+    persistence: SessionPersistence,
+    token: symbol,
+  ): Promise<SessionRewrite | null> {
+    const sessionId = request.sessionId
+    if (this.ctx.sessions.get(sessionId) === undefined && this.ctx.agents.get(sessionId) === undefined) {
+      const stored = await this.readStoredLog(sessionId, persistence)
+      if (eventsContainPromptRequest(stored.events, request.requestId, stored.inheritedEventCount)) return null
+      const target = this.locate(stored.events, request)
+      try {
+        return buildEditReplacement(stored.events, target, stored)
+      } catch (error: unknown) {
+        throw this.rewritePreparationFailure(sessionId, error)
+      }
+    }
+    const opened = await this.agents.resolveAgentForEdit(sessionId, token)
+    if ('error' in opened) throw opened.error
+    const agent = opened.agent
+    // A transport retry of a committed edit observes its admitted message.
+    if (this.commands.hasPromptRequest(agent.session, request.requestId)) return null
+    const target = this.locate(await agent.session.readEvents(), request)
+    if (agent.status === 'running' || agent.inbox.nextTurn.length > 0 || agent.inbox.nextStep.length > 0) {
+      agent.cancel({ kind: 'user' })
+      await agent.whenIdle()
+    }
+    const events = await agent.session.readEvents()
+    const settled = this.locate(events, request)
+    if (settled.turnStartSeq !== target.turnStartSeq) {
+      throw new RemoteError(
+        'session/edit-failed',
+        `session "${sessionId}" changed while its message was being edited`,
+        { sessionId, stage: 'rewrite' },
+      )
+    }
+    let replacement: SessionRewrite
+    try {
+      replacement = buildEditReplacement(events, settled, agent.session)
+    } catch (error: unknown) {
+      throw this.rewritePreparationFailure(sessionId, error)
+    }
+    await this.release(agent)
+    return replacement
+  }
+
+  /**
+   * Read one cold stored log for an edit without resuming its Agent.
+   * @param sessionId - stored Session identity.
+   * @param persistence - mounted storage backend.
+   * @returns the stored header, inherited cut, and events.
+   */
+  private async readStoredLog(
+    sessionId: SessionId,
+    persistence: SessionPersistence,
+  ): Promise<{ header: SessionHeader; inheritedEventCount: SessionLogOffset; events: readonly SessionEvent[] }> {
+    let handle: SessionHandle | undefined
+    try {
+      handle = await persistence.open(sessionId, 'read')
+      const read = await handle.read()
+      return { header: handle.header, inheritedEventCount: handle.inheritedEventCount, events: read.events }
+    } catch (error: unknown) {
+      throw await this.readFailure(sessionId, error)
+    } finally {
+      await handle?.close()
+    }
+  }
+
+  /** Map one cold read failure to the edit's stable failure. */
+  private async readFailure(sessionId: SessionId, error: unknown): Promise<RemoteError> {
+    const { SessionPersistenceBusyError, SessionPersistenceNotFoundError } =
+      await import('@deepseek-ai/dsh-session-persistence')
+    if (error instanceof SessionPersistenceBusyError) {
+      return new RemoteError(
+        'session/in-use',
+        `session "${sessionId}" is still held by an open storage handle`,
+        { sessionId },
+        { cause: error },
+      )
+    }
+    if (error instanceof SessionPersistenceNotFoundError) {
+      return new RemoteError('session/not-found', `session "${sessionId}" not found`, { sessionId }, { cause: error })
+    }
+    return new RemoteError(
+      'gateway/internal',
+      `failed to read stored session "${sessionId}" for editing: ${String(error)}`,
+      { sessionId },
+      { cause: error },
+    )
   }
 
   /** Read the target from the log, mapping one refusal to the wire failure. */
@@ -469,15 +585,7 @@ export class SessionEditCommand {
   }
 
   /** Classify a replacement that failed to build, before anything is released. */
-  private rewritePreparationFailure(sessionId: SessionId, messageId: MessageId, error: unknown): RemoteError {
-    if (error instanceof EditTargetError) {
-      return new RemoteError(
-        'session/edit-invalid',
-        `message "${messageId}" in session "${sessionId}" cannot be edited in place: ${error.reason}`,
-        { sessionId, messageId, reason: error.reason },
-        { cause: error },
-      )
-    }
+  private rewritePreparationFailure(sessionId: SessionId, error: unknown): RemoteError {
     return new RemoteError(
       'session/edit-failed',
       `session "${sessionId}" cannot be rewritten in place: ${String(error)}`,
@@ -558,7 +666,10 @@ export class SessionEditCommand {
   }
 
   /** Classify one persistence rewrite failure without claiming the stored Session changed. */
-  private rewriteFailure(sessionId: SessionId, error: unknown): RemoteError {
+  private async rewriteFailure(sessionId: SessionId, error: unknown): Promise<RemoteError> {
+    // The optional peer stays off this module's scope: only a rewrite failure needs its classes.
+    const { SessionPersistenceBusyError, SessionPersistenceNotFoundError, SessionPersistenceRewriteUnsupportedError }
+      = await import('@deepseek-ai/dsh-session-persistence')
     if (error instanceof SessionPersistenceBusyError) {
       return new RemoteError(
         'session/in-use',

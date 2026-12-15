@@ -130,13 +130,14 @@ export function ChatView({
   }), [renderSlot, codeLabels])
   const running = useSession(s => s.running)
   const ordinaryConversation = useSession(s => s.subagent === null)
+  const editAllowed = useAccess('session/edit')
   const promptAllowed = useAccess('session/prompt')
   const cancelAllowed = useAccess('session/cancel')
   const editMessageAccess = useMemo<MessageEditAccess>(() => ({
-    enabled: ordinaryConversation,
+    enabled: ordinaryConversation && editAllowed && promptAllowed && (!running || cancelAllowed),
     prompt: promptAllowed,
     cancel: cancelAllowed,
-  }), [ordinaryConversation, promptAllowed, cancelAllowed])
+  }), [ordinaryConversation, editAllowed, promptAllowed, cancelAllowed, running])
   const [editRequest, setEditRequest] = useState<EditUserMessageRequest | null>(null)
   useEffect(() => { setEditRequest(null) }, [sessionId])
   const openEditUserMessage = useCallback((request: EditUserMessageRequest) => {

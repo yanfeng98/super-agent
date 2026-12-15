@@ -17,7 +17,8 @@ import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-ag
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { afterEach, describe, expect, it } from 'vitest'
-import { buildEditReplacement, locateEditTarget } from '../src/edit.ts'
+import { buildEditReplacement, eventsContainPromptRequest, locateEditTarget } from '../src/edit.ts'
+import type { SessionEditRequest } from '../src/types.ts'
 
 const contexts: Context[] = []
 
@@ -144,6 +145,35 @@ describe('locateEditTarget', () => {
 
     expect(locateEditTarget(events, inherited.id).turnStartSeq).toBe(1)
     expect(locateEditTarget(events, own.id).turnStartSeq).toBeGreaterThan(seed.length)
+  })
+})
+
+describe('eventsContainPromptRequest', () => {
+  it('finds a request only among own admitted messages', () => {
+    const ownId = brandString<SessionEditRequest['requestId']>('request-own')
+    const retryId = brandString<SessionEditRequest['requestId']>('request-retry')
+    const inherited = createUserMessage({ content: [{ type: 'text', text: 'inherited' }], source: { kind: 'user', rpcId: ownId } })
+    const context = createUserMessage({ content: [{ type: 'text', text: 'context' }], source: { kind: 'model', provider: 'p', model: 'm' } })
+    const own = createUserMessage({ content: [{ type: 'text', text: 'own' }], source: { kind: 'user', rpcId: ownId } })
+    const withoutRpc = text('no request id')
+    const retry = createUserMessage({ content: [], source: { kind: 'retry', rpcId: retryId } })
+    const events: SessionEvent[] = [
+      { type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 1 } },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(1), time: 1, data: { target: 'next-turn', start: 0, inserted: [inherited] } },
+      { type: 'user/message', seq: SessionSeq(2), time: 2, surfaceOp: 'append', data: inherited },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(3), time: 3, data: { target: 'next-turn', start: 0, inserted: [context] } },
+      { type: 'user/message', seq: SessionSeq(4), time: 4, surfaceOp: 'append', data: context },
+      { type: 'user/message', seq: SessionSeq(5), time: 5, surfaceOp: 'append', data: own },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(6), time: 6, data: { target: 'next-turn', start: 0, inserted: [own] } },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(7), time: 7, data: { target: 'next-turn', start: 0, inserted: [retry] } },
+      { type: 'user/message', seq: SessionSeq(8), time: 8, surfaceOp: 'append', data: retry },
+      { type: 'user/message', seq: SessionSeq(9), time: 9, surfaceOp: 'append', data: withoutRpc },
+    ]
+
+    expect(eventsContainPromptRequest(events, ownId, 3)).toBe(true)
+    expect(eventsContainPromptRequest(events, retryId, 3)).toBe(true)
+    expect(eventsContainPromptRequest(events, brandString<SessionEditRequest['requestId']>('other'), 3)).toBe(false)
+    expect(eventsContainPromptRequest(events, retryId, 8)).toBe(false)
   })
 })
 
@@ -332,6 +362,39 @@ describe('buildEditReplacement', () => {
       grandchild.id, replacement.header, replacement.events, replacement.inheritedEventCount, 'snapshot',
     )
     expect(checked.events.map(event => event.seq)).toEqual([0, 1, 2])
+  })
+
+  it('drops claims an earlier inherited marker cleared when restarting from the first inherited message', async () => {
+    const ctx = await context()
+    const parent = await createLiveSession(ctx, { id: sid('cleared-claims-parent') })
+    const stale = text('claimed before the marker')
+    const target = text('inherited target')
+    const events: SessionEvent[] = [
+      { type: 'agent/inbox/spliced', seq: SessionSeq(0), time: 0, data: { target: 'next-turn', start: 0, inserted: [stale] } },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(1), time: 1, data: { target: 'next-turn', start: 0, removedCount: 1, inserted: [] } },
+      { type: 'session/end-seed', seq: SessionSeq(2), time: 2, data: { inherited: true } },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(3), time: 3, data: { target: 'next-turn', start: 0, inserted: [target] } },
+      { type: 'turn/start', seq: SessionSeq(4), time: 4, data: { turn: 1 } },
+      { type: 'agent/inbox/spliced', seq: SessionSeq(5), time: 5, data: { target: 'next-turn', start: 0, removedCount: 1, inserted: [] } },
+      { type: 'step/start', seq: SessionSeq(6), time: 6, data: { turn: 1, step: 1 } },
+      { type: 'user/message', seq: SessionSeq(7), time: 7, surfaceOp: 'append', data: target },
+      { type: 'turn/end', seq: SessionSeq(8), time: 8, data: { turn: 1, reason: { kind: 'completed' } } },
+      { type: 'session/end-seed', seq: SessionSeq(9), time: 9, data: { inherited: true } },
+    ]
+    const header = { ...parent.header, id: sid('cleared-claims-child'), isSeeded: true, parentSession: parent.id }
+
+    const replacement = buildEditReplacement(events, locateEditTarget(events, target.id), {
+      header, inheritedEventCount: SessionLogOffset(9),
+    })
+
+    expect(replacement.header.isSeeded).toBe(false)
+    expect(replacement.inheritedEventCount).toBe(0)
+    expect(JSON.stringify(replacement.events)).not.toContain('claimed before the marker')
+    expect(JSON.stringify(replacement.events)).not.toContain('inherited target')
+    const checked = checkSessionLog(
+      header.id, replacement.header, replacement.events, replacement.inheritedEventCount, 'snapshot',
+    )
+    expect(checked.events.map(event => event.seq)).toEqual([0, 1, 2, 3])
   })
 
   it('keeps the inherited cut and marker unchanged when editing own history in a fork', async () => {

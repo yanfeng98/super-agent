@@ -307,6 +307,29 @@ describe('SessionProjectionCache write policy', () => {
     expect(cache.checkpointRowsForHeader(session.header)).toBeUndefined()
   })
 
+  it('does not restore a checkpoint written before release when its flush resumes after purge', async () => {
+    const { ctx, root, cache } = await harness()
+    const id = brandString<SessionId>('purge-race')
+    const created = whenWritten(ctx, id)
+    const { session, owner } = await ownedSession(ctx, id)
+    await created
+    const pendingFlush = Promise.withResolvers<boolean>()
+    const flush = vi.spyOn(ctx.sessions, 'flush').mockImplementationOnce(() => pendingFlush.promise)
+    const staleWrite = cache.write(session)
+    await vi.waitFor(() => { expect(flush).toHaveBeenCalledOnce() })
+
+    const detached = whenWritten(ctx, id)
+    await owner.dispose()
+    await detached
+    await cache.purge(id)
+    expect(await storedRecord(root, id)).toBeUndefined()
+
+    pendingFlush.resolve(true)
+    await staleWrite
+    expect(await storedRecord(root, id)).toBeUndefined()
+    expect(cache.checkpointRowsForHeader(session.header)).toBeUndefined()
+  })
+
   it('writes at session disposal (detach, the live-to-cold moment)', async () => {
     const { ctx, root } = await harness()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })

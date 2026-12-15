@@ -253,6 +253,33 @@ describe('Session.edit', () => {
     expect(mock.log.requests(FOLLOW)).toHaveLength(4)
   }, COLD_BOOT_TIMEOUT_MS)
 
+  it('reloads again when a second rewrite notification arrives during the edit reload', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const old = plainTurn(SessionSeq(0), 0, 'old question', 'old answer')
+    mock.stream(FOLLOW, followScript(history(old)))
+    await session.open()
+    mock.remote.session.edit.mockResolvedValueOnce(ok({ accepted: true }))
+    const first = Promise.withResolvers<Awaited<ReturnType<typeof history>>>()
+    const second = Promise.withResolvers<Awaited<ReturnType<typeof history>>>()
+    const answers = [first.promise, second.promise]
+    mock.stream(FOLLOW, followScript(() => answers.shift() ?? history([])))
+
+    const editing = session.edit(MESSAGE, 'corrected question')
+    await vi.waitFor(() => { expect(mock.log.requests(FOLLOW)).toHaveLength(2) })
+    // One notification belongs to this edit; a second one announces another
+    // rewrite and must queue a fresh reload behind the one in flight.
+    expect(session.handleRewritten()).toBe(true)
+    expect(session.handleRewritten()).toBe(true)
+    first.resolve(history([ev.turnStart(SessionSeq(10), 0)]))
+    await vi.waitFor(() => { expect(mock.log.requests(FOLLOW)).toHaveLength(3) })
+    second.resolve(history([ev.turnStart(SessionSeq(20), 1)]))
+
+    await expect(editing).resolves.toEqual({ ok: true, value: { accepted: true } })
+    await vi.waitFor(() => {
+      expect(session.eventSource.getSnapshot().entries.map(entry => entry.event.seq)).toEqual([20])
+    })
+  }, COLD_BOOT_TIMEOUT_MS)
+
   it('reloads after a committed rewrite reports admission failure and absorbs its late notification', async ({ mock, start }) => {
     const session = await sessionBench(mock, start, SID)
     const old = plainTurn(SessionSeq(0), 0, 'old question', 'old answer')
