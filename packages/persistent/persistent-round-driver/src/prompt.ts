@@ -26,11 +26,14 @@ export function renderPersistentRoundPrompt(
 ): ContentBlock[] {
   const deadline = new Date(run.deadline).toISOString()
   const minutes = Math.max(0, Math.ceil((run.deadline - now) / 60_000))
+  const continuation = run.maxContinuations === undefined
+    ? String(round)
+    : `${String(round)}/${String(run.maxContinuations)}`
   return [{
     type: 'text',
     text: [
       '<persistent_round>',
-      `Continuation: ${String(round)}/${String(run.maxContinuations)}`,
+      `Continuation: ${continuation}`,
       `Time left before the run deadline: ${String(minutes)} minutes (deadline ${deadline}, UTC).`,
       '',
       'This is an automatic continuation of the work you just completed; the person has not sent a new message. Continue directly supporting that work under the persistent-mode policy in your instructions.',

@@ -932,7 +932,7 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 
 ### `persistent_wait`
 
-在外部工作推进期间等待一段有界时间，而不是紧密轮询。接受 1-300 个整数秒，并会被裁剪到本次运行的剩余预算；新的人类输入到达或 Stop 取消轮次时，等待会提前结束。返回当前 UTC 时间、新输入是否中断了等待，以及按整分钟计的剩余预算。
+在外部工作推进期间等待一段有界时间，而不是紧密轮询。接受 1-43200 个整数秒，并会被裁剪到本次运行的剩余预算；新的人类输入到达或 Stop 取消轮次时，等待会提前结束。返回当前 UTC 时间、新输入是否中断了等待，以及按整分钟计的剩余预算。
 
 ```json
 {
@@ -940,7 +940,7 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
   "properties": {
     "seconds": {
       "type": "integer",
-      "description": "Whole seconds to wait, from 1 to 300."
+      "description": "Whole seconds to wait, from 1 to 43200."
     }
   },
   "required": [

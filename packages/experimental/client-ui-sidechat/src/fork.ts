@@ -1,8 +1,8 @@
 /**
  * The fork a `/side` request runs on the Host: the side conversation branches
  * from its source's latest stored event, a running turn included, and never
- * runs the input its source had queued, continues its standing todo list or
- * goal, or stays in its plan mode.
+ * runs the input its source had queued, continues its standing todo list,
+ * goal, or persistent mode, or stays in its plan mode.
  */
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {} from '@deepseek-ai/dsh-goal'
 // Type-only: the `plan/mode` member of SessionEventMap.
+import type {} from '@deepseek-ai/dsh-persistent-mode'
 import type {} from '@deepseek-ai/dsh-plan-mode'
 import { buildForkSeed, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader, SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
@@ -84,15 +85,16 @@ function prepareChild(agentCtx: Context, agent: Parameters<AgentSetup>[1], initi
   }
 }
 /**
- * Clear the standing todo list and goal and leave plan mode when the inherited history left any of them in effect,
- * after the child's preset has mounted its projection units. Reading `sessionProjections` avoids writing records
- * for states the seed never activated or already left; checking the last `todo/write` in the inherited seed also
- * clears an unfinished list an earlier turn left for `todoReminder`, because `todos` resets on `turn/start` while
- * `todoReminder` folds raw `todo/write` events.
+ * Clear the standing todo list, goal and persistent mode and leave plan mode when the inherited history left any
+ * of them in effect, after the child's preset has mounted its projection units. Reading `sessionProjections`
+ * avoids writing records for states the seed never activated or already left; checking the last `todo/write` in
+ * the inherited seed also clears an unfinished list an earlier turn left for `todoReminder`, because `todos`
+ * resets on `turn/start` while `todoReminder` folds raw `todo/write` events.
  */
 function dropInheritedState(ctx: Context, agent: Agent, hasUnfinishedTodo: boolean): void {
   const { session } = agent
-  const { todos, plan, goal } = ctx.sessionProjections.getProjections(session, ['todos', 'plan', 'goal']).values
+  const { todos, plan, goal, persistent } = ctx.sessionProjections
+    .getProjections(session, ['todos', 'plan', 'goal', 'persistent']).values
   if ((todos?.length ?? 0) > 0 || hasUnfinishedTodo) {
     session.append('todo/write', { todos: [] })
   }
@@ -107,6 +109,9 @@ function dropInheritedState(ctx: Context, agent: Agent, hasUnfinishedTodo: boole
       cleared: { id: goal.goal.id, revision: goal.goal.revision + 1 },
       clearedAt: Math.max(Date.now(), goal.updatedAt),
     })
+  }
+  if (persistent?.active === true || persistent?.pending === true) {
+    session.append('persistent/mode', { active: false })
   }
 }
 

@@ -137,7 +137,7 @@ export function apply(ctx: Context, config: Config): void {
    * Read the run and the mode's authority without requiring an idle agent.
    *
    * The service resolves the live pause reasons (plan mode, an armed goal, an
-   * ended run, a compacted session, a pending switch), so precedence is live
+   * ended run, a pending switch), so precedence is live
    * rather than cached here. The pre-step admission check uses this read too:
    * it runs while the agent is already `running`.
    */

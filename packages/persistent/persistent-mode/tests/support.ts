@@ -54,9 +54,15 @@ export async function agentWithSession(
     logged?: readonly boolean[]
     seed?: (session: Session) => void
     source?: 'startup' | 'resume' | 'clear' | 'compact'
+    subagent?: boolean
   } = {},
 ): Promise<Agent & { session: Session }> {
-  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>(id) })
+  const session = await createUnpublishedSession(ctx, {
+    id: brandString<SessionId>(id),
+    ...(options.subagent === true
+      ? { meta: { origin: 'subagent' as const, parentSession: brandString<SessionId>('parent-session') } }
+      : {}),
+  })
   const inbox: Inbox = {
     nextStep: [],
     nextTurn: [],

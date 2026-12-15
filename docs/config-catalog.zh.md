@@ -3981,7 +3981,14 @@ export interface PersistentModeConfig {
   section: string
   /** Wall-clock budget of one run, in seconds; defaults to {@link DEFAULT_BUDGET_SECONDS}. */
   budgetSeconds?: number
-  /** Automatic continuations allowed in one run; defaults to {@link DEFAULT_MAX_CONTINUATIONS}. */
+  /**
+   * Renew the current deadline to now plus the budget on the first check at
+   * least this many seconds after the run started or last renewed; zero keeps
+   * the deadline fixed. Defaults to {@link DEFAULT_REFRESH_INTERVAL_SECONDS}
+   * and takes effect only when shorter than the budget.
+   */
+  refreshIntervalSeconds?: number
+  /** Automatic continuations allowed in one run; omit for no continuation cap. */
   maxContinuations?: number
   /** Largest accepted `persistent_wait` interval, in seconds; defaults to {@link DEFAULT_MAX_WAIT_SECONDS}. */
   maxWaitSeconds?: number

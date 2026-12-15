@@ -7,8 +7,8 @@
  *
  * The `persistent` projection folds the session log, so resume and fork
  * restore the mode. The process-local run, its deadline, its continuation
- * count and its armed flag never survive a restart; a resumed or compacted
- * session therefore stays disarmed until the next human request. This package
+ * count and its armed flag never survive a restart; a resumed session
+ * therefore stays disarmed until the next human request. This package
  * starts no automatic continuation itself: the same-session round driver is a
  * separate host plugin that reads this service's run view.
  *
@@ -92,11 +92,14 @@ interface RunState {
   startedAt: number
   deadline: number
   budgetSeconds: number
+  refreshIntervalSeconds: number
+  /** Anchor of the current renewal interval; advanced whenever the deadline renews. */
+  renewedAt: number
   continuations: number
-  maxContinuations: number
+  maxContinuations?: number
   armed: boolean
   /** Why arming was withdrawn while the run stays live. */
-  disarm?: 'compacted' | 'mode-switch'
+  disarm?: 'mode-switch'
   /** The admitted human message that anchored this run, for retry idempotence. */
   anchorMessageId?: MessageId | undefined
   ended?: { reason: PersistentRunEndReason; at: number }
@@ -134,7 +137,7 @@ export class PersistentModeController extends Service {
       retirement: 'Persistent mode can no longer start follow-up turns. Its instructions no longer apply.',
       order: ctx.systemPrompt.getSectionOrder('PERSISTENT_POLICY'),
       text: (context) => {
-        if (context.agent === undefined) return ''
+        if (context.agent === undefined || this.isSubagent(context.agent)) return ''
         const state = this.persistentState(context.agent.session)
         return state.entered || this.selectedActive(context.agent.session)
           ? policyText(this.config.section)
@@ -147,7 +150,7 @@ export class PersistentModeController extends Service {
       order: ctx.systemPrompt.getSectionOrder('PERSISTENT_POLICY') + 1,
       replacement: '',
       text: (context) => {
-        if (context.agent === undefined) return ''
+        if (context.agent === undefined || this.isSubagent(context.agent)) return ''
         const state = this.persistentState(context.agent.session)
         const pending = this.pendingActive(context.agent.session)
         const active = pending ?? state.active
@@ -161,7 +164,7 @@ export class PersistentModeController extends Service {
       order: ctx.systemPrompt.getContextOrder('PERSISTENT_BUDGET'),
       interpolate: false,
       text: ({ agent }) => {
-        if (agent === undefined) return ''
+        if (agent === undefined || this.isSubagent(agent)) return ''
         const run = this.refreshRun(agent.session)
         return run === undefined || run.ended !== undefined ? '' : budgetText(run)
       },
@@ -181,7 +184,7 @@ export class PersistentModeController extends Service {
       next,
     ): Promise<PreStepDecision> => {
       const decision = await next()
-      if (decision.kind === 'reject' || signal.aborted) return decision
+      if (decision.kind === 'reject' || signal.aborted || this.isSubagent(agent)) return decision
       let boundary: { committed: boolean; narration?: UserMessage }
       try {
         boundary = this.onBoundary(agent.session)
@@ -233,10 +236,8 @@ export class PersistentModeController extends Service {
 
     ctx.on('agent/error', ({ agent }) => { this.finishRun(agent.session, 'agent-error') })
     ctx.on('agent/disposed', ({ agent }) => { this.finishRun(agent.session, 'disposed') })
-    ctx.on('agent/created', ({ agent, source }) => {
-      if (source === 'compact') this.disarmRun(agent.session, true, 'compacted')
-      this.adoptLoggedSelection(agent)
-      this.offerActions(agent)
+    ctx.on('agent/created', ({ agent }) => {
+      this.initializeAgent(agent)
       return undefined
     })
     // A blank Session's preset change moves its live Agent into this service's scope without a creation event.
@@ -310,10 +311,7 @@ export class PersistentModeController extends Service {
     })
 
     // Agents created before this service loaded receive no creation event.
-    for (const agent of ctx.agents.list()) {
-      this.adoptLoggedSelection(agent)
-      this.offerActions(agent)
-    }
+    for (const agent of ctx.agents.list()) this.initializeAgent(agent)
   }
 
   /**
@@ -328,7 +326,24 @@ export class PersistentModeController extends Service {
     const wanted = this.persistentState(agent.session).wanted
     if (wanted === null || wanted === this.loggedActive(agent.session)) return
     state.pending = wanted
-    if (!wanted) this.disarmRun(agent.session, false, 'mode-switch')
+    if (!wanted) this.disarmRun(agent.session)
+  }
+
+  /** Whether this Agent is a subagent session, which never inherits persistent mode. */
+  private isSubagent(agent: Agent): boolean {
+    return agent.session.header.origin === 'subagent'
+  }
+
+  /** Clear an inherited mode and establish action disclosure for one exact Agent. */
+  private initializeAgent(agent: Agent): void {
+    if (this.isSubagent(agent)) {
+      const state = this.persistentState(agent.session)
+      if (state.active || state.wanted !== null) agent.session.append('persistent/mode', { active: false })
+      this.offerActions(agent)
+      return
+    }
+    this.adoptLoggedSelection(agent)
+    this.offerActions(agent)
   }
 
   private stateOf(session: Session): PersistentSessionState {
@@ -401,7 +416,7 @@ export class PersistentModeController extends Service {
     if (active === target) return 'noop'
     if (this.hasOpenTurn(session)) {
       state.pending = active
-      if (!active) this.disarmRun(session, false, 'mode-switch')
+      if (!active) this.disarmRun(session)
       else if (this.hasLiveRun(session)) {
         const run = this.stateOf(session).run as RunState
         run.armed = true
@@ -458,7 +473,7 @@ export class PersistentModeController extends Service {
       pending: pending !== undefined && pending !== state.active,
       ...(view === undefined ? {} : { run: view }),
       ...(pause === undefined ? {} : { pause }),
-      maxContinuations: this.config.maxContinuations,
+      ...(this.config.maxContinuations === undefined ? {} : { maxContinuations: this.config.maxContinuations }),
     }
   }
 
@@ -492,7 +507,8 @@ export class PersistentModeController extends Service {
 
   /** Disclose the two actions once the mode is selected or has been entered; withdraw a cancelled first entry. */
   private offerActions(agent: Agent): void {
-    const offered = this.selectedActive(agent.session) || this.persistentState(agent.session).entered
+    const offered = !this.isSubagent(agent)
+      && (this.selectedActive(agent.session) || this.persistentState(agent.session).entered)
     const restriction = this.actionRestrictions.get(agent)
     if (offered) {
       if (restriction === undefined) return
@@ -509,15 +525,37 @@ export class PersistentModeController extends Service {
     return run !== undefined && run.ended === undefined
   }
 
-  /** End an expired run on read, so every consumer sees the same deadline. */
+  /** Renew a rolling deadline or end an expired run on read, so every consumer sees the same state. */
   private refreshRun(session: Session): RunState | undefined {
     const run = this.stateOf(session).run
     if (run === undefined || run.ended !== undefined) return run
-    if (Date.now() >= run.deadline) {
+    const now = Date.now()
+    // A renewal interval shorter than the budget rolls the deadline forward on
+    // the first check after it elapses; after a long gap the fresh deadline
+    // starts from now instead of replaying missed intervals.
+    if (run.refreshIntervalSeconds > 0
+      && run.refreshIntervalSeconds < run.budgetSeconds
+      && now - run.renewedAt >= run.refreshIntervalSeconds * 1_000) {
+      run.renewedAt = now
+      run.deadline = now + run.budgetSeconds * 1_000
+    }
+    if (now >= run.deadline) {
       this.finishRun(session, 'deadline')
       return this.stateOf(session).run
     }
     return run
+  }
+
+  /** Apply the configured budget and caps to a run starting or resetting at now. */
+  private configureRun(run: RunState, now: number): void {
+    run.startedAt = now
+    run.deadline = now + this.config.budgetSeconds * 1_000
+    run.budgetSeconds = this.config.budgetSeconds
+    run.refreshIntervalSeconds = this.config.refreshIntervalSeconds
+    run.renewedAt = now
+    run.continuations = 0
+    if (this.config.maxContinuations === undefined) delete run.maxContinuations
+    else run.maxContinuations = this.config.maxContinuations
   }
 
   /** Start a fresh run or reset the live one at a human anchor. */
@@ -527,11 +565,7 @@ export class PersistentModeController extends Service {
     if (run !== undefined && run.ended === undefined) {
       if (anchor !== undefined && run.anchorMessageId === anchor) return
       const now = Date.now()
-      run.startedAt = now
-      run.deadline = now + this.config.budgetSeconds * 1_000
-      run.budgetSeconds = this.config.budgetSeconds
-      run.maxContinuations = this.config.maxContinuations
-      run.continuations = 0
+      this.configureRun(run, now)
       run.armed = true
       delete run.disarm
       run.anchorMessageId = anchor
@@ -543,8 +577,10 @@ export class PersistentModeController extends Service {
       startedAt: now,
       deadline: now + this.config.budgetSeconds * 1_000,
       budgetSeconds: this.config.budgetSeconds,
+      refreshIntervalSeconds: this.config.refreshIntervalSeconds,
+      renewedAt: now,
       continuations: 0,
-      maxContinuations: this.config.maxContinuations,
+      ...(this.config.maxContinuations === undefined ? {} : { maxContinuations: this.config.maxContinuations }),
       armed: true,
       ...(anchor === undefined ? {} : { anchorMessageId: anchor }),
     }
@@ -560,21 +596,20 @@ export class PersistentModeController extends Service {
     this.emitForSession(session)
   }
 
-  /** Withdraw continuation authority while the mode stays on. */
-  private disarmRun(session: Session, emit: boolean, reason: 'compacted' | 'mode-switch'): void {
+  /** Withdraw continuation authority while a pending mode switch stays on. */
+  private disarmRun(session: Session): void {
     const run = this.refreshRun(session)
     if (run === undefined || run.ended !== undefined || !run.armed) return
     run.armed = false
-    run.disarm = reason
-    if (emit) this.emitForSession(session)
+    run.disarm = 'mode-switch'
   }
 
-  /** Count one admitted automatic continuation and stop at the cap. */
+  /** Count one admitted automatic continuation and stop at an optional cap. */
   private recordContinuation(session: Session): void {
     const run = this.refreshRun(session)
     if (run === undefined || run.ended !== undefined) return
     run.continuations += 1
-    if (run.continuations >= run.maxContinuations) {
+    if (run.maxContinuations !== undefined && run.continuations >= run.maxContinuations) {
       this.finishRun(session, 'continuation-limit')
       return
     }
@@ -601,8 +636,9 @@ export class PersistentModeController extends Service {
       startedAt: run.startedAt,
       deadline: run.deadline,
       budgetSeconds: run.budgetSeconds,
+      refreshIntervalSeconds: run.refreshIntervalSeconds,
       continuations: run.continuations,
-      maxContinuations: run.maxContinuations,
+      ...(run.maxContinuations === undefined ? {} : { maxContinuations: run.maxContinuations }),
       armed: run.armed,
       ...(run.ended === undefined ? {} : { ended: { reason: run.ended.reason, at: run.ended.at } }),
     }

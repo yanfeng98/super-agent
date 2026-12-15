@@ -12,7 +12,7 @@ import type { PersistentPauseReason } from './types.ts'
 export interface PauseRunState {
   readonly armed: boolean
   readonly ended: boolean
-  readonly disarm?: 'compacted' | 'mode-switch' | undefined
+  readonly disarm?: 'mode-switch' | undefined
 }
 
 /** Everything the pause decision reads. */
@@ -37,6 +37,6 @@ export function resolvePause(inputs: PauseInputs): PersistentPauseReason | undef
   if (goalArmed) return 'goal'
   if (run === undefined) return undefined
   if (run.ended) return 'run-ended'
-  if (!run.armed) return run.disarm ?? 'compacted'
+  if (!run.armed) return run.disarm ?? 'mode-switch'
   return undefined
 }

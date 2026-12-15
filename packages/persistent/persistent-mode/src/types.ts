@@ -49,7 +49,6 @@ export type PersistentPauseReason =
   | 'plan-mode'
   | 'goal'
   | 'run-ended'
-  | 'compacted'
   | 'mode-switch'
 
 /** One process-local persistent run. Never durable, never shared across processes. */
@@ -60,10 +59,12 @@ export interface PersistentRunView {
   readonly deadline: number
   /** The configured budget this run was anchored with, in whole seconds. */
   readonly budgetSeconds: number
+  /** Configured deadline renewal interval in seconds; zero keeps the deadline fixed. */
+  readonly refreshIntervalSeconds: number
   /** Automatic continuations admitted in this run. */
   readonly continuations: number
-  /** The configured automatic-continuation cap. */
-  readonly maxContinuations: number
+  /** The configured automatic-continuation cap, absent when the run has no cap. */
+  readonly maxContinuations?: number
   /** Whether the next idle continuation may be scheduled. */
   readonly armed: boolean
   /** Present once the run stopped; a later human request starts a fresh one. */
@@ -81,7 +82,7 @@ export interface PersistentStatusView {
   /** Why automatic continuation is paused while the mode is active. */
   readonly pause?: PersistentPauseReason
   /** The configured automatic-continuation cap, for a run that has not started yet. */
-  readonly maxContinuations: number
+  readonly maxContinuations?: number
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {

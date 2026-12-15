@@ -52,6 +52,7 @@ function runView(overrides: Partial<PersistentRunView> = {}): PersistentRunView 
     startedAt,
     deadline: startedAt + 3_600_000,
     budgetSeconds: 3_600,
+    refreshIntervalSeconds: 0,
     continuations: 0,
     maxContinuations: 4,
     armed: true,

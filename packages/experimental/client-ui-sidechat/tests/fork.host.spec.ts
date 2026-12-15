@@ -2,7 +2,7 @@
  * `sidechat.fork`: a side conversation cuts at its source's latest stored
  * event once a turn has started, a running turn included; the inherited
  * pending input is canceled before the child's preset mounts, any inherited
- * todo list, goal, or plan mode is dropped once the preset's projections are
+ * todo list, goal, persistent mode or plan mode is dropped once the preset's projections are
  * mounted, a cold read's repairs stay out of the inherited prefix, and a
  * subagent, a side conversation, or a source without a started turn is refused.
  */
@@ -16,6 +16,7 @@ import { createLiveSession, mountAgentLoopTestDependencies, mountAgentLoopTestHa
 import { agentPresetProjectionDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { GoalId, goalProjectionDefinition } from '@deepseek-ai/dsh-goal'
+import { persistentProjectionDefinition } from '@deepseek-ai/dsh-persistent-mode/src/projection.ts'
 import { type ToolCallId, createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import PlanModeController, { planProjectionDefinition } from '@deepseek-ai/dsh-plan-mode'
 import { buildForkSeed, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
@@ -529,6 +530,41 @@ describe('sidechat.fork', () => {
       plan: { active: false, pending: true },
       goal: { goal: { id: goalId, revision: 1, phase: 'active' } },
     })
+  })
+
+  it('clears an inherited persistent mode without touching the source', async () => {
+    const ctx = await composed()
+    await ctx.sessionProjections.register(persistentProjectionDefinition)
+    const source = await liveAgent(ctx, 'session-persistent-mode', 1)
+    source.append('persistent/mode', { active: true })
+    expect(ctx.sessionProjections.getProjections(source, ['persistent']).values)
+      .toEqual({ persistent: { active: true, pending: false } })
+
+    const { sessionId } = await ctx.sidechat.fork({ sessionId: source.id })
+    const child = ctx.sessions.get(sessionId)!
+    const own = child.snapshotEvents().slice(child.inheritedEventCount)
+    expect(own.map(event => event.type)).toContain('persistent/mode')
+    expect(own.find(event => event.type === 'persistent/mode')).toMatchObject({
+      type: 'persistent/mode',
+      data: { active: false },
+    })
+    expect(ctx.sessionProjections.getProjections(child, ['persistent']).values)
+      .toEqual({ persistent: { active: false, pending: false } })
+    expect(ctx.sessionProjections.getProjections(source, ['persistent']).values)
+      .toEqual({ persistent: { active: true, pending: false } })
+
+    const pendingSource = await liveAgent(ctx, 'session-persistent-pending', 1)
+    const commandId = brandString<SessionEvent<'command/run'>['data']['commandId']>('cmd-persistent-on')
+    pendingSource.append('command/run', { commandId, name: 'persistent', args: '', source: { kind: 'user' } })
+    pendingSource.append('command/done', { commandId, kind: 'success', text: 'Persistent mode on.' })
+    expect(ctx.sessionProjections.getProjections(pendingSource, ['persistent']).values)
+      .toEqual({ persistent: { active: false, pending: true } })
+    const pendingFork = await ctx.sidechat.fork({ sessionId: pendingSource.id })
+    const pendingChild = ctx.sessions.get(pendingFork.sessionId)!
+    expect(ctx.sessionProjections.getProjections(pendingChild, ['persistent']).values)
+      .toEqual({ persistent: { active: false, pending: false } })
+    expect(ctx.sessionProjections.getProjections(pendingSource, ['persistent']).values)
+      .toEqual({ persistent: { active: false, pending: true } })
   })
 
   it('assigns an unnumbered initial title first and numbered titles thereafter within each source, and pins via sessionTitle.rename', async () => {

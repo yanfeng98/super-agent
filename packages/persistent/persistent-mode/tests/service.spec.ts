@@ -227,23 +227,98 @@ describe('the run lifecycle', () => {
     })
   })
 
-  it('disarms continuation on compaction until the next human request', async () => {
+  it('keeps a live run armed across compaction', async () => {
     const ctx = await setup()
     const agent = await agentWithSession(ctx, 'run-compacted')
     ctx.persistentMode.set(agent, true)
     await boundary(ctx, agent, 'pre-step')
     ctx.emit('agent/created', { agent, source: 'compact' })
-    expect(ctx.persistentMode.runOf(agent)?.armed).toBe(false)
-    expect(ctx.persistentMode.status(agent).pause).toBe('compacted')
+    expect(ctx.persistentMode.runOf(agent)?.armed).toBe(true)
+    expect(ctx.persistentMode.status(agent).pause).toBeUndefined()
     // The retained policy/status sections and the live budget context are
     // re-assembled after the compaction lifecycle edge.
     const assembly = await assembleFor(ctx, agent)
     expect(assembly.sections.find(section => section.name === 'persistent:policy')?.text).toContain(TEST_SECTION)
-    expect(assembly.sections.find(section => section.name === 'persistent:status')?.text).toContain('compacted')
+    expect(assembly.sections.find(section => section.name === 'persistent:status')?.text)
+      .toContain('Persistent mode is active.')
     expect(assembly.contexts.find(context => context.name === 'persistent:budget')?.text).toContain('Persistent run budget')
-    vi.setSystemTime(START + 1_000)
+    const continuations = ctx.persistentMode.runOf(agent)?.continuations
+    expect(continuations).toBe(0)
+  })
+
+  it('rolls the deadline forward on each configured renewal interval', async () => {
+    const ctx = await setup({ ...TEST_CONFIG, budgetSeconds: 100, refreshIntervalSeconds: 50 })
+    const agent = await agentWithSession(ctx, 'run-renew')
+    ctx.persistentMode.set(agent, true)
     await boundary(ctx, agent, 'pre-step')
-    expect(ctx.persistentMode.runOf(agent)).toMatchObject({ armed: true, continuations: 0 })
+    expect(ctx.persistentMode.runOf(agent)).toMatchObject({
+      startedAt: START,
+      deadline: START + 100_000,
+      budgetSeconds: 100,
+      refreshIntervalSeconds: 50,
+    })
+    vi.setSystemTime(START + 50_000)
+    expect(ctx.persistentMode.runOf(agent)).toMatchObject({
+      startedAt: START,
+      deadline: START + 150_000,
+    })
+    // A long gap renews from the check time instead of replaying missed intervals.
+    vi.setSystemTime(START + 1_000_000)
+    expect(ctx.persistentMode.runOf(agent)).toMatchObject({
+      startedAt: START,
+      deadline: START + 1_100_000,
+    })
+    expect(ctx.persistentMode.runOf(agent)?.ended).toBeUndefined()
+  })
+
+  it('keeps a run alive beyond a former cap when no continuation cap is configured', async () => {
+    const uncapped = { ...TEST_CONFIG }
+    delete uncapped.maxContinuations
+    const ctx = await setup(uncapped)
+    const agent = await agentWithSession(ctx, 'run-uncapped')
+    ctx.persistentMode.set(agent, true)
+    await boundary(ctx, agent, 'pre-step')
+    for (let round = 1; round <= 70; round += 1) {
+      const continuation = agent.session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: `continuation ${String(round)}` }],
+        source: { kind: 'persistent', round },
+      }), { surfaceOp: 'append' })
+      ctx.emit('session/event', agent.session, continuation)
+    }
+    expect(ctx.persistentMode.runOf(agent)).toMatchObject({
+      continuations: 70,
+      armed: true,
+    })
+    expect(ctx.persistentMode.runOf(agent)?.ended).toBeUndefined()
+    expect(ctx.persistentMode.runOf(agent)?.maxContinuations).toBeUndefined()
+    expect(ctx.persistentMode.status(agent)).not.toHaveProperty('maxContinuations')
+    await boundary(ctx, agent, 'pre-step')
+    expect(ctx.persistentMode.runOf(agent)).toMatchObject({ continuations: 0, armed: true })
+    expect(ctx.persistentMode.runOf(agent)?.maxContinuations).toBeUndefined()
+  })
+
+  it('clears inherited persistent mode and hides its context in subagent sessions', async () => {
+    const ctx = await setup()
+    const subagent = await agentWithSession(ctx, 'run-subagent', { logged: [true], subagent: true })
+    expect(ctx.persistentMode.get(subagent)).toEqual({ active: false })
+    expect(foldPersistent(subagent.session.snapshotEvents()).active).toBe(false)
+    expect(ctx.tools.getAll(subagent).some(tool => tool.name === PERSISTENT_WAIT)).toBe(false)
+    const assembly = await assembleFor(ctx, subagent)
+    expect(assembly.sections.find(section => section.name === 'persistent:policy')?.text ?? '').toBe('')
+    expect(assembly.sections.find(section => section.name === 'persistent:status')?.text ?? '').toBe('')
+    expect(assembly.contexts.find(context => context.name === 'persistent:budget')?.text ?? '').toBe('')
+
+    const fresh = await agentWithSession(ctx, 'run-subagent-fresh', { subagent: true })
+    expect(fresh.session.snapshotEvents().some(event => event.type === 'persistent/mode')).toBe(false)
+    const pending = await agentWithSession(ctx, 'run-subagent-pending', {
+      subagent: true,
+      seed: (session) => {
+        const commandId = brandString<CommandId>('inherited-pending-on')
+        session.append('command/run', { commandId, name: 'persistent', args: '', source: { kind: 'user' } })
+        session.append('command/done', { commandId, kind: 'success', text: 'Persistent mode on.' })
+      },
+    })
+    expect(ctx.persistentMode.get(pending)).toEqual({ active: false })
   })
 
   it('restores the mode on resume and fork but starts no run until a human message', async () => {
@@ -280,6 +355,8 @@ describe('the run lifecycle', () => {
         session.append('command/done', { commandId, kind: 'success', text: 'Persistent mode on.' })
       },
     })
+    expect(ctx.persistentMode.get(resumed)).toEqual({ active: false, pending: true })
+    ctx.emit('agent/created', { agent: resumed, source: 'resume' })
     expect(ctx.persistentMode.get(resumed)).toEqual({ active: false, pending: true })
     expect(ctx.tools.getAll(resumed).some(tool => tool.name === PERSISTENT_WAIT)).toBe(true)
     // Adopting the selection does not start a run by itself.

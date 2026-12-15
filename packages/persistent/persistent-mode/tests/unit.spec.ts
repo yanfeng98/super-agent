@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { CommandId } from '@deepseek-ai/dsh-commands'
-import { resolveConfig, DEFAULT_BUDGET_SECONDS, DEFAULT_MAX_CONTINUATIONS, DEFAULT_MAX_WAIT_SECONDS } from '../src/config.ts'
+import { resolveConfig, DEFAULT_BUDGET_SECONDS, DEFAULT_MAX_WAIT_SECONDS, DEFAULT_REFRESH_INTERVAL_SECONDS } from '../src/config.ts'
 import { resolvePause } from '../src/pause.ts'
 import {
   budgetText, policyText, remainingMinutes, statusReport, statusText,
@@ -17,6 +17,7 @@ function run(overrides: Partial<PersistentRunView> = {}): PersistentRunView {
     startedAt: NOW,
     deadline: NOW + 3_600_000,
     budgetSeconds: 3_600,
+    refreshIntervalSeconds: 0,
     continuations: 0,
     maxContinuations: 4,
     armed: true,
@@ -29,13 +30,13 @@ describe('resolveConfig', () => {
     expect(resolveConfig({ section: TEST_SECTION })).toEqual({
       section: TEST_SECTION,
       budgetSeconds: DEFAULT_BUDGET_SECONDS,
-      maxContinuations: DEFAULT_MAX_CONTINUATIONS,
+      refreshIntervalSeconds: DEFAULT_REFRESH_INTERVAL_SECONDS,
       maxWaitSeconds: DEFAULT_MAX_WAIT_SECONDS,
     })
   })
 
   it('keeps explicit limits and returns a detached config', () => {
-    const config = { section: TEST_SECTION, budgetSeconds: 60, maxContinuations: 2, maxWaitSeconds: 5 }
+    const config = { section: TEST_SECTION, budgetSeconds: 60, refreshIntervalSeconds: 30, maxContinuations: 2, maxWaitSeconds: 5 }
     const resolved = resolveConfig(config)
     expect(resolved).toEqual(config)
     expect(resolved).not.toBe(config)
@@ -56,6 +57,14 @@ describe('resolveConfig', () => {
       }
     },
   )
+
+  it('accepts zero refresh interval and rejects negative or fractional values', () => {
+    expect(resolveConfig({ section: TEST_SECTION, refreshIntervalSeconds: 0 }).refreshIntervalSeconds).toBe(0)
+    for (const value of [-1, 1.5, '60', Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => resolveConfig({ section: TEST_SECTION, refreshIntervalSeconds: value } as never))
+        .toThrow('PersistentModeConfig.refreshIntervalSeconds must be a non-negative safe integer')
+    }
+  })
 
   it('rejects unknown keys', () => {
     expect(() => resolveConfig({ section: TEST_SECTION, tools: ['read'] } as never))
@@ -134,7 +143,6 @@ describe('prompt text', () => {
     expect(statusText(true, true, 'plan-mode')).toContain('paused: plan mode is active')
     expect(statusText(true, true, 'goal')).toContain('an active goal owns the next continuation')
     expect(statusText(true, true, 'run-ended')).toContain('next human request starts a new run')
-    expect(statusText(true, true, 'compacted')).toContain('the session was compacted')
     expect(statusText(true, true, 'mode-switch')).toContain('a mode switch is pending')
   })
 
@@ -145,6 +153,11 @@ describe('prompt text', () => {
     expect(text).toContain('3600 seconds')
     expect(text).not.toMatch(/remaining|left|countdown|per second|seconds left/i)
     expect(budgetText(run({ continuations: 3 }))).toBe(text)
+    expect(text).not.toContain('refreshes')
+    expect(budgetText(run({ budgetSeconds: 86_400, refreshIntervalSeconds: 43_200 })))
+      .toContain('the deadline refreshes every 43200 seconds while the run continues.')
+    expect(budgetText(run({ budgetSeconds: 86_400, refreshIntervalSeconds: 0 })))
+      .not.toContain('refreshes')
   })
 
   it('samples whole remaining minutes and floors at zero', () => {
@@ -181,7 +194,7 @@ describe('prompt text', () => {
   })
 
   it('renders every pause reason in the command report', () => {
-    const pauses = ['plan-mode', 'goal', 'run-ended', 'compacted', 'mode-switch'] as const
+    const pauses = ['plan-mode', 'goal', 'run-ended', 'mode-switch'] as const
     for (const pause of pauses) {
       const report = statusReport({
         active: true, pending: false, run: run(), pause, maxContinuations: 4,
@@ -203,6 +216,14 @@ describe('prompt text', () => {
       .toContain('Continuations: 0/64')
     expect(resolveConfig(TEST_CONFIG).maxContinuations).toBe(4)
   })
+
+  it('reports continuation usage without a cap when none is configured', () => {
+    expect(statusReport({ active: true, pending: false }, NOW)).toContain('Continuations: 0')
+    const { maxContinuations: _cap, ...uncappedRun } = run({ continuations: 3 })
+    const report = statusReport({ active: true, pending: false, run: uncappedRun }, NOW)
+    expect(report).toContain('Continuations: 3')
+    expect(report).not.toContain('Continuations: 3/')
+  })
 })
 
 
@@ -214,11 +235,10 @@ describe('pause decision', () => {
     expect(resolvePause({ planActive: false, goalArmed: true, run: live })).toBe('goal')
   })
 
-  it('treats a finished run, a compacted run and a pending switch as pauses', () => {
+  it('treats a finished run and a pending switch as pauses', () => {
     expect(resolvePause({ planActive: false, goalArmed: false, run: undefined })).toBeUndefined()
     expect(resolvePause({ planActive: false, goalArmed: false, run: { armed: false, ended: true } })).toBe('run-ended')
-    expect(resolvePause({ planActive: false, goalArmed: false, run: { armed: false, ended: false, disarm: 'compacted' } })).toBe('compacted')
-    expect(resolvePause({ planActive: false, goalArmed: false, run: { armed: false, ended: false } })).toBe('compacted')
+    expect(resolvePause({ planActive: false, goalArmed: false, run: { armed: false, ended: false } })).toBe('mode-switch')
     expect(resolvePause({ planActive: false, goalArmed: false, run: { armed: false, ended: false, disarm: 'mode-switch' } })).toBe('mode-switch')
   })
 

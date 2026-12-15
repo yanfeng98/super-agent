@@ -9,26 +9,26 @@
   en: 41cc72c65a0ea1cb
   zh: 567985d04ae0040e
 /deepseek-ai-dsh-persistent-round-driver/summary:
-  en: 1665c40bb618ddf6
-  zh: 08e73507f944f5bf
+  en: 51a22c558a8f3c5d
+  zh: 6d4b1e16b75828dd
 /deepseek-ai-dsh-persistent-round-driver/table-of-contents:
   en: d152484eb41ac6b4
   zh: 1db86285abf6c499
 /deepseek-ai-dsh-persistent-round-driver/use-this-package:
-  en: 365c4e3fba1b2830
-  zh: 9463bce88bfb7f05
+  en: 42eb60f55129522e
+  zh: bf88b376bbcc9bf8
 /deepseek-ai-dsh-persistent-round-driver/use-this-package/compose-it:
   en: 3c16b331d023295e
   zh: 8fb73735b936d233
 /deepseek-ai-dsh-persistent-round-driver/use-this-package/what-each-continuation-does:
-  en: c1380a040cf72456
-  zh: 653ccc7534bd3654
+  en: 646405edc2839b45
+  zh: 969ac9dd7d70fa5a
 /deepseek-ai-dsh-persistent-round-driver/use-this-package/when-continuation-stops:
-  en: d197f650ba799354
-  zh: 89045b5f5acd29ed
+  en: 38858e4383ae79f0
+  zh: dec18fc70a54b658
 /deepseek-ai-dsh-persistent-round-driver/use-this-package/after-resume-fork-or-unload:
-  en: 757499c94f178459
-  zh: 0585d42758853549
+  en: 481a5140e0fa26ed
+  zh: 98a5f6c027772c75
 /deepseek-ai-dsh-persistent-round-driver/understand-the-implementation:
   en: 69f39b017a3a07b0
   zh: debf519fa0e5a89a
@@ -39,8 +39,8 @@
   en: 8b6bb638d3ffb899
   zh: db8b30315d9d65c1
 /deepseek-ai-dsh-persistent-round-driver/understand-the-implementation/the-continuation-prompt:
-  en: b795c0f6a8c037da
-  zh: 731b4a732a43212d
+  en: bc4bb5e26d1120e2
+  zh: 358d63bb41798aa5
 /deepseek-ai-dsh-persistent-round-driver/further-exploration:
   en: 7b3d2204a2440cc1
   zh: 38bdc9e6c0b1161b
@@ -51,8 +51,8 @@
   en: b86495ffbc1c0765
   zh: 1c7656c0bda48baa
 /deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt/what-the-model-sees:
-  en: b42083d283136fbe
-  zh: 2ba009893ee7741f
+  en: bb8078bcb90f914b
+  zh: d376d6af271acfc3
 /deepseek-ai-dsh-persistent-round-driver/model-experience/automatic-continuation-prompt/token-effect:
   en: b5f8ace1bb74c57d
   zh: 23ecd8487641d934

@@ -27,8 +27,6 @@ function pauseClause(pause: PersistentPauseReason): string {
       return 'an active goal owns the next continuation'
     case 'run-ended':
       return 'the current run has ended'
-    case 'compacted':
-      return 'the session was compacted'
     case 'mode-switch':
       return 'a mode switch is pending'
   }
@@ -64,10 +62,14 @@ export function statusText(entered: boolean, active: boolean, pause: PersistentP
  * @returns the model-facing budget paragraph.
  */
 export function budgetText(run: PersistentRunView): string {
-  return 'Persistent run budget: '
+  const text = 'Persistent run budget: '
     + `the run started at ${new Date(run.startedAt).toISOString()} (UTC), `
     + `its deadline is ${new Date(run.deadline).toISOString()} (UTC), `
-    + `and its total budget is ${String(run.budgetSeconds)} seconds.`
+    + `and its total budget is ${String(run.budgetSeconds)} seconds`
+  if (run.refreshIntervalSeconds > 0 && run.refreshIntervalSeconds < run.budgetSeconds) {
+    return text + `; the deadline refreshes every ${String(run.refreshIntervalSeconds)} seconds while the run continues.`
+  }
+  return text + '.'
 }
 
 /**
@@ -90,11 +92,14 @@ function pauseReport(pause: PersistentPauseReason): string {
       return 'paused — an active goal owns the next continuation'
     case 'run-ended':
       return 'paused — the run ended; the next request starts a new one'
-    case 'compacted':
-      return 'paused — the session was compacted; the next request re-arms it'
     case 'mode-switch':
       return 'paused — a mode switch is pending'
   }
+}
+
+/** Render the optional `/cap` suffix for continuation usage. */
+function continuationCap(cap: number | undefined): string {
+  return cap === undefined ? '' : `/${String(cap)}`
 }
 
 /**
@@ -110,7 +115,7 @@ export function statusReport(status: PersistentStatusView, now: number): string 
   const run = status.run
   if (status.active && run === undefined) {
     lines.push('Run: not started — the next request starts one.')
-    lines.push(`Continuations: 0/${String(status.maxContinuations)}`)
+    lines.push('Continuations: 0' + continuationCap(status.maxContinuations))
   } else if (run !== undefined) {
     if (run.ended === undefined) {
       lines.push(`Run: active until ${new Date(run.deadline).toISOString()} (UTC)`)
@@ -118,7 +123,7 @@ export function statusReport(status: PersistentStatusView, now: number): string 
     } else {
       lines.push(`Run: ended (${run.ended.reason})`)
     }
-    lines.push(`Continuations: ${String(run.continuations)}/${String(run.maxContinuations)}`)
+    lines.push(`Continuations: ${String(run.continuations)}` + continuationCap(run.maxContinuations))
   }
   if (status.active && run !== undefined) {
     lines.push(`Automatic continuation: ${status.pause === undefined ? 'armed' : pauseReport(status.pause)}`)

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Persistent continuation mode keeps a Web session working on authorized follow-ups after an answer. `/persistent` enables it with an optional next message, `/persistent off` disables it, and the command reports status when already on. While active, each model request carries a deployment policy, a status line and the run budget, and the model paces itself with `persistent_wait` and declares completion with `persistent_done`. The logged mode survives resume and fork; each run is process-local and bounded by a budget and continuation cap, and grants no new permissions. A continuation driver is composed separately.
+Persistent continuation mode keeps a Web session working on authorized follow-ups after an answer. `/persistent` enables it with an optional next message, `/persistent off` disables it, and the command reports status when already on. While active, each model request carries a deployment policy, a status line and the run budget, and the model paces itself with `persistent_wait` and declares completion with `persistent_done`. The logged mode survives resume and fork; each run is process-local and bounded by a renewable budget and an optional continuation cap, and grants no new permissions. A continuation driver is composed separately.
 
 ## Table of Contents
 
@@ -29,11 +29,11 @@ Mount the package in a Web host composition and provide the deployment policy te
 
 ### When to choose it
 
-Choose persistent mode when the agent should continue directly supporting the work it just finished without the person sending repeated check messages, and when a bounded twelve-hour run with a continuation cap matches the work. Do not use it as a permission or scheduling mechanism: it changes no sandbox, approval, tool-access or workspace rule, and it starts no work by itself when a session opens.
+Choose persistent mode when the agent should continue directly supporting the work it just finished without the person sending repeated check messages, and a long-running run with a renewable deadline matches the work. Do not use it as a permission or scheduling mechanism: it changes no sandbox, approval, tool-access or workspace rule, and it starts no work by itself when a session opens.
 
 ### Minimal configuration
 
-The policy text is the only required configuration; limits default to twelve hours, sixty-four continuations and a five-minute wait.
+The policy text is the only required configuration; defaults are a twenty-four-hour budget renewed every twelve hours, no continuation cap and a twelve-hour single wait.
 
 ```yaml
 - id: persistent-mode
@@ -47,20 +47,21 @@ The policy text is the only required configuration; limits default to twelve hou
 | Field | Default | Meaning |
 |---|---|---|
 | `section` | required | Policy rendered as the `persistent:policy` section while the mode is active |
-| `budgetSeconds` | `43200` | Wall-clock budget of one run, a positive safe integer |
-| `maxContinuations` | `64` | Automatic continuations allowed in one run, a positive safe integer |
-| `maxWaitSeconds` | `300` | Largest accepted `persistent_wait` interval, a positive safe integer |
+| `budgetSeconds` | `86400` | Wall-clock budget of one run, a positive safe integer |
+| `refreshIntervalSeconds` | `43200` | Deadline renewal interval; non-negative safe integer; zero or at least `budgetSeconds` keeps the deadline fixed |
+| `maxContinuations` | none | Automatic continuations allowed in one run, a positive safe integer; omit for no cap |
+| `maxWaitSeconds` | `43200` | Largest accepted `persistent_wait` interval, a positive safe integer |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-persistent-mode) is the exhaustive source for every accepted field and its JSDoc.
 
 <a id="the-command"></a>
 ### The command
 
-`/persistent` enables the mode; when it is already on, the command reports the mode, whether a run is live, its remaining minutes, the used and limit continuations, and why automatic continuation is paused or ended. `/persistent off` disables the mode and ends and disarms the run without touching a running turn; Stop remains the way to cancel that turn. `/persistent <message>` enables the mode and submits the message, with admitted attachments in selection order, as the next request. Command output stays outside model history.
+`/persistent` enables the mode; when it is already on, the command reports the mode, whether a run is live, its remaining minutes, the used continuations with any configured cap, and why automatic continuation is paused or ended. `/persistent off` disables the mode and ends and disarms the run without touching a running turn; Stop remains the way to cancel that turn. `/persistent <message>` enables the mode and submits the message, with admitted attachments in selection order, as the next request. Command output stays outside model history.
 
 ### The run
 
-A run starts when a human message is admitted under the active mode, or when the mode is committed during an open human turn. A later human message resets the run's anchor, deadline and continuation count. The run ends at its deadline, at the continuation cap, when the mode is turned off, when a turn ends cancelled or at the output-token limit or on an error, when the session is disposed, or when `persistent_done` runs. Ending the run leaves the mode on; the next human request starts a fresh run for the full budget and cap. Resume, fork and compaction restore the mode but disarm automatic continuation until the next human request.
+A run starts when a human message is admitted under the active mode, or when the mode is committed during an open human turn. A later human message resets the run's anchor, deadline, renewal anchor and continuation count. The deadline renews to now plus the budget on the first check at least `refreshIntervalSeconds` after the start or last renewal when that interval is shorter than the budget; zero or a longer interval keeps it fixed. The run ends at a fixed deadline, at a configured continuation cap, when the mode is turned off, when a turn ends cancelled or at the output-token limit or on an error, when the session is disposed, or when `persistent_done` runs. Ending the run leaves the mode on; the next human request starts a fresh run for the full budget and cap. Resume and fork restore the mode but disarm automatic continuation until the next human request; compaction keeps a live armed run.
 
 ### The actions
 
@@ -84,7 +85,7 @@ The package appends `persistent/mode` immediately when no turn is open. During a
 
 ### The run and its context
 
-A human message admitted in a pre-step starts or resets the run, anchored at that admission; a mode committed during an open human turn anchors at the commit. Retries of the same admission reuse the anchor, so a request-recovery retry cannot extend the budget. The status section resolves the pause reason from the composed plan-mode and goal services — plan mode active, an armed goal with remaining rounds, an ended run, a compacted session, or a pending switch — and otherwise reports the run as armed. The budget context is a dynamic user-role context registered at `persistent:budget`; its text depends only on the run's start, deadline and total budget, so repeated steps render identical text and only a new run changes it. After compaction the sections and context are re-admitted with the next request.
+A human message admitted in a pre-step starts or resets the run, anchored at that admission; a mode committed during an open human turn anchors at the commit. Retries of the same admission reuse the anchor, so a request-recovery retry cannot extend the budget. The status section resolves the pause reason from the composed plan-mode and goal services — plan mode active, an armed goal with remaining rounds, an ended run, or a pending switch — and otherwise reports the run as armed. The budget context is a dynamic user-role context registered at `persistent:budget`; its text depends only on the run's start, deadline, total budget and renewal interval, so repeated steps render identical text and only a new run or a renewal changes it. After compaction the sections and context are re-admitted with the next request.
 
 ### The actions and their disclosure
 
@@ -125,7 +126,7 @@ Both actions are registered once in `ctx.tools`, so native and PTC roots see the
 
 #### What the model sees
 
-On the first mode entry the service introduces `persistent:policy`: a conditional introduction followed by the configured deployment section. The policy names `persistent_wait` and `persistent_done`, forbids duplicate user-visible messages, keeps unanswered questions pending, requires scope, evidence and a stopping condition per follow-up, prefers closing open loops and verifying effects, spaces bounded waits, and states that the mode grants no new permissions. It remains registered after the mode is turned off. A separate `persistent:status` states whether the mode is active or paused and names the pause reason; a completed run, plan mode, an armed goal, a compacted session and a pending switch each read as their own clause.
+On the first mode entry the service introduces `persistent:policy`: a conditional introduction followed by the configured deployment section. The policy names `persistent_wait` and `persistent_done`, forbids duplicate user-visible messages, keeps unanswered questions pending, requires scope, evidence and a stopping condition per follow-up, prefers closing open loops and verifying effects, spaces bounded waits, and states that the mode grants no new permissions. It remains registered after the mode is turned off. A separate `persistent:status` states whether the mode is active or paused and names the pause reason; a completed run, plan mode, an armed goal and a pending switch each read as their own clause.
 
 ##### Configuration example
 
@@ -146,7 +147,7 @@ Mode transitions change only the status section, which appends after the retaine
 
 #### What the model sees
 
-While a run is live, `persistent:budget` is admitted as a dynamic user-role context: the run's start and deadline as UTC instants, and its total budget in seconds. It carries no per-second countdown or changing counter, so repeated steps render identical text. The time context owns the current clock. A run end admits a cleared snapshot that supersedes the earlier budget.
+While a run is live, `persistent:budget` is admitted as a dynamic user-role context: the run's start and current deadline as UTC instants, its total budget in seconds and its renewal interval when the deadline renews. It carries no per-second countdown or changing counter, so repeated steps render identical text until a renewal changes only the deadline. The time context owns the current clock. A run end admits a cleared snapshot that supersedes the earlier budget.
 
 #### Token effect
 
@@ -203,8 +204,9 @@ The declaration is stable; the result appends after the conversation prefix.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Automatic continuation is separate** — this package records the mode and run and exposes the run snapshot, but it schedules no turn. A same-session continuation driver composed alongside it owns the delay, eligibility and message.
-- **The run is process-local** — the mode survives resume and fork through the log, but the run, deadline, continuation count and armed flag are lost if the process exits; a logged pending selection is re-adopted when the session reopens. A resumed or compacted session starts disarmed until the next human request.
-- **Pause reasons depend on neighbours** — plan-mode and goal pauses are read through the composed services; a composition without them reports only run-ended, compacted and pending-switch pauses.
+- **The run is process-local** — the mode survives resume and fork through the log, but the run, deadline, renewal anchor, continuation count and armed flag are lost if the process exits; a logged pending selection is re-adopted when the session reopens. A resumed or forked session starts disarmed until the next human request; compaction keeps a live armed run.
+- **Unbounded by default** — the default renewal reports a rolling deadline and no continuation cap, matching persistent mode's long-run guidance; set `refreshIntervalSeconds: 0` or `maxContinuations` to restore a hard time or turn bound.
+- **Pause reasons depend on neighbours** — plan-mode and goal pauses are read through the composed services; a composition without them reports only run-ended and pending-switch pauses.
 - **The actions stay disclosed** — after the first activation both actions remain in the Session's tool declarations for request-cache stability, and calls after the run ends fail with a typed unavailable code rather than disappearing.
 - **Web composition only** — the host service is mounted by the Web application bundle; headless, SDK, ACP and IM compositions do not mount it in this version.
 - **No countdown** — the budget context and the status report carry anchor facts and sampled remaining minutes, never a live countdown.

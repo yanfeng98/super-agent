@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## Summary
 
-`persistent/` 包组提供持续续行模式：一种可选、按会话生效的 Web 模式，agent 在回答之后可以继续处理直接支撑已完成工作的后续事项，且不超出用户已经授予的权限。模式记录到日志，能跨恢复与 fork 存活；每次运行受实际时间预算与续行上限约束，模型用有界等待动作控制节奏，并显式声明完成。该包组包含两个包：`persistent-mode` 拥有模式与其运行，`persistent-round-driver` 调度自动后续轮次；Web 应用同时组合二者。
+`persistent/` 包组提供持续续行模式：一种可选、按会话生效的 Web 模式，agent 在回答之后可以继续处理直接支撑已完成工作的后续事项，且不超出用户已经授予的权限。模式记录到日志，能跨恢复与 fork 存活；每次运行受可续期的实际时间预算与可选续行上限约束，模型用有界等待动作控制节奏，并显式声明完成。该包组包含两个包：`persistent-mode` 拥有模式与其运行，`persistent-round-driver` 调度自动后续轮次；Web 应用同时组合二者。
 
 ## Table of Contents
 

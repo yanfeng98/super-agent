@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-persistent-round-driver` submits the automatic follow-up turn of an active persistent run. Once a normal turn ends and every condition holds — idle agent, active mode, armed live run inside budget and cap, inactive plan mode, no armed goal, no queued human prompt — it waits the configured delay, re-checks, waits for the agent's subagent tree, and queues one `persistent`-sourced prompt. That prompt reaches model history as its own user message and appears in Chat as a collapsed trigger notice. Nothing is scheduled while the mode is off, and opening a session never starts work.
+`dsh-persistent-round-driver` submits the automatic follow-up turn of an active persistent run. Once a normal turn ends and every condition holds — idle agent, active mode, armed live run inside budget and any configured continuation cap, inactive plan mode, no armed goal, no queued human prompt — it waits the configured delay, re-checks, waits for the agent's subagent tree, and queues one `persistent`-sourced prompt. That prompt reaches model history as its own user message and appears in Chat as a collapsed trigger notice. Nothing is scheduled while the mode is off, and opening a session never starts work.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount `dsh-persistent-round-driver` beside `dsh-persistent-mode` when `/persistent` should keep working after an answer. The mode service owns the mode, the run, the budget, the continuation cap, the pause reasons, the policy and the two actions; this package owns only the scheduling and the race fences between an automatic continuation and the person.
+Mount `dsh-persistent-round-driver` beside `dsh-persistent-mode` when `/persistent` should keep working after an answer. The mode service owns the mode, the run, the budget, any continuation cap, the pause reasons, the policy and the two actions; this package owns only the scheduling and the race fences between an automatic continuation and the person.
 
 ### Compose it
 
@@ -52,19 +52,19 @@ A non-positive or non-integer delay and any unknown key fail at plugin load rath
 
 ### What each continuation does
 
-One continuation is reserved at a time. The driver counts a continuation only when its logged message is admitted, so a withdrawn or rejected reservation never consumes the cap or advances the round number. The prompt names the positive round and the cap, the remaining minutes and the absolute deadline, and points at the persistent-mode policy; it tells the model to close open loops, verify effects, pace waits with `persistent_wait`, and declare completion with `persistent_done`. The mode's own sections continue to carry the policy, the current status and the cache-safe run budget, so the next model request sees all three.
+One continuation is reserved at a time. The driver counts a continuation only when its logged message is admitted, so a withdrawn or rejected reservation never consumes a continuation or advances the round number. The prompt names the positive round and any configured cap, the remaining minutes and the current deadline, and points at the persistent-mode policy; it tells the model to close open loops, verify effects, pace waits with `persistent_wait`, and declare completion with `persistent_done`. The mode's own sections continue to carry the policy, the current status and the cache-safe run budget, so the next model request sees all three.
 
 An admitted continuation starts a new turn attributed to the `persistent` source. Chat renders it as the standard collapsed trigger notice, never as the person's own message.
 
 ### When continuation stops
 
-Scheduling stops when the mode is off, the run has ended, the deadline has passed, the continuation cap is reached, `persistent_done` ran, `/persistent off` was used, a turn ended cancelled, at the output-token limit or on an agent error, when the agent is disposed, and when the plugin unloads. The mode keeps the value the person left; the next human request starts a fresh run with the full budget and cap. The driver also stops itself after an internal failure and stays quiet until the next human request starts a new run.
+Scheduling stops when the mode is off, the run has ended, a fixed deadline has passed, a configured continuation cap is reached, `persistent_done` ran, `/persistent off` was used, a turn ended cancelled, at the output-token limit or on an agent error, when the agent is disposed, and when the plugin unloads. The mode keeps the value the person left; the next human request starts a fresh run with the full budget and cap settings. The driver also stops itself after an internal failure and stays quiet until the next human request starts a new run.
 
 Precedence is live and re-read after the delay: human input is queued ahead of automatic work and a queued continuation is withdrawn when the person's prompt joins the batch; pending or active plan mode pauses continuation, and leaving plan mode resumes it; an armed goal with remaining rounds owns the next continuation, and clearing or disarming it sets automatic continuation free again. A reservation made stale by any of these changes is rejected before its step enters, and the other claimed messages it displaced are restored.
 
 ### After resume, fork, or unload
 
-The mode is durable; the run is not. Resume, fork and restart therefore restore the mode with no run and no armed continuation, and this driver starts nothing until a human request opens a new run. Mounting the driver over an existing agent never adopts a continuation from an earlier producer instance.
+The mode is durable; the run is not. Resume, fork and restart therefore restore the mode with no run and no armed continuation, and this driver starts nothing until a human request opens a new run. Compaction of an active session keeps the live armed run. Mounting the driver over an existing agent never adopts a continuation from an earlier producer instance.
 
 -----
 
@@ -93,7 +93,7 @@ This section explains how the driver schedules without races; observable behavio
 
 ### The continuation prompt
 
-One text block names the round/cap, remaining minutes and deadline, then the working instructions. The budget, status and policy sections themselves belong to `dsh-persistent-mode` and are not repeated here.
+One text block names the round and any configured cap, remaining minutes and deadline, then the working instructions. The budget, status and policy sections themselves belong to `dsh-persistent-mode` and are not repeated here.
 
 </details>
 
@@ -115,7 +115,7 @@ One text block names the round/cap, remaining minutes and deadline, then the wor
 
 #### What the model sees
 
-Each admitted continuation is one retained user-role `<persistent_round>` block. It names `Continuation: <round>/<cap>` and the remaining minutes with the absolute UTC deadline, then directs the model to continue the completed work under the persistent-mode policy, avoid repetition and invented work, pace waits with `persistent_wait`, and finish with `persistent_done`. The policy, status and budget context from `dsh-persistent-mode` remain in the same request.
+Each admitted continuation is one retained user-role `<persistent_round>` block. It names `Continuation: <round>/<cap>`, or `Continuation: <round>` when no cap is configured, and the remaining minutes with the absolute UTC deadline, then directs the model to continue the completed work under the persistent-mode policy, avoid repetition and invented work, pace waits with `persistent_wait`, and finish with `persistent_done`. The policy, status and budget context from `dsh-persistent-mode` remain in the same request.
 
 #### Token effect
 

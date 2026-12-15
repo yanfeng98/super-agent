@@ -8,6 +8,7 @@ function run(overrides: Partial<PersistentRunView> = {}): PersistentRunView {
     startedAt: Date.UTC(2026, 0, 1, 0, 0, 0),
     deadline: Date.UTC(2026, 0, 1, 1, 0, 0),
     budgetSeconds: 3_600,
+    refreshIntervalSeconds: 0,
     continuations: 0,
     maxContinuations: 4,
     armed: true,
@@ -43,6 +44,14 @@ describe('continuation prompt', () => {
     expect(block.text).toContain('persistent_wait')
     expect(block.text).toContain('persistent_done')
     expect(block.text.match(/\n<\/persistent_round>/g)).toHaveLength(1)
+  })
+
+  it('omits the continuation cap denominator when none is configured', () => {
+    const { maxContinuations: _cap, ...uncapped } = run()
+    const [block] = renderPersistentRoundPrompt(uncapped, 2, Date.UTC(2026, 0, 1, 0, 30, 0))
+    if (block?.type !== 'text') throw new Error('expected a text continuation prompt')
+    expect(block.text).toContain('Continuation: 2\n')
+    expect(block.text).not.toContain('Continuation: 2/')
   })
 
   it('never reports negative minutes after the deadline', () => {

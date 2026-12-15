@@ -11168,7 +11168,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PersistentPauseReason',
-    declaration: 'export type PersistentPauseReason = \'plan-mode\' | \'goal\' | \'run-ended\' | \'compacted\' | \'mode-switch\';',
+    declaration: 'export type PersistentPauseReason = \'plan-mode\' | \'goal\' | \'run-ended\' | \'mode-switch\';',
   },
   {
     name: 'PersistentRunEndReason',
@@ -11176,11 +11176,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PersistentRunView',
-    declaration: 'export interface PersistentRunView {\n    readonly startedAt: number;\n    readonly deadline: number;\n    readonly budgetSeconds: number;\n    readonly continuations: number;\n    readonly maxContinuations: number;\n    readonly armed: boolean;\n    readonly ended?: {\n        readonly reason: PersistentRunEndReason;\n        readonly at: number;\n    };\n}',
+    declaration: 'export interface PersistentRunView {\n    readonly startedAt: number;\n    readonly deadline: number;\n    readonly budgetSeconds: number;\n    readonly refreshIntervalSeconds: number;\n    readonly continuations: number;\n    readonly maxContinuations?: number;\n    readonly armed: boolean;\n    readonly ended?: {\n        readonly reason: PersistentRunEndReason;\n        readonly at: number;\n    };\n}',
   },
   {
     name: 'PersistentStatusView',
-    declaration: 'export interface PersistentStatusView {\n    readonly active: boolean;\n    readonly pending: boolean;\n    readonly run?: PersistentRunView;\n    readonly pause?: PersistentPauseReason;\n    readonly maxContinuations: number;\n}',
+    declaration: 'export interface PersistentStatusView {\n    readonly active: boolean;\n    readonly pending: boolean;\n    readonly run?: PersistentRunView;\n    readonly pause?: PersistentPauseReason;\n    readonly maxContinuations?: number;\n}',
   },
   {
     name: 'Phase',

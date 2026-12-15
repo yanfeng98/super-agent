@@ -42,6 +42,9 @@
       "path": "../../llm/llm"
     },
     {
+      "path": "../../persistent/persistent-mode"
+    },
+    {
       "path": "../../plan/plan-mode"
     },
     {
