@@ -64,7 +64,7 @@ A run starts when a human message is admitted under the active mode, or when the
 
 ### The actions
 
-`persistent_wait` waits a bounded, cancellable interval; it accepts only positive whole seconds up to `maxWaitSeconds`, rejects larger or non-positive values with a typed argument error, is aborted by turn cancellation, is clamped to the remaining run budget, and returns the current UTC time, the remaining budget in whole minutes, and whether the mode and run are still active. `persistent_done` ends the run without disabling the mode. Outside an active run both fail with typed codes: `PERSISTENT_NOT_ACTIVE` when the mode is off, `PERSISTENT_RUN_INACTIVE` when it is on but no run is live.
+`persistent_wait` waits a bounded, cancellable interval; it accepts only positive whole seconds up to `maxWaitSeconds`, rejects larger or non-positive values with a typed argument error, ends early when new human input arrives, is aborted by turn cancellation, is clamped to the remaining run budget, and returns the current UTC time, whether new input interrupted the wait, the remaining budget in whole minutes, and whether the mode and run are still active. `persistent_done` ends the run without disabling the mode. Outside an active run both fail with typed codes: `PERSISTENT_NOT_ACTIVE` when the mode is off, `PERSISTENT_RUN_INACTIVE` when it is on but no run is live.
 
 -----
 
@@ -88,7 +88,7 @@ A human message admitted in a pre-step starts or resets the run, anchored at tha
 
 ### The actions and their disclosure
 
-Both actions are registered once in `ctx.tools`, so native and PTC roots see them and the boot-time tool catalog is complete. Each Agent carries a scoped `deny` restriction on the two names until its selected mode is active or its Session has entered the mode; the service lifts it on the first activation and reinstates it if a first entry is cancelled, so later transitions keep the request tool catalog stable. A call outside a run fails with a `PersistentModeError` carrying the unavailable code, and an invalid wait interval fails with `ToolArgsError` before any run read. The wait uses a timer aborted by the turn's signal and re-reads the run after it settles, so a deadline crossing during the wait reports the ended run rather than a stale remaining time.
+Both actions are registered once in `ctx.tools`, so native and PTC roots see them and the boot-time tool catalog is complete. Each Agent carries a scoped `deny` restriction on the two names until its selected mode is active or its Session has entered the mode; the service lifts it on the first activation and reinstates it if a first entry is cancelled, so later transitions keep the request tool catalog stable. A call outside a run fails with a `PersistentModeError` carrying the unavailable code, and an invalid wait interval fails with `ToolArgsError` before any run read. The wait uses a timer aborted by the turn's signal or by new human input for this Agent and re-reads the run after it settles, so an interrupted wait and a deadline crossing both report current state rather than a stale remaining time.
 
 ### Source map
 
@@ -174,7 +174,7 @@ User content and switch notices append after the existing conversation prefix. T
 
 #### What the model sees
 
-The [`persistent_wait` schema](../../../docs/tool-catalog.md#deepseek-aidsh-persistent-mode) takes one integer `seconds` and is disclosed from the first mode activation for the rest of the Session. A call outside a live run fails with `PERSISTENT_NOT_ACTIVE` or `PERSISTENT_RUN_INACTIVE`; a non-positive, fractional or oversized interval fails with `ToolArgsError` before the run is read. A successful call returns the current UTC time, the remaining budget in whole minutes, and whether the mode and run are still active.
+The [`persistent_wait` schema](../../../docs/tool-catalog.md#deepseek-aidsh-persistent-mode) takes one integer `seconds` and is disclosed from the first mode activation for the rest of the Session. A call outside a live run fails with `PERSISTENT_NOT_ACTIVE` or `PERSISTENT_RUN_INACTIVE`; a non-positive, fractional or oversized interval fails with `ToolArgsError` before the run is read. A successful call returns the current UTC time, whether new input interrupted the wait, the remaining budget in whole minutes, and whether the mode and run are still active. Human input already queued for this Agent or arriving during the wait ends it early without cancelling the turn; non-human input leaves the wait running.
 
 #### Token effect
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
@@ -147,6 +147,25 @@ describe('persistent mode through the agent loop', () => {
     const text = result?.data.message.content.map(block => block.type === 'text' ? block.text : '').join('') ?? ''
     expect(text).toContain('Current UTC time:')
     expect(text).toContain('minutes remaining')
+  })
+
+  it('persistent_wait ends early when new human input arrives', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('call-wait-input', PERSISTENT_WAIT, { seconds: 30 }),
+      textResponse('Handled the new input.'),
+    ])
+    const ctx = await harness(adapter)
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-wait-input'), { provider: 'mock', model: 'mock' })
+    ctx.persistentMode.set(agent, true)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'wait for CI' }], source: { kind: 'user' } }))
+    await vi.waitFor(() => { expect(adapter.requests).toHaveLength(1) }, { timeout: 5_000, interval: 10 })
+    agent.steer(createUserMessage({ content: [{ type: 'text', text: 'new human instruction' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    expect(adapter.requests).toHaveLength(2)
+    expect(requestText(adapter.requests[1])).toContain('new human instruction')
+    const result = agent.session.snapshotEvents().find(event => event.type === 'tool/result')
+    const text = result?.data.message.content.map(block => block.type === 'text' ? block.text : '').join('') ?? ''
+    expect(text).toContain('Wait ended early because new input arrived.')
   })
 
   it('ends the run on a max-token turn while the mode stays active', async () => {

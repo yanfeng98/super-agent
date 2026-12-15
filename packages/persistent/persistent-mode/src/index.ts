@@ -652,7 +652,8 @@ export class PersistentModeController extends Service {
       host: 'independent',
       description: 'Wait for a bounded interval while external work advances, instead of polling tightly. '
         + `Accepts 1-${String(maximum)} whole seconds and is clamped to the run's remaining budget; `
-        + 'the wait is cancelled by Stop. Returns the current UTC time and the remaining budget in whole minutes.',
+        + 'the wait ends early when new human input arrives or Stop cancels the turn. '
+        + 'Returns the current UTC time, whether new input interrupted the wait, and the remaining budget in whole minutes.',
       parameters: {
         seconds: {
           type: 'integer',
@@ -669,14 +670,16 @@ export class PersistentModeController extends Service {
             remainingMinutes: { type: 'integer', required: true },
             modeActive: { type: 'boolean', required: true },
             runActive: { type: 'boolean', required: true },
+            interrupted: { type: 'boolean', required: true },
           },
         },
         render: (_args, value) => {
           /* v8 ignore next -- a live run implies the mode is active */
           const mode = value.modeActive ? 'active' : 'inactive'
-          const text = value.runActive
+          const prefix = value.interrupted ? 'Wait ended early because new input arrived. ' : ''
+          const text = prefix + (value.runActive
             ? `Current UTC time: ${value.time}. Persistent mode: ${mode}; the run is active with ${String(value.remainingMinutes)} minutes remaining.`
-            : `Current UTC time: ${value.time}. Persistent mode: ${mode}; the run has ended, so no further automatic continuation starts until the next human request.`
+            : `Current UTC time: ${value.time}. Persistent mode: ${mode}; the run has ended, so no further automatic continuation starts until the next human request.`)
           return [{ type: 'text', text }]
         },
       },
@@ -693,7 +696,25 @@ export class PersistentModeController extends Service {
         const now = Date.now()
         const remainingMs = Math.max(0, run.deadline - now)
         const waitMs = Math.min(seconds * 1_000, remainingMs)
-        if (waitMs > 0) await wait(waitMs, undefined, { signal: exec.signal })
+        let interrupted = [...agent.inbox.nextStep, ...agent.inbox.nextTurn]
+          .some(message => message.source.kind === 'user')
+        const stop = new AbortController()
+        const offInserted = agent.ctx.on('agent/inbox/inserted', ({ message }) => {
+          if (message.source.kind !== 'user') return
+          interrupted = true
+          stop.abort()
+        })
+        try {
+          if (waitMs > 0 && !interrupted) {
+            try {
+              await wait(waitMs, undefined, { signal: AbortSignal.any([exec.signal, stop.signal]) })
+            } catch (error: unknown) {
+              if (exec.signal.aborted || !stop.signal.aborted) throw error
+            }
+          }
+        } finally {
+          offInserted()
+        }
         /* v8 ignore next -- the run cannot vanish while the action holds it */
         run = this.refreshRun(agent.session) ?? run
         return {
@@ -701,6 +722,7 @@ export class PersistentModeController extends Service {
           remainingMinutes: run.ended === undefined ? remainingMinutes(run, Date.now()) : 0,
           modeActive: this.loggedActive(agent.session),
           runActive: run.ended === undefined,
+          interrupted,
         }
       },
     })

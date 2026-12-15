@@ -37,7 +37,7 @@
 
 ## 动作
 
-`persistent_wait` 接受不超过 `maxWaitSeconds` 的正整数秒；对更大、小数或非正数值以类型化参数错误拒绝；它等待一个可被轮次取消中止的定时器，把等待裁剪到运行剩余预算，并返回当前 UTC 时间、按整分钟计的剩余预算，以及模式与运行是否仍然激活。`persistent_done` 结束运行但不关闭模式，并报告在下一个人类请求之前不会再自动续行。没有存活的运行时，`persistent_wait` 与 `persistent_done` 以类型化代码失败：`PERSISTENT_NOT_ACTIVE`（模式关闭）或 `PERSISTENT_RUN_INACTIVE`（模式开启但无存活运行）。两个动作从模式首次激活起就对本次会话余下部分披露，从而保持工具目录稳定，并在原生与 PTC 根下都可用。
+`persistent_wait` 接受不超过 `maxWaitSeconds` 的正整数秒；对更大、小数或非正数值以类型化参数错误拒绝；它等待一个定时器，该 Agent 的新人类输入到达或轮次取消时会提前结束等待；等待会被裁剪到运行剩余预算，并返回当前 UTC 时间、新输入是否中断了等待、按整分钟计的剩余预算，以及模式与运行是否仍然激活。`persistent_done` 结束运行但不关闭模式，并报告在下一个人类请求之前不会再自动续行。没有存活的运行时，`persistent_wait` 与 `persistent_done` 以类型化代码失败：`PERSISTENT_NOT_ACTIVE`（模式关闭）或 `PERSISTENT_RUN_INACTIVE`（模式开启但无存活运行）。两个动作从模式首次激活起就对本次会话余下部分披露，从而保持工具目录稳定，并在原生与 PTC 根下都可用。
 
 ## 自动续行
 

@@ -10,7 +10,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { executeModelToolFixture, executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
@@ -410,10 +410,12 @@ describe('the model-facing actions', () => {
       remainingMinutes: 60,
       modeActive: true,
       runActive: true,
+      interrupted: false,
     })
     const value = result.value as { time: string }
     expect(value.time).toBe(new Date(Date.now()).toISOString())
     expect(result.content[0]).toMatchObject({ type: 'text' })
+    expect(result.content[0]?.type === 'text' ? result.content[0].text : '').not.toContain('ended early')
 
     // Near the deadline the wait is clamped to the remaining budget.
     vi.setSystemTime(started + TEST_CONFIG.budgetSeconds! * 1_000 - 250)
@@ -424,6 +426,46 @@ describe('the model-facing actions', () => {
     if (clamped.isError) return
     expect(clamped.value).toMatchObject({ remainingMinutes: 0, runActive: false })
     expect(ctx.persistentMode.runOf(agent)?.ended?.reason).toBe('deadline')
+  })
+
+  it('returns immediately when human input is already queued during the wait', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'actions-wait-input')
+    ctx.persistentMode.set(agent, true)
+    await boundary(ctx, agent, 'pre-step')
+    const queued = agent.inbox.nextStep as UserMessage[]
+    queued.push(createUserMessage({
+      content: [{ type: 'text', text: 'new human instruction' }],
+      source: { kind: 'user' },
+    }))
+    const result = await call(ctx, agent, PERSISTENT_WAIT, { seconds: 30 })
+    expect(result.isError).toBe(false)
+    if (result.isError) return
+    expect(result.value).toMatchObject({ interrupted: true, modeActive: true, runActive: true })
+    expect(result.content[0]?.type === 'text' ? result.content[0].text : '')
+      .toContain('Wait ended early because new input arrived.')
+  })
+
+  it('does not interrupt the wait for non-human input', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'actions-wait-notice')
+    ctx.persistentMode.set(agent, true)
+    await boundary(ctx, agent, 'pre-step')
+    const controller = new AbortController()
+    const pending = call(ctx, agent, PERSISTENT_WAIT, { seconds: 30 }, controller.signal)
+    setTimeout(() => {
+      agent.ctx.emit('agent/inbox/inserted', {
+        agent,
+        message: createUserMessage({
+          content: [{ type: 'text', text: 'mode notice' }],
+          source: { kind: 'persistent-mode', form: 'notice', summary: 'mode notice' },
+        }),
+      })
+    }, 10)
+    setTimeout(() => { controller.abort(new Error('stopped')) }, 30)
+    const result = await pending
+    expect(result.isError).toBe(true)
+    expect(failureCode(result)).toBe('ABORTED')
   })
 
   it('cancels with the turn', async () => {

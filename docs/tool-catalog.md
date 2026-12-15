@@ -928,7 +928,7 @@ Source: [`packages/persistent/persistent-mode/src/index.ts`](../packages/persist
 
 ### `persistent_wait`
 
-Wait for a bounded interval while external work advances, instead of polling tightly. Accepts 1-300 whole seconds and is clamped to the run's remaining budget; the wait is cancelled by Stop. Returns the current UTC time and the remaining budget in whole minutes.
+Wait for a bounded interval while external work advances, instead of polling tightly. Accepts 1-300 whole seconds and is clamped to the run's remaining budget; the wait ends early when new human input arrives or Stop cancels the turn. Returns the current UTC time, whether new input interrupted the wait, and the remaining budget in whole minutes.
 
 ```json
 {

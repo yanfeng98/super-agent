@@ -1,7 +1,7 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { Context } from '@deepseek-ai/cordis'
 import { onTestFinished } from 'vitest'
-import AgentRegistry, { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
+import AgentRegistry, { agentEvents, type Agent, type Inbox } from '@deepseek-ai/dsh-agent'
 import { createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { MessageSource, UserMessage } from '@deepseek-ai/dsh-llm'
@@ -57,10 +57,21 @@ export async function agentWithSession(
   } = {},
 ): Promise<Agent & { session: Session }> {
   const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>(id) })
+  const inbox: Inbox = {
+    nextStep: [],
+    nextTurn: [],
+    clear() {},
+    append() {},
+    prepend() {},
+    replace() { return false },
+    remove() { return false },
+    splice() { return [] },
+  }
   const agent = {
     id: brandString<SessionId>(id),
     session,
     options: {},
+    inbox,
     inject(message: UserMessage) { session.append('user/message', message, { surfaceOp: 'append' }) },
     steer(message: UserMessage) { session.append('user/message', message, { surfaceOp: 'append' }) },
   } as Agent & { session: Session }

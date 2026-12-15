@@ -64,7 +64,7 @@ kind: "package-reference"
 
 ### 动作
 
-`persistent_wait` 等待一个有界、可取消的间隔；只接受不超过 `maxWaitSeconds` 的正整数秒，对更大或非正数值以类型化参数错误拒绝，随轮次取消中止，并被裁剪到运行剩余预算；它返回当前 UTC 时间、按整分钟计的剩余预算，以及模式与运行是否仍然激活。`persistent_done` 结束运行但不关闭模式。没有存活的运行时，两者以类型化代码失败：模式关闭时为 `PERSISTENT_NOT_ACTIVE`，模式开启但无存活运行时为 `PERSISTENT_RUN_INACTIVE`。
+`persistent_wait` 等待一个有界、可取消的间隔；只接受不超过 `maxWaitSeconds` 的正整数秒，对更大或非正数值以类型化参数错误拒绝，在新的人类输入到达时提前结束，随轮次取消中止，并被裁剪到运行剩余预算；它返回当前 UTC 时间、新输入是否中断了等待、按整分钟计的剩余预算，以及模式与运行是否仍然激活。`persistent_done` 结束运行但不关闭模式。没有存活的运行时，两者以类型化代码失败：模式关闭时为 `PERSISTENT_NOT_ACTIVE`，模式开启但无存活运行时为 `PERSISTENT_RUN_INACTIVE`。
 
 -----
 
@@ -88,7 +88,7 @@ kind: "package-reference"
 
 ### 动作及其披露
 
-两个动作在 `ctx.tools` 中注册一次，因此原生与 PTC 根都能看到它们，启动时的工具目录也是完整的。每个 Agent 在已选模式激活或会话曾进入模式之前，都携带针对这两个名称的作用域 `deny` 限制；服务在首次激活时解除限制，并在首次进入被取消时恢复限制，因此后续转换保持请求工具目录稳定。运行之外的调用以 `PersistentModeError` 失败并携带不可用代码，非法等待间隔在读取运行之前以 `ToolArgsError` 失败。等待使用一个随轮次信号中止的定时器，并在结束后重新读取运行，因此等待期间跨过截止时间会报告已结束的运行，而不是过期的剩余时间。
+两个动作在 `ctx.tools` 中注册一次，因此原生与 PTC 根都能看到它们，启动时的工具目录也是完整的。每个 Agent 在已选模式激活或会话曾进入模式之前，都携带针对这两个名称的作用域 `deny` 限制；服务在首次激活时解除限制，并在首次进入被取消时恢复限制，因此后续转换保持请求工具目录稳定。运行之外的调用以 `PersistentModeError` 失败并携带不可用代码，非法等待间隔在读取运行之前以 `ToolArgsError` 失败。等待使用一个随轮次信号或该 Agent 的新人类输入中止的定时器，并在结束后重新读取运行，因此被中断的等待与跨过截止时间的等待都会报告当前状态，而不是过期的剩余时间。
 
 ### 源码地图
 
@@ -174,7 +174,7 @@ directly support the work you just completed ...
 
 #### 模型看到什么
 
-[`persistent_wait` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-persistent-mode)接收一个整数 `seconds`，从模式首次激活起在本次会话余下部分披露。运行之外的调用以 `PERSISTENT_NOT_ACTIVE` 或 `PERSISTENT_RUN_INACTIVE` 失败；非正、小数或过大的间隔在读取运行之前以 `ToolArgsError` 失败。成功的调用返回当前 UTC 时间、按整分钟计的剩余预算，以及模式与运行是否仍然激活。
+[`persistent_wait` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-persistent-mode)接收一个整数 `seconds`，从模式首次激活起在本次会话余下部分披露。运行之外的调用以 `PERSISTENT_NOT_ACTIVE` 或 `PERSISTENT_RUN_INACTIVE` 失败；非正、小数或过大的间隔在读取运行之前以 `ToolArgsError` 失败。成功的调用返回当前 UTC 时间、新输入是否中断了等待、按整分钟计的剩余预算，以及模式与运行是否仍然激活。已经为该 Agent 排队的或等待期间到达的人类输入会提前结束等待而不取消轮次；非人类输入不会中断等待。
 
 #### Token 影响
 
