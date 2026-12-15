@@ -119,7 +119,8 @@ MCP prompt templates, human-input elicitation, task-based execution, and resourc
 - [fast-anything](../../packages/mcp/fast-anything/README.md) — the preset-mounted hot-path porting server and the CLI built from its vendored crate.
 - [skill-fast-anything](../../packages/skill/skill-fast-anything/README.md) — the bundled porting skill mounted by the Web bundle.
 - [rea](../../packages/mcp/rea/README.md) — the preset-mounted reverse-engineering server and the source build it spawns.
-- [skill-rea](../../packages/skill/skill-rea/README.md) — the bundled investigation skill mounted by the Web bundle.- [Resource visibility reference](../../packages/mcp/mcp-resources/README.md) — shared profile mounting and visibility from configured servers.
+- [skill-rea](../../packages/skill/skill-rea/README.md) — the bundled investigation skill mounted by the Web bundle.
+- [Resource visibility reference](../../packages/mcp/mcp-resources/README.md) — shared profile mounting and visibility from configured servers.
 - [Third-party memory servers](../user/guide/mcp-memory.md) — product configuration guide.
 - [Protocol negotiation reference](../../packages/mcp/mcp-client/README.md) — SDK ownership and compatibility decisions.
 - [Computer use MCP server](../../packages/computer-use/cua-mcp/README.md) — DSH as an MCP stdio server that serves Computer Use programs to other harnesses.

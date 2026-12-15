@@ -58,7 +58,7 @@ function main() {
   let installed = false
   try {
     installed = statSync(modules).isDirectory()
-  } catch {
+  } catch (_noInstallInThisCheckout) {
     // No install in this checkout: the check cannot run here.
   }
   if (!installed) {

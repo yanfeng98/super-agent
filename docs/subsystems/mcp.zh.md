@@ -119,7 +119,8 @@ interface McpResourceProvider {
 - [fast-anything](../../packages/mcp/fast-anything/README.zh.md) —— preset 挂载的热点移植 server，以及从其 vendored 源码编译的 CLI。
 - [skill-fast-anything](../../packages/skill/skill-fast-anything/README.zh.md) —— 由 Web bundle 挂载的随包移植技能。
 - [rea](../../packages/mcp/rea/README.zh.md) —— preset 挂载的逆向分析 server，以及它 spawn 的源码构建。
-- [skill-rea](../../packages/skill/skill-rea/README.zh.md) —— 由 Web bundle 挂载的随包调查技能。- [资源可见性参考](../../packages/mcp/mcp-resources/README.zh.md) — profile 统一挂载及由已配置服务器决定的可见性。
+- [skill-rea](../../packages/skill/skill-rea/README.zh.md) —— 由 Web bundle 挂载的随包调查技能。
+- [资源可见性参考](../../packages/mcp/mcp-resources/README.zh.md) — profile 统一挂载及由已配置服务器决定的可见性。
 - [第三方记忆服务器](../user/guide/mcp-memory.zh.md) — 产品配置指南。
 - [协议协商参考](../../packages/mcp/mcp-client/README.zh.md) — SDK 职责与兼容性决策。
 - [Computer Use MCP 服务器](../../packages/computer-use/cua-mcp/README.zh.md) — DSH 作为 MCP stdio 服务器向其他 harness 提供 Computer Use 程序。

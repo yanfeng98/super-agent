@@ -331,10 +331,13 @@ if (check) {
     console.error(differing.join('\n'))
     for (const line of differing) {
       const relPath = line.replace(/^(?:missing|differs): /u, '')
+      let diff = ''
       try {
-        const { stdout } = spawnSync('diff', ['-u', join(KIT, relPath), join(target, relPath)], { encoding: 'utf8' })
-        console.error(stdout ?? '')
-      } catch { /* the missing file has no diff */ }
+        diff = spawnSync('diff', ['-u', join(KIT, relPath), join(target, relPath)], { encoding: 'utf8' }).stdout ?? ''
+      } catch (_diffUnavailable) {
+        // The missing file has no diff.
+      }
+      console.error(diff)
     }
     process.exit(1)
   }
