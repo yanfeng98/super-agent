@@ -39,6 +39,7 @@ const EXECUTABLE_SOURCE_ALLOWLIST = new Map<string, string>([
   ['packages/experimental/webworker-packer/bin.js', 'build-only wrapper'],
   ['packages/experimental/webworker-packer/src/bin.ts', 'build-only implementation'],
   ['packages/sdk/client/tests/fake-runtime.ts', 'test-only SDK runtime peer'],
+  ['packages/skill/skill-game-studio/scripts/sync-implementation-kit.mjs', 'build-only implementation-kit sync tool'],
   ['packages/session/session-persistence-sqlite/tests/fixtures/loader/driver.ts', 'test-only subprocess driver'],
   ['packages/session/session-telemetry-otel/tests/fixtures/driver.ts', 'test-only subprocess driver'],
   ['packages/shell/tool-pwsh/tests/fixtures/loader/driver.ts', 'test-only subprocess driver'],
@@ -127,6 +128,9 @@ function executableSourceViolations(root: string): string[] {
     // their package bin is a diagnostic CLI run through `dsh plugin exec`, not an
     // application launcher.
     if (path.startsWith('apps/web/native/')) continue
+    // The Game Studio implementation kit vendors upstream skill recipes, including
+    // their executable dev scripts; this checkout never launches them.
+    if (path.startsWith('packages/skill/skill-game-studio/assets/')) continue
     const source = readFileSync(resolve(root, path), 'utf8')
     if (!source.startsWith('#!')) continue
     if (!EXECUTABLE_SOURCE_ALLOWLIST.has(path)) {

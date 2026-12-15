@@ -32,6 +32,7 @@ skill 家族让 agent 和用户仅在需要时发现并加载可复用的任务�
 | [`skill-rust-anything/`](skill-rust-anything/README.zh.md) | 提供内置的 `dsh-rust-anything` 技能：把代码验证性地按单元迁移到 Rust | 注册到 `ctx.skills` |
 | [`skill-fast-anything/`](skill-fast-anything/README.zh.md) | 提供内置的 `dsh-fast-anything` 技能：把应用的热点函数移植到 Rust 并验证 | 注册到 `ctx.skills` |
 | [`skill-craft-anything/`](skill-craft-anything/README.zh.md) | 提供内置的 `dsh-craft-anything` 技能：对已发布软件做证据优先的调查 | 注册到 `ctx.skills` |
+| [`skill-rea/`](skill-rea/README.zh.md) | 提供内置的 `dsh-rea` 技能：面向二进制、应用与运行时行为的证据优先逆向工程流程 | 注册到 `ctx.skills` |
 | [`skill-game-studio/`](skill-game-studio/README.zh.md) | 按需开启的游戏创作、专业角色委派与试玩工作流，并公开一个随包实现配方条目（76 个引擎、学科、类型与发行主题） | 注册到 `ctx.skills` |
 | [`skill-threejs/`](skill-threejs/README.zh.md) | 提供内置的 three.js 能力：在场景、程序化世界与技法之间路由的路由条目、随包场景库中每个场景各自的条目，以及 `dsh-img2threejs` 重建条目 | 注册到 `ctx.skills` |
 | [`tool-skill/`](tool-skill/README.zh.md) | 发布会话 skill 目录与面向模型的 `skill` 加载工具 | 注册到 `ctx.tools` |

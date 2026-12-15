@@ -142,7 +142,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
         throw renameFailure.error
       }
       return actual.rename(...args)
-    }) as typeof actual.rename,
+    }),
   }
 })
 

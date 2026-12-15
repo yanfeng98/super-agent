@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-persistent-round-driver",
   "description": "Race-fenced same-session automatic continuation driver for persistent mode",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.2",
   "publishConfig": {
     "access": "public"
   },

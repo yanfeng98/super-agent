@@ -34,6 +34,7 @@ The composer keeps the newest 100 accepted inputs for the current workspace fold
 - [Make the slow part fast with fast-anything](./fast-anything.md)
 - [Configure models](./providers.md)
 - [Import DeepSeek chats](./deepseek-chat-import.md)
+- [Use computer use](./computer-use.md)
 - [Keep working after an answer with persistent mode](./persistent-mode.md)
 - [Send messages between Sessions](../session-control.md)
 - [Use the Python SDK](./python-sdk.md)
