@@ -1,0 +1,13 @@
+feature: subagent-delegation-categories
+spec: docs/specs/subagent-delegation-categories/spec.md
+tickets:
+  - key: delegation-category-spawn
+    title: Subagent delegation categories
+    worktree_name: subagent-categories
+    depends_on: []
+    acceptance:
+      - "The in-process spawn subagent tool exposes an optional category argument with the nine canonical ids, Chinese display names, Chinese descriptions, and Chinese selection guidance from the spec; fork and other delegation providers expose no category argument and reject an explicit category before starting a child."
+      - "The child prompt equals the caller's brief unchanged when category is omitted, and appends exactly one canonical category prompt block after the brief when a valid category is selected; retries and follow-up messages do not append it again."
+      - An unknown category is rejected before creating a child or session, and category selection leaves the child's model, provider, reasoning effort, tools, preset, permissions, depth, and continuation behavior unchanged, including when combined with explicit model selection or an agent preset.
+      - "Unit and in-process spawn integration tests cover catalog integrity, schema gating, rejection paths, prompt composition, and unchanged model selection; affected keyless recorded-session snapshots and generated docs are updated and pass the relevant checks."
+      - The subagent delegation package documentation (English and Chinese) documents the nine categories, the provider gate, and the prompt-only behavior.
