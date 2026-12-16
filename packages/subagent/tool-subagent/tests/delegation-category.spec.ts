@@ -11,9 +11,10 @@ import AgentPresets from '@deepseek-ai/dsh-agent-preset-registry'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import type { SubagentStartRequest } from '@deepseek-ai/dsh-subagent'
+import * as SubagentFork from '@deepseek-ai/dsh-subagent-fork-in-process'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
@@ -147,6 +148,34 @@ describe('delegation category provider gate', () => {
     expect(result.error?.info).toEqual({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
     expect(text(result)).toContain('category')
     expect(onStart).not.toHaveBeenCalled()
+    expect(ctx.agents.list()).toHaveLength(agents)
+    expect(ctx.sessions.list()).toHaveLength(sessions)
+  })
+
+  it('omits category for the shipped fork provider and rejects it before startup', async () => {
+    const ctx = ownContext(new Context())
+    await mountAgentLoopTestDependencies(ctx)
+    await ctx.plugin(AgentLoop, {})
+    await mountWorkingDirectoryFixture(ctx)
+    await ctx.plugin(SubagentRuntime)
+    await ctx.plugin(SubagentFork, { providerName: 'fork' })
+    await ctx.plugin(tool, { provider: 'fork' })
+    const schema = ctx.tools.getAll().find(candidate => candidate.name === 'subagent')!
+    expect(schema.parameters.properties).not.toHaveProperty('category')
+    const parent = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('fork-category-parent'),
+    })).agent
+    const started = vi.fn()
+    ctx.on('subagent/start', started)
+    const agents = ctx.agents.list().length
+    const sessions = ctx.sessions.list().length
+    const result = await callSubagent(ctx, {
+      description: 'fork work', prompt: 'p', category: 'quick-task',
+    }, { agent: parent })
+    expect(result.isError).toBe(true)
+    expect(result.error?.info).toEqual({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
+    expect(text(result)).toContain('category')
+    expect(started).not.toHaveBeenCalled()
     expect(ctx.agents.list()).toHaveLength(agents)
     expect(ctx.sessions.list()).toHaveLength(sessions)
   })
@@ -351,5 +380,62 @@ describe('delegation category real spawn integration', () => {
     expect(JSON.stringify(explicitRequest.messages).match(/<Category_Context\b/g)).toHaveLength(1)
     await ctx.subagents.waitForTreeWork(parent)
     expect(children).toHaveLength(2)
+  })
+
+  it('leaves child tools, preset composition, and permission policy unchanged with a category', async () => {
+    const ctx = new Context()
+    const root = mkdtempSync(join(tmpdir(), 'dsh-category-independence-'))
+    onTestFinished(async () => {
+      await ctx.fiber.dispose()
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    })
+    await mountAgentLoopTestDependencies(ctx)
+    await ctx.plugin(JsonlSessionPersistence, { root })
+    await ctx.plugin(AgentLoop, {})
+    await ctx.plugin(TestSessionQuery)
+    await mountWorkingDirectoryFixture(ctx)
+    await ctx.plugin(SubagentRuntime)
+    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.plugin(tool, { provider: 'spawn' })
+    const adapter = new MockAdapter(Array.from({ length: 10 }, () => textResponse('done')))
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const parent = await ctx.agentLoop.create(brandString<SessionId>('category-independence-spawn-parent'), {
+      provider: 'mock', model: 'parent-model',
+    })
+    const children: { id: SessionId; session: Session }[] = []
+    ctx.on('subagent/start', (info) => {
+      if (info.provider !== 'spawn' || children.some(child => child.id === info.id)) return
+      const child = ctx.agents.get(info.id)
+      if (child !== undefined) children.push({ id: info.id, session: child.session })
+    })
+    const childRequest = (id: SessionId) => adapter.requests.find(request => request.sessionId === id)
+    const control = await callSubagent(ctx, { description: 'control child', prompt: 'Inspect the module.' }, { agent: parent })
+    expect(control.isError, text(control)).toBe(false)
+    await vi.waitFor(() => { expect(children).toHaveLength(1) })
+    await vi.waitFor(() => { expect(childRequest(children[0]!.id)).toBeDefined() })
+    await ctx.subagents.waitForTreeWork(parent)
+
+    const selected = await callSubagent(ctx, {
+      description: 'category child', prompt: 'Inspect the module.', category: 'ui-design',
+    }, { agent: parent })
+    expect(selected.isError, text(selected)).toBe(false)
+    await vi.waitFor(() => { expect(children).toHaveLength(2) })
+    await vi.waitFor(() => { expect(childRequest(children[1]!.id)).toBeDefined() })
+    await ctx.subagents.waitForTreeWork(parent)
+
+    const controlRequest = childRequest(children[0]!.id)!
+    const selectedRequest = childRequest(children[1]!.id)!
+    const systemOf = (request: typeof controlRequest) => {
+      const message = request.messages.find(candidate => candidate.role === 'system')!
+      return { content: message.content, source: message.source }
+    }
+    expect(selectedRequest.tools).toEqual(controlRequest.tools)
+    expect(systemOf(selectedRequest)).toEqual(systemOf(controlRequest))
+    const compositionEvents = (session: Session) => session.snapshotEvents()
+      .filter(event => event.type === 'permission/preset' || event.type === 'sandbox/mode'
+        || event.type === 'approval/policy' || event.type === 'agent-preset/selected'
+        || event.type === 'model/selection')
+      .map(event => ({ type: event.type, data: event.data }))
+    expect(compositionEvents(children[1]!.session)).toEqual(compositionEvents(children[0]!.session))
   })
 })
