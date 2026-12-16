@@ -17,6 +17,7 @@ import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const capabilities: SubagentCapabilities = {
   agentOptions: false, agentPreset: false, outputSchema: false, depthLimit: false,
+  delegationCategories: false,
 }
 
 async function setup(start: (request: SubagentStartRequest) => Promise<SubagentRun>) {

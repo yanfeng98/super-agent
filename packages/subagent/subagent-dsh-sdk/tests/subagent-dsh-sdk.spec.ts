@@ -860,6 +860,7 @@ describe('dsh-subagent-dsh-sdk provider', () => {
       agentPreset: false,
       outputSchema: false,
       depthLimit: false,
+      delegationCategories: false,
     })
     await fiber.dispose()
     expect(ctx.subagents.getProvider('sdk-hmr')).toBeUndefined()

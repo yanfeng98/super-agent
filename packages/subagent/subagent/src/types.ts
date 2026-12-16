@@ -134,8 +134,9 @@ export interface SubagentRunEndInfo extends SubagentRunInfo {
 /**
  * Start-time options supported by a registered backend. The manager checks
  * every requested option before preparing a local child or starting an external
- * execution. depthLimit controls maxDepth; the remaining flag names match
- * SubagentStartRequest fields.
+ * execution. depthLimit controls maxDepth; delegationCategories advertises
+ * that a delegation tool may append fixed category guidance to the child's
+ * initial task prompt.
  */
 export interface SubagentCapabilities {
   readonly agentOptions: boolean
@@ -143,6 +144,12 @@ export interface SubagentCapabilities {
   readonly agentPreset: boolean
   readonly outputSchema: boolean
   readonly depthLimit: boolean
+  /**
+   * Supports delegation-category guidance appended to the child's initial
+   * task prompt. The category changes no model, provider, effort, tool,
+   * preset, permission, depth, or continuation setting.
+   */
+  readonly delegationCategories: boolean
 }
 
 /**

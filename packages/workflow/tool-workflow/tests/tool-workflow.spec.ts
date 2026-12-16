@@ -671,7 +671,7 @@ describe('dsh-tool-workflow', () => {
       await ctx.plugin(SubagentRuntime)
       ctx.subagents.registerProvider({
         name: 'spawn',
-        capabilities: { agentOptions: true, agentPreset: false, outputSchema: true, depthLimit: true },
+        capabilities: { agentOptions: true, agentPreset: false, outputSchema: true, depthLimit: true, delegationCategories: false },
         inheritsParentContext: false,
         start: () => Promise.reject(new Error('the parked-script fixture must not start a child')),
       })
@@ -709,7 +709,7 @@ describe('dsh-tool-workflow', () => {
       await ctx.plugin(SubagentRuntime)
       ctx.subagents.registerProvider({
         name: 'spawn',
-        capabilities: { agentOptions: true, agentPreset: false, outputSchema: true, depthLimit: true },
+        capabilities: { agentOptions: true, agentPreset: false, outputSchema: true, depthLimit: true, delegationCategories: false },
         inheritsParentContext: false,
         start: () => Promise.reject(new Error('the scriptonly fixture must not start a child')),
       })

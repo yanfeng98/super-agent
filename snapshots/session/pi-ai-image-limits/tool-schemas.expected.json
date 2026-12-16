@@ -349,6 +349,21 @@
           "prompt": {
             "type": "string",
             "description": "The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs."
+          },
+          "category": {
+            "type": "string",
+            "description": "可选的任务类型。选择后，对应类别的固定工作指导会追加到子任务的初始任务提示词；不改变子任务的模型、工具、preset 或权限。省略此参数时不追加任何类别指导。\n\n- `system-design`（系统设计）：整体架构设计、模块边界与跨来源的广泛排障；需要时直接修改并验证，要求只出方案时不动文件。\n- `creative`（创意构思）：需要跳出常规、探索非常规方向和新颖表达的创意任务。\n- `deep-analysis`（深入分析）：单一目标、且改动前必须先厘清机制与依赖的分析或实现任务。\n- `quick-task`（快速小改）：单文件修改、拼写修正、配置调整等轻量、机械的任务。\n- `hard-reasoning`（高难推理）：真正困难、重逻辑或复杂架构判断的问题；只给目标，不给步骤。\n- `general-complex`（通用复杂）：不适合任何专门类别、但工作量较大的通用任务。\n- `general-simple`（通用轻量）：不适合任何专门类别、工作量中等的通用任务；不确定时默认选它。\n- `ui-design`（界面视觉）：前端界面、交互、视觉样式、设计系统与动效任务；先分析现有设计系统，再做并在渲染结果上检查。\n- `writing`（文档写作）：文档、README、说明文与技术写作；要求清晰、自然、面向读者。\n\n按任务匹配一个类别。只有任务明确属于某一专门类别时才选它；不确定时选 `general-simple`；任务跨系统或模块、工作量明显较大时选 `general-complex`；没有类别能提供有用指导时省略 `category`。",
+            "enum": [
+              "system-design",
+              "creative",
+              "deep-analysis",
+              "quick-task",
+              "hard-reasoning",
+              "general-complex",
+              "general-simple",
+              "ui-design",
+              "writing"
+            ]
           }
         },
         "required": [

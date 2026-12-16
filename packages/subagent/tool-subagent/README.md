@@ -80,6 +80,29 @@ The same Host setting's optional `defaultModel` route replaces parent inheritanc
 
 A call supplies `provider` and `model` together; `reasoning_effort` requires both fields in the same call. An effort-only call rejects before route lookup or child creation. Omitting all three fields preserves configured child defaults and their existing fallback behavior. Static `provider.agentRouteDefaults`, when present, form the provider/model baseline; tool configuration and model fields overlay it before route-aware effort merging and exact-route preflight. Providers without these defaults capture the parent's `agent.model.current()` selection, including a choice the parent has yet to use, and retain the configured `maxTokens`. Local creation keeps that choice through validation and startup. Later choices use the [subagent control API](../subagent/README.md#child-model-choices). An explicit provider/model pair without an effort clears configured and inherited effort, even when the route is unchanged, so the selected model resolves its default. The live LLM adapter validates the effective route before child creation. Catalog membership remains advisory, so a model can use an unlisted id when its adapter accepts it.
 
+<a id="selecting-a-delegation-category"></a>
+### Selecting a delegation category
+
+The optional `category` argument appears only while the bound provider advertises `SubagentCapabilities.delegationCategories`. The shipped in-process spawn provider advertises it; fork, workflow, and out-of-process backends omit it and reject an explicit category before startup. The schema constrains `category` to the nine fixed ids and describes them with Chinese display names, descriptions, and selection guidance:
+
+| id | 中文名 | 用途 |
+| --- | --- | --- |
+| `system-design` | 系统设计 | 整体架构设计、模块边界与跨来源的广泛排障；需要时直接修改并验证，要求只出方案时不动文件。 |
+| `creative` | 创意构思 | 需要跳出常规、探索非常规方向和新颖表达的创意任务。 |
+| `deep-analysis` | 深入分析 | 单一目标、且改动前必须先厘清机制与依赖的分析或实现任务。 |
+| `quick-task` | 快速小改 | 单文件修改、拼写修正、配置调整等轻量、机械的任务。 |
+| `hard-reasoning` | 高难推理 | 真正困难、重逻辑或复杂架构判断的问题；只给目标，不给步骤。 |
+| `general-complex` | 通用复杂 | 不适合任何专门类别、但工作量较大的通用任务。 |
+| `general-simple` | 通用轻量 | 不适合任何专门类别、工作量中等的通用任务；不确定时默认选它。 |
+| `ui-design` | 界面视觉 | 前端界面、交互、视觉样式、设计系统与动效任务；先分析现有设计系统，再做并在渲染结果上检查。 |
+| `writing` | 文档写作 | 文档、README、说明文与技术写作；要求清晰、自然、面向读者。 |
+
+Selection appends that category's canonical English `<Category_Context>` prompt block to the child's initial task prompt after the caller's brief, separated by one blank line; omitting the category leaves the brief byte-for-byte unchanged. The block belongs to the same initial task message and is written only while starting the child, so retries, later steps, follow-up messages, and resumed child sessions read the stored history and never append it again.
+
+Category selection is prompt-only: it does not change the child's model, provider, reasoning effort, tools, preset, permissions, depth, or continuation behavior. Explicit `provider`, `model`, `reasoning_effort`, and `agent_preset` selections resolve exactly as they do without a category. An unknown category rejects with `ToolArgsError` listing the allowed ids before creating a child or session, and the tool result stays `{ kind: 'activation', name }`.
+
+The Chinese selection guidance in the parameter description is: 按任务匹配一个类别。只有任务明确属于某一专门类别时才选它；不确定时选 `general-simple`；任务跨系统或模块、工作量明显较大时选 `general-complex`；没有类别能提供有用指导时省略 `category`。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -96,7 +119,7 @@ One instance is one provider plus one tool name. The plugin registers its defini
 
 ### Activation ownership
 
-The tool calls `ctx.subagents.startActivation()` with parent delivery selected. The runtime owns startup cancellation, execution, outcome reporting, and cleanup. A startup failure is an errored tool result. Rejections before startup are coded: a missing calling Agent, `llm` service, or effective parent route throws `ToolContextUnavailableError`; an unpaired route field throws `ToolArgsError`, and an empty route field counts as omitted; and `SubagentError` reports a disabled selection (`MODEL_SELECTION_DISABLED`, `PRESET_SELECTION_DISABLED`), a preset outside the allowlist (`PRESET_NOT_ALLOWED`), a route the current Host setting does not authorize (`MODEL_ROUTE_NOT_ALLOWED`), invalid enabled model-selection settings (`INVALID_MODEL_SELECTION_SETTINGS`), an LLM provider unknown to discovery (`LLM_PROVIDER_NOT_FOUND`), or a provider replaced during route preflight (`PROVIDER_CHANGED`). Unpaired-field and unauthorized-route rejections tell the model to call `list_subagent_models` if it is available. Failures after publication arrive through the completion notice, with diagnostics and partial output preserved by the runtime.
+The tool calls `ctx.subagents.startActivation()` with parent delivery selected. The runtime owns startup cancellation, execution, outcome reporting, and cleanup. A startup failure is an errored tool result. Rejections before startup are coded: a missing calling Agent, `llm` service, or effective parent route throws `ToolContextUnavailableError`; an unpaired route field or an unsupported or unknown `category` throws `ToolArgsError`, and an empty route field counts as omitted; and `SubagentError` reports a disabled selection (`MODEL_SELECTION_DISABLED`, `PRESET_SELECTION_DISABLED`), a preset outside the allowlist (`PRESET_NOT_ALLOWED`), a route the current Host setting does not authorize (`MODEL_ROUTE_NOT_ALLOWED`), invalid enabled model-selection settings (`INVALID_MODEL_SELECTION_SETTINGS`), an LLM provider unknown to discovery (`LLM_PROVIDER_NOT_FOUND`), or a provider replaced during route preflight (`PROVIDER_CHANGED`). Unpaired-field and unauthorized-route rejections tell the model to call `list_subagent_models` if it is available. Failures after publication arrive through the completion notice, with diagnostics and partial output preserved by the runtime.
 
 ### Result acknowledgement
 
@@ -112,6 +135,7 @@ The tool's description derives from `provider.inheritsParentContext`: a fresh ch
 |---|---|
 | [`src/index.ts`](src/index.ts) | Tool registration, provider lifecycle mirroring, activation requests |
 | [`src/preset-selection.ts`](src/preset-selection.ts) | Preset defaults, model allowlist, and selection guidance |
+| [`src/category.ts`](src/category.ts) | Canonical delegation category catalog, parameter description, and child prompt composition |
 | [`src/model-selection.ts`](src/model-selection.ts) | Request/config merge and live LLM route preflight |
 | [`src/model-selection-settings.ts`](src/model-selection-settings.ts) | Host-owned opt-in setting read at each delegation and discovery call |
 | [`src/model-selection-state.ts`](src/model-selection-state.ts) | Declaration of the retired Session policy event, kept so released Session logs stay readable |
@@ -141,15 +165,15 @@ Read these pages when the package-level contract is not enough; they move from t
 
 #### What the model sees
 
-The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
+The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Providers advertising `delegationCategories` also add the optional `category` enum with its Chinese display names, descriptions, and selection guidance; other providers omit it. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
 
 #### Token effect
 
-Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
+Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. A provider advertising `delegationCategories` adds one optional enum parameter and its Chinese choice guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
 
 #### KV Cache effect
 
-Prefix-stable while provider instances and their configuration are unchanged. Adapter catalog changes do not alter the definition. Shipped fork tools omit model-selection fields to preserve reuse of the inherited parent prefix. A custom fork tool may enable selection; changing its route can prevent prefix reuse.
+Prefix-stable while provider instances and their configuration are unchanged. Adapter catalog changes do not alter the definition. Category capability is fixed per provider instance, so its schema prefix stays stable while that provider registration is unchanged. Shipped fork tools omit model-selection fields to preserve reuse of the inherited parent prefix. A custom fork tool may enable selection; changing its route can prevent prefix reuse.
 
 ### Model selection and discovery
 

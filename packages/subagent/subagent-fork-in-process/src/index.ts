@@ -37,6 +37,7 @@ class ForkInProcessProvider implements SubagentProvider {
     agentPreset: false,
     outputSchema: true,
     depthLimit: true,
+    delegationCategories: false,
   }
   readonly inheritsParentContext = true
   readonly continuable = true

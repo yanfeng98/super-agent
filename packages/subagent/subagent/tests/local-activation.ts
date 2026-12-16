@@ -56,6 +56,7 @@ export function startPreparedActivation(
     name: provider,
     capabilities: {
       agentOptions: true, agentPreset: !inheritsParentContext, outputSchema: true, depthLimit: true,
+      delegationCategories: false,
     },
     inheritsParentContext,
     continuable: true,

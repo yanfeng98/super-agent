@@ -453,6 +453,7 @@ describe('task admission and package contracts', () => {
         agentPreset: false,
         outputSchema: false,
         depthLimit: false,
+        delegationCategories: false,
       },
       inheritsParentContext: false,
     })

@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { AgentOptions } from '@deepseek-ai/dsh-agent'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
@@ -31,6 +31,13 @@ import {
 import type { AllowedModelRoute, DelegationModelRequest } from './model-selection.ts'
 import { registerListSubagentModels } from './list-models.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
+import {
+  composeDelegationPrompt,
+  DELEGATION_CATEGORY_IDS,
+  DELEGATION_CATEGORY_PARAMETER_DESCRIPTION,
+  resolveDelegationCategory,
+  type DelegationCategory,
+} from './category.ts'
 // Retains the released Session event declaration in emitted declarations.
 import './model-selection-state.ts'
 import type {} from './model-selection-settings.ts'
@@ -104,6 +111,11 @@ export const Config: z<Config> = z.object({
   allowedAgentPresets: (z.array(z.string().min(1)).min(1) as z<string[] | undefined>).default(undefined),
   maxDepth: z.union([z.natural().max(Number.MAX_SAFE_INTEGER), z.const('provider-managed' as const)]),
 })
+
+/** Untrusted delegation-category selection from model tool JSON. */
+interface DelegationCategoryRequest {
+  readonly category?: unknown
+}
 
 /**
  * Model-facing wording from the provider's conversation-history descriptor
@@ -214,6 +226,7 @@ export function apply(ctx: Context, config: Config): void {
     assertSubagentProviderConfiguration(subagentProvider)
     const wording = providerWording(subagentProvider.inheritsParentContext)
     const providerRouteDefaults = subagentProvider.agentRouteDefaults
+    const categoryEnabled = subagentProvider.capabilities.delegationCategories
     const providerSource = config.modelDiscovery === true ? ' Use a provider id listed by `list_subagent_models`.' : ''
     const definition = defineTool({
       name: toolName,
@@ -249,6 +262,13 @@ export function apply(ctx: Context, config: Config): void {
           required: true,
           description: wording.promptDescription,
         },
+        ...categoryEnabled ? {
+          category: {
+            type: 'string' as const,
+            enum: [...DELEGATION_CATEGORY_IDS],
+            description: DELEGATION_CATEGORY_PARAMETER_DESCRIPTION,
+          },
+        } : {},
         ...presets.choices === undefined ? {} : {
           agent_preset: {
             type: 'string' as const,
@@ -286,6 +306,13 @@ export function apply(ctx: Context, config: Config): void {
       },
       isConcurrencySafe: () => true,
       async execute(args, exec) {
+        const requestedCategory = (args as DelegationCategoryRequest).category
+        if (requestedCategory !== undefined && !categoryEnabled) {
+          throw new ToolArgsError([`\`category\` is not supported by subagent provider "${subagentProvider.name}"`])
+        }
+        const category: DelegationCategory | undefined = requestedCategory === undefined
+          ? undefined
+          : resolveDelegationCategory(requestedCategory)
         const parent = exec.agent
         if (!parent) {
           // Non-agent callers provide no parent for delegation ownership.
@@ -340,7 +367,7 @@ export function apply(ctx: Context, config: Config): void {
         exec.signal.throwIfAborted()
         const maxDepth = ctx.subagents.resolveMaxDepth(config.maxDepth)
         const request = {
-          prompt: [{ type: 'text', text: args.prompt }] as ContentBlock[],
+          prompt: [{ type: 'text', text: composeDelegationPrompt(args.prompt, category) }] as ContentBlock[],
           parent,
           ...agentPreset === undefined ? {} : { agentPreset },
           ...requestedChildAgentOptions !== undefined ? { agentOptions: requestedChildAgentOptions } : {},

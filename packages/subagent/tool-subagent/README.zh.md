@@ -80,6 +80,29 @@ kind: "package-reference"
 
 一次调用需同时提供 `provider` 与 `model`；`reasoning_effort` 要求同一次调用包含这两个字段。仅指定强度的调用会在查询路由或创建子级之前被拒绝。省略全部三个字段时，保留配置的子级默认值与现有回退行为。静态的 `provider.agentRouteDefaults` 在存在时构成提供方／模型基线；工具配置与模型字段会在路由相关强度合并和确切路由预检前覆盖它。没有这些默认值的提供方捕获父代理的 `agent.model.current()`，包括刚选中、尚未使用的模型，并保留配置的 `maxTokens`。本地子级在校验和启动期间使用该选择。创建后可通过[子代理控制 API](../subagent/README.zh.md#child-model-choices)切换模型。显式提供提供方／模型组合但省略强度时，会清除配置及继承的强度，即使路由未变，也由所选模型解析自己的默认值。实时 LLM 适配器在创建子 agent 前校验有效路由。目录成员资格只提供建议，因此适配器接受时，模型可以使用未列出的 id。
 
+<a id="selecting-a-delegation-category"></a>
+### 选择委派类别
+
+可选的 `category` 参数仅在绑定的提供方公布 `SubagentCapabilities.delegationCategories` 时出现。随产品发布的进程内 spawn 提供方会公布该能力；fork、workflow 与进程外后端省略该参数，并在启动前拒绝显式传入的类别。schema 将 `category` 约束为九个固定 id，并用中文显示名、说明与选择引导描述它们：
+
+| id | 中文名 | 用途 |
+| --- | --- | --- |
+| `system-design` | 系统设计 | 整体架构设计、模块边界与跨来源的广泛排障；需要时直接修改并验证，要求只出方案时不动文件。 |
+| `creative` | 创意构思 | 需要跳出常规、探索非常规方向和新颖表达的创意任务。 |
+| `deep-analysis` | 深入分析 | 单一目标、且改动前必须先厘清机制与依赖的分析或实现任务。 |
+| `quick-task` | 快速小改 | 单文件修改、拼写修正、配置调整等轻量、机械的任务。 |
+| `hard-reasoning` | 高难推理 | 真正困难、重逻辑或复杂架构判断的问题；只给目标，不给步骤。 |
+| `general-complex` | 通用复杂 | 不适合任何专门类别、但工作量较大的通用任务。 |
+| `general-simple` | 通用轻量 | 不适合任何专门类别、工作量中等的通用任务；不确定时默认选它。 |
+| `ui-design` | 界面视觉 | 前端界面、交互、视觉样式、设计系统与动效任务；先分析现有设计系统，再做并在渲染结果上检查。 |
+| `writing` | 文档写作 | 文档、README、说明文与技术写作；要求清晰、自然、面向读者。 |
+
+选择类别会在调用方的 brief 之后追加该类别规范的英文 `<Category_Context>` 提示词块，中间以一个空行分隔；省略类别时 brief 逐字节保持不变。该块属于同一条初始任务消息，且只在启动子级时写入，因此重试、后续步骤、后续消息以及恢复的子会话都会读取已存历史，不会再次追加。
+
+类别选择只影响提示词：它不改变子级的模型、提供方、推理强度、工具、preset、权限、深度或继续执行行为。显式的 `provider`、`model`、`reasoning_effort` 与 `agent_preset` 选择与不传类别时完全一样地解析。未知类别会在创建子级或会话之前以 `ToolArgsError` 拒绝并列出允许的 id，工具结果仍保持 `{ kind: 'activation', name }`。
+
+参数说明中的中文选择引导为：按任务匹配一个类别。只有任务明确属于某一专门类别时才选它；不确定时选 `general-simple`；任务跨系统或模块、工作量明显较大时选 `general-complex`；没有类别能提供有用指导时省略 `category`。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -96,7 +119,7 @@ kind: "package-reference"
 
 ### Activation 所有权
 
-工具调用 `ctx.subagents.startActivation()`，并选择向父任务交付。运行时拥有启动取消、执行、结果汇报与清理。启动失败产生出错的工具结果。启动前的拒绝都带 code：缺少调用方 Agent、`llm` 服务或有效的父级路由时抛出 `ToolContextUnavailableError`；路由字段未成对提供时抛出 `ToolArgsError`，空字符串路由字段视为未提供；`SubagentError` 报告选择被禁用（`MODEL_SELECTION_DISABLED`、`PRESET_SELECTION_DISABLED`）、preset 不在允许列表中（`PRESET_NOT_ALLOWED`）、当前 Host 设置未授权该路由（`MODEL_ROUTE_NOT_ALLOWED`）、已启用的模型选择设置无效（`INVALID_MODEL_SELECTION_SETTINGS`）、发现查询的 LLM 提供方未注册（`LLM_PROVIDER_NOT_FOUND`），或路由预检期间提供方被替换（`PROVIDER_CHANGED`）。未成对字段和未授权路由的拒绝会在 `list_subagent_models` 可用时提示模型调用它。发布后的失败通过完成通知到达，运行时保留诊断和部分输出。
+工具调用 `ctx.subagents.startActivation()`，并选择向父任务交付。运行时拥有启动取消、执行、结果汇报与清理。启动失败产生出错的工具结果。启动前的拒绝都带 code：缺少调用方 Agent、`llm` 服务或有效的父级路由时抛出 `ToolContextUnavailableError`；路由字段未成对提供，或不支持或未知的 `category` 时抛出 `ToolArgsError`，空字符串路由字段视为未提供；`SubagentError` 报告选择被禁用（`MODEL_SELECTION_DISABLED`、`PRESET_SELECTION_DISABLED`）、preset 不在允许列表中（`PRESET_NOT_ALLOWED`）、当前 Host 设置未授权该路由（`MODEL_ROUTE_NOT_ALLOWED`）、已启用的模型选择设置无效（`INVALID_MODEL_SELECTION_SETTINGS`）、发现查询的 LLM 提供方未注册（`LLM_PROVIDER_NOT_FOUND`），或路由预检期间提供方被替换（`PROVIDER_CHANGED`）。未成对字段和未授权路由的拒绝会在 `list_subagent_models` 可用时提示模型调用它。发布后的失败通过完成通知到达，运行时保留诊断和部分输出。
 
 ### 结果确认
 
@@ -112,6 +135,7 @@ kind: "package-reference"
 |---|---|
 | [`src/index.ts`](src/index.ts) | 工具注册、提供方生命周期镜像、activation 请求 |
 | [`src/preset-selection.ts`](src/preset-selection.ts) | preset 默认值、模型白名单与选择引导 |
+| [`src/category.ts`](src/category.ts) | 规范委派类别目录、参数说明与子级提示词拼接 |
 | [`src/model-selection.ts`](src/model-selection.ts) | 请求／配置合并与实时 LLM 路由预检 |
 | [`src/model-selection-settings.ts`](src/model-selection-settings.ts) | 每次委派和发现调用时读取的宿主所有 opt-in 设置 |
 | [`src/model-selection-state.ts`](src/model-selection-state.ts) | 已停用 Session 策略事件的声明，保留以便读取已发布的 Session 日志 |
@@ -141,15 +165,15 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-生成的默认 [`subagent` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-subagent) 在提供方存在时以配置的工具名公开。设置了 `modelSelection` 的实例在每个 Session 中都会增加 `provider`、`model`、`reasoning_effort`。`provider` 的说明要求仅在任务需要指定模型时才同时填写 `provider` 和 `model`。同一实例启用 `modelDiscovery` 时，它还指明 provider id 取自 `list_subagent_models`。`allowedAgentPresets` 增加 `agent_preset` 枚举及默认或继承选择的引导。上下文继承和继续执行能力决定任务与后续工作描述。Agent 限制作用于继承自 preset 的委派工具的 schema、使用指引与执行入口，恢复历史 `toolFilter` 覆盖时也相同；同级 Agent 不受影响。preset 选择提示仅依赖工具配置，因此不依赖其他 preset 的声明顺序。
+生成的默认 [`subagent` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-subagent) 在提供方存在时以配置的工具名公开。设置了 `modelSelection` 的实例在每个 Session 中都会增加 `provider`、`model`、`reasoning_effort`。`provider` 的说明要求仅在任务需要指定模型时才同时填写 `provider` 和 `model`。同一实例启用 `modelDiscovery` 时，它还指明 provider id 取自 `list_subagent_models`。`allowedAgentPresets` 增加 `agent_preset` 枚举及默认或继承选择的引导。上下文继承和继续执行能力决定任务与后续工作描述。公布 `delegationCategories` 的提供方还会增加可选的 `category` 枚举及其中文显示名、说明与选择引导；其他提供方省略该参数。Agent 限制作用于继承自 preset 的委派工具的 schema、使用指引与执行入口，恢复历史 `toolFilter` 覆盖时也相同；同级 Agent 不受影响。preset 选择提示仅依赖工具配置，因此不依赖其他 preset 的声明顺序。
 
 #### Token 影响
 
-每次父级请求承担固定 schema 成本，其中包括可选的 `name` 字段；`modelSelection` 会增加三个可选路由字段，preset 选择则增加一个枚举参数及默认值引导。每个工具实例增加一份 schema；这些委派工具共享一个简短系统提示词段。
+每次父级请求承担固定 schema 成本，其中包括可选的 `name` 字段；`modelSelection` 会增加三个可选路由字段，preset 选择则增加一个枚举参数及默认值引导。公布 `delegationCategories` 的提供方会增加一个可选枚举参数及其中文选择引导。每个工具实例增加一份 schema；这些委派工具共享一个简短系统提示词段。
 
 #### KV Cache 影响
 
-只要提供方实例及其配置不变，前缀就保持稳定。适配器目录变化不会改变定义。随附 fork 工具省略模型选择字段，以保留对继承的父级前缀的复用。自定义 fork 工具可以启用选择；更改其路由可能使前缀无法复用。
+只要提供方实例及其配置不变，前缀就保持稳定。适配器目录变化不会改变定义。类别能力按提供方实例固定，因此在该提供方注册不变期间其 schema 前缀保持稳定。随附 fork 工具省略模型选择字段，以保留对继承的父级前缀的复用。自定义 fork 工具可以启用选择；更改其路由可能使前缀无法复用。
 
 ### 模型选择与发现
 

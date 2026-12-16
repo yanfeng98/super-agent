@@ -79,7 +79,10 @@ describe('dsh-tool-subagent model selection', () => {
     await ctx.plugin(TestSessionQuery)
     ctx.subagents.registerProvider({
       name: 'local',
-      capabilities: { agentOptions: supportsOverrides, agentPreset: false, outputSchema: true, depthLimit: true },
+      capabilities: {
+        agentOptions: supportsOverrides, agentPreset: false, outputSchema: true, depthLimit: true,
+        delegationCategories: false,
+      },
       inheritsParentContext: false,
       ...agentRouteDefaults === undefined ? {} : { agentRouteDefaults },
       continuable: true,
