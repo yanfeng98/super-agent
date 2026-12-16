@@ -167,3 +167,8 @@ _Avoid_: done, completion
 A model-requested pause with a maximum duration that the person can cancel through the same Stop control that cancels the turn. An agent uses it to wait for external progress instead of polling tightly or ending the turn only to be continued immediately.
 由模型请求、有最长时长、可由人通过取消该回合的同一个 Stop 控件取消的暂停。Agent 用它等待外部进展，而不是密集轮询，或结束回合后立刻又被续跑。
 _Avoid_: sleep, polling
+
+**delegation category** (委派类别):
+A named task type offered on a fresh subagent delegation that appends fixed working guidance to the child's initial task prompt. It changes neither the child's model nor its tools, preset, or permissions.
+在新建子代理的委派中可选的任务类型，用于把固定的工作指导追加到子代理的初始任务提示词。它不改变子代理的模型、工具、预设或权限。
+_Avoid_: agent category, task type
