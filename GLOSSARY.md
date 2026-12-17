@@ -172,3 +172,63 @@ _Avoid_: sleep, polling
 A named task type offered on a fresh subagent delegation that appends fixed working guidance to the child's initial task prompt. It changes neither the child's model nor its tools, preset, or permissions.
 在新建子代理的委派中可选的任务类型，用于把固定的工作指导追加到子代理的初始任务提示词。它不改变子代理的模型、工具、预设或权限。
 _Avoid_: agent category, task type
+
+**Memory repository** (记忆仓库):
+The durable, user-owned collection of memory notes for one workspace identity, whose committed history is the only authoritative memory and records which writer and session produced each change.
+一个工作区身份所拥有的持久、用户私有的记忆笔记集合；其已提交历史是唯一权威记忆，并记录每项变更由哪个写入者和哪个会话产生。
+_Avoid_: memory store, memory database
+
+**Memory identity** (记忆身份):
+The stable workspace-level key that links all sessions and worktrees of the same project checkout to one memory repository, derived from the project's canonical repository checkout or from the working directory outside a repository.
+把同一项目检出的所有会话与工作树关联到一份记忆仓库的稳定工作区级键；在仓库内由项目规范检出目录推导，在仓库外由工作目录推导。
+_Avoid_: workspace record, agent name
+
+**Memory note** (记忆笔记):
+One Markdown memory document carrying a short description; a note under the reserved system namespace is always projected into context, while every other note is listed by path and description and read only on demand.
+一份带简短描述的 Markdown 记忆文档；保留的 system 命名空间下的笔记总是投影进上下文，其他笔记只列出路径与描述，按需读取。
+_Avoid_: memory item, memo, memory card
+
+**Memory projection** (记忆投影):
+The bounded, revision-pinned context that presents a workspace's always-projected notes and the paths and descriptions of its other notes to a top-level session, without including external note bodies.
+呈现给顶层会话的有界、固定修订的上下文；包含该工作区总是投影的笔记，以及其他笔记的路径与描述，不包含外部笔记正文。
+_Avoid_: memory prompt, memory cache
+
+**Memory commit** (记忆提交):
+A validated change recorded in the memory repository together with its writer, originating session, and turn; it is the only form in which a memory change becomes effective.
+连同写入者、来源会话与回合一起记录在记忆仓库中的、经校验的变更；记忆变更只有以这种形式才生效。
+_Avoid_: save, checkpoint
+
+**Recall sidecar** (召回旁路):
+A per-session read-only advisor that observes a bounded redacted view of an active top-level session, examines memory candidates, and can speak only through one short observation about a specific memory note.
+每个会话各自的只读顾问；观察活跃顶层会话的有界脱敏视图，审阅记忆候选，并且只能通过针对某篇具体记忆笔记的一句简短观察发言。
+_Avoid_: Kibitzer agent, memory bot, assistant agent
+
+**Memory reminder** (记忆提醒):
+A logged, user-visible context message carrying one reference-only observation and its source note path, explicitly subordinate to the current task and neither an instruction nor user approval.
+一条已记录、用户可见的上下文消息，携带一句仅供参考的观察及其来源笔记路径，明确从属于当前任务，既不是指令也不是用户批准。
+_Avoid_: nudge, memory injection, system instruction
+
+**Reflection** (反思):
+An automatic or manual memory-writing task that reviews a bounded snapshot of a session to propose enduring lessons, preferences, decisions, and corrections for the memory repository.
+自动或手动触发的记忆写入任务；审阅会话的有界快照，为记忆仓库提出可长期保留的经验、偏好、决定与纠正。
+_Avoid_: summary, memory extraction
+
+**Facts extraction** (事实抽取):
+A frequent automatic memory-writing task that turns settled session turns into atomic durable facts and merges them into memory notes.
+高频自动记忆写入任务；把已结束的会话回合转化为原子的持久事实，并合并进记忆笔记。
+_Avoid_: profile mining, fact database
+
+**Dream** (记忆整理):
+An idle-time memory-writing task that consolidates the memory repository by merging duplicates, updating stale notes, and auditing reusable procedures.
+空闲时执行的记忆写入任务；通过合并重复内容、更新过时笔记和审计可复用流程来整理记忆仓库。
+_Avoid_: cleanup, consolidation job
+
+**Memory write nudge** (写入提醒):
+An advisory context reminder that asks a top-level session to save durable learnings after enough user turns have passed without a memory commit.
+一种建议性上下文提醒，在足够多的用户回合过去且没有产生记忆提交后，请顶层会话保存可长期保留的经验。
+_Avoid_: save reminder, autosave
+
+**Memory model** (记忆模型):
+The model selection used by recall judgment and automatic memory writers; it is either explicitly configured or inherited from the triggering top-level session with a visible cost notice.
+用于召回判断和自动记忆写入者的模型选择；要么显式配置，要么继承触发它的顶层会话模型，并向用户明示成本。
+_Avoid_: quick model, small model, background model
