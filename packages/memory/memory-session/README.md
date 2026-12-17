@@ -104,7 +104,7 @@ This section explains the projection and tool wiring; observable behavior is cov
 | [`src/tool.ts`](src/tool.ts) | `memory` tool definition, argument checks, and output projection |
 | [`src/command.ts`](src/command.ts) | `/memory` command parser, status/list/search/open/reflect/retry/jobs handlers, model/job status lines, and actionable failures |
 | [`src/context-projection.ts`](src/context-projection.ts) | Host-only `memoryContext` projection and pin helpers |
-| [`src/source.ts`](src/source.ts) | Durable `memory` projection and nudge message-source types and message construction |
+| [`src/source.ts`](src/source.ts) | Durable `memory` projection, nudge, and recall-reminder message-source types and projection/nudge message construction |
 
 </details>
 
@@ -169,10 +169,9 @@ Append-only: the nudge follows the existing prefix, never rewrites earlier messa
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Automation lives beside this package** — `/memory reflect`, `/memory dream`, `/memory retry`, `/memory jobs`, the write nudge, facts extraction, and idle/close dream triggers delegate job execution to `dsh-memory-automation`; the recall sidecar remains a follow-up consumer.
-- **Stored older sessions need a session reader** — `/memory reflect <sessionId>` for an older stored top-level session requires a mounted session query or session data reader; an unavailable session returns an explicit error.
+- **Automation lives beside this package** — `/memory reflect`, `/memory dream`, `/memory retry`, `/memory jobs`, the write nudge, facts extraction, idle/close dream triggers, and the read-only recall sidecar delegate or run work in `dsh-memory-automation`; this package declares the durable reminder message source.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
-- **No recall injection** — this package does not run a model judge or deliver proactive recall reminders.
+- **Recall delivery is separate** — this package declares the durable reminder message source, while `dsh-memory-automation` runs the read-only judge and delivers accepted reminders at safe boundaries.
 
 <a id="dev-note"></a>
 ### Dev Note

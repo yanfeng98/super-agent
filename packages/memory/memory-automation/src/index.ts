@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import { MemoryError } from '@deepseek-ai/dsh-memory'
+import { MemoryError, isSystemNotePath } from '@deepseek-ai/dsh-memory'
 import type {
   MemoryAutomationFace,
   MemoryAutomationStatus,
@@ -25,6 +25,7 @@ import type {
   MemoryJobTrigger,
   MemoryJobView,
   MemoryModelStatus,
+  MemoryNoticeKind,
   MemoryNoticeView,
   MemoryReflectionTrigger,
   MemoryWriter,
@@ -33,6 +34,7 @@ import type {
 import type {} from '@deepseek-ai/dsh-session-data'
 import type {} from '@deepseek-ai/dsh-session-query'
 import { materializeDraft, scanDraft } from './draft.ts'
+import { RecallRuntime } from './recall/runtime.ts'
 import { emptyState, loadState, saveState } from './state.ts'
 import type { JobModel, PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState, WorkerLimits } from './types.ts'
 import { runMemoryWorker } from './worker.ts'
@@ -42,6 +44,7 @@ declare module '@deepseek-ai/dsh-llm/types' {
     'memory-reflection': true
     'memory-facts': true
     'memory-dream': true
+    'memory-recall': true
   }
 }
 
@@ -192,6 +195,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   private readonly loading = new Map<string, Promise<IdentityRuntime>>()
   private readonly idleDreams = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly sessionModels = new Map<string, JobModel>()
+  private readonly recall: RecallRuntime
   private disposed = false
   private detach: (() => void) | undefined
 
@@ -200,10 +204,16 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
    */
   constructor(ctx: Context) {
     super(ctx, 'memoryAutomation')
+    this.recall = new RecallRuntime(ctx, {
+      mask: text => ctx.memory.mask(text),
+      isSystemPath: path => isSystemNotePath(path),
+      issueNotice: input => this.recordNotice(input.cwd, input.sessionId, input.kind, input.text),
+    })
     ctx.effect(() => {
       this.detach = ctx.memory.attachAutomation(this)
       return () => {
         this.disposed = true
+        this.recall.dispose()
         this.detach?.()
         this.detach = undefined
         for (const timer of this.idleDreams.values()) clearTimeout(timer)
@@ -214,6 +224,10 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         this.loading.clear()
       }
     }, 'memory-automation: attach to memory service')
+  }
+
+  protected async [Service.init](): Promise<void> {
+    await this.recall.start()
   }
 
   private get config(): ResolvedConfig {
@@ -1034,13 +1048,37 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   private async issueInheritedNotice(runtime: IdentityRuntime, job: PersistedJob): Promise<void> {
     const sessionId = job.sessionId
     if (sessionId === undefined || job.modelSource !== 'inherited') return
+    await this.recordNoticeInRuntime(
+      runtime,
+      sessionId,
+      'inherited-cost',
+      `Background memory work is using the inherited session model ${job.provider ?? 'unknown'}/${job.model ?? 'unknown'}. These background calls may add model usage.`,
+    )
+  }
+
+  private async recordNotice(
+    cwd: string,
+    sessionId: string,
+    kind: MemoryNoticeKind,
+    text: string,
+  ): Promise<void> {
+    const runtime = await this.runtimeFor(cwd)
+    await this.recordNoticeInRuntime(runtime, sessionId, kind, text)
+  }
+
+  private async recordNoticeInRuntime(
+    runtime: IdentityRuntime,
+    sessionId: string,
+    kind: MemoryNoticeKind,
+    text: string,
+  ): Promise<void> {
     await this.withLock(runtime, async () => {
       const existing = runtime.state.notices[sessionId] ?? []
-      if (existing.length > 0) return
+      if (existing.some(entry => entry.kind === kind)) return
       const notice: PersistedNotice = {
         id: randomUUID(),
-        kind: 'inherited-cost',
-        text: `Background memory work is using the inherited session model ${job.provider ?? 'unknown'}/${job.model ?? 'unknown'}. These background calls may add model usage.`,
+        kind,
+        text: this.ctx.memory.mask(text).slice(0, 2_000),
         createdAt: Date.now(),
         acknowledged: false,
       }

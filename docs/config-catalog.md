@@ -3862,6 +3862,46 @@ export interface Config {
   maxQueuedTotal?: number
   /** Maximum concurrently running memory workers per workspace identity; defaults to 1. */
   maxActiveWriters?: number
+  /** Maximum recall candidates offered per wake (0 disables recall wakes); defaults to 2. */
+  recallMaxCandidates?: number
+  /** Delivered recall wakes allowed per session inside one cooldown window; defaults to 2. */
+  recallWakesPerWindow?: number
+  /** Recall delivery cooldown window in milliseconds; defaults to 600000. */
+  recallCooldownMs?: number
+  /** Machine-wide concurrent recall wake leases per workspace identity; defaults to 2. */
+  recallWakeConcurrency?: number
+  /** Maximum milliseconds to wait for a recall wake lease; defaults to 15000. */
+  recallSlotWaitMs?: number
+  /** End-to-end deadline in milliseconds for one recall wake; defaults to 90000. */
+  recallWakeDeadlineMs?: number
+  /** Hard cap in milliseconds measured from recall wake admission; defaults to 300000. */
+  recallWakeHardCapMs?: number
+  /** Read-only tool-call budget for one recall wake; defaults to 8. */
+  recallMaxToolCalls?: number
+  /** Estimated token context budget for one recall sidecar; defaults to 48000. */
+  recallContextBudgetTokens?: number
+  /** Fraction of the sidecar budget that triggers a reseed; defaults to 0.6. */
+  recallReseedFraction?: number
+  /** Per-event character cap for captured user prompts; defaults to 4000. */
+  recallUserPromptChars?: number
+  /** Per-event character cap for captured assistant text; defaults to 1500. */
+  recallAssistantTextChars?: number
+  /** Per-event character cap for captured tool arguments; defaults to 400. */
+  recallToolArgsChars?: number
+  /** Per-event character cap for captured tool results; defaults to 600. */
+  recallToolResultChars?: number
+  /** Retained recent recall events before older events fold into the summary; defaults to 20. */
+  recallRetainedEvents?: number
+  /** Character bound for the folded recall event summary; defaults to 1024. */
+  recallSummaryChars?: number
+  /** Recall wake retry backoff base in milliseconds; defaults to 1000. */
+  recallBackoffBaseMs?: number
+  /** Recall wake retry backoff maximum in milliseconds; defaults to 300000. */
+  recallBackoffMaxMs?: number
+  /** Maximum user-text terms in one recall lexical query; defaults to 4. */
+  recallMaxUserTerms?: number
+  /** Maximum tool-argument terms in one recall lexical query; defaults to 2. */
+  recallMaxToolTerms?: number
 }
 
 /** Configured dedicated memory model selection; provider and model must be supplied together. */

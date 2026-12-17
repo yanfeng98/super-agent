@@ -1196,6 +1196,7 @@ export type {
 } from './automation-contract.ts'
 export { MemoryError, type MemoryErrorCode } from './error.ts'
 export type { CredentialCategory } from './credentials.ts'
+export { isSystemNotePath } from './note.ts'
 export type { MemoryNote } from './note.ts'
 export type {
   MemoryChange,
@@ -1222,6 +1223,7 @@ export type {
   MemoryJobView,
   MemoryModelSource,
   MemoryModelStatus,
+  MemoryNoticeKind,
   MemoryNoticeView,
   MemoryReflectionTrigger,
   MemoryWorkspaceDreamRequest,

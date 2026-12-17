@@ -62,6 +62,7 @@ async function setup(adapter: LlmAdapter, config: Omit<MemoryConfig, 'memoryRoot
   await ctx.plugin(MemoryService, {
     memoryRoot: join(root, 'memory'),
     runtimeRoot: join(root, 'runtime'),
+    recallMaxCandidates: 0,
     ...config,
   })
   const harness = await mountAgentLoopTestHarness(ctx)

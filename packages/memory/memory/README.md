@@ -66,6 +66,26 @@ Mount the service beside the session integration in a profile that should use wo
 | `maxQueuedPerSession` | `1` | Maximum queued automatic memory jobs per top-level session |
 | `maxQueuedTotal` | `16` | Maximum queued automatic memory jobs per workspace identity |
 | `maxActiveWriters` | `1` | Maximum concurrently running memory workers per workspace identity |
+| `recallMaxCandidates` | `2` | Maximum recall candidates offered per wake (0 disables recall wakes) |
+| `recallWakesPerWindow` | `2` | Delivered recall wakes allowed per session inside one cooldown window |
+| `recallCooldownMs` | `600000` | Recall delivery cooldown window in milliseconds |
+| `recallWakeConcurrency` | `2` | Machine-wide concurrent recall wake leases per workspace identity |
+| `recallSlotWaitMs` | `15000` | Maximum wait for a recall wake lease |
+| `recallWakeDeadlineMs` | `90000` | End-to-end deadline for one recall wake |
+| `recallWakeHardCapMs` | `300000` | Hard cap measured from recall wake admission |
+| `recallMaxToolCalls` | `8` | Read-only tool-call budget for one recall wake |
+| `recallContextBudgetTokens` | `48000` | Estimated token context budget for one recall sidecar |
+| `recallReseedFraction` | `0.6` | Fraction of the sidecar budget that triggers a reseed |
+| `recallUserPromptChars` | `4000` | Per-event character cap for captured user prompts |
+| `recallAssistantTextChars` | `1500` | Per-event character cap for captured assistant text |
+| `recallToolArgsChars` | `400` | Per-event character cap for captured tool arguments |
+| `recallToolResultChars` | `600` | Per-event character cap for captured tool results |
+| `recallRetainedEvents` | `20` | Retained recent recall events before older events fold into the summary |
+| `recallSummaryChars` | `1024` | Character bound for the folded recall event summary |
+| `recallBackoffBaseMs` | `1000` | Recall wake retry backoff base |
+| `recallBackoffMaxMs` | `300000` | Recall wake retry backoff maximum |
+| `recallMaxUserTerms` | `4` | Maximum user-text terms in one recall lexical query |
+| `recallMaxToolTerms` | `2` | Maximum tool-argument terms in one recall lexical query |
 
 Invalid configuration fails at plugin load with `MEMORY_INVALID_CONFIG` or the Schemastery validation error. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-memory) is the exhaustive field reference.
 
@@ -131,7 +151,7 @@ This section explains the repository and projection structure; observable behavi
 ## Further Exploration
 
 - [Memory session integration](../memory-session/README.md) — the `memory` tool, `/memory` command, write nudge, settle triggers, and pre-step projection injection that consume this service.
-- [Memory automation](../memory-automation/README.md) — durable reflection jobs, isolated draft workers, parent validation, and validated auto-commit.
+- [Memory automation](../memory-automation/README.md) — durable reflection jobs, the read-only recall sidecar, isolated draft workers, parent validation, and validated auto-commit.
 - [Web memory page](../../client/ui-memory/README.md) — the sidebar page and context block that call the `memory` Remote namespace.
 - [Memory group map](../README.md) — the group packages and how they compose.
 
@@ -172,7 +192,7 @@ Append-only: the update follows the reusable prefix and does not rewrite an earl
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **No automatic writers or recall here** — the separate `dsh-memory-automation` package owns reflection, facts extraction, and dream consolidation jobs, draft workers, and validated auto-commit; the recall sidecar is a later consumer; this package only serves their repository, configuration, status, and projection operations.
+- **No automatic writers or recall execution here** — the separate `dsh-memory-automation` package owns reflection, facts extraction, and dream consolidation jobs, the read-only recall sidecar, draft workers, and validated auto-commit; this package only serves their repository, configuration, status, and projection operations.
 - **Local execution host only** — memory repositories live on the local DSH home; remote execution-host filesystem tools do not access this service.
 - **No history merge** — concurrent writers serialize through the lock, and optimistic conflicts reject rather than merge divergent drafts.
 - **Snapshot reads scale with note count** — listing or projecting reads each committed note from Git objects without a persistent cache.

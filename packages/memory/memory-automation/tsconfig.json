@@ -34,6 +34,21 @@
     },
     {
       "path": "../memory"
+    },
+    {
+      "path": "../../fs/fs"
+    },
+    {
+      "path": "../../session/session-projection"
+    },
+    {
+      "path": "../../core/tools"
+    },
+    {
+      "path": "../../session/working-directory"
+    },
+    {
+      "path": "../memory-session"
     }
   ]
 }

@@ -106,6 +106,9 @@ export interface MemoryJobView {
   readonly model?: string
 }
 
+/** Kinds of one-time user-visible memory notices surfaced outside model context. */
+export type MemoryNoticeKind = 'inherited-cost' | 'recall-config' | 'recall-gate'
+
 /** One pending one-time user-visible memory notice for a session. */
 export interface MemoryNoticeView {
   /** Notice identity for acknowledgement. */
@@ -113,7 +116,7 @@ export interface MemoryNoticeView {
   /** Session the notice belongs to. */
   readonly sessionId: string
   /** Recognized notice kind. */
-  readonly kind: 'inherited-cost'
+  readonly kind: MemoryNoticeKind
   /** Localized or plain-text notice body; never model context. */
   readonly text: string
   /** Unix epoch milliseconds when the notice was issued. */

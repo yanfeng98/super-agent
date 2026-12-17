@@ -29,6 +29,7 @@ export type {
   MemoryBaselineSource,
   MemoryMessageSource,
   MemoryNudgeSource,
+  MemoryReminderSource,
   MemoryUpdateSource,
 } from './source.ts'
 

@@ -66,6 +66,26 @@ kind: "package-reference"
 | `maxQueuedPerSession` | `1` | 每个顶层会话的最大排队自动记忆任务数 |
 | `maxQueuedTotal` | `16` | 每个工作区身份的最大排队自动记忆任务数 |
 | `maxActiveWriters` | `1` | 每个工作区身份的最大并发记忆 worker 数 |
+| `recallMaxCandidates` | `2` | 单次唤醒最多提供的召回候选数（0 禁用召回唤醒） |
+| `recallWakesPerWindow` | `2` | 单个冷却窗口内每会话允许的已投递召回唤醒数 |
+| `recallCooldownMs` | `600000` | 召回投递冷却窗口毫秒数 |
+| `recallWakeConcurrency` | `2` | 每个工作区身份的机器级并发召回唤醒租约数 |
+| `recallSlotWaitMs` | `15000` | 等待召回唤醒租约的最长毫秒数 |
+| `recallWakeDeadlineMs` | `90000` | 单次召回唤醒的端到端期限 |
+| `recallWakeHardCapMs` | `300000` | 自召回唤醒准入起算的硬上限 |
+| `recallMaxToolCalls` | `8` | 单次召回唤醒的只读工具调用预算 |
+| `recallContextBudgetTokens` | `48000` | 单个召回旁路的估算 token 上下文预算 |
+| `recallReseedFraction` | `0.6` | 触发 reseed 的旁路预算比例 |
+| `recallUserPromptChars` | `4000` | 捕获用户提示的每条事件字符上限 |
+| `recallAssistantTextChars` | `1500` | 捕获助手文本的每条事件字符上限 |
+| `recallToolArgsChars` | `400` | 捕获工具参数的每条事件字符上限 |
+| `recallToolResultChars` | `600` | 捕获工具结果的每条事件字符上限 |
+| `recallRetainedEvents` | `20` | 折叠进摘要前保留的近期召回事件数 |
+| `recallSummaryChars` | `1024` | 折叠召回事件摘要的字符上限 |
+| `recallBackoffBaseMs` | `1000` | 召回唤醒重试退避基数 |
+| `recallBackoffMaxMs` | `300000` | 召回唤醒重试退避上限 |
+| `recallMaxUserTerms` | `4` | 单次召回词法查询的最大用户文本词数 |
+| `recallMaxToolTerms` | `2` | 单次召回词法查询的最大工具参数词数 |
 
 无效配置在插件加载时以 `MEMORY_INVALID_CONFIG` 或 Schemastery 校验错误失败。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)是字段的穷尽式参考。
 
@@ -131,7 +151,7 @@ kind: "package-reference"
 ## 进一步探索
 
 - [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具、`/memory` 命令、写入提醒、settle 触发与 pre-step 投影注入。
-- [记忆自动化](../memory-automation/README.zh.md) — 持久反思任务、隔离草稿 worker、父进程校验与校验后自动提交。
+- [记忆自动化](../memory-automation/README.zh.md) — 持久反思任务、只读召回旁路、隔离草稿 worker、父进程校验与校验后自动提交。
 - [Web 记忆页面](../../client/ui-memory/README.zh.md) — 调用 `memory` Remote 命名空间的侧栏页面与上下文块。
 - [记忆组映射](../README.zh.md) — 组内包及其组合方式。
 
@@ -172,7 +192,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **不含自动写入或召回** — 反思、事实抽取与梦境整理任务、草稿 worker 与校验后自动提交位于独立的 `dsh-memory-automation` 包；召回 sidecar 是后续消费者；本包只服务它们的仓库、配置、状态与投影操作。
+- **不含自动写入或召回执行** — 反思、事实抽取与梦境整理任务、只读召回旁路、草稿 worker 与校验后自动提交位于独立的 `dsh-memory-automation` 包；本包只服务它们的仓库、配置、状态与投影操作。
 - **仅本地执行主机** — 记忆仓库位于本地 DSH 用户目录；远程执行主机的文件系统工具不会访问本服务。
 - **不合并历史** — 并发写入者通过锁串行化，乐观冲突会拒绝而不是合并分歧草稿。
 - **快照读取随笔记数量增长** — 列表或投影会从 Git 对象读取每条已提交笔记，不使用持久缓存。

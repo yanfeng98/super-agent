@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/memory/README.md
 /:
-  en: 268d1d37728ecf50
-  zh: 415396c13a01af16
+  en: 53c7dbf262890ea0
+  zh: fb14d4d71d7b4dc7
 /memory-workspace-memory-repositories-and-session-integration:
   en: 25c758158342100a
   zh: 68ef5c378be4eb13
 /memory-workspace-memory-repositories-and-session-integration/summary:
-  en: 41eacb67f893807b
-  zh: 34c31bb45c2d6007
+  en: 0b9e90b2f4732021
+  zh: b08d7ad6a98b5573
 /memory-workspace-memory-repositories-and-session-integration/table-of-contents:
   en: 1eb35b015a6c423f
   zh: a8a3dceee2c9e943
 /memory-workspace-memory-repositories-and-session-integration/packages:
-  en: 764bc781c5b4f0a3
-  zh: 1ace2fab7430fb01
+  en: d402e39e629cbc19
+  zh: 25a7477dde6b0743
 /memory-workspace-memory-repositories-and-session-integration/related-documentation:
-  en: 5af4b9b6ac4c1ad5
-  zh: dd61d7fe9c97fdfe
+  en: b16ad0e234d3d355
+  zh: b4a777540cbc4518
 /memory-workspace-memory-repositories-and-session-integration/related-documentation/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

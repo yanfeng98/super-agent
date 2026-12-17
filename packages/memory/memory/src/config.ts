@@ -61,6 +61,48 @@ export const DEFAULT_MAX_QUEUED_PER_SESSION = 1
 export const DEFAULT_MAX_QUEUED_TOTAL = 16
 /** Default maximum concurrently running memory workers per workspace identity. */
 export const DEFAULT_MAX_ACTIVE_WRITERS = 1
+/** Default maximum lexical recall candidates offered in one wake. */
+export const DEFAULT_RECALL_MAX_CANDIDATES = 2
+/** Largest accepted maximum recall candidates per wake. */
+export const MAX_RECALL_CANDIDATES = 5
+/** Default delivered recall wakes allowed per session inside one cooldown window. */
+export const DEFAULT_RECALL_WAKES_PER_WINDOW = 2
+/** Default recall delivery cooldown window in milliseconds. */
+export const DEFAULT_RECALL_COOLDOWN_MS = 600_000
+/** Default machine-wide concurrent recall wake leases per workspace identity. */
+export const DEFAULT_RECALL_WAKE_CONCURRENCY = 2
+/** Default maximum wait in milliseconds for a recall wake lease. */
+export const DEFAULT_RECALL_SLOT_WAIT_MS = 15_000
+/** Default end-to-end deadline in milliseconds for one recall wake. */
+export const DEFAULT_RECALL_WAKE_DEADLINE_MS = 90_000
+/** Default hard cap in milliseconds measured from recall wake admission. */
+export const DEFAULT_RECALL_WAKE_HARD_CAP_MS = 300_000
+/** Default read-only tool-call budget for one recall wake. */
+export const DEFAULT_RECALL_MAX_TOOL_CALLS = 8
+/** Default estimated token context budget for one recall sidecar. */
+export const DEFAULT_RECALL_CONTEXT_BUDGET_TOKENS = 48_000
+/** Default fraction of the recall sidecar budget that triggers a reseed. */
+export const DEFAULT_RECALL_RESEED_FRACTION = 0.6
+/** Default per-event character cap for captured user prompts. */
+export const DEFAULT_RECALL_USER_PROMPT_CHARS = 4_000
+/** Default per-event character cap for captured assistant text. */
+export const DEFAULT_RECALL_ASSISTANT_TEXT_CHARS = 1_500
+/** Default per-event character cap for captured tool arguments. */
+export const DEFAULT_RECALL_TOOL_ARGS_CHARS = 400
+/** Default per-event character cap for captured tool results. */
+export const DEFAULT_RECALL_TOOL_RESULT_CHARS = 600
+/** Default retained recent recall events before older events fold into the summary. */
+export const DEFAULT_RECALL_RETAINED_EVENTS = 20
+/** Default character bound for the folded recall event summary. */
+export const DEFAULT_RECALL_SUMMARY_CHARS = 1_024
+/** Default recall wake retry backoff base in milliseconds. */
+export const DEFAULT_RECALL_BACKOFF_BASE_MS = 1_000
+/** Default recall wake retry backoff maximum in milliseconds. */
+export const DEFAULT_RECALL_BACKOFF_MAX_MS = 300_000
+/** Default maximum user-text terms in one recall lexical query. */
+export const DEFAULT_RECALL_MAX_USER_TERMS = 4
+/** Default maximum tool-argument terms in one recall lexical query. */
+export const DEFAULT_RECALL_MAX_TOOL_TERMS = 2
 
 /** Smallest accepted projection or update budget. */
 export const MIN_PROJECTION_BUDGET_CHARS = 128
@@ -133,6 +175,46 @@ export interface Config {
   maxQueuedTotal?: number
   /** Maximum concurrently running memory workers per workspace identity; defaults to 1. */
   maxActiveWriters?: number
+  /** Maximum recall candidates offered per wake (0 disables recall wakes); defaults to 2. */
+  recallMaxCandidates?: number
+  /** Delivered recall wakes allowed per session inside one cooldown window; defaults to 2. */
+  recallWakesPerWindow?: number
+  /** Recall delivery cooldown window in milliseconds; defaults to 600000. */
+  recallCooldownMs?: number
+  /** Machine-wide concurrent recall wake leases per workspace identity; defaults to 2. */
+  recallWakeConcurrency?: number
+  /** Maximum milliseconds to wait for a recall wake lease; defaults to 15000. */
+  recallSlotWaitMs?: number
+  /** End-to-end deadline in milliseconds for one recall wake; defaults to 90000. */
+  recallWakeDeadlineMs?: number
+  /** Hard cap in milliseconds measured from recall wake admission; defaults to 300000. */
+  recallWakeHardCapMs?: number
+  /** Read-only tool-call budget for one recall wake; defaults to 8. */
+  recallMaxToolCalls?: number
+  /** Estimated token context budget for one recall sidecar; defaults to 48000. */
+  recallContextBudgetTokens?: number
+  /** Fraction of the sidecar budget that triggers a reseed; defaults to 0.6. */
+  recallReseedFraction?: number
+  /** Per-event character cap for captured user prompts; defaults to 4000. */
+  recallUserPromptChars?: number
+  /** Per-event character cap for captured assistant text; defaults to 1500. */
+  recallAssistantTextChars?: number
+  /** Per-event character cap for captured tool arguments; defaults to 400. */
+  recallToolArgsChars?: number
+  /** Per-event character cap for captured tool results; defaults to 600. */
+  recallToolResultChars?: number
+  /** Retained recent recall events before older events fold into the summary; defaults to 20. */
+  recallRetainedEvents?: number
+  /** Character bound for the folded recall event summary; defaults to 1024. */
+  recallSummaryChars?: number
+  /** Recall wake retry backoff base in milliseconds; defaults to 1000. */
+  recallBackoffBaseMs?: number
+  /** Recall wake retry backoff maximum in milliseconds; defaults to 300000. */
+  recallBackoffMaxMs?: number
+  /** Maximum user-text terms in one recall lexical query; defaults to 4. */
+  recallMaxUserTerms?: number
+  /** Maximum tool-argument terms in one recall lexical query; defaults to 2. */
+  recallMaxToolTerms?: number
 }
 
 /** Configured dedicated memory model selection; provider and model must be supplied together. */
@@ -196,6 +278,40 @@ export const Config: z<Config> = z.object({
   maxQueuedPerSession: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_QUEUED_PER_SESSION),
   maxQueuedTotal: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_QUEUED_TOTAL),
   maxActiveWriters: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_ACTIVE_WRITERS),
+  recallMaxCandidates: z.number().step(1).min(0).max(MAX_RECALL_CANDIDATES)
+    .default(DEFAULT_RECALL_MAX_CANDIDATES),
+  recallWakesPerWindow: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_WAKES_PER_WINDOW),
+  recallCooldownMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_COOLDOWN_MS),
+  recallWakeConcurrency: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_WAKE_CONCURRENCY),
+  recallSlotWaitMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_SLOT_WAIT_MS),
+  recallWakeDeadlineMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_WAKE_DEADLINE_MS),
+  recallWakeHardCapMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_WAKE_HARD_CAP_MS),
+  recallMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_MAX_TOOL_CALLS),
+  recallContextBudgetTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_CONTEXT_BUDGET_TOKENS),
+  recallReseedFraction: z.number().min(0.05).max(1).default(DEFAULT_RECALL_RESEED_FRACTION),
+  recallUserPromptChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_USER_PROMPT_CHARS),
+  recallAssistantTextChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_ASSISTANT_TEXT_CHARS),
+  recallToolArgsChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_TOOL_ARGS_CHARS),
+  recallToolResultChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_TOOL_RESULT_CHARS),
+  recallRetainedEvents: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_RETAINED_EVENTS),
+  recallSummaryChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_SUMMARY_CHARS),
+  recallBackoffBaseMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_BACKOFF_BASE_MS),
+  recallBackoffMaxMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_BACKOFF_MAX_MS),
+  recallMaxUserTerms: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_MAX_USER_TERMS),
+  recallMaxToolTerms: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_RECALL_MAX_TOOL_TERMS),
 })
 
 /** Fully resolved, validated memory service configuration. */
@@ -258,6 +374,46 @@ export interface ResolvedConfig {
   readonly maxQueuedTotal: number
   /** Maximum concurrently running memory workers per workspace identity. */
   readonly maxActiveWriters: number
+  /** Maximum recall candidates offered per wake; 0 disables recall wakes. */
+  readonly recallMaxCandidates: number
+  /** Delivered recall wakes allowed per session inside one cooldown window. */
+  readonly recallWakesPerWindow: number
+  /** Recall delivery cooldown window in milliseconds. */
+  readonly recallCooldownMs: number
+  /** Machine-wide concurrent recall wake leases per workspace identity. */
+  readonly recallWakeConcurrency: number
+  /** Maximum wait in milliseconds for a recall wake lease. */
+  readonly recallSlotWaitMs: number
+  /** End-to-end deadline in milliseconds for one recall wake. */
+  readonly recallWakeDeadlineMs: number
+  /** Hard cap in milliseconds measured from recall wake admission. */
+  readonly recallWakeHardCapMs: number
+  /** Read-only tool-call budget for one recall wake. */
+  readonly recallMaxToolCalls: number
+  /** Estimated token context budget for one recall sidecar. */
+  readonly recallContextBudgetTokens: number
+  /** Fraction of the sidecar budget that triggers a reseed. */
+  readonly recallReseedFraction: number
+  /** Per-event character cap for captured user prompts. */
+  readonly recallUserPromptChars: number
+  /** Per-event character cap for captured assistant text. */
+  readonly recallAssistantTextChars: number
+  /** Per-event character cap for captured tool arguments. */
+  readonly recallToolArgsChars: number
+  /** Per-event character cap for captured tool results. */
+  readonly recallToolResultChars: number
+  /** Retained recent recall events before older events fold into the summary. */
+  readonly recallRetainedEvents: number
+  /** Character bound for the folded recall event summary. */
+  readonly recallSummaryChars: number
+  /** Recall wake retry backoff base in milliseconds. */
+  readonly recallBackoffBaseMs: number
+  /** Recall wake retry backoff maximum in milliseconds. */
+  readonly recallBackoffMaxMs: number
+  /** Maximum user-text terms in one recall lexical query. */
+  readonly recallMaxUserTerms: number
+  /** Maximum tool-argument terms in one recall lexical query. */
+  readonly recallMaxToolTerms: number
 }
 
 /**
@@ -292,6 +448,23 @@ function positiveInteger(name: string, value: number, minimum: number): number {
   return value
 }
 
+function boundedInteger(name: string, value: number, minimum: number, maximum: number): number {
+  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+    throw new MemoryError(
+      `memory: ${name} must be an integer between ${minimum} and ${maximum}`,
+      'MEMORY_INVALID_CONFIG',
+    )
+  }
+  return value
+}
+
+function unitFraction(name: string, value: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 1) {
+    throw new MemoryError(`memory: ${name} must be a number greater than 0 and at most 1`, 'MEMORY_INVALID_CONFIG')
+  }
+  return value
+}
+
 /**
  * Resolve and validate a possibly partial configuration outside Loader
  * normalization.
@@ -305,6 +478,22 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
   const backoffMaxMs = positiveInteger('backoffMaxMs', config.backoffMaxMs ?? DEFAULT_BACKOFF_MAX_MS, 1)
   if (backoffMaxMs < backoffBaseMs) {
     throw new MemoryError('memory: backoffMaxMs must be greater than or equal to backoffBaseMs', 'MEMORY_INVALID_CONFIG')
+  }
+  const recallBackoffBaseMs = positiveInteger(
+    'recallBackoffBaseMs',
+    config.recallBackoffBaseMs ?? DEFAULT_RECALL_BACKOFF_BASE_MS,
+    1,
+  )
+  const recallBackoffMaxMs = positiveInteger(
+    'recallBackoffMaxMs',
+    config.recallBackoffMaxMs ?? DEFAULT_RECALL_BACKOFF_MAX_MS,
+    1,
+  )
+  if (recallBackoffMaxMs < recallBackoffBaseMs) {
+    throw new MemoryError(
+      'memory: recallBackoffMaxMs must be greater than or equal to recallBackoffBaseMs',
+      'MEMORY_INVALID_CONFIG',
+    )
   }
   return {
     memoryRoot: resolveRoot('memoryRoot', config.memoryRoot ?? dshPath('data', 'memory')),
@@ -380,6 +569,90 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
     ),
     maxQueuedTotal: positiveInteger('maxQueuedTotal', config.maxQueuedTotal ?? DEFAULT_MAX_QUEUED_TOTAL, 1),
     maxActiveWriters: positiveInteger('maxActiveWriters', config.maxActiveWriters ?? DEFAULT_MAX_ACTIVE_WRITERS, 1),
+    recallMaxCandidates: boundedInteger(
+      'recallMaxCandidates',
+      config.recallMaxCandidates ?? DEFAULT_RECALL_MAX_CANDIDATES,
+      0,
+      MAX_RECALL_CANDIDATES,
+    ),
+    recallWakesPerWindow: positiveInteger(
+      'recallWakesPerWindow',
+      config.recallWakesPerWindow ?? DEFAULT_RECALL_WAKES_PER_WINDOW,
+      1,
+    ),
+    recallCooldownMs: positiveInteger('recallCooldownMs', config.recallCooldownMs ?? DEFAULT_RECALL_COOLDOWN_MS, 1),
+    recallWakeConcurrency: positiveInteger(
+      'recallWakeConcurrency',
+      config.recallWakeConcurrency ?? DEFAULT_RECALL_WAKE_CONCURRENCY,
+      1,
+    ),
+    recallSlotWaitMs: positiveInteger('recallSlotWaitMs', config.recallSlotWaitMs ?? DEFAULT_RECALL_SLOT_WAIT_MS, 1),
+    recallWakeDeadlineMs: positiveInteger(
+      'recallWakeDeadlineMs',
+      config.recallWakeDeadlineMs ?? DEFAULT_RECALL_WAKE_DEADLINE_MS,
+      1,
+    ),
+    recallWakeHardCapMs: positiveInteger(
+      'recallWakeHardCapMs',
+      config.recallWakeHardCapMs ?? DEFAULT_RECALL_WAKE_HARD_CAP_MS,
+      1,
+    ),
+    recallMaxToolCalls: positiveInteger(
+      'recallMaxToolCalls',
+      config.recallMaxToolCalls ?? DEFAULT_RECALL_MAX_TOOL_CALLS,
+      1,
+    ),
+    recallContextBudgetTokens: positiveInteger(
+      'recallContextBudgetTokens',
+      config.recallContextBudgetTokens ?? DEFAULT_RECALL_CONTEXT_BUDGET_TOKENS,
+      1,
+    ),
+    recallReseedFraction: unitFraction(
+      'recallReseedFraction',
+      config.recallReseedFraction ?? DEFAULT_RECALL_RESEED_FRACTION,
+    ),
+    recallUserPromptChars: positiveInteger(
+      'recallUserPromptChars',
+      config.recallUserPromptChars ?? DEFAULT_RECALL_USER_PROMPT_CHARS,
+      1,
+    ),
+    recallAssistantTextChars: positiveInteger(
+      'recallAssistantTextChars',
+      config.recallAssistantTextChars ?? DEFAULT_RECALL_ASSISTANT_TEXT_CHARS,
+      1,
+    ),
+    recallToolArgsChars: positiveInteger(
+      'recallToolArgsChars',
+      config.recallToolArgsChars ?? DEFAULT_RECALL_TOOL_ARGS_CHARS,
+      1,
+    ),
+    recallToolResultChars: positiveInteger(
+      'recallToolResultChars',
+      config.recallToolResultChars ?? DEFAULT_RECALL_TOOL_RESULT_CHARS,
+      1,
+    ),
+    recallRetainedEvents: positiveInteger(
+      'recallRetainedEvents',
+      config.recallRetainedEvents ?? DEFAULT_RECALL_RETAINED_EVENTS,
+      1,
+    ),
+    recallSummaryChars: positiveInteger(
+      'recallSummaryChars',
+      config.recallSummaryChars ?? DEFAULT_RECALL_SUMMARY_CHARS,
+      1,
+    ),
+    recallBackoffBaseMs,
+    recallBackoffMaxMs,
+    recallMaxUserTerms: positiveInteger(
+      'recallMaxUserTerms',
+      config.recallMaxUserTerms ?? DEFAULT_RECALL_MAX_USER_TERMS,
+      1,
+    ),
+    recallMaxToolTerms: positiveInteger(
+      'recallMaxToolTerms',
+      config.recallMaxToolTerms ?? DEFAULT_RECALL_MAX_TOOL_TERMS,
+      1,
+    ),
   }
 }
 

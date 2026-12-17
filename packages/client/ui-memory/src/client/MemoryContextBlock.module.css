@@ -105,9 +105,21 @@
   flex: none;
 }
 
-.identity {
+.identity,
+.path {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.path {
+  font-family: var(--ds-font-family-code);
+}
+
+.disclaimer {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .body {

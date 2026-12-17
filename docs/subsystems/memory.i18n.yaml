@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/memory.md
 /workspace-memory:
-  en: b368d0ebe92cfa67
-  zh: 10f567bafe8ed684
+  en: da884802997b0794
+  zh: 68a935cc0b1153ec
 /workspace-memory/identity-and-authority:
   en: 7930994423e09cca
   zh: 206beef7757b7022
@@ -12,8 +12,8 @@
   en: 18f1b6a1fabeadda
   zh: 96a9a8786a46f803
 /workspace-memory/projection-and-tool-consumption:
-  en: cee9084a9b0bc67d
-  zh: f19ddbb7923d1445
+  en: 70434f333725d59c
+  zh: f6cc1fbd17a3049c
 /workspace-memory/management-remote-and-web-surface:
-  en: 818760b307b99847
-  zh: ad1a228353c5c480
+  en: 7dea4dcb86869765
+  zh: bd230d4919e5cf7a

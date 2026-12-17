@@ -58,8 +58,22 @@ export interface MemoryNudgeSource {
   readonly turns: number
 }
 
-/** Source carried by a durable memory projection or write-nudge `user/message`. */
-export type MemoryMessageSource = MemoryBaselineSource | MemoryUpdateSource | MemoryNudgeSource
+/** Source of a durable read-only recall reminder for one committed memory note. */
+export interface MemoryReminderSource {
+  /** Producer identity. */
+  readonly kind: 'memory'
+  /** Reference-context presentation form. */
+  readonly form: 'recall'
+  /** Recall-reminder phase. */
+  readonly phase: 'reminder'
+  /** Owning workspace memory identity id of the source note. */
+  readonly identity: string
+  /** Repository-relative source note path inside that memory identity. */
+  readonly path: string
+}
+
+/** Source carried by a durable memory projection, write-nudge, or recall-reminder `user/message`. */
+export type MemoryMessageSource = MemoryBaselineSource | MemoryUpdateSource | MemoryNudgeSource | MemoryReminderSource
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {

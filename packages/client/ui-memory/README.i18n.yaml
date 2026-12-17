@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-memory/README.md
 /:
-  en: 51fa9d1552fc2725
-  zh: 5df074bb296607e4
+  en: 416ef97273f0b76e
+  zh: 342a3392144d02c6
 /deepseek-ai-dsh-client-ui-memory:
   en: 99e686d0b5d18479
   zh: a35c7d0d8042e25b
 /deepseek-ai-dsh-client-ui-memory/summary:
-  en: c230e3c25af8befb
-  zh: 3e70fbcbcb534c1d
+  en: d3ac1ae1548b59f5
+  zh: a77380c54d7a0eba
 /deepseek-ai-dsh-client-ui-memory/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -21,14 +21,14 @@
   en: 689903af36a4a2b9
   zh: 2151a27b3168dad3
 /deepseek-ai-dsh-client-ui-memory/use-this-package/model-status-notices-and-automation:
-  en: 89d6d07fa4397fbe
-  zh: 7c4222d2dbc724c3
+  en: 1f95703bc70039c5
+  zh: 48cba4721b6536b0
 /deepseek-ai-dsh-client-ui-memory/use-this-package/memory-context-blocks:
-  en: ec32d7838d6a36a8
-  zh: f5aa2bd817687a73
+  en: 7a7847f6e7e99658
+  zh: 63398291d237f839
 /deepseek-ai-dsh-client-ui-memory/understand-the-implementation:
-  en: 72f9ee5b4e8b45bf
-  zh: aa1eb49bba35415a
+  en: 6ea5acc6dd3110c2
+  zh: 8126cbec9896413a
 /deepseek-ai-dsh-client-ui-memory/understand-the-implementation/source-map:
   en: 739df9a50b80cef6
   zh: 6372d5a38f3741ce

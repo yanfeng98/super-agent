@@ -11143,8 +11143,12 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemoryNoteSummary {\n    readonly path: string;\n    readonly description: string;\n}',
   },
   {
+    name: 'MemoryNoticeKind',
+    declaration: 'export type MemoryNoticeKind = \'inherited-cost\' | \'recall-config\' | \'recall-gate\';',
+  },
+  {
     name: 'MemoryNoticeView',
-    declaration: 'export interface MemoryNoticeView {\n    readonly id: string;\n    readonly sessionId: string;\n    readonly kind: \'inherited-cost\';\n    readonly text: string;\n    readonly createdAt: number;\n}',
+    declaration: 'export interface MemoryNoticeView {\n    readonly id: string;\n    readonly sessionId: string;\n    readonly kind: MemoryNoticeKind;\n    readonly text: string;\n    readonly createdAt: number;\n}',
   },
   {
     name: 'MemoryPinnedRevision',

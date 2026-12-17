@@ -74,6 +74,11 @@ describe('ui-memory browser apply', () => {
         kind: 'memory', phase: 'baseline', identity: '/repo', revision: 'a'.repeat(40),
       },
     })).toEqual({ phase: 'baseline', identity: '/repo', revision: 'a'.repeat(40) })
+    expect(select({
+      source: {
+        kind: 'memory', form: 'recall', phase: 'reminder', identity: '/repo', path: 'notes/deploy.md',
+      },
+    })).toEqual({ phase: 'reminder', identity: '/repo', path: 'notes/deploy.md' })
 
     await fiber.dispose()
     expect(b.slots.entries('main')).toHaveLength(0)

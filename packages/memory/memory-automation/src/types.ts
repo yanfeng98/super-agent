@@ -12,6 +12,7 @@ import type {
   MemoryJobState,
   MemoryJobTrigger,
   MemoryModelSource,
+  MemoryNoticeKind,
 } from '@deepseek-ai/dsh-memory'
 
 /** One persisted automation job record. */
@@ -75,7 +76,7 @@ export interface PersistedNotice {
   /** Notice identity for acknowledgement. */
   readonly id: string
   /** Recognized notice kind. */
-  readonly kind: 'inherited-cost'
+  readonly kind: MemoryNoticeKind
   /** Notice text; never model context. */
   readonly text: string
   /** Unix epoch milliseconds when issued. */

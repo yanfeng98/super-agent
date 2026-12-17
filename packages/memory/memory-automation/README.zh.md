@@ -1,5 +1,5 @@
 ---
-description: "持久的工作区记忆自动任务：反思、已结束回合事实抽取与梦境整理的隔离草稿 worker、父进程校验、自动提交，以及失败退避与停泊。"
+description: "持久的工作区记忆自动任务与只读召回旁路：反思、已结束回合事实抽取与梦境整理的隔离草稿 worker、父进程校验、自动提交、安全提醒投递，以及失败退避与停泊。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 摘要
 
-`dsh-memory-automation` 把工作区记忆的自动反思、已结束回合事实抽取与梦境整理实现为持久内部任务，而不是 Agent 会话。它捕获生效模型与有界会话快照、回合增量或已提交笔记，让内部 worker 只通过封闭工具编辑隔离的 Markdown 草稿，再校验并自动提交已接受的变更，同时记录写入者与会话来源信息。失败会退避、以可见状态停泊，并在保留输入的情况下重试。运行时挂接到 `ctx.memory` 以提供页面与命令状态。
+`dsh-memory-automation` 把工作区记忆的自动反思、已结束回合事实抽取与梦境整理实现为持久内部任务，并运行每个会话的只读召回旁路，把已提交笔记的词法候选转成有界、带来源的提醒。内部 worker 只通过封闭工具编辑隔离的 Markdown 草稿，父进程校验并自动提交已接受的变更。召回判断者使用封闭只读工具集，由父进程复核提醒，且只在活跃会话的安全边界投递。失败会退避或可见降级，且绝不让主任务失败。
 
 ## 目录
 
@@ -47,7 +47,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-memory-automation'
 ```
 
-记忆服务拥有校验后的配置字段与默认值：`memoryModel`（专用 provider、model 与可选 reasoning effort；未设置时继承触发会话的模型）、`reflectionSteps`（25）、`dreamIdleMs`（1800000）、`dreamMinIntervalMs`（86400000）、`reflectionSnapshotChars`（24000）、`reflectionMaxSteps`（8）、`reflectionMaxToolCalls`（32）、`reflectionTimeoutMs`（120000）、`factsDebounceTurns`（4）、`factsSnapshotChars`（24000）、`factsMaxSteps`（8）、`factsMaxToolCalls`（32）、`factsTimeoutMs`（120000）、`workerMaxTokens`（2048）、`backoffBaseMs`（1000）、`backoffMaxMs`（300000）、`maxAttempts`（5）、`maxQueuedPerSession`（1）、`maxQueuedTotal`（16）以及 `maxActiveWriters`（1）。完整字段见生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)。
+记忆服务拥有校验后的配置字段与默认值：`memoryModel`（专用 provider、model 与可选 reasoning effort；未设置时继承触发会话的模型）、`reflectionSteps`（25）、`dreamIdleMs`（1800000）、`dreamMinIntervalMs`（86400000）、`reflectionSnapshotChars`（24000）、`reflectionMaxSteps`（8）、`reflectionMaxToolCalls`（32）、`reflectionTimeoutMs`（120000）、`factsDebounceTurns`（4）、`factsSnapshotChars`（24000）、`factsMaxSteps`（8）、`factsMaxToolCalls`（32）、`factsTimeoutMs`（120000）、`workerMaxTokens`（2048）、`backoffBaseMs`（1000）、`backoffMaxMs`（300000）、`maxAttempts`（5）、`maxQueuedPerSession`（1）、`maxQueuedTotal`（16）`maxActiveWriters`（1），以及约束事件捕获、候选、冷却、唤醒并发与等待、唤醒期限、工具调用、上下文预算与 reseed 阈值以及召回退避的 `recall*` 字段。完整字段见生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)。
 
 ### 触发与调度
 
@@ -67,7 +67,17 @@ worker 在不调用工具的情况下结束后，父进程会失败关闭地扫�
 
 失败尝试会保留捕获的会话快照与任务身份。下一次重试等待 `backoffBaseMs * 2^(attempt-1)` 加确定性有界抖动，并以 `backoffMaxMs` 封顶，直到达到 `maxAttempts`；之后任务停泊并显示错误。手动重试会重置尝试次数、在可用时重新捕获生效模型、清除错误，并用相同输入重新排队。损坏的持久状态会被隔离为 `automation.corrupt-<time>.json`，丢弃而不会猜测，并报告为可见降级。
 
-首次使用继承会话模型的任务尝试会在持久运行时状态中为每个会话记录一条待处理的 `inherited-cost` 提示。记忆页与 `/memory status` 会显示生效模型来源与可用性；该提示对用户可见，且从不进入模型上下文。provider 或模型不可用时，模型状态会标记为降级并让任务可见地失败，因此配置 provider 后后续工作或重试可以恢复。
+首次使用继承会话模型的任务尝试或召回唤醒会在持久运行时状态中为每个会话记录一条待处理的 `inherited-cost` 提示。记忆页与 `/memory status` 会显示生效模型来源与可用性；该提示对用户可见，且从不进入模型上下文。provider 或模型不可用时，模型状态会标记为降级并让任务可见地失败，因此配置 provider 后后续工作或重试可以恢复。
+
+### 只读召回旁路
+
+活跃顶层会话会惰性获得一个进程内召回旁路。它把用户提示、助手文本、工具调用与工具结果捕获到有界流中：每条事件先做凭据遮蔽，再按类别上限截断（`recallUserPromptChars` 4000、`recallAssistantTextChars` 1500、`recallToolArgsChars` 400、`recallToolResultChars` 600），最近 `recallRetainedEvents`（20）条保持原文，更早事件折叠为保留游标范围的摘要，长度受 `recallSummaryChars`（1024）限制。提示或工具调用到来时，旁路规划带 CJK 感知切分的用户词与工具词，对当前 `HEAD` 的已提交外部笔记排序，并排除 `system/` 笔记、已展示账本路径、已判断或已接受路径以及转录中已提及的路径。检索失败会记录日志并跳过召回，不影响会话。
+
+只有存在全新的未判断候选、`recallMaxCandidates`（默认 2，0 禁用）非零且投递冷却仍有额度时才会调用模型：`recallCooldownMs`（10 分钟）窗口内最多 `recallWakesPerWindow`（2）次已投递唤醒，计入已接受待投递提醒；静默唤醒不消耗额度，冷却期间的候选保持待处理直到下一个 hook。一次唤醒在 `recallSlotWaitMs`（15 秒）内获取机器级每身份 `recallWakeConcurrency`（2）个租约名额之一，受 `recallWakeDeadlineMs`（90 秒）与自准入起算的 `recallWakeHardCapMs`（300 秒）限制，并强制最多 `recallMaxToolCalls`（8）次只读工具调用。判断者以专用记忆模型或活跃会话模型发起新的内部 LLM 调用（使用 `workerMaxTokens`），在估算上下文达到 `recallContextBudgetTokens`（48000）的 `recallReseedFraction`（0.6）时改用新的 `reseed` 信封，携带已拒绝与已展示路径、任务摘要与最后游标；此前使用 `seed` 或增量 `wake` 信封。其封闭工具集为 `read`、`grep`、`session_entries`、`memory_search`、`memory_read` 与 `nudge`。工作区读取与 grep 受会话文件系统真实路径约束，拒绝路径穿越与符号链接逃逸，参考根 `.gitignore` 规则，并在文件数、字节数、匹配数、行长度与时间上限内停止；会话翻页排除记忆管理消息；记忆搜索与读取只看已提交 `HEAD` 并隐藏 `system/`。
+
+一次 `nudge` 指定来自本次唤醒候选或 `memory_search` 结果的路径，以及一条不超过 200 字符的单行陈述性观察。闸门拒绝凭据、祈使或第二人称措辞、相关性评论、非法路径以及不在允许集合内的路径；第一次拒绝返回错误并允许修正重试一次，第二次拒绝结束本次唤醒。父进程在接受提醒前会再次独立校验路径成员关系、账本状态、长度、观察风格与密钥模式，立即把来源路径标记为已展示，并在活跃会话的下一个工具结果边界或下一次模型请求前把提醒作为已记录的带来源用户消息（`source: { kind: 'memory', form: 'recall', phase: 'reminder', identity, path }`）投递。它绝不创建额外助手回合、不唤醒空闲会话、不打断流式最终回答；空闲或最终回答期间的已接受提醒会保持待投递。
+
+仅 Host 的 `memoryRecallLedger` 会话投影把已提交提醒消息折叠为带身份限定的已展示账本与投递时间，因此压缩、恢复与分叉后已展示路径仍被抑制。已接受的压缩会丢弃待投递提醒，同时保留旁路观察上下文与账本；关闭会话或释放运行时则会中止在途判断、释放租约并清空待投递提醒。provider、模型或配置不可用时每个会话只产生一条持久的 `recall-config` 提示并附修复指引；连续三次诊断性失败每个会话只产生一条 `recall-gate` 提示。召回与继承成本提示保存在自动化状态中，绝不进入模型上下文。结束的唤醒会在 `runtimePath/recall/wakes.ndjson` 追加有界、凭据与工作区路径均已遮蔽的 JSON 记录，包含状态、原因、模型、游标范围、工具调用数、耗时、等待时间、用量与路径，并把日志裁剪到有界大小。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
@@ -85,6 +95,10 @@ worker 在不调用工具的情况下结束后，父进程会失败关闭地扫�
 | [`src/state.ts`](src/state.ts) | 失败关闭状态校验、原子持久化与损坏状态隔离 |
 | [`src/draft.ts`](src/draft.ts) | 草稿物化、草稿扫描与封闭草稿工具执行 |
 | [`src/worker.ts`](src/worker.ts) | 内部反思、事实抽取与梦境整理模型循环、系统提示与有界工具分发 |
+| [`src/worker.ts`](src/worker.ts) | 内部反思与事实抽取模型循环、系统提示与有界工具分发 |
+| [`src/recall/runtime.ts`](src/recall/runtime.ts) | 每会话召回旁路、事件捕获、候选调度、唤醒切片、投递、提示与生命周期清理 |
+| [`src/recall/judge.ts`](src/recall/judge.ts) | 封闭只读召回判断循环、工作区/会话/记忆工具与有界信封 |
+| [`src/recall/{events,candidates,gate,policy,render,ledger,records,slots}.ts`](src/recall) | 有界事件流、词法候选、观察闸门、唤醒策略、固定框架、已展示账本投影、唤醒记录与唤醒名额 |
 | [`src/types.ts`](src/types.ts) | 持久任务、提示、状态、模型与 worker 限制类型 |
 
 </details>
@@ -174,11 +188,41 @@ worker 收到固定系统提示，说明原子持久事实抽取、向已有笔�
 
 梦境请求是新鲜内部调用，不复用会话前缀；每次尝试从新的消息序列开始，后续工具循环步骤只追加到该次尝试。
 
+### 召回判断请求
+
+#### What the model sees
+
+每次召回唤醒都以 `memory-recall` 用途发起新的内部 LLM 请求，包含固定的召回顾问系统提示、有界的 `seed`、`wake` 或 `reseed` 信封（脱敏后的近期事件、候选、已展示与已拒绝路径及任务摘要），以及封闭只读工具 `read`、`grep`、`session_entries`、`memory_search`、`memory_read` 与 `nudge` 及其 JSON schema。工具结果是经过凭据遮蔽的有界 JSON；判断者对话绝不进入任何 Agent 会话日志或主模型历史。
+
+#### Token effect
+
+每次唤醒发送一条有界系统提示、一个有界信封以及最多 `recallMaxToolCalls` 个只读工具结果；判断者上下文在估算 token 达到 `recallContextBudgetTokens` 的 `recallReseedFraction` 时重建，每次模型请求受 `workerMaxTokens` 限制。
+
+#### KV Cache effect
+
+召回请求是新内部调用，不复用会话前缀；后续唤醒会追加到判断者自己的内部上下文，直到 reseed 替换它。
+
+### 已投递记忆提醒
+
+#### What the model sees
+
+已投递提醒是一条普通已记录 user 角色 `<system-reminder>` 消息，包含 `<recalled-memory source="[[path]]">`、说明当前任务优先且提醒不是用户批准的固定免责声明，以及通过闸门校验的陈述性观察。消息来源记录记忆身份与来源笔记路径。压缩、恢复与分叉都从会话日志重建它，从不改写更早消息，也不创建额外助手回合。召回配置、门禁与继承成本提示不进入模型上下文。
+
+#### Token effect
+
+每次已投递唤醒最多 `recallMaxCandidates` 条简短提醒消息，每条受固定框架加 200 字符观察限制；静默或失败唤醒不增加主会话 token。
+
+#### KV Cache effect
+
+仅追加：每条提醒在其投递边界跟随已有对话前缀，且从不被改写。
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **召回仍在外部** — 召回 sidecar 是基于该运行时与记忆服务的独立消费者。
+- **梦境整理与召回位于本包** — 梦境整理任务与只读召回旁路都构建在该运行时与记忆服务上。
+- **判断者 grep 仅参考根忽略规则** — 判断者 grep 参考工作区根 `.gitignore` 并始终跳过 `.git`；不解析嵌套忽略文件与 `.ignore` 文件。
+- **旁路状态为进程本地** — 判断者观察上下文与待投递提醒在重启后不恢复；已展示账本从会话日志恢复，待投递提醒会被丢弃。
 - **有界待处理事实窗口** — 自动写入者或队列上限繁忙时，持久待处理事实窗口只保留最近 `factsDebounceTurns` 个回合并适配 `factsSnapshotChars`；更早的待处理增量会被更新的已结束回合替换。
 - **已存储会话反思需要会话读取器** — 较旧已存储会话反思需要挂载带已存储会话数据的 `sessionQuery` 或 `sessionData` 读取器；不可用或不可读会话会以 `MEMORY_SESSION_UNAVAILABLE` 明确失败。
 - **单进程调度状态** — 持久状态会原子检查，提交通过记忆服务锁串行化，但共享同一运行时目录的多个主机进程不会协调调度文件。

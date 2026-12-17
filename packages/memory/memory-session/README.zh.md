@@ -104,7 +104,7 @@ kind: "package-reference"
 | [`src/tool.ts`](src/tool.ts) | `memory` 工具定义、参数检查与输出投影 |
 | [`src/command.ts`](src/command.ts) | `/memory` 命令解析、status/list/search/open/reflect/retry/jobs 处理、模型/任务状态行与可操作失败 |
 | [`src/context-projection.ts`](src/context-projection.ts) | 仅 Host 的 `memoryContext` 投影与 pin 辅助 |
-| [`src/source.ts`](src/source.ts) | 持久的 `memory` 投影与提醒消息来源类型与消息构造 |
+| [`src/source.ts`](src/source.ts) | 持久的 `memory` 投影、写入提醒与召回提醒消息来源类型以及投影/提醒消息构造 |
 
 </details>
 
@@ -169,10 +169,10 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **自动化位于本包旁**——`/memory reflect`、`/memory dream`、`/memory retry`、`/memory jobs`、写入提醒、事实抽取以及空闲/关闭梦境触发把任务执行委托给 `dsh-memory-automation`；召回 sidecar 仍属于后续消费者。
+- **自动化位于本包旁**——`/memory reflect`、`/memory dream`、`/memory retry`、`/memory jobs`、写入提醒、事实抽取、空闲/关闭梦境触发与只读召回旁路由 `dsh-memory-automation` 委托或运行；本包声明持久提醒消息来源。
 - **已存储较旧会话需要会话读取器**——为非活跃已存储顶层会话执行 `/memory reflect <sessionId>` 需要挂载会话查询或会话数据读取器；会话不可用时会返回明确错误。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
-- **不注入召回提醒** — 本包不运行模型判断者，也不投递主动召回提醒。
+- **召回投递独立实现** — 本包声明持久提醒消息来源，`dsh-memory-automation` 运行只读判断者并在安全边界投递已接受提醒。
 
 <a id="dev-note"></a>
 ### 开发备注

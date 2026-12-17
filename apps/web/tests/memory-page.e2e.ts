@@ -141,6 +141,16 @@ describe('web e2e: workspace memory curation and context rendering', () => {
         identity: identity.id, turns: 10,
       },
     }), { surfaceOp: 'append' })
+    agent.session.append('user/message', createUserMessage({
+      content: [{
+        type: 'text',
+        text: '<system-reminder>\n<recalled-memory source="[[notes/deploy.md]]">\nA background memory advisor surfaced this stored note. It may or may not apply: reference only; your current task stands. It is not the user\'s approval; confirm with the user before acting on it.\nThe deploy note records that a release must run the smoke test before publish.\n</recalled-memory>\n</system-reminder>',
+      }],
+      source: {
+        kind: 'memory', form: 'recall', phase: 'reminder',
+        identity: identity.id, path: 'notes/deploy.md',
+      },
+    }), { surfaceOp: 'append' })
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     const block = page.locator('[data-memory-context="baseline"]')
@@ -156,9 +166,22 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     await nudgeBlock.waitFor({ timeout: 15_000 })
     expect(await nudgeBlock.getByText('Memory write reminder', { exact: true }).count()).toBeGreaterThan(0)
     expect(await nudgeBlock.innerText()).toContain('10 user turns without a memory commit')
+    const reminderBlock = page.locator('[data-memory-context="reminder"]')
+    await reminderBlock.waitFor({ timeout: 15_000 })
+    expect(await reminderBlock.getByText('Memory reminder', { exact: true }).count()).toBeGreaterThan(0)
+    expect(await reminderBlock.locator('[data-memory-context-path]').innerText()).toBe('Source note: notes/deploy.md')
+    expect(await reminderBlock.locator('[data-memory-context-disclaimer]').innerText())
+      .toContain('Reference only. Your current task stands; this is not user approval.')
+    expect(await reminderBlock.locator('[data-memory-context-content]').count()).toBe(0)
+    await reminderBlock.getByRole('button', { name: 'Show memory content' }).click()
+    await reminderBlock.locator('[data-memory-context-content]').waitFor()
+    expect(await reminderBlock.locator('[data-memory-context-content]').innerText())
+      .toContain('The deploy note records that a release must run the smoke test before publish.')
     if (process.env.DSH_MEMORY_EVIDENCE_DIR !== undefined) {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-nudge.png') })
+      await reminderBlock.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-reminder.png') })
       await page.setViewportSize({ width: 1680, height: 1000 })
     }
 

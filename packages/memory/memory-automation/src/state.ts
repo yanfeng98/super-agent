@@ -160,7 +160,10 @@ function parseNotice(raw: unknown): PersistedNotice {
   const id = optionalString(raw, 'id', 200)
   const kind = stringField(raw, 'kind')
   const text = stringField(raw, 'text', 2_000)
-  if (id === undefined || kind !== 'inherited-cost' || text === undefined) throw new Error('automation notice fields are invalid')
+  if (id === undefined || (kind !== 'inherited-cost' && kind !== 'recall-config' && kind !== 'recall-gate')
+    || text === undefined) {
+    throw new Error('automation notice fields are invalid')
+  }
   const acknowledged = raw['acknowledged']
   if (typeof acknowledged !== 'boolean') throw new Error('automation notice acknowledgement is invalid')
   return {
