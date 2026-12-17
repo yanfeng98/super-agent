@@ -39,6 +39,10 @@ describe('memoryContextView', () => {
     expect(memoryContextView({
       kind: 'memory', form: 'recall', phase: 'update', identity: '/repo', fromRevision: revisionA, revision: revisionB,
     })).toEqual({ phase: 'update', identity: '/repo', fromRevision: revisionA, revision: revisionB })
+    expect(memoryContextView({
+      kind: 'memory', form: 'notice', phase: 'nudge', summary: 'Memory write reminder', identity: '/repo', turns: 10,
+    })).toEqual({ phase: 'nudge', identity: '/repo', turns: 10 })
+    expect(memoryContextView({ kind: 'memory', phase: 'nudge', identity: '/repo' })).toBeNull()
 
     expect(memoryContextView({ kind: 'user' })).toBeNull()
     expect(memoryContextView(null)).toBeNull()
@@ -83,6 +87,17 @@ describe('MemoryContextBlock', () => {
     })} />)
     expect(screen.getByText('重置基线')).toBeTruthy()
     expect(document.querySelector('[data-memory-context-reset]')).not.toBeNull()
+  })
+
+  it('renders a write nudge as a distinct reminder without revision source', () => {
+    render(<MemoryContextBlock {...propsFor({ phase: 'nudge', identity: '/repo', turns: 10 }, 'Memory nudge body', en)} />)
+    const root = document.querySelector('[data-memory-context="nudge"]')
+    expect(root).not.toBeNull()
+    expect(screen.getByText('Memory write reminder')).toBeTruthy()
+    expect(screen.getByText('10 user turns without a memory commit')).toBeTruthy()
+    expect(screen.getByText('Source: /repo')).toBeTruthy()
+    expect(screen.queryByText('Reference context')).toBeNull()
+    expect(document.querySelector('[data-memory-context-reset]')).toBeNull()
   })
 
   it('truncates oversized content and localizes with the English dictionary', () => {

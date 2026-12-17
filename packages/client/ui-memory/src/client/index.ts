@@ -14,7 +14,8 @@ import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
-  MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue, MemoryWorkspaceSnapshot,
+  MemoryJobView, MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceNoticeAcknowledgeValue, MemoryWorkspaceSnapshot,
 } from '@deepseek-ai/dsh-memory/client'
 import type { MemoryCallResult, MemoryPageInjected } from './api.ts'
 import { MemoryContextBlock, memoryContextView } from './MemoryContextBlock.tsx'
@@ -65,14 +66,30 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-memory: dictionaries')
   const t = ctx.locale.bind(NS)
   const injected = (): MemoryPageInjected => ({
-    readSnapshot: (workspacePath, signal): Promise<MemoryCallResult<MemoryWorkspaceSnapshot>> =>
-      settle(() => ctx.remote.memory.workspaceSnapshot({ workspacePath }, signal)),
+    readSnapshot: (workspacePath, sessionId, signal): Promise<MemoryCallResult<MemoryWorkspaceSnapshot>> =>
+      settle(() => ctx.remote.memory.workspaceSnapshot({
+        workspacePath,
+        ...sessionId === undefined ? {} : { sessionId },
+      }, signal)),
     readNote: (workspacePath, path, signal): Promise<MemoryCallResult<MemoryWorkspaceNote>> =>
       settle(() => ctx.remote.memory.workspaceRead({ workspacePath, path }, signal)),
     writeNote: (workspacePath, path, content, expectedRevision): Promise<MemoryCallResult<MemoryWorkspaceNoteWriteValue>> =>
       settle(() => ctx.remote.memory.workspaceWrite({ workspacePath, path, content, expectedRevision })),
     deleteNote: (workspacePath, path, expectedRevision): Promise<MemoryCallResult<MemoryWorkspaceNoteDeleteValue>> =>
       settle(() => ctx.remote.memory.workspaceDelete({ workspacePath, path, expectedRevision })),
+    reflect: (workspacePath, sessionId): Promise<MemoryCallResult<MemoryJobView>> =>
+      settle(() => ctx.remote.memory.workspaceReflect({ workspacePath, sessionId })),
+    retryJob: (workspacePath, jobId): Promise<MemoryCallResult<MemoryJobView>> =>
+      settle(() => ctx.remote.memory.workspaceRetry({
+        workspacePath,
+        ...jobId === undefined ? {} : { jobId },
+      })),
+    acknowledgeNotice: (
+      workspacePath,
+      sessionId,
+      noticeId,
+    ): Promise<MemoryCallResult<MemoryWorkspaceNoticeAcknowledgeValue>> =>
+      settle(() => ctx.remote.memory.workspaceAcknowledgeNotice({ workspacePath, sessionId, noticeId })),
   })
 
   ctx.slots.inject('main', () => ctx.slots.register({

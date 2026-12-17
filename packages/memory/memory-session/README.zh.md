@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory-session` 把 `dsh-memory` 服务接入 agent 会话。它注册一个 `memory` 工具，对已提交工作区记忆提供 list、search、read、write 与 delete，在组合提供命令注册表时注册 `/memory` 检查命令，并向顶层用户会话注入一次钉住的基线或一条有界合并更新。子代理、旁支与回退子会话不收到投影，但当组合暴露该工具时可以调用。投影消息是持久的带来源 `user/message` 条目；不引入新的会话事件类型，也不修改 agent loop。
+`dsh-memory-session` 把 `dsh-memory` 接入 agent 会话。它注册 `memory` 工具以及 `/memory` 的检查、反思、任务与重试命令；向顶层会话注入钉住的基线/更新投影与按节奏触发的写入提醒；并报告已接受提示与 settle 边界以便反思任务运行。子代理、旁支与回退子会话不收到投影或自动记忆行为，但在组合暴露时可调用工具。所有消息都是持久带来源的 `user/message` 条目，不引入新会话事件类型或 agent-loop 改动。
 
 ## 目录
 
@@ -34,7 +34,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-memory-session'
 ```
 
-插件依赖 `agents`、`memory`、`sessionProjections`、`tools` 与 `workingDirectory`。它的工具注册属于挂载它的组合：子代理只有在组合继承或包含该注册时才会看到 `memory`，`tools.restrict({ deny: ['memory'] })` 这样的限制会隐藏它。当 commands 服务处于活动状态时，插件还通过可选注入注册 `/memory`；没有命令注册表的组合仍可加载工具与投影。
+插件依赖 `agents`、`memory`、`sessionProjections`、`tools` 与 `workingDirectory`。它的工具注册属于挂载它的组合：子代理只有在组合继承或包含该注册时才会看到 `memory`，`tools.restrict({ deny: ['memory'] })` 这样的限制会隐藏它。当 commands 服务处于活动状态时，插件还通过可选注入注册 `/memory`；没有命令注册表的组合仍可加载工具、投影、写入提醒与 settle 通知。自动反思任务需要挂接到记忆服务的独立 `dsh-memory-automation` 运行时。
 
 ### `memory` 工具
 
@@ -56,10 +56,13 @@ kind: "package-reference"
 
 | 输入 | 行为 |
 |---|---|
-| `/memory status`（或不带参数的 `/memory`） | 输出记忆身份、仓库路径、已提交修订、按命名空间统计的笔记数量以及命令用法行 |
+| `/memory status`（或不带参数的 `/memory`） | 输出记忆身份、仓库路径、已提交修订、按命名空间统计的笔记数量、生效后台模型来源与可用性、适用时的继承成本提示、可见降级状态、持久任务摘要以及命令用法行 |
 | `/memory list` | 列出已提交笔记路径与已遮蔽描述，或说明尚无已提交笔记 |
 | `/memory search <query>` | 输出带已遮蔽摘录的已提交匹配项；缺少查询词会报错 |
 | `/memory open` | 输出记忆仓库与运行时状态路径，但不创建仓库 |
+| `/memory reflect [sessionId]` | 不经过模型回合，为当前顶层会话或该工作区指定的活跃顶层会话排队手动反思 |
+| `/memory retry [jobId]` | 重试指定或最近一个停泊/退避中的反思任务 |
+| `/memory jobs` | 列出持久反思任务状态、触发、尝试次数、来源与可见失败 |
 
 预期的 `MemoryError` 失败会转为带下一步操作建议且经过凭据遮蔽的可操作命令错误文本；凭据拒绝只报告模式类别，锁、身份、笔记格式、路径与大小失败都会说明恢复操作。被取消的命令返回取消错误，未知子命令或多余参数会显示用法行。命令只记录正常的 `command/run` 与 `command/done` 生命周期事件；其输出是直接 UI 文本，绝不进入模型上下文。
 
@@ -68,6 +71,12 @@ kind: "package-reference"
 在顶层会话的合格 pre-step 中，插件读取仅 Host 的记忆 pin 投影，并让记忆服务编译投影。没有已提交记忆的会话不会收到基线。有新提交记忆的新会话收到一次钉住身份与修订的基线；已有钉住修订绝不会被静默改写。`HEAD` 移动后，下一次请求最多收到一条从钉住修订到当前 `HEAD` 的有界更新，中间多次提交会合并。钉住修订缺失或身份变化会生成带重置提示的新基线，接受的压缩（不带 `error` 的 `compaction/end`）会在当前 `HEAD` 生成新基线；失败的压缩不会。恢复与分叉在其修订仍存在时复用记录的 pin。
 
 投影消息位于该步骤已认领的用户输入之后、运行时上下文追加之前。其来源为 `{ kind: 'memory', form: 'recall', phase: 'baseline' | 'update', identity, revision }`，更新还带 `fromRevision`，基线还带 `reset` 与 `reason`。笔记名称与正文经过凭据遮蔽，不能关闭功能自有的 `<memory-context>`、`<memory-update>` 或 `<system-reminder>` 框架。记忆失败会记录警告并跳过，不会令主任务失败。
+
+### 写入提醒与反思触发
+
+当 `memory` 工具在 agent 的工具注册表中可见时，pre-step 还会统计自最近一次归属本会话的记忆提交（`Memory-Session-Id` trailer，包括由该会话触发的后台写入者）与最近一次已投递提醒二者较晚之后，已接受的顶层用户提示数。达到 `writeNudgeTurns`（默认 10）时，追加一条带来源的简短建议消息 `<memory-write-reminder>`，来源为 `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`。提醒不发起模型调用，投递后重置节奏；工具不可见时跳过。
+
+来源类别为 `user` 的顶层 `user/message` 会通知记忆服务该工作区已接受提示，从而释放启动后等待的自动任务。已接受的 `compaction/end` 事件通知压缩反思触发，`turn/end` settle 事件通知步数触发；自动化运行时评估优先级、合并等待任务，且不会收到子代理、旁支或回退子会话的通知。
 
 -----
 
@@ -90,11 +99,11 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口、顶层资格判断、pre-step 监听器 |
+| [`src/index.ts`](src/index.ts) | 插件入口、顶层资格判断、pre-step 投影/提醒监听器与 settle 触发钩子 |
 | [`src/tool.ts`](src/tool.ts) | `memory` 工具定义、参数检查与输出投影 |
-| [`src/command.ts`](src/command.ts) | `/memory` 命令解析、status/list/search/open 处理与可操作失败 |
+| [`src/command.ts`](src/command.ts) | `/memory` 命令解析、status/list/search/open/reflect/retry/jobs 处理、模型/任务状态行与可操作失败 |
 | [`src/context-projection.ts`](src/context-projection.ts) | 仅 Host 的 `memoryContext` 投影与 pin 辅助 |
-| [`src/source.ts`](src/source.ts) | 持久的 `memory` 消息来源类型与消息构造 |
+| [`src/source.ts`](src/source.ts) | 持久的 `memory` 投影与提醒消息来源类型与消息构造 |
 
 </details>
 
@@ -141,13 +150,27 @@ kind: "package-reference"
 
 仅追加：基线保持钉住，后续更新跟在可复用前缀之后而不改写基线，压缩会为压缩后的历史触发新基线。
 
+### 记忆写入提醒
+
+#### 模型看到什么
+
+当 `memory` 工具可见时，顶层会话在配置数量的已接受用户回合没有归属本会话的记忆提交或已投递提醒后，最多收到一条带来源的 user 角色 `<system-reminder>`，其中包含 `<memory-write-reminder>`。消息说明回合数，并要求模型用记忆工具保存持久经验，同时拒绝凭据与临时状态。来源为 `notice` 形态、阶段 `nudge`，不携带修订。
+
+#### Token 影响
+
+低于阈值或工具隐藏时为零 token；否则每个节奏窗口向历史加入一条简短的固定提醒正文（受模板与回合数约束）。
+
+#### KV 缓存影响
+
+仅追加：提醒跟在既有前缀之后，绝不改写更早消息，且只在投递或归属记忆提交后重置。
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅含检查命令** — `/memory` 报告状态、笔记、搜索与位置；反思、梦境与重试子命令属于自动化运行时。写入提醒、召回 sidecar 与自动写入者都是本包与 `dsh-memory` 的后续消费者。
+- **自动化位于本包旁侧** — `/memory reflect`、`/memory retry`、`/memory jobs` 与写入提醒把任务执行委托给 `dsh-memory-automation`；事实抽取、梦境整理与召回 sidecar 仍是后续消费者。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
-- **不注入召回提醒** — 本包不运行模型判断者，也不投递主动提醒。
+- **不注入召回提醒** — 本包不运行模型判断者，也不投递主动召回提醒。
 
 <a id="dev-note"></a>
 ### 开发备注

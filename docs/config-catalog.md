@@ -3817,6 +3817,44 @@ export interface Config {
   lockTimeoutMs?: number
   /** Maximum milliseconds one git command may run before termination; defaults to 15000. */
   gitTimeoutMs?: number
+  /** Dedicated model selection for background memory work; omitted inherits the triggering session model. */
+  memoryModel?: MemoryModelConfig
+  /** Accepted top-level user turns without a session memory commit before the write nudge; defaults to 10. */
+  writeNudgeTurns?: number
+  /** Completed assistant steps since the last reflection trigger before automatic reflection; defaults to 25. */
+  reflectionSteps?: number
+  /** Character budget for one bounded reflection session snapshot; defaults to 24000. */
+  reflectionSnapshotChars?: number
+  /** Maximum model/tool loop steps in one reflection worker run; defaults to 8. */
+  reflectionMaxSteps?: number
+  /** Maximum draft tool calls in one reflection worker run; defaults to 32. */
+  reflectionMaxToolCalls?: number
+  /** End-to-end deadline in milliseconds for one reflection worker run; defaults to 120000. */
+  reflectionTimeoutMs?: number
+  /** Per-request output-token cap for memory worker model calls; defaults to 2048. */
+  workerMaxTokens?: number
+  /** First retry delay in milliseconds after a failed automatic memory job; defaults to 1000. */
+  backoffBaseMs?: number
+  /** Maximum retry delay in milliseconds after a failed automatic memory job; defaults to 300000. */
+  backoffMaxMs?: number
+  /** Failed attempts before an automatic memory job parks for manual retry; defaults to 5. */
+  maxAttempts?: number
+  /** Maximum queued reflection jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
+  maxQueuedPerSession?: number
+  /** Maximum queued automatic memory jobs per workspace identity; defaults to 16. */
+  maxQueuedTotal?: number
+  /** Maximum concurrently running memory workers per workspace identity; defaults to 1. */
+  maxActiveWriters?: number
+}
+
+/** Configured dedicated memory model selection; provider and model must be supplied together. */
+export interface MemoryModelConfig {
+  /** Registered provider route for background memory work. */
+  readonly provider?: string
+  /** Provider-owned model id for background memory work. */
+  readonly model?: string
+  /** Adapter-owned reasoning effort; omitted uses adapter defaults. */
+  readonly reasoningEffort?: string
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-memory -->
@@ -7171,6 +7209,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-lsp` | — | [`packages/lsp/lsp/src/index.ts`](../packages/lsp/lsp/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-account` | `mcpManager` · `connectorAccounts` | [`packages/mcp/mcp-account/src/index.ts`](../packages/mcp/mcp-account/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-resources` | `tools` | [`packages/mcp/mcp-resources/src/index.ts`](../packages/mcp/mcp-resources/src/index.ts) |
+| `@deepseek-ai/dsh-memory-automation` | `memory` | [`packages/memory/memory-automation/src/index.ts`](../packages/memory/memory-automation/src/index.ts) |
 | `@deepseek-ai/dsh-memory-session` | `agents` · `memory` · `sessionProjections` · `tools` · `workingDirectory` | [`packages/memory/memory-session/src/index.ts`](../packages/memory/memory-session/src/index.ts) |
 | `@deepseek-ai/dsh-message-quotes` | — | [`packages/session/message-quotes/src/index.ts`](../packages/session/message-quotes/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-recommendations` | `pluginManager` · `agents` · `skills` · `actionCards` | [`packages/extensions/plugin-recommendations/src/index.ts`](../packages/extensions/plugin-recommendations/src/index.ts) |

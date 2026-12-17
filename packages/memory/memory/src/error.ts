@@ -20,6 +20,13 @@ export type MemoryErrorCode =
   | 'MEMORY_GIT_FAILED'
   | 'MEMORY_INVALID_WRITER'
   | 'MEMORY_INVALID_REQUEST'
+  | 'MEMORY_AUTOMATION_UNAVAILABLE'
+  | 'MEMORY_SESSION_UNAVAILABLE'
+  | 'MEMORY_JOB_NOT_FOUND'
+  | 'MEMORY_JOB_NOT_RETRYABLE'
+  | 'MEMORY_QUEUE_FULL'
+  | 'MEMORY_MODEL_UNAVAILABLE'
+  | 'MEMORY_WORKER_FAILED'
 
 /**
  * One expected memory-domain failure. Messages never echo recognized
@@ -33,6 +40,8 @@ export class MemoryError extends HarnessError {
   readonly currentRevision?: string | null
   /** Expected revision reported by a revision conflict. */
   readonly expectedRevision?: string | null
+  /** Additional structured fields for remote failure details. */
+  readonly details?: Readonly<Record<string, unknown>>
 
   /**
    * Construct one memory-domain failure.
@@ -47,6 +56,7 @@ export class MemoryError extends HarnessError {
       categories?: readonly string[]
       currentRevision?: string | null
       expectedRevision?: string | null
+      details?: Readonly<Record<string, unknown>>
     } = {},
   ) {
     super(message, code, options)
@@ -55,5 +65,6 @@ export class MemoryError extends HarnessError {
     if (options.categories !== undefined) this.categories = options.categories
     if (options.currentRevision !== undefined) this.currentRevision = options.currentRevision
     if (options.expectedRevision !== undefined) this.expectedRevision = options.expectedRevision
+    if (options.details !== undefined) this.details = options.details
   }
 }

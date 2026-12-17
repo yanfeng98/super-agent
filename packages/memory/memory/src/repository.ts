@@ -49,6 +49,16 @@ export interface MemoryCommitResult {
   readonly revision: string
   /** Per-change outcomes in request order. */
   readonly changes: readonly MemoryCommittedChange[]
+  /** Unix epoch milliseconds recorded in the commit timestamp trailer. */
+  readonly committedAt: number
+}
+
+/** One attributed commit read from repository history. */
+export interface MemorySessionCommit {
+  /** Commit id. */
+  readonly revision: string
+  /** Unix epoch milliseconds recorded for the commit. */
+  readonly committedAt: number
 }
 
 /** Resolved storage locations and canonical identity of one workspace. */
@@ -77,6 +87,8 @@ export interface MemoryRepositoryCommitOptions {
   readonly writer: MemoryWriter
   /** Expected `HEAD` revision (`null` requires no commit yet); omitted skips the check. */
   readonly expectedRevision?: string | null
+  /** Unix epoch milliseconds recorded in the commit timestamp trailer; defaults to now. */
+  readonly committedAt?: number
   /** Caller cancellation. */
   readonly signal: AbortSignal
 }
@@ -470,6 +482,53 @@ export class MemoryRepository {
   }
 
   /**
+   * Read the latest commit attributed to one session through its
+   * `Memory-Session-Id` trailer, scanning bounded committed history.
+   * @param identity - resolved workspace identity.
+   * @param sessionId - originating top-level session identity.
+   * @param signal - caller cancellation.
+   * @returns the latest attributed revision and committed time, or null when none exists.
+   */
+  async lastSessionCommit(
+    identity: MemoryIdentity,
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<MemorySessionCommit | null> {
+    if (!(await this.repositoryExists(identity))) return null
+    const head = await this.headRevision(identity, signal)
+    if (head === null) return null
+    const result = await this.git.run(
+      ['log', '-n', '1000', '--format=%H%x1f%ct%x1f%B%x1e'],
+      { cwd: identity.repositoryPath, maxBytes: 4 * 1024 * 1024, signal },
+    )
+    expectSuccess(result, 'git log')
+    let latest: MemorySessionCommit | null = null
+    for (const record of result.stdout.split('\x1e')) {
+      const trimmed = record.replace(/^\n+/u, '')
+      if (trimmed === '') continue
+      const first = trimmed.indexOf('\x1f')
+      const second = trimmed.indexOf('\x1f', first + 1)
+      if (first < 0 || second < 0) continue
+      const revision = trimmed.slice(0, first).trim()
+      if (!REVISION_PATTERN.test(revision)) continue
+      const seconds = Number(trimmed.slice(first + 1, second).trim())
+      const body = trimmed.slice(second + 1)
+      const trailers = new Map<string, string>()
+      for (const line of body.split(/\r?\n/u)) {
+        const match = /^(Memory-[A-Za-z-]+):\s*(.*)$/u.exec(line.trim())
+        if (match !== null && match[1] !== undefined && match[2] !== undefined) trailers.set(match[1], match[2].trim())
+      }
+      if (trailers.get('Memory-Session-Id') !== sessionId) continue
+      const recorded = Number(trailers.get('Memory-Committed-At-Ms'))
+      let committedAt = 0
+      if (Number.isFinite(recorded) && recorded > 0) committedAt = recorded
+      else if (Number.isFinite(seconds)) committedAt = seconds * 1000
+      if (latest === null || committedAt > latest.committedAt) latest = { revision, committedAt }
+    }
+    return latest
+  }
+
+  /**
    * Compute net note changes between two existing committed revisions.
    * @param identity - resolved workspace identity.
    * @param fromRevision - previously pinned revision.
@@ -572,7 +631,7 @@ export class MemoryRepository {
     return release
   }
 
-  private commitMessage(changes: readonly MemoryChange[], writer: MemoryWriter): string {
+  private commitMessage(changes: readonly MemoryChange[], writer: MemoryWriter, committedAt: number): string {
     let subject: string
     if (changes.length === 1) {
       const change = changes[0] as MemoryChange
@@ -583,6 +642,7 @@ export class MemoryRepository {
     const trailers = [`Memory-Writer-Kind: ${writer.kind}`]
     if (writer.sessionId !== undefined) trailers.push(`Memory-Session-Id: ${writer.sessionId}`)
     if (writer.turnId !== undefined) trailers.push(`Memory-Turn-Id: ${writer.turnId}`)
+    trailers.push(`Memory-Committed-At-Ms: ${committedAt}`)
     return `${subject}\n\n${trailers.join('\n')}\n`
   }
 
@@ -637,6 +697,7 @@ export class MemoryRepository {
   ): Promise<MemoryCommitResult> {
     validateWriter(options.writer)
     const { signal } = options
+    const committedAt = options.committedAt ?? Date.now()
     const release = await this.acquireWriteLock(identity, signal)
     const indexFile = join(identity.runtimePath, `index-${randomUUID()}`)
     try {
@@ -730,7 +791,7 @@ export class MemoryRepository {
         await this.git.run(commitArgs, {
           cwd: identity.repositoryPath,
           env,
-          stdin: this.commitMessage(changes, options.writer),
+          stdin: this.commitMessage(changes, options.writer, committedAt),
           signal,
         }),
         'git commit-tree',
@@ -747,7 +808,7 @@ export class MemoryRepository {
         'git update-ref',
       )
       await this.materialize(identity, changes)
-      return { identity, revision: commit, changes: outcomes }
+      return { identity, revision: commit, changes: outcomes, committedAt }
     } finally {
       await rm(indexFile, { force: true }).catch((_cleanupError: unknown) => {
         // The temporary index is outside the repository; a leftover file is ignored by all readers.

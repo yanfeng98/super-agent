@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-session` connects the `dsh-memory` service to agent sessions. It registers one `memory` tool offering list, search, read, write, and delete over committed workspace memory, registers `/memory` inspection commands when a command registry is composed, and injects one pinned baseline or one bounded coalesced update into top-level user sessions. Subagent, side, and rewind child sessions receive no projection but can call the tool when their composition exposes it. Projection messages are durable sourced `user/message` entries; no new session event kind or agent-loop change is introduced.
+`dsh-memory-session` connects `dsh-memory` to agent sessions. It registers the `memory` tool and `/memory` inspection, reflection, job, and retry commands; injects pinned baseline/update projections and a cadence-based write nudge into top-level sessions; and reports accepted prompts and settle boundaries so reflection jobs can run. Subagent, side, and rewind sessions receive no projection or automatic memory behavior but can call the tool when composed. All messages are durable sourced `user/message` entries with no new session event kind or agent-loop change.
 
 ## Table of Contents
 
@@ -34,7 +34,7 @@ Mount `dsh-memory` and then `dsh-memory-session` in a profile that should expose
   name: '@deepseek-ai/dsh-memory-session'
 ```
 
-The plugin requires `agents`, `memory`, `sessionProjections`, `tools`, and `workingDirectory`. Its tool registration belongs to the mounting composition: a subagent sees `memory` only when its composition inherits or includes that registration, and a restriction such as `tools.restrict({ deny: ['memory'] })` hides it. When a commands service is active, the plugin also registers `/memory` through optional injection; compositions without a command registry still load the tool and projection.
+The plugin requires `agents`, `memory`, `sessionProjections`, `tools`, and `workingDirectory`. Its tool registration belongs to the mounting composition: a subagent sees `memory` only when its composition inherits or includes that registration, and a restriction such as `tools.restrict({ deny: ['memory'] })` hides it. When a commands service is active, the plugin also registers `/memory` through optional injection; compositions without a command registry still load the tool, projection, nudge, and settle notifications. Automatic reflection jobs require the separate `dsh-memory-automation` runtime attached to the memory service.
 
 ### The `memory` tool
 
@@ -56,10 +56,13 @@ Every result is canonical JSON carrying `operation`; write and delete commits re
 
 | Input | Behavior |
 |---|---|
-| `/memory status` (or bare `/memory`) | Prints the memory identity, repository path, committed revision, note counts by namespace, and the command usage line |
+| `/memory status` (or bare `/memory`) | Prints the memory identity, repository path, committed revision, note counts by namespace, effective background model source and availability, inherited cost notice when applicable, visible degraded state, durable job summaries, and the command usage line |
 | `/memory list` | Lists committed note paths and masked descriptions, or reports that no notes are committed |
 | `/memory search <query>` | Prints committed matches with masked excerpts; a missing query is an error |
 | `/memory open` | Prints the memory repository and runtime-state paths without creating a repository |
+| `/memory reflect [sessionId]` | Enqueues manual reflection for the current top-level session or the named live top-level session of this workspace without a model round trip |
+| `/memory retry [jobId]` | Retries the named parked or backed-off reflection job, or the latest parked job when omitted |
+| `/memory jobs` | Lists durable reflection job states, triggers, attempts, writer metadata, and visible failures |
 
 Expected `MemoryError` failures become actionable command error text with a next step and credential-masked diagnostics; credential rejections name only their pattern categories, and lock, identity, note-format, path, and size failures state the recovery action. A cancelled command returns a cancellation error, and unknown subcommands or extra arguments show the usage line. The command records only its normal `command/run` and `command/done` lifecycle events; its output is direct UI text and never enters model context.
 
@@ -68,6 +71,12 @@ Expected `MemoryError` failures become actionable command error text with a next
 At an eligible pre-step of a top-level session, the plugin reads the host-only memory pin projection and asks the memory service to compile a projection. A session with no committed memory receives no baseline. A new session with committed memory receives one baseline pinned to the identity and revision; existing pinned revisions are never silently rewritten. When `HEAD` moves, the next request receives at most one bounded update from the pinned revision to current `HEAD`, coalescing intermediate commits. A missing pinned revision or changed identity produces a fresh baseline with a reset notice, and an accepted compaction (`compaction/end` without `error`) produces a fresh baseline at current `HEAD`; a failed compaction does not. Resume and fork reuse the recorded pin while its revision exists.
 
 Projection messages are placed after the claimed user input of the step and before runtime-context additions. Their source is `{ kind: 'memory', form: 'recall', phase: 'baseline' | 'update', identity, revision }`, with `fromRevision` on updates, plus `reset` and `reason` on baselines. Note names and bodies are credential-masked and cannot close the feature-owned `<memory-context>`, `<memory-update>`, or `<system-reminder>` frames. Memory failures are logged as warnings and skipped rather than failing the main task.
+
+### Write nudge and reflection triggers
+
+When the `memory` tool is visible in the agent's tool registry, the pre-step also counts accepted top-level user prompts since the later of the last attributed memory commit (`Memory-Session-Id` trailer, including background writers triggered by this session) and the last delivered nudge. At `writeNudgeTurns` (default 10) it appends one short sourced advisory `<memory-write-reminder>` message with `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`. The nudge adds no model call, and its delivery resets the cadence; an absent memory tool skips it.
+
+A top-level `user/message` with source kind `user` notifies the memory service that the workspace accepted a prompt, releasing startup-gated automatic jobs. Accepted `compaction/end` events notify the compaction reflection trigger, and `turn/end` settle events notify the step-count trigger; the automation runtime evaluates priority, coalesces waiting jobs, and never receives notifications from subagent, side, or rewind sessions.
 
 -----
 
@@ -90,11 +99,11 @@ This section explains the projection and tool wiring; observable behavior is cov
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry, top-level eligibility, pre-step listener |
+| [`src/index.ts`](src/index.ts) | Plugin entry, top-level eligibility, pre-step projection/nudge listener, and settle trigger hooks |
 | [`src/tool.ts`](src/tool.ts) | `memory` tool definition, argument checks, and output projection |
-| [`src/command.ts`](src/command.ts) | `/memory` command parser, status/list/search/open handlers, and actionable failures |
+| [`src/command.ts`](src/command.ts) | `/memory` command parser, status/list/search/open/reflect/retry/jobs handlers, model/job status lines, and actionable failures |
 | [`src/context-projection.ts`](src/context-projection.ts) | Host-only `memoryContext` projection and pin helpers |
-| [`src/source.ts`](src/source.ts) | Durable `memory` message-source types and message construction |
+| [`src/source.ts`](src/source.ts) | Durable `memory` projection and nudge message-source types and message construction |
 
 </details>
 
@@ -141,13 +150,27 @@ Zero tokens when memory is empty or a previously pinned extended history still m
 
 Append-only: a baseline stays pinned, each later update follows the reusable prefix without rewriting the baseline, and compaction triggers a fresh baseline for the compacted history.
 
+### Memory write nudge
+
+#### What the model sees
+
+A top-level session with the `memory` tool visible receives at most one sourced user-role `<system-reminder>` carrying `<memory-write-reminder>` after the configured number of accepted user turns without a session-attributed memory commit or delivered nudge. The message states the turn count and asks the model to save durable learnings with the memory tool while rejecting secrets and transient state. The source is a `notice` form with phase `nudge` and carries no revision.
+
+#### Token effect
+
+Zero tokens while the cadence is below the threshold or the tool is hidden; otherwise one short fixed reminder body (bounded by its template and turn count) enters history once per cadence window.
+
+#### KV Cache effect
+
+Append-only: the nudge follows the existing prefix, never rewrites earlier messages, and resets only after delivery or an attributed memory commit.
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Inspection command only** — `/memory` reports status, notes, search, and locations; reflection, dream, and retry subcommands belong to the automation runtime. The write nudge, recall sidecar, and automatic writers are follow-up consumers of this package and `dsh-memory`.
+- **Automation lives beside this package** — `/memory reflect`, `/memory retry`, `/memory jobs`, and the write nudge delegate job execution to `dsh-memory-automation`; facts extraction, dream consolidation, and the recall sidecar remain follow-up consumers.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
-- **No recall injection** — this package does not run a model judge or deliver proactive reminders.
+- **No recall injection** — this package does not run a model judge or deliver proactive recall reminders.
 
 <a id="dev-note"></a>
 ### Dev Note

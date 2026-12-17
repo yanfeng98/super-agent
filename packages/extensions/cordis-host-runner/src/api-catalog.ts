@@ -3523,6 +3523,75 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'text with recognized credential spans replaced by `***`.',
       },
       {
+        signature: 'attachAutomation(face: MemoryAutomationFace): () => void',
+        description: 'Attach the optional automatic memory runtime that supplies model, job, and reflection status. Only one runtime may be attached at a time.',
+        parameters: [{ name: 'face', description: 'automatic memory runtime implementation.' }],
+        returns: 'disposer detaching this exact runtime.',
+      },
+      {
+        signature: 'validateNoteContent(content: string): string',
+        description: 'Validate one complete note text against the configured format, byte limit, and credential screening rules.',
+        parameters: [{ name: 'content', description: 'untrusted complete Markdown note text.' }],
+        returns: 'the same validated content.',
+      },
+      {
+        signature: 'validateNotePath(path: string): string',
+        description: 'Validate one untrusted repository-relative note path, including credential screening and traversal rules.',
+        parameters: [{ name: 'path', description: 'untrusted note path.' }],
+        returns: 'the validated path.',
+      },
+      {
+        signature: 'async checkModelAvailable( provider: string, model: string, reasoningEffort: string | undefined, signal?: AbortSignal, ): Promise<string | null>',
+        description: 'Check whether a provider/model selection can currently be prepared.',
+        parameters: [{ name: 'provider', description: 'provider route.' }, { name: 'model', description: 'model id.' }, { name: 'reasoningEffort', description: 'optional explicit reasoning effort.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'null when available, or a safe actionable reason.',
+      },
+      {
+        signature: 'async modelStatus(sessionId?: string, signal?: AbortSignal): Promise<MemoryModelStatus>',
+        description: 'Read the effective background memory model for one workspace/session.',
+        parameters: [{ name: 'sessionId', description: 'current top-level session, when known.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'effective source, provider/model selection, and availability.',
+      },
+      {
+        signature: 'async automationStatus( cwd: string, sessionId: string | undefined, signal?: AbortSignal, ): Promise<MemoryAutomationStatus>',
+        description: 'Read automation status for one workspace: effective model, jobs, notice, and durable-state health.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'current top-level session, when known.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'automation status; empty jobs and base model status without a runtime.',
+      },
+      {
+        signature: 'async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Notify the automatic runtime that a top-level session accepted a user prompt.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
+      },
+      {
+        signature: 'async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'> readonly turnId?: string }): Promise<void>',
+        description: 'Evaluate automatic reflection triggers at a session settle boundary.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, trigger, and turn.' }],
+      },
+      {
+        signature: 'async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView>',
+        description: 'Enqueue one manual reflection for a workspace session.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'top-level workspace session to reflect on.' }, { name: 'turnId', description: 'originating turn, when the request came from a turn.' }],
+        returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'async retryMemoryJob(cwd: string, jobId?: string): Promise<MemoryJobView>',
+        description: 'Retry a parked or backed-off memory job.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'jobId', description: 'exact job identity, or omitted for the latest parked job.' }],
+        returns: 'the retried job view.',
+      },
+      {
+        signature: 'async acknowledgeMemoryNotice(cwd: string, sessionId: string, noticeId: string): Promise<void>',
+        description: 'Acknowledge one pending one-time memory notice for a session.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'session that received the notice.' }, { name: 'noticeId', description: 'notice identity from the snapshot.' }],
+      },
+      {
+        signature: 'async lastCommitForSession( cwd: string, sessionId: string, signal?: AbortSignal, ): Promise<MemorySessionCommit | null>',
+        description: 'Read the latest commit attributed to one session through its commit trailers.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'sessionId', description: 'originating top-level session identity.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the latest attributed revision and time, or null when none exists.',
+      },
+      {
         signature: 'async snapshot(cwd: string, signal?: AbortSignal): Promise<MemorySnapshot>',
         description: 'Read the committed snapshot at `HEAD` without creating a repository. Returned notes contain raw stored text; callers rendering toward a model must use the masked list/search/read/compile methods.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'signal', description: 'optional cancellation.' }],
@@ -3577,6 +3646,24 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'identity, repository location, revision, and note summaries.',
       },
       {
+        signature: '@Remote(\'workspaceReflect\') async workspaceReflect( request: MemoryWorkspaceReflectRequest, signal: AbortSignal, ): Promise<MemoryJobView>',
+        description: 'Enqueue a manual reflection for one workspace session from the Web page.',
+        parameters: [{ name: 'request', description: 'workspace path and top-level session identity.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the created or coalesced reflection job view.',
+      },
+      {
+        signature: '@Remote(\'workspaceRetry\') async workspaceRetry( request: MemoryWorkspaceRetryRequest, signal: AbortSignal, ): Promise<MemoryJobView>',
+        description: 'Retry a parked or backed-off memory job from the Web page.',
+        parameters: [{ name: 'request', description: 'workspace path and optional exact job identity.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the retried job view.',
+      },
+      {
+        signature: '@Remote(\'workspaceAcknowledgeNotice\') async workspaceAcknowledgeNotice( request: MemoryWorkspaceNoticeAcknowledgeRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoticeAcknowledgeValue>',
+        description: 'Acknowledge one one-time memory notice for a session from the Web page.',
+        parameters: [{ name: 'request', description: 'workspace path, session identity, and notice identity.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'acknowledgement result.',
+      },
+      {
         signature: '@Remote(\'workspaceRead\') async workspaceRead( request: MemoryWorkspaceNoteReadRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNote>',
         description: 'Read one committed note\'s complete stored text for the Web editor.',
         parameters: [{ name: 'request', description: 'workspace directory path and note path.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
@@ -3599,6 +3686,46 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Compile the baseline or update projection for one model step from the committed `HEAD` and the session\'s pinned revision.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'options', description: 'pinned revision, forced baseline, and cancellation.' }],
         returns: 'the projection plan; `none` when no message should be injected.',
+      },
+    ],
+  },
+  {
+    key: 'memoryAutomation',
+    summary: 'Durable automatic memory runtime.',
+    description: 'Durable automatic memory runtime. It attaches itself to `ctx.memory` and runs internal model workers only after a trigger or accepted prompt, never as Agent sessions.',
+    methods: [
+      {
+        signature: 'async status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>',
+        description: 'Read automation status for one workspace.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'current top-level session, when known.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'effective model, jobs, notice, and health.',
+      },
+      {
+        signature: 'async acknowledgeNotice(input: { readonly cwd: string readonly sessionId: string readonly noticeId: string }): Promise<void>',
+        description: 'Acknowledge one pending one-time notice.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, and notice identity.' }],
+      },
+      {
+        signature: 'async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Release startup-gated automatic work after an accepted top-level user prompt.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
+      },
+      {
+        signature: 'async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'> readonly turnId?: string }): Promise<void>',
+        description: 'Evaluate automatic reflection triggers at a settle boundary.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, trigger, and turn.' }],
+      },
+      {
+        signature: 'async reflect(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<MemoryJobView>',
+        description: 'Enqueue a manual reflection for one workspace session.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, and optional turn.' }],
+        returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'async retry(input: { readonly cwd: string; readonly jobId?: string }): Promise<MemoryJobView>',
+        description: 'Retry a parked or backed-off job, preserving its captured input.',
+        parameters: [{ name: 'input', description: 'workspace directory and optional exact job identity.' }],
+        returns: 'the retried job view.',
       },
     ],
   },
@@ -10877,6 +11004,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type McpServerRegistration = Omit<EntryInput, \'enabled\'>;',
   },
   {
+    name: 'MemoryAutomationFace',
+    declaration: 'export interface MemoryAutomationFace {\n    status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>;\n    reflect(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly turnId?: string;\n    }): Promise<MemoryJobView>;\n    retry(input: {\n        readonly cwd: string;\n        readonly jobId?: string;\n    }): Promise<MemoryJobView>;\n    acknowledgeNotice(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly noticeId: string;\n    }): Promise<void>;\n    notifyPromptAccepted(input: MemoryTriggerNotification): Promise<void>;\n    evaluateReflection(input: MemoryTriggerNotification & {\n        readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'>;\n    }): Promise<void>;\n}',
+  },
+  {
+    name: 'MemoryAutomationStatus',
+    declaration: 'export interface MemoryAutomationStatus {\n    readonly model: MemoryModelStatus;\n    readonly jobs: readonly MemoryJobView[];\n    readonly notice?: MemoryNoticeView;\n    readonly degraded?: string;\n}',
+  },
+  {
     name: 'MemoryBaselineReason',
     declaration: 'export type MemoryBaselineReason = \'initial\' | \'compaction\' | \'reset\' | \'identity\';',
   },
@@ -10890,7 +11025,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryCommitResult',
-    declaration: 'export interface MemoryCommitResult {\n    readonly identity: MemoryIdentity;\n    readonly revision: string;\n    readonly changes: readonly MemoryCommittedChange[];\n}',
+    declaration: 'export interface MemoryCommitResult {\n    readonly identity: MemoryIdentity;\n    readonly revision: string;\n    readonly changes: readonly MemoryCommittedChange[];\n    readonly committedAt: number;\n}',
   },
   {
     name: 'MemoryCommittedChange',
@@ -10905,8 +11040,32 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemoryIdentity {\n    readonly id: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n}',
   },
   {
+    name: 'MemoryJobError',
+    declaration: 'export interface MemoryJobError {\n    readonly code: string;\n    readonly message: string;\n}',
+  },
+  {
+    name: 'MemoryJobKind',
+    declaration: 'export type MemoryJobKind = \'reflection\';',
+  },
+  {
+    name: 'MemoryJobState',
+    declaration: 'export type MemoryJobState = \'queued\' | \'running\' | \'backoff\' | \'parked\' | \'completed\';',
+  },
+  {
+    name: 'MemoryJobView',
+    declaration: 'export interface MemoryJobView {\n    readonly id: string;\n    readonly kind: MemoryJobKind;\n    readonly state: MemoryJobState;\n    readonly trigger: MemoryReflectionTrigger;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly attempts: number;\n    readonly maxAttempts: number;\n    readonly nextAttemptAt?: number;\n    readonly baseRevision?: string | null;\n    readonly resultRevision?: string;\n    readonly changedNotes?: number;\n    readonly error?: MemoryJobError;\n    readonly modelSource: MemoryModelSource;\n    readonly provider?: string;\n    readonly model?: string;\n}',
+  },
+  {
     name: 'MemoryListResult',
     declaration: 'export interface MemoryListResult {\n    readonly revision: string | null;\n    readonly notes: readonly MemoryNoteSummary[];\n}',
+  },
+  {
+    name: 'MemoryModelSource',
+    declaration: 'export type MemoryModelSource = \'dedicated\' | \'inherited\';',
+  },
+  {
+    name: 'MemoryModelStatus',
+    declaration: 'export interface MemoryModelStatus {\n    readonly source: MemoryModelSource;\n    readonly provider?: string;\n    readonly model?: string;\n    readonly reasoningEffort?: string;\n    readonly available: boolean;\n    readonly degradation?: string;\n}',
   },
   {
     name: 'MemoryNote',
@@ -10915,6 +11074,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'MemoryNoteSummary',
     declaration: 'export interface MemoryNoteSummary {\n    readonly path: string;\n    readonly description: string;\n}',
+  },
+  {
+    name: 'MemoryNoticeView',
+    declaration: 'export interface MemoryNoticeView {\n    readonly id: string;\n    readonly sessionId: string;\n    readonly kind: \'inherited-cost\';\n    readonly text: string;\n    readonly createdAt: number;\n}',
   },
   {
     name: 'MemoryPinnedRevision',
@@ -10929,6 +11092,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemoryReadResult extends MemoryNoteSummary {\n    readonly revision: string;\n    readonly content: string;\n}',
   },
   {
+    name: 'MemoryReflectionTrigger',
+    declaration: 'export type MemoryReflectionTrigger = \'steps\' | \'compaction\' | \'manual\';',
+  },
+  {
     name: 'MemorySearchMatch',
     declaration: 'export interface MemorySearchMatch extends MemoryNoteSummary {\n    readonly excerpt: string;\n}',
   },
@@ -10937,8 +11104,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemorySearchResult {\n    readonly revision: string | null;\n    readonly matches: readonly MemorySearchMatch[];\n}',
   },
   {
+    name: 'MemorySessionCommit',
+    declaration: 'export interface MemorySessionCommit {\n    readonly revision: string;\n    readonly committedAt: number;\n}',
+  },
+  {
     name: 'MemorySnapshot',
     declaration: 'export interface MemorySnapshot {\n    readonly identity: MemoryIdentity;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryNote[];\n}',
+  },
+  {
+    name: 'MemoryTriggerNotification',
+    declaration: 'export interface MemoryTriggerNotification {\n    readonly cwd: string;\n    readonly sessionId: string;\n    readonly turnId?: string;\n}',
   },
   {
     name: 'MemoryWorkspaceNote',
@@ -10969,12 +11144,28 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemoryWorkspaceNoteWriteValue {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'created\' | \'updated\';\n}',
   },
   {
+    name: 'MemoryWorkspaceNoticeAcknowledgeRequest',
+    declaration: 'export interface MemoryWorkspaceNoticeAcknowledgeRequest {\n    readonly workspacePath: string;\n    readonly sessionId: string;\n    readonly noticeId: string;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoticeAcknowledgeValue',
+    declaration: 'export interface MemoryWorkspaceNoticeAcknowledgeValue {\n    readonly acknowledged: true;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceReflectRequest',
+    declaration: 'export interface MemoryWorkspaceReflectRequest {\n    readonly workspacePath: string;\n    readonly sessionId: string;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceRetryRequest',
+    declaration: 'export interface MemoryWorkspaceRetryRequest {\n    readonly workspacePath: string;\n    readonly jobId?: string;\n}',
+  },
+  {
     name: 'MemoryWorkspaceSnapshot',
-    declaration: 'export interface MemoryWorkspaceSnapshot {\n    readonly identity: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryWorkspaceNoteSummary[];\n}',
+    declaration: 'export interface MemoryWorkspaceSnapshot {\n    readonly identity: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryWorkspaceNoteSummary[];\n    readonly model: MemoryModelStatus;\n    readonly jobs: readonly MemoryJobView[];\n    readonly notice?: MemoryNoticeView;\n    readonly degraded?: string;\n}',
   },
   {
     name: 'MemoryWorkspaceSnapshotRequest',
-    declaration: 'export interface MemoryWorkspaceSnapshotRequest {\n    readonly workspacePath: string;\n}',
+    declaration: 'export interface MemoryWorkspaceSnapshotRequest {\n    readonly workspacePath: string;\n    readonly sessionId?: string;\n}',
   },
   {
     name: 'MemoryWriter',

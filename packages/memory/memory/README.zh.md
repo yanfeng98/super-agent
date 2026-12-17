@@ -45,6 +45,20 @@ kind: "package-reference"
 | `updateBudgetChars` | `6000` | 一次合并更新投影中变更条目的字符预算；至少为 128 |
 | `lockTimeoutMs` | `10000` | 等待每仓库跨进程写锁的最长毫秒数 |
 | `gitTimeoutMs` | `15000` | 单条 Git 命令终止前的最长毫秒数 |
+| `memoryModel` | 继承 | 专用 `provider`、`model` 与可选 `reasoningEffort`；未设置时继承触发会话模型 |
+| `writeNudgeTurns` | `10` | 会话无记忆提交达到该已接受顶层用户回合数后写入提醒 |
+| `reflectionSteps` | `25` | 自动反思触发之间的已完成助手步数 |
+| `reflectionSnapshotChars` | `24000` | 单次反思会话快照的字符预算 |
+| `reflectionMaxSteps` | `8` | 单次反思尝试的最大模型/工具循环步数 |
+| `reflectionMaxToolCalls` | `32` | 单次反思尝试的最大草稿工具调用数 |
+| `reflectionTimeoutMs` | `120000` | 单次反思尝试的端到端期限 |
+| `workerMaxTokens` | `2048` | 记忆 worker 单次模型请求的输出 token 上限 |
+| `backoffBaseMs` | `1000` | 自动记忆任务失败后的首次重试延迟 |
+| `backoffMaxMs` | `300000` | 自动记忆任务失败后的最大重试延迟 |
+| `maxAttempts` | `5` | 任务停泊等待手动重试前的失败尝试次数 |
+| `maxQueuedPerSession` | `1` | 每个顶层会话的最大排队反思任务数 |
+| `maxQueuedTotal` | `16` | 每个工作区身份的最大排队自动记忆任务数 |
+| `maxActiveWriters` | `1` | 每个工作区身份的最大并发记忆 worker 数 |
 
 无效配置在插件加载时以 `MEMORY_INVALID_CONFIG` 或 Schemastery 校验错误失败。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)是字段的穷尽式参考。
 
@@ -64,7 +78,7 @@ kind: "package-reference"
 
 ### 面向用户的 Remote 操作
 
-`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面提供四个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订与不包含正文的笔记摘要；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
+`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供七个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为顶层会话排队手动反思；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
 
 ### 投影编译
 
@@ -109,7 +123,8 @@ kind: "package-reference"
 <a id="further-exploration"></a>
 ## 进一步探索
 
-- [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具、`/memory` 命令与 pre-step 投影注入。
+- [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具、`/memory` 命令、写入提醒、settle 触发与 pre-step 投影注入。
+- [记忆自动化](../memory-automation/README.zh.md) — 持久反思任务、隔离草稿 worker、父进程校验与校验后自动提交。
 - [Web 记忆页面](../../client/ui-memory/README.zh.md) — 调用 `memory` Remote 命名空间的侧栏页面与上下文块。
 - [记忆组映射](../README.zh.md) — 组内包及其组合方式。
 

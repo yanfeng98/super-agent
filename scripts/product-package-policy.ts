@@ -32,6 +32,7 @@ export const PRODUCT_PACKAGE_POLICY: Readonly<Record<string, ProductPackagePolic
   'packages/session/tool-session-control': { category: 'optional', reason: 'Cross-Session messaging enabled explicitly on the disabled dsh-web-app row.' },
   'packages/memory/memory': { category: 'optional', reason: 'Optional workspace memory service enabled per profile beside the memory session integration; disabled by default.' },
   'packages/memory/memory-session': { category: 'optional', reason: 'Workspace memory tool and projection integration enabled per profile beside the memory service; disabled by default.' },
+  'packages/memory/memory-automation': { category: 'optional', reason: 'Automatic reflection jobs and internal model workers enabled per profile beside the memory service; disabled by default.' },
   'packages/storage/storage-sqlite': { category: 'optional', reason: 'Persistent storage requires an explicit database path and backend selection.' },
   'packages/session/session-persistence-sqlite': { category: 'optional', reason: 'Selected through global or profile Cordis patches; imports retained JSONL history on first open.' },
   'packages/subagent/subagent-acp': { category: 'optional', reason: 'Requires a configured external ACP agent command.' },

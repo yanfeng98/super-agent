@@ -1,6 +1,6 @@
 /** Workspace memory management page: list, search, view, edit, and delete committed notes. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, MouseEvent as ReactMouseEvent } from 'react'
 import clsx from 'clsx'
 import {
   Button, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDatabaseOutlineRegular,
@@ -10,7 +10,8 @@ import {
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
-  MemoryWorkspaceNote, MemoryWorkspaceNoteSummary, MemoryWorkspaceSnapshot,
+  MemoryJobState, MemoryJobView, MemoryModelStatus, MemoryWorkspaceNote, MemoryWorkspaceNoteSummary,
+  MemoryWorkspaceSnapshot,
 } from '@deepseek-ai/dsh-memory/client'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import type { MemoryCallFailure, MemoryPageInjected } from './api.ts'
@@ -29,6 +30,55 @@ type Feedback =
   | { readonly kind: 'deleted'; readonly revision: string }
   | { readonly kind: 'conflict'; readonly action: 'save' | 'delete'; readonly currentRevision: string | null }
   | { readonly kind: 'error'; readonly action: 'save' | 'delete'; readonly failure: MemoryCallFailure }
+
+type AutomationFeedback =
+  | { readonly kind: 'success'; readonly action: 'reflect' | 'retry'; readonly jobId: string }
+  | { readonly kind: 'error'; readonly failure: MemoryCallFailure }
+
+function describeAutomationFailure(failure: MemoryCallFailure, t: Translate): string {
+  switch (failure.code) {
+    case 'memory/automation-unavailable':
+      return t('automation.error.unavailable')
+    case 'memory/session-unavailable':
+      return t('automation.error.session')
+    case 'memory/queue-full':
+      return t('automation.error.full')
+    case 'memory/job-not-found':
+    case 'memory/job-not-retryable':
+      return t('automation.error.notFound')
+    case 'memory/model-unavailable':
+      return t('automation.error.model', { message: failure.message })
+    default:
+      return t('automation.error.generic', { message: failure.message })
+  }
+}
+
+function modelSelectionText(model: MemoryModelStatus, t: Translate): string {
+  if (model.provider === undefined || model.model === undefined) return t('model.unavailable')
+  return `${model.provider}/${model.model}${model.reasoningEffort === undefined ? '' : ` (${model.reasoningEffort})`}`
+}
+
+function jobStateLabel(state: MemoryJobState, t: Translate): string {
+  switch (state) {
+    case 'queued': return t('automation.job.state.queued')
+    case 'running': return t('automation.job.state.running')
+    case 'backoff': return t('automation.job.state.backoff')
+    case 'parked': return t('automation.job.state.parked')
+    case 'completed': return t('automation.job.state.completed')
+    /* v8 ignore next -- closed MemoryJobState union */
+    default: return state
+  }
+}
+
+function jobTriggerLabel(job: MemoryJobView, t: Translate): string {
+  switch (job.trigger) {
+    case 'steps': return t('automation.job.trigger.steps')
+    case 'compaction': return t('automation.job.trigger.compaction')
+    case 'manual': return t('automation.job.trigger.manual')
+    /* v8 ignore next -- closed trigger union */
+    default: return job.trigger
+  }
+}
 
 function shortRevision(revision: string): string {
   return revision.length > 12 ? `${revision.slice(0, 12)}…` : revision
@@ -101,14 +151,19 @@ function NoteGroup({ title, notes, selectedPath, onSelect, t }: NoteGroupProps) 
 
 interface WorkspaceMemoryViewProps extends PropsLocale<'memory'> {
   readonly workspace: WorkspaceView
+  readonly currentSessionId: string | undefined
   readonly readSnapshot: MemoryPageInjected['readSnapshot']
   readonly readNote: MemoryPageInjected['readNote']
   readonly writeNote: MemoryPageInjected['writeNote']
   readonly deleteNote: MemoryPageInjected['deleteNote']
+  readonly reflect: MemoryPageInjected['reflect']
+  readonly retryJob: MemoryPageInjected['retryJob']
+  readonly acknowledgeNotice: MemoryPageInjected['acknowledgeNotice']
 }
 
 function WorkspaceMemoryView({
-  workspace, readSnapshot, readNote, writeNote, deleteNote, t,
+  workspace, currentSessionId, readSnapshot, readNote, writeNote, deleteNote, reflect, retryJob,
+  acknowledgeNotice, t,
 }: WorkspaceMemoryViewProps) {
   const [snapshot, setSnapshot] = useState<MemoryWorkspaceSnapshot | null>(null)
   const [snapshotLoading, setSnapshotLoading] = useState(true)
@@ -124,6 +179,8 @@ function WorkspaceMemoryView({
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [automationBusy, setAutomationBusy] = useState<string | null>(null)
+  const [automationFeedback, setAutomationFeedback] = useState<AutomationFeedback | null>(null)
   const mutating = useRef(false)
   const editorId = useId()
 
@@ -131,7 +188,7 @@ function WorkspaceMemoryView({
     const controller = new AbortController()
     setSnapshotLoading(true)
     setSnapshotError(null)
-    void readSnapshot(workspace.path, controller.signal).then((result) => {
+    void readSnapshot(workspace.path, currentSessionId, controller.signal).then((result) => {
       if (controller.signal.aborted) return
       setSnapshotLoading(false)
       if (result.ok) {
@@ -142,7 +199,7 @@ function WorkspaceMemoryView({
       }
     })
     return () => { controller.abort() }
-  }, [workspace.path, readSnapshot, snapshotVersion])
+  }, [workspace.path, currentSessionId, readSnapshot, snapshotVersion])
 
   useEffect(() => {
     if (selectedPath === null) {
@@ -293,6 +350,64 @@ function WorkspaceMemoryView({
 
   const clearSearch = useCallback(() => { setSearch('') }, [])
 
+  const refreshAutomation = useCallback(() => {
+    setSnapshotVersion(value => value + 1)
+  }, [])
+
+  const startReflection = useCallback(() => {
+    if (currentSessionId === undefined || automationBusy !== null) return
+    setAutomationBusy('reflect')
+    setAutomationFeedback(null)
+    void reflect(workspace.path, currentSessionId).then((result) => {
+      setAutomationBusy(null)
+      if (result.ok) {
+        setAutomationFeedback({ kind: 'success', action: 'reflect', jobId: result.value.id })
+        setSnapshotVersion(value => value + 1)
+      } else {
+        setAutomationFeedback({ kind: 'error', failure: result.failure })
+      }
+    })
+  }, [automationBusy, currentSessionId, reflect, workspace.path])
+
+  const retryAutomationJob = useCallback((jobId: string) => {
+    if (automationBusy !== null) return
+    setAutomationBusy(jobId)
+    setAutomationFeedback(null)
+    void retryJob(workspace.path, jobId).then((result) => {
+      setAutomationBusy(null)
+      if (result.ok) {
+        setAutomationFeedback({ kind: 'success', action: 'retry', jobId: result.value.id })
+        setSnapshotVersion(value => value + 1)
+      } else {
+        setAutomationFeedback({ kind: 'error', failure: result.failure })
+      }
+    })
+  }, [automationBusy, retryJob, workspace.path])
+
+  const handleRetryJobClick = useCallback((event: ReactMouseEvent<HTMLButtonElement>) => {
+    const item = event.currentTarget.closest<HTMLElement>('[data-memory-job-id]')
+    const jobId = item?.dataset['memoryJobId']
+    if (jobId !== undefined) retryAutomationJob(jobId)
+  }, [retryAutomationJob])
+
+  const dismissModelNotice = useCallback(() => {
+    const notice = snapshot?.notice
+    if (notice === undefined || currentSessionId === undefined || automationBusy !== null) return
+    setAutomationBusy('notice')
+    void acknowledgeNotice(workspace.path, currentSessionId, notice.id).then((result) => {
+      setAutomationBusy(null)
+      if (result.ok) {
+        setSnapshot((current) => {
+          if (current === null) return current
+          const { notice: _notice, ...rest } = current
+          return rest
+        })
+      } else {
+        setAutomationFeedback({ kind: 'error', failure: result.failure })
+      }
+    })
+  }, [acknowledgeNotice, automationBusy, currentSessionId, snapshot, workspace.path])
+
   const snapshotSummary = selectedPath === null
     ? undefined
     : snapshot?.notes.find(entry => entry.path === selectedPath)
@@ -329,6 +444,129 @@ function WorkspaceMemoryView({
                 </div>
               )}
             </header>
+
+            {snapshot !== null && (
+              <section className={css.automation} aria-label={t('automation.title')} data-memory-automation>
+                <div className={css.modelRow} data-memory-model data-memory-model-source={snapshot.model.source}>
+                  <span className={css.modelLabel}>{t('model.label')}</span>
+                  <span className={css.modelValue}>{modelSelectionText(snapshot.model, t)}</span>
+                  <span className={css.modelBadge} data-memory-model-badge>
+                    {snapshot.model.source === 'dedicated' ? t('model.dedicated') : t('model.inherited')}
+                  </span>
+                  {!snapshot.model.available && (
+                    <span className={css.modelDegraded} role="status" data-memory-model-degraded>
+                      {t('model.degraded', { reason: snapshot.model.degradation ?? t('model.unavailable') })}
+                    </span>
+                  )}
+                </div>
+                {snapshot.model.source === 'inherited' && (
+                  <p className={css.modelCost} data-memory-model-cost>{t('model.inheritedCost')}</p>
+                )}
+                {snapshot.degraded !== undefined && (
+                  <p className={css.automationWarning} role="alert" data-memory-automation-degraded>
+                    {snapshot.degraded}
+                  </p>
+                )}
+                {snapshot.notice !== undefined && snapshot.notice.sessionId === currentSessionId && (
+                  <div className={css.inheritedNotice} role="status" data-memory-notice>
+                    <p>{t('notice.inheritedCost', { model: modelSelectionText(snapshot.model, t) })}</p>
+                    <Button variant="outline" size="sm" disabled={automationBusy !== null} onClick={dismissModelNotice}>
+                      {t('notice.dismiss')}
+                    </Button>
+                  </div>
+                )}
+                <div className={css.automationHeader}>
+                  <h2 className={css.sectionTitle}>{t('automation.title')}</h2>
+                  <div className={css.automationActions}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={automationBusy !== null}
+                      onClick={refreshAutomation}
+                    >
+                      {t('automation.refresh')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={currentSessionId === undefined || automationBusy !== null}
+                      aria-busy={automationBusy === 'reflect'}
+                      onClick={startReflection}
+                    >
+                      {automationBusy === 'reflect' ? t('automation.reflecting') : t('automation.reflect')}
+                    </Button>
+                  </div>
+                </div>
+                {currentSessionId === undefined && (
+                  <p className={css.automationHint}>{t('automation.noSession')}</p>
+                )}
+                {automationFeedback !== null && (
+                  <div
+                    className={clsx(css.feedback, automationFeedback.kind === 'success'
+                      ? css.feedbackSuccess : css.feedbackError)}
+                    role={automationFeedback.kind === 'success' ? 'status' : 'alert'}
+                    data-memory-automation-feedback={automationFeedback.kind}
+                  >
+                    {automationFeedback.kind === 'success' && (
+                      <p>
+                        {t(automationFeedback.action === 'reflect' ? 'automation.queued' : 'automation.retried', {
+                          jobId: automationFeedback.jobId.slice(0, 8),
+                        })}
+                      </p>
+                    )}
+                    {automationFeedback.kind === 'error' && (
+                      <p>{describeAutomationFailure(automationFeedback.failure, t)}</p>
+                    )}
+                  </div>
+                )}
+                {snapshot.jobs.length === 0
+                  ? <p className={css.automationHint}>{t('automation.jobs.empty')}</p>
+                  : (
+                    <ul className={css.jobList} data-memory-jobs>
+                      {snapshot.jobs.slice(0, 10).map(job => (
+                        <li key={job.id} className={css.jobRow} data-memory-job={job.state} data-memory-job-id={job.id}>
+                          <div className={css.jobHeader}>
+                            <span className={css.jobState} data-memory-job-state={job.state}>
+                              {jobStateLabel(job.state, t)}
+                            </span>
+                            <span className={css.jobMeta}>{jobTriggerLabel(job, t)}</span>
+                            <span className={css.jobMeta}>{job.id.slice(0, 8)}</span>
+                            <span className={css.jobMeta}>
+                              {t('automation.job.attempts', { attempts: job.attempts, maxAttempts: job.maxAttempts })}
+                            </span>
+                            {(job.state === 'parked' || job.state === 'backoff') && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={automationBusy !== null}
+                                aria-busy={automationBusy === job.id}
+                                onClick={handleRetryJobClick}
+                              >
+                                {automationBusy === job.id ? t('automation.job.retrying') : t('automation.job.retry')}
+                              </Button>
+                            )}
+                          </div>
+                          {job.state === 'completed' && (
+                            <p className={css.jobDetail}>
+                              {job.changedNotes !== undefined && job.changedNotes > 0 && job.resultRevision !== undefined
+                                ? t('automation.job.changes', {
+                                  count: job.changedNotes,
+                                  revision: shortRevision(job.resultRevision),
+                                })
+                                : t('automation.job.noChanges')}
+                            </p>
+                          )}
+                          {job.error !== undefined && (
+                            <p className={css.jobError}>
+                              {t('automation.job.failed', { message: job.error.message })}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </section>
+            )}
 
             {snapshot === null && snapshotLoading && (
               <div className={css.state} role="status">
@@ -592,7 +830,10 @@ function WorkspaceMemoryView({
  * @returns the memory page, a workspace-loading state, or an explicit no-workspace state.
  */
 export function MemoryPage(props: MemoryPageProps) {
-  const { useSessions, useWorkspaces, t, readSnapshot, readNote, writeNote, deleteNote } = props
+  const {
+    useSessions, useWorkspaces, t, readSnapshot, readNote, writeNote, deleteNote, reflect, retryJob,
+    acknowledgeNotice,
+  } = props
   const currentSessionId = useSessions(state => Object.values(state.byId)
     .find(session => (session.retainedBy.mainView ?? 0) > 0)?.id)
   const workspace = useWorkspaces((state) => {
@@ -630,10 +871,14 @@ export function MemoryPage(props: MemoryPageProps) {
     <WorkspaceMemoryView
       key={workspace.workspaceId}
       workspace={workspace}
+      currentSessionId={currentSessionId === undefined ? undefined : String(currentSessionId)}
       readSnapshot={readSnapshot}
       readNote={readNote}
       writeNote={writeNote}
       deleteNote={deleteNote}
+      reflect={reflect}
+      retryJob={retryJob}
+      acknowledgeNotice={acknowledgeNotice}
       t={t}
     />
   )

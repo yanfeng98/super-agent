@@ -5,7 +5,8 @@ import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/c
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
-  MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue, MemoryWorkspaceSnapshot,
+  MemoryJobView, MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceNoticeAcknowledgeValue, MemoryWorkspaceSnapshot,
 } from '@deepseek-ai/dsh-memory/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MemoryCallResult, MemoryPageInjected } from '../src/client/api.ts'
@@ -75,6 +76,8 @@ const snapshot: MemoryWorkspaceSnapshot = {
     { path: 'notes/deploy.md', description: 'Deploy steps', system: false },
     { path: 'system/style.md', description: 'Style rules', system: true },
   ],
+  model: { source: 'inherited', provider: 'mock', model: 'mock', available: true },
+  jobs: [],
 }
 
 const note: MemoryWorkspaceNote = {
@@ -102,6 +105,15 @@ function makeProps(overrides: Partial<MemoryPageInjected> = {}, options: {
     deleteNote: vi.fn(async () => okay<MemoryWorkspaceNoteDeleteValue>({
       revision: revisionB, path: 'system/style.md', action: 'deleted',
     })),
+    reflect: vi.fn(async () => okay<MemoryJobView>({
+      id: 'job-12345678', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 1, updatedAt: 1,
+      attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
+    })),
+    retryJob: vi.fn(async () => okay<MemoryJobView>({
+      id: 'job-12345678', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 1, updatedAt: 1,
+      attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
+    })),
+    acknowledgeNotice: vi.fn(async () => okay<MemoryWorkspaceNoticeAcknowledgeValue>({ acknowledged: true })),
     ...overrides,
   }
   const workspaces = options.workspaces ?? workspaceSnapshot()
@@ -139,7 +151,7 @@ describe('MemoryPage empty and workspace states', () => {
     render(<MemoryPage {...props} />)
     expect(await screen.findByText('当前工作区：Current Repo')).toBeTruthy()
     await waitFor(() => {
-      expect(injected.readSnapshot).toHaveBeenCalledWith('/repo/current', expect.any(AbortSignal))
+      expect(injected.readSnapshot).toHaveBeenCalledWith('/repo/current', 'session-main', expect.any(AbortSignal))
     })
     expect(await screen.findByText('system/style.md')).toBeTruthy()
   })
@@ -313,5 +325,109 @@ describe('MemoryPage list, search, editor, and commits', () => {
     expect(screen.getByText('此工作区目录不可用，无法打开它的记忆仓库。')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     expect(await screen.findByText('system/style.md')).toBeTruthy()
+  })
+})
+
+describe('MemoryPage model status, notices, and automation controls', () => {
+  it('shows dedicated and inherited model status with inherited cost copy and degradation', async () => {
+    const dedicated: MemoryWorkspaceSnapshot = {
+      ...snapshot,
+      model: { source: 'dedicated', provider: 'deepseek', model: 'deepseek-chat', available: true },
+    }
+    const first = makeProps({ readSnapshot: vi.fn(async () => okay(dedicated)) })
+    const { unmount } = render(<MemoryPage {...first.props} />)
+    expect(await screen.findByText('专用')).toBeTruthy()
+    expect(screen.getByText('deepseek/deepseek-chat')).toBeTruthy()
+    expect(screen.queryByText(/继承自当前会话/)).toBeNull()
+    unmount()
+
+    const inherited: MemoryWorkspaceSnapshot = {
+      ...snapshot,
+      model: { source: 'inherited', provider: 'mock', model: 'mock', available: true },
+    }
+    const second = makeProps({ readSnapshot: vi.fn(async () => okay(inherited)) })
+    render(<MemoryPage {...second.props} />)
+    expect(await screen.findByText('继承')).toBeTruthy()
+    expect(screen.getByText('mock/mock')).toBeTruthy()
+    expect(screen.getByText('继承自当前会话，后台记忆调用可能增加模型用量。')).toBeTruthy()
+
+    const degraded: MemoryWorkspaceSnapshot = {
+      ...snapshot,
+      model: { source: 'dedicated', provider: 'missing', model: 'ghost', available: false, degradation: 'provider missing' },
+    }
+    const third = makeProps({ readSnapshot: vi.fn(async () => okay(degraded)) })
+    render(<MemoryPage {...third.props} />)
+    expect(await screen.findByText('模型不可用：provider missing')).toBeTruthy()
+  })
+
+  it('shows a pending inherited-cost notice and acknowledges it', async () => {
+    const withNotice: MemoryWorkspaceSnapshot = {
+      ...snapshot,
+      notice: {
+        id: 'notice-1', sessionId: 'session-main', kind: 'inherited-cost',
+        text: 'runtime notice', createdAt: 1,
+      },
+    }
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>()
+      .mockResolvedValueOnce(okay(withNotice))
+      .mockResolvedValueOnce(okay(snapshot))
+    const acknowledgeNotice = vi.fn<MemoryPageInjected['acknowledgeNotice']>()
+      .mockResolvedValue(okay({ acknowledged: true }))
+    const { props } = makeProps({ readSnapshot, acknowledgeNotice })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('后台记忆任务正在使用继承的会话模型 mock/mock，可能增加模型用量。')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '忽略' }))
+    await waitFor(() => {
+      expect(acknowledgeNotice).toHaveBeenCalledWith('/repo/current', 'session-main', 'notice-1')
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('后台记忆任务正在使用继承的会话模型 mock/mock，可能增加模型用量。')).toBeNull()
+    })
+  })
+
+  it('triggers reflection, renders job states, retries parked jobs, and maps failures', async () => {
+    const states: NonNullable<MemoryWorkspaceSnapshot['jobs']> = [
+      {
+        id: 'job-parked-1234', kind: 'reflection', state: 'parked', trigger: 'compaction',
+        createdAt: 2, updatedAt: 2, attempts: 5, maxAttempts: 5, modelSource: 'inherited',
+        error: { code: 'MEMORY_CONFLICT', message: 'memory commit conflict' },
+      },
+      {
+        id: 'job-done-5678', kind: 'reflection', state: 'completed', trigger: 'manual',
+        createdAt: 1, updatedAt: 3, attempts: 1, maxAttempts: 5, modelSource: 'dedicated',
+        resultRevision: revisionB, changedNotes: 1,
+      },
+    ]
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>()
+      .mockResolvedValueOnce(okay({ ...snapshot, jobs: states }))
+      .mockResolvedValue(okay({ ...snapshot, jobs: states }))
+    const reflect = vi.fn<MemoryPageInjected['reflect']>()
+      .mockResolvedValue(okay({
+        id: 'job-new-9999', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 4, updatedAt: 4,
+        attempts: 0, maxAttempts: 5, modelSource: 'inherited',
+      }))
+    const retryJob = vi.fn<MemoryPageInjected['retryJob']>()
+      .mockResolvedValue(okay({
+        id: 'job-parked-1234', kind: 'reflection', state: 'queued', trigger: 'compaction', createdAt: 2, updatedAt: 5,
+        attempts: 0, maxAttempts: 5, modelSource: 'inherited',
+      }))
+    const { props } = makeProps({ readSnapshot, reflect, retryJob })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('已停泊')).toBeTruthy()
+    expect(screen.getByText('已完成')).toBeTruthy()
+    expect(screen.getByText('失败：memory commit conflict')).toBeTruthy()
+    expect(screen.getByText('已提交 1 条笔记，修订 bbbbbbbbbbbb…')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    await waitFor(() => {
+      expect(retryJob).toHaveBeenCalledWith('/repo/current', 'job-parked-1234')
+    })
+    expect(await screen.findByText('任务 job-park 已重新排队。')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '立即反思' }))
+    await waitFor(() => {
+      expect(reflect).toHaveBeenCalledWith('/repo/current', 'session-main')
+    })
+    expect(await screen.findByText('反思已排队，任务 job-new-。')).toBeTruthy()
   })
 })

@@ -667,6 +667,7 @@
       "@deepseek-ai/dsh-mcp-manager": ["./packages/mcp/mcp-manager/src"],
       "@deepseek-ai/dsh-mcp-resources": ["./packages/mcp/mcp-resources/src"],
       "@deepseek-ai/dsh-memory": ["./packages/memory/memory/src"],
+      "@deepseek-ai/dsh-memory-automation": ["./packages/memory/memory-automation/src"],
       "@deepseek-ai/dsh-memory-session": ["./packages/memory/memory-session/src"],
       "@deepseek-ai/dsh-message-feedback": ["./packages/feedback/message-feedback/src"],
       "@deepseek-ai/dsh-message-quotes": ["./packages/session/message-quotes/src"],

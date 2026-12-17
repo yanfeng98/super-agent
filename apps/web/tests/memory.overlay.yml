@@ -1,7 +1,13 @@
 # Enable the optional workspace memory composition for this scenario.
 - id: memory
   disabled: false
+  config:
+    maxAttempts: 1
+    backoffBaseMs: 10
+    backoffMaxMs: 20
 - id: memory-session
+  disabled: false
+- id: memory-automation
   disabled: false
 - id: ui-memory
   disabled: false

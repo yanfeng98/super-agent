@@ -3,7 +3,8 @@
  * Remote callbacks. Keeps the page free of Remote transport imports.
  */
 import type {
-  MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue, MemoryWorkspaceSnapshot,
+  MemoryJobView, MemoryWorkspaceNote, MemoryWorkspaceNoteDeleteValue, MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceNoticeAcknowledgeValue, MemoryWorkspaceSnapshot,
 } from '@deepseek-ai/dsh-memory/client'
 
 /** One failed memory page call, normalized from a Remote failure or transport error. */
@@ -26,6 +27,7 @@ export interface MemoryPageInjected {
   /** Read the committed snapshot of one workspace's memory repository. */
   readonly readSnapshot: (
     workspacePath: string,
+    sessionId: string | undefined,
     signal: AbortSignal,
   ) => Promise<MemoryCallResult<MemoryWorkspaceSnapshot>>
   /** Read one committed note's stored content. */
@@ -47,6 +49,22 @@ export interface MemoryPageInjected {
     path: string,
     expectedRevision: string | null,
   ) => Promise<MemoryCallResult<MemoryWorkspaceNoteDeleteValue>>
+  /** Enqueue manual reflection for one top-level session. */
+  readonly reflect: (
+    workspacePath: string,
+    sessionId: string,
+  ) => Promise<MemoryCallResult<MemoryJobView>>
+  /** Retry a parked or backed-off memory job. */
+  readonly retryJob: (
+    workspacePath: string,
+    jobId?: string,
+  ) => Promise<MemoryCallResult<MemoryJobView>>
+  /** Acknowledge one one-time inherited-model cost notice. */
+  readonly acknowledgeNotice: (
+    workspacePath: string,
+    sessionId: string,
+    noticeId: string,
+  ) => Promise<MemoryCallResult<MemoryWorkspaceNoticeAcknowledgeValue>>
 }
 
 /**

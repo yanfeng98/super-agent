@@ -1,5 +1,6 @@
 // Keyless browser coverage for the workspace memory page, /memory commands,
 // and dedicated memory context block through the shipped Web composition.
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -58,6 +59,35 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     const agents = scaffold.ctx.agents.list()
     expect(agents.length).toBeGreaterThan(0)
     const agent = agents.find(candidate => candidate.session.header.origin === undefined) ?? agents[0]!
+    const now = Date.now()
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [
+        {
+          id: 'parked-reflect-job', kind: 'reflection', state: 'parked', trigger: 'manual',
+          sessionId: String(agent.session.id), createdAt: now - 2000, updatedAt: now - 1000,
+          attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
+          error: {
+            code: 'MEMORY_MODEL_UNAVAILABLE',
+            message: 'Provider "replay" is unavailable; configure or enable a provider plugin for it.',
+          },
+        },
+        {
+          id: 'completed-reflect-job', kind: 'reflection', state: 'completed', trigger: 'compaction',
+          sessionId: String(agent.session.id), createdAt: now - 5000, updatedAt: now - 3000,
+          attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
+          changedNotes: 1, resultRevision: deploy.revision,
+        },
+      ],
+      notices: {
+        [String(agent.session.id)]: [{
+          id: 'notice-inherited-1', kind: 'inherited-cost',
+          text: 'Background memory work is using the inherited session model.', createdAt: now - 1500, acknowledged: false,
+        }],
+      },
+      sessionSteps: {},
+    }))
     agent.session.append('user/message', createUserMessage({
       content: [{
         type: 'text',
@@ -66,6 +96,16 @@ describe('web e2e: workspace memory curation and context rendering', () => {
       source: {
         kind: 'memory', form: 'recall', phase: 'baseline',
         identity: identity.id, revision: deploy.revision, reason: 'initial',
+      },
+    }), { surfaceOp: 'append' })
+    agent.session.append('user/message', createUserMessage({
+      content: [{
+        type: 'text',
+        text: '<system-reminder>\n<memory-write-reminder>\nYou have had 10 accepted user turns without committing workspace memory.\n</memory-write-reminder>\n</system-reminder>',
+      }],
+      source: {
+        kind: 'memory', form: 'notice', phase: 'nudge', summary: 'Memory write reminder',
+        identity: identity.id, turns: 10,
       },
     }), { surfaceOp: 'append' })
     await page.reload({ waitUntil: 'load' })
@@ -79,6 +119,15 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     await block.getByRole('button', { name: 'Show memory content' }).click()
     await block.locator('[data-memory-context-content]').waitFor()
     expect(await block.locator('[data-memory-context-content]').innerText()).toContain('Use tabs.')
+    const nudgeBlock = page.locator('[data-memory-context="nudge"]')
+    await nudgeBlock.waitFor({ timeout: 15_000 })
+    expect(await nudgeBlock.getByText('Memory write reminder', { exact: true }).count()).toBeGreaterThan(0)
+    expect(await nudgeBlock.innerText()).toContain('10 user turns without a memory commit')
+    if (process.env.DSH_MEMORY_EVIDENCE_DIR !== undefined) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-nudge.png') })
+      await page.setViewportSize({ width: 1680, height: 1000 })
+    }
 
     // `/memory` executes without a model turn and shows its direct result.
     const composer = page.locator('[data-composer-input][contenteditable="true"]')
@@ -110,6 +159,28 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     await memoryPage.getByText('notes/deploy.md', { exact: true }).waitFor()
     expect(await memoryPage.getByText('2 notes', { exact: true }).count()).toBe(1)
     expect(await memoryPage.getByText(identity.id, { exact: false }).count()).toBe(0)
+    expect(tripwire.pageErrors).toEqual([])
+
+    // Model status, inherited-cost notice, and durable reflection job controls render from the memory Remote.
+    await memoryPage.locator('[data-memory-model]').waitFor({ timeout: 10_000 })
+    expect(await memoryPage.locator('[data-memory-model]').getAttribute('data-memory-model-source')).toBe('inherited')
+    expect(await memoryPage.locator('[data-memory-model-cost]').count()).toBe(1)
+    await memoryPage.locator('[data-memory-notice]').waitFor({ timeout: 10_000 })
+    expect(await memoryPage.locator('[data-memory-notice]').innerText()).toContain('may add model usage')
+    expect(await memoryPage.locator('[data-memory-job="parked"]').count()).toBe(1)
+    expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(1)
+    expect(await memoryPage.locator('[data-memory-job="parked"]').innerText()).toContain('Provider "replay" is unavailable')
+    if (process.env.DSH_MEMORY_EVIDENCE_DIR !== undefined) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-page.png') })
+      await page.setViewportSize({ width: 1680, height: 1000 })
+    }
+    await memoryPage.getByRole('button', { name: 'Dismiss', exact: true }).click()
+    await memoryPage.locator('[data-memory-notice]').waitFor({ state: 'detached', timeout: 10_000 })
+    await memoryPage.getByRole('button', { name: 'Reflect now', exact: true }).click()
+    await memoryPage.getByText(/Reflection queued as/u).waitFor({ timeout: 10_000 })
+    await memoryPage.getByRole('button', { name: 'Retry', exact: true }).first().click()
+    await memoryPage.getByText(/queued for retry/u).waitFor({ timeout: 10_000 })
     expect(tripwire.pageErrors).toEqual([])
 
     // Search filters the visible list by path and description.

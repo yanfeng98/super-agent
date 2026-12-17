@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `memory/` group provides optional, user-private workspace memory: one Markdown-and-Git repository per workspace identity under the DSH user directory, authoritative only at committed `HEAD`. The service owns identity, validation, serialized commits, search, projection compilation, and the Web `memory` Remote. The session package adds the `memory` tool, `/memory` inspection command, and pinned baseline/update projections for top-level sessions; subagents get the tool only when composed and never projections. The client `ui-memory` package adds the current-workspace page and context blocks. Packages are disabled by default and enabled per profile.
+The `memory/` group provides optional, user-private workspace memory: one Markdown-and-Git repository per workspace identity under the DSH user directory, authoritative only at committed `HEAD`. The service owns identity, validation, commits, search, projection, configuration, and the `memory` Remote. The session package adds the `memory` tool, `/memory` commands, write nudge, settle hooks, and projections; the automation package runs isolated-draft reflection workers and auto-commit; `ui-memory` adds the page and context blocks.
 
 ## Table of Contents
 
@@ -25,7 +25,8 @@ The `memory/` group provides optional, user-private workspace memory: one Markdo
 | Package | Role | ctx key |
 |---|---|---|
 | [`memory/`](memory/README.md) | Workspace identity, lazy Markdown-plus-Git repositories, committed note operations, credential screening, and projection rendering | `ctx.memory` |
-| [`memory-session/`](memory-session/README.md) | Model-facing `memory` tool, `/memory` inspection command, and pinned baseline/update projection messages for top-level sessions | — |
+| [`memory-session/`](memory-session/README.md) | Model-facing `memory` tool, `/memory` commands, write nudge, settle triggers, and pinned baseline/update projection messages for top-level sessions | — |
+| [`memory-automation/`](memory-automation/README.md) | Durable reflection jobs, isolated draft workers, parent validation, and validated auto-commit | `ctx.memoryAutomation` |
 
 -----
 
@@ -33,7 +34,8 @@ The `memory/` group provides optional, user-private workspace memory: one Markdo
 ## Related documentation
 
 - [Memory service](memory/README.md) — configuration, repository contract, note format, and projection budgets.
-- [Memory session integration](memory-session/README.md) — tool operations, session projection semantics, and model experience.
+- [Memory session integration](memory-session/README.md) — tool operations, write nudge, settle triggers, command surface, and model experience.
+- [Memory automation](memory-automation/README.md) — reflection worker loop, draft validation, durable queue, and failure recovery.
 - [Memory subsystem](../../docs/subsystems/memory.md) — service boundary, identity, committed notes, projection ownership, and the Web page Remote.
 - [Web memory page](../client/ui-memory/README.md) — sidebar page, editor, optimistic conflicts, and memory context blocks.
 - [Generated configuration catalog](../../docs/config-catalog.md#deepseek-aidsh-memory) — every accepted memory service configuration field.

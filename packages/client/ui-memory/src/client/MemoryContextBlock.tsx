@@ -11,18 +11,27 @@ import css from './MemoryContextBlock.module.css'
 const MAX_CONTEXT_CHARS = 20_000
 
 /** Source fields recognized for one workspace memory context message. */
-export interface MemoryContextView {
-  /** Projection phase: pinned baseline or coalesced update. */
-  readonly phase: 'baseline' | 'update'
-  /** Workspace memory identity the message belongs to. */
-  readonly identity: string
-  /** Committed revision the message advances the pin to. */
-  readonly revision: string
-  /** Previously pinned revision for an update. */
-  readonly fromRevision?: string
-  /** Whether the baseline replaced an unavailable pin. */
-  readonly reset?: boolean
-}
+export type MemoryContextView =
+  | {
+    /** Projection phase: pinned baseline. */
+    readonly phase: 'baseline' | 'update'
+    /** Workspace memory identity the message belongs to. */
+    readonly identity: string
+    /** Committed revision the message advances the pin to. */
+    readonly revision: string
+    /** Previously pinned revision for an update. */
+    readonly fromRevision?: string
+    /** Whether the baseline replaced an unavailable pin. */
+    readonly reset?: boolean
+  }
+  | {
+    /** Write-nudge advisory phase. */
+    readonly phase: 'nudge'
+    /** Workspace memory identity the nudge belongs to. */
+    readonly identity: string
+    /** Correlated accepted top-level user turns without a memory commit. */
+    readonly turns: number
+  }
 
 /** Props of the registered memory context chain component. */
 export type MemoryContextBlockProps = PropsRuntime<'conversation.chat.context'>
@@ -44,8 +53,14 @@ export function memoryContextView(source: unknown): MemoryContextView | null {
   if (record['kind'] !== 'memory') return null
   const phase = record['phase']
   const identity = record['identity']
+  if (!nonEmptyString(identity)) return null
+  if (phase === 'nudge') {
+    const turns = record['turns']
+    if (typeof turns !== 'number' || !Number.isSafeInteger(turns) || turns < 1) return null
+    return { phase: 'nudge', identity, turns }
+  }
   const revision = record['revision']
-  if (!nonEmptyString(identity) || !nonEmptyString(revision)) return null
+  if (!nonEmptyString(revision)) return null
   if (phase === 'baseline') {
     return {
       phase,
@@ -97,16 +112,25 @@ export function MemoryContextBlock(props: MemoryContextBlockProps) {
   const contentId = useId()
   const toggle = useCallback(() => { setOpen(value => !value) }, [])
   const { text, truncated } = useMemo(() => modelFacingText(content), [content])
-  const kindLabel = matched.phase === 'update' ? t('context.update') : t('context.baseline')
-  const revisionText = matched.phase === 'update' && matched.fromRevision !== undefined
-    ? t('context.sourceUpdate', {
+  let kindLabel: string
+  let revisionText: string
+  let revisionTitle: string
+  if (matched.phase === 'nudge') {
+    kindLabel = t('context.nudge')
+    revisionText = t('context.nudgeTurns', { turns: matched.turns })
+    revisionTitle = revisionText
+  } else if (matched.phase === 'update' && matched.fromRevision !== undefined) {
+    kindLabel = t('context.update')
+    revisionText = t('context.sourceUpdate', {
       from: shortRevision(matched.fromRevision),
       to: shortRevision(matched.revision),
     })
-    : t('context.source', { revision: shortRevision(matched.revision) })
-  const revisionTitle = matched.phase === 'update' && matched.fromRevision !== undefined
-    ? `${matched.fromRevision} → ${matched.revision}`
-    : matched.revision
+    revisionTitle = `${matched.fromRevision} → ${matched.revision}`
+  } else {
+    kindLabel = matched.phase === 'update' ? t('context.update') : t('context.baseline')
+    revisionText = t('context.source', { revision: shortRevision(matched.revision) })
+    revisionTitle = matched.revision
+  }
   return (
     <section
       className={css.root}
@@ -117,8 +141,8 @@ export function MemoryContextBlock(props: MemoryContextBlockProps) {
       <div className={css.header}>
         <span className={css.icon} aria-hidden="true"><IconQuoteOutlineRegular size={16} /></span>
         <span className={css.label} data-memory-context-label>{kindLabel}</span>
-        <span className={css.reference}>{t('context.reference')}</span>
-        {matched.reset === true && <span className={css.reset} data-memory-context-reset>{t('context.reset')}</span>}
+        {matched.phase !== 'nudge' && <span className={css.reference}>{t('context.reference')}</span>}
+        {matched.phase !== 'nudge' && matched.reset === true && <span className={css.reset} data-memory-context-reset>{t('context.reset')}</span>}
         <button
           type="button"
           className={css.toggle}

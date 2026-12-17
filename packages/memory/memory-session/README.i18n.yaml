@@ -9,23 +9,26 @@
   en: f4ee12c5ad24b6de
   zh: 9159b982c1faf291
 /deepseek-ai-dsh-memory-session/summary:
-  en: 4eb037836123b033
-  zh: 250852e2c77c03a9
+  en: 78c4c1ffdbaf7d20
+  zh: 03030bbe566b6712
 /deepseek-ai-dsh-memory-session/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-memory-session/use-this-package:
-  en: 91564718b986e3b6
-  zh: 6bf39d4b789eb4d6
+  en: e0549039327de260
+  zh: 01056d3dd42ac92e
 /deepseek-ai-dsh-memory-session/use-this-package/the-memory-tool:
   en: e59df7c138d6cee8
   zh: 4665f32dfdaf01ae
 /deepseek-ai-dsh-memory-session/use-this-package/the-memory-command:
-  en: e62a45292bad88a1
-  zh: c5dadafb20c3c88f
+  en: b2f1d20bea148476
+  zh: cd4d5d04d48da1ee
 /deepseek-ai-dsh-memory-session/use-this-package/projection-messages:
-  en: adc44d18c4abac44
-  zh: bf0ea6b8875017ba
+  en: 000f4606a56e8ef1
+  zh: 73c0a0cca62fd6c2
+/deepseek-ai-dsh-memory-session/use-this-package/write-nudge-and-reflection-triggers:
+  en: 20c58a75b60bf0d9
+  zh: 97d27f24cd579355
 /deepseek-ai-dsh-memory-session/understand-the-implementation:
   en: 8b9fd895814309e9
   zh: 17e5837840c65c71
@@ -33,8 +36,8 @@
   en: b98c515d8a833184
   zh: 748b6a1a37a88470
 /deepseek-ai-dsh-memory-session/understand-the-implementation/source-map:
-  en: 0f5d1b95dc4496d6
-  zh: e53ee74c8d10779c
+  en: 5998b617baa314b2
+  zh: f8cb75903368f6ac
 /deepseek-ai-dsh-memory-session/further-exploration:
   en: 7afd224ee60fa28e
   zh: e51728d165010671
@@ -65,9 +68,21 @@
 /deepseek-ai-dsh-memory-session/model-experience/committed-memory-projection-messages/kv-cache-effect:
   en: e26f53f4b1a8189c
   zh: 96bc701a129c2ea5
+/deepseek-ai-dsh-memory-session/model-experience/memory-write-nudge:
+  en: 737c58c3562bf3a9
+  zh: 1795d83852217586
+/deepseek-ai-dsh-memory-session/model-experience/memory-write-nudge/what-the-model-sees:
+  en: 28a581bb95ad9aed
+  zh: 5bea3052a0fb1730
+/deepseek-ai-dsh-memory-session/model-experience/memory-write-nudge/token-effect:
+  en: 861106e93cb3c23f
+  zh: 70e3513f0284a2dc
+/deepseek-ai-dsh-memory-session/model-experience/memory-write-nudge/kv-cache-effect:
+  en: 29c7b192cb7f4d75
+  zh: 5b3da119ed0a02d7
 /deepseek-ai-dsh-memory-session/known-limitations-and-deferred-work:
-  en: 52cf7ae910f2e4de
-  zh: 25fe4dc87eaff9ed
+  en: 6db35a0739c51731
+  zh: 69f5454d653e378e
 /deepseek-ai-dsh-memory-session/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

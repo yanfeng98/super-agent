@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-memory-session/source
  */
 
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { boundContextSummary, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import type { MemoryBaselineReason, MemoryProjectionPlan } from '@deepseek-ai/dsh-memory'
 
@@ -42,8 +42,24 @@ export interface MemoryUpdateSource {
   readonly revision: string
 }
 
-/** Source carried by a durable memory projection `user/message`. */
-export type MemoryMessageSource = MemoryBaselineSource | MemoryUpdateSource
+/** Source of a durable workspace memory write-nudge advisory message. */
+export interface MemoryNudgeSource {
+  /** Producer identity. */
+  readonly kind: 'memory'
+  /** Advisory context form with a one-line summary. */
+  readonly form: 'notice'
+  /** Write-nudge phase. */
+  readonly phase: 'nudge'
+  /** One-line presentation summary. */
+  readonly summary: string
+  /** Workspace memory identity id the nudge belongs to. */
+  readonly identity: string
+  /** Accepted top-level user turns counted since the last attributed commit or nudge. */
+  readonly turns: number
+}
+
+/** Source carried by a durable memory projection or write-nudge `user/message`. */
+export type MemoryMessageSource = MemoryBaselineSource | MemoryUpdateSource | MemoryNudgeSource
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -83,6 +99,39 @@ export function memoryProjectionMessage(
   }
   return createUserMessage({
     content: [{ type: 'text', text: plan.text }],
+    source,
+  })
+}
+
+/**
+ * Build the durable user-role write-nudge advisory for one top-level session.
+ * @param input - workspace identity and correlated user-turn count.
+ * @returns the sourced user message to enter the step with.
+ */
+export function memoryNudgeMessage(input: {
+  readonly identity: string
+  readonly turns: number
+}): UserMessage {
+  const source: MemoryNudgeSource = {
+    kind: 'memory',
+    form: 'notice',
+    phase: 'nudge',
+    summary: boundContextSummary('Memory write reminder'),
+    identity: input.identity,
+    turns: input.turns,
+  }
+  const text = [
+    '<system-reminder>',
+    '<memory-write-reminder>',
+    `You have had ${input.turns} accepted user turns without committing workspace memory. `
+    + 'If this session produced durable conventions, corrections, decisions, preferences, or reusable lessons, '
+    + 'save them now with the memory tool so later sessions can reuse them. Only commit genuine durable knowledge; '
+    + 'never store credentials, secrets, or transient task state.',
+    '</memory-write-reminder>',
+    '</system-reminder>',
+  ].join('\n')
+  return createUserMessage({
+    content: [{ type: 'text', text }],
     source,
   })
 }

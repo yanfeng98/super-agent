@@ -306,6 +306,7 @@
     { "path": "./packages/context/working-directory-context" },
     { "path": "./packages/memory/memory" },
     { "path": "./packages/memory/memory-session" },
+    { "path": "./packages/memory/memory-automation" },
     { "path": "./packages/interaction/user-questions" },
     { "path": "./packages/interaction/user-approval" },
     { "path": "./packages/interaction/permission-presets" },

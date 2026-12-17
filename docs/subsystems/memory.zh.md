@@ -2,7 +2,7 @@
 
 [English](memory.md) | 中文
 
-工作区记忆是可选的用户私有能力，在 DSH 用户目录下为每个工作区身份用一个 Git 仓库存储持久 Markdown 笔记。[记忆包 README](../../packages/memory/memory/README.zh.md) 负责仓库、笔记、凭据、投影预算与 Remote 契约；[记忆会话集成 README](../../packages/memory/memory-session/README.zh.md) 负责 `memory` 工具、`/memory` 命令与顶层投影投递；[Web 记忆页面 README](../../packages/client/ui-memory/README.zh.md) 负责侧栏页面、编辑器与专用上下文块。本页记录服务边界以及本子系统如何融入 Host。
+工作区记忆是可选的用户私有能力，在 DSH 用户目录下为每个工作区身份用一个 Git 仓库存储持久 Markdown 笔记。[记忆包 README](../../packages/memory/memory/README.zh.md) 负责仓库、笔记、凭据、投影预算与 Remote 契约；[记忆会话集成 README](../../packages/memory/memory-session/README.zh.md) 负责 `memory` 工具、`/memory` 命令、写入提醒、settle 通知与顶层投影投递；[记忆自动化 README](../../packages/memory/memory-automation/README.zh.md) 负责持久反思任务、隔离草稿 worker、父进程校验与校验后自动提交；[Web 记忆页面 README](../../packages/client/ui-memory/README.zh.md) 负责侧栏页面、模型/任务控件、编辑器与专用上下文块。本页记录服务边界以及本子系统如何融入 Host。
 
 ## 身份与权威
 
@@ -14,11 +14,11 @@ Git 检出内的工作目录解析为主检出/公共仓库根目录，因此链
 
 ## 投影与工具消费
 
-记忆服务从已提交笔记与钉住修订编译有界基线与更新投影。会话集成注册仅 Host 的 `memoryContext` 投影，只在顶层会话的 pre-step 注入基线或更新消息，并通过工具注册表暴露 `memory` 工具。组合提供命令注册表时，它还注册 `/memory` 的 `status`、`list`、`search` 与 `open` 子命令，无需模型回合即可作答，并返回可操作的用法或仓库错误。内部写入者与召回 sidecar 之后消费同一服务；它们不改变服务对身份、校验、提交与投影编译的所有权。
+记忆服务从已提交笔记与钉住修订编译有界基线与更新投影。会话集成注册仅 Host 的 `memoryContext` 投影，只在顶层会话的 pre-step 注入基线或更新消息与按节奏触发的写入提醒，并通过工具注册表暴露 `memory` 工具。组合提供命令注册表时，它还注册 `/memory` 的 `status`、`list`、`search`、`open`、`reflect`、`retry` 与 `jobs` 子命令，无需模型回合即可作答，并返回可操作的用法、模型、任务或仓库错误。会话集成把已接受的顶层用户提示与 settle 边界报告给记忆服务；独立自动化运行时消费这些通知，在隔离草稿中由内部模型 worker 执行反思，并通过同一服务提交父进程校验后的变更。召回 sidecar 之后消费同一服务；它们不改变服务对身份、校验、提交与投影编译的所有权。
 
 ## 管理 Remote 与 Web 界面
 
-服务暴露类型化的 `memory` Remote 命名空间（`workspaceSnapshot`、`workspaceRead`、`workspaceWrite` 与 `workspaceDelete`）供 Web 记忆页面使用。快照与读取返回已提交数据；写入与删除以 `user` 写入者类型并携带显式 `expectedRevision` 提交，因此移动后的 `HEAD` 会以带当前与预期修订的 `memory/conflict` 失败并保留草稿。校验失败映射为类型化 `memory/*` Remote 失败，凭据拒绝只报告模式类别，预期失败绝不产生部分提交。Web 页面只作用于当前工作区：列出系统笔记与其他笔记、按路径与描述筛选、打开存储笔记编辑、带 frontmatter 校验与乐观冲突处理保存和删除，并在没有可用工作区时显示明确空状态。Chat 通过 `conversation.chat.context` 链条把记忆基线与更新消息渲染为专用可折叠块，折叠时标签、来源身份与钉住修订仍可见；其他上下文来源保留通用行。
+服务暴露类型化的 `memory` Remote 命名空间（`workspaceSnapshot`、`workspaceRead`、`workspaceWrite`、`workspaceDelete`、`workspaceReflect`、`workspaceRetry` 与 `workspaceAcknowledgeNotice`）供 Web 记忆页面使用。快照与读取返回已提交数据、带专用/继承来源与可用性的生效后台模型状态、持久反思任务视图、任意待处理一次性继承成本提示以及可见持久状态降级；写入与删除以 `user` 写入者类型并携带显式 `expectedRevision` 提交，因此移动后的 `HEAD` 会以带当前与预期修订的 `memory/conflict` 失败并保留草稿；反思与重试通过同一校验提交路径驱动自动化运行时；确认操作清除会话提示而不进入模型上下文。校验失败映射为类型化 `memory/*` Remote 失败，凭据拒绝只报告模式类别，预期失败绝不产生部分提交。Web 页面只作用于当前工作区：列出系统笔记与其他笔记、按路径与描述筛选、打开存储笔记编辑、带 frontmatter 校验与乐观冲突处理保存和删除、显示模型来源与降级状态、忽略一次性继承成本提示、触发反思、重试停泊任务，并在没有可用工作区时显示明确空状态。Chat 通过 `conversation.chat.context` 链条把记忆基线与更新消息渲染为专用可折叠块，折叠时标签、来源身份与钉住修订仍可见，并把写入提醒渲染为独立提醒卡片；其他上下文来源保留通用行。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -49,6 +49,104 @@ resolveIdentity(cwd: string, signal?: AbortSignal): Promise<MemoryIdentity>
  * @returns text with recognized credential spans replaced by `***`.
  */
 mask(text: string): string
+
+/**
+ * Attach the optional automatic memory runtime that supplies model, job, and
+ * reflection status. Only one runtime may be attached at a time.
+ * @param face - automatic memory runtime implementation.
+ * @returns disposer detaching this exact runtime.
+ */
+attachAutomation(face: MemoryAutomationFace): () => void
+
+/**
+ * Validate one complete note text against the configured format, byte limit,
+ * and credential screening rules.
+ * @param content - untrusted complete Markdown note text.
+ * @returns the same validated content.
+ */
+validateNoteContent(content: string): string
+
+/**
+ * Validate one untrusted repository-relative note path, including credential
+ * screening and traversal rules.
+ * @param path - untrusted note path.
+ * @returns the validated path.
+ */
+validateNotePath(path: string): string
+
+/**
+ * Check whether a provider/model selection can currently be prepared.
+ * @param provider - provider route.
+ * @param model - model id.
+ * @param reasoningEffort - optional explicit reasoning effort.
+ * @param signal - cancellation.
+ * @returns null when available, or a safe actionable reason.
+ */
+async checkModelAvailable( provider: string, model: string, reasoningEffort: string | undefined, signal?: AbortSignal, ): Promise<string | null>
+
+/**
+ * Read the effective background memory model for one workspace/session.
+ * @param sessionId - current top-level session, when known.
+ * @param signal - cancellation.
+ * @returns effective source, provider/model selection, and availability.
+ */
+async modelStatus(sessionId?: string, signal?: AbortSignal): Promise<MemoryModelStatus>
+
+/**
+ * Read automation status for one workspace: effective model, jobs, notice, and
+ * durable-state health.
+ * @param cwd - workspace working directory.
+ * @param sessionId - current top-level session, when known.
+ * @param signal - cancellation.
+ * @returns automation status; empty jobs and base model status without a runtime.
+ */
+async automationStatus( cwd: string, sessionId: string | undefined, signal?: AbortSignal, ): Promise<MemoryAutomationStatus>
+
+/**
+ * Notify the automatic runtime that a top-level session accepted a user prompt.
+ * @param input - workspace directory and session identity.
+ */
+async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
+
+/**
+ * Evaluate automatic reflection triggers at a session settle boundary.
+ * @param input - workspace directory, session identity, trigger, and turn.
+ */
+async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'> readonly turnId?: string }): Promise<void>
+
+/**
+ * Enqueue one manual reflection for a workspace session.
+ * @param cwd - workspace working directory.
+ * @param sessionId - top-level workspace session to reflect on.
+ * @param turnId - originating turn, when the request came from a turn.
+ * @returns the created or coalesced job view.
+ */
+async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView>
+
+/**
+ * Retry a parked or backed-off memory job.
+ * @param cwd - workspace working directory.
+ * @param jobId - exact job identity, or omitted for the latest parked job.
+ * @returns the retried job view.
+ */
+async retryMemoryJob(cwd: string, jobId?: string): Promise<MemoryJobView>
+
+/**
+ * Acknowledge one pending one-time memory notice for a session.
+ * @param cwd - workspace working directory.
+ * @param sessionId - session that received the notice.
+ * @param noticeId - notice identity from the snapshot.
+ */
+async acknowledgeMemoryNotice(cwd: string, sessionId: string, noticeId: string): Promise<void>
+
+/**
+ * Read the latest commit attributed to one session through its commit trailers.
+ * @param cwd - session working directory.
+ * @param sessionId - originating top-level session identity.
+ * @param signal - optional cancellation.
+ * @returns the latest attributed revision and time, or null when none exists.
+ */
+async lastCommitForSession( cwd: string, sessionId: string, signal?: AbortSignal, ): Promise<MemorySessionCommit | null>
 
 /**
  * Read the committed snapshot at `HEAD` without creating a repository.
@@ -137,6 +235,30 @@ async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCo
 @Remote('workspaceSnapshot') async workspaceSnapshot( request: MemoryWorkspaceSnapshotRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceSnapshot>
 
 /**
+ * Enqueue a manual reflection for one workspace session from the Web page.
+ * @param request - workspace path and top-level session identity.
+ * @param signal - Remote call cancellation signal.
+ * @returns the created or coalesced reflection job view.
+ */
+@Remote('workspaceReflect') async workspaceReflect( request: MemoryWorkspaceReflectRequest, signal: AbortSignal, ): Promise<MemoryJobView>
+
+/**
+ * Retry a parked or backed-off memory job from the Web page.
+ * @param request - workspace path and optional exact job identity.
+ * @param signal - Remote call cancellation signal.
+ * @returns the retried job view.
+ */
+@Remote('workspaceRetry') async workspaceRetry( request: MemoryWorkspaceRetryRequest, signal: AbortSignal, ): Promise<MemoryJobView>
+
+/**
+ * Acknowledge one one-time memory notice for a session from the Web page.
+ * @param request - workspace path, session identity, and notice identity.
+ * @param signal - Remote call cancellation signal.
+ * @returns acknowledgement result.
+ */
+@Remote('workspaceAcknowledgeNotice') async workspaceAcknowledgeNotice( request: MemoryWorkspaceNoticeAcknowledgeRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoticeAcknowledgeValue>
+
+/**
  * Read one committed note's complete stored text for the Web editor.
  * @param request - workspace directory path and note path.
  * @param signal - Remote call cancellation signal.
@@ -172,7 +294,60 @@ async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCo
 async compileProjection( cwd: string, options: CompileProjectionOptions = {}, ): Promise<MemoryProjectionPlan>
 ```
 
-Types: [CompileProjectionOptions](../../packages/memory/memory/README.zh.md) · [MemoryChange](../../packages/memory/memory/README.zh.md) · [MemoryCommitOptions](../../packages/memory/memory/README.zh.md) · [MemoryCommitResult](../../packages/memory/memory/README.zh.md) · [MemoryDeleteResult](../../packages/memory/memory/README.zh.md) · [MemoryIdentity](../../packages/memory/memory/README.zh.md) · [MemoryListResult](../../packages/memory/memory/README.zh.md) · [MemoryNote](../../packages/memory/memory/README.zh.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.zh.md) · [MemoryReadResult](../../packages/memory/memory/README.zh.md) · [MemorySearchResult](../../packages/memory/memory/README.zh.md) · [MemorySnapshot](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNote](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteDeleteRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteDeleteValue](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteReadRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteWriteRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteWriteValue](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceSnapshot](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceSnapshotRequest](../../packages/memory/memory/README.zh.md) · [MemoryWriteResult](../../packages/memory/memory/README.zh.md) · [MemoryWriter](../../packages/memory/memory/README.zh.md)
+Types: [CompileProjectionOptions](../../packages/memory/memory/README.zh.md) · [MemoryAutomationFace](../../packages/memory/memory/README.zh.md) · [MemoryAutomationStatus](../../packages/memory/memory-automation/README.zh.md) · [MemoryChange](../../packages/memory/memory/README.zh.md) · [MemoryCommitOptions](../../packages/memory/memory/README.zh.md) · [MemoryCommitResult](../../packages/memory/memory/README.zh.md) · [MemoryDeleteResult](../../packages/memory/memory/README.zh.md) · [MemoryIdentity](../../packages/memory/memory/README.zh.md) · [MemoryJobView](../../packages/memory/memory/README.zh.md) · [MemoryListResult](../../packages/memory/memory/README.zh.md) · [MemoryModelStatus](../../packages/memory/memory/README.zh.md) · [MemoryNote](../../packages/memory/memory/README.zh.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.zh.md) · [MemoryReadResult](../../packages/memory/memory/README.zh.md) · [MemoryReflectionTrigger](../../packages/memory/memory/README.zh.md) · [MemorySearchResult](../../packages/memory/memory/README.zh.md) · [MemorySessionCommit](../../packages/memory/memory/README.zh.md) · [MemorySnapshot](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNote](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteDeleteRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteDeleteValue](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteReadRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteWriteRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoteWriteValue](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoticeAcknowledgeRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceNoticeAcknowledgeValue](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceReflectRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceRetryRequest](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceSnapshot](../../packages/memory/memory/README.zh.md) · [MemoryWorkspaceSnapshotRequest](../../packages/memory/memory/README.zh.md) · [MemoryWriteResult](../../packages/memory/memory/README.zh.md) · [MemoryWriter](../../packages/memory/memory/README.zh.md)
 
 Source: [`packages/memory/memory/src/index.ts`](../../packages/memory/memory/src/index.ts)
+
+<a id="ctxmemoryautomation--memoryautomation"></a>
+
+### `ctx.memoryAutomation` — `MemoryAutomation`
+
+Durable automatic memory runtime. It attaches itself to `ctx.memory` and runs internal model workers only after a trigger or accepted prompt, never as Agent sessions.
+
+```ts cordis-catalog
+/**
+ * Read automation status for one workspace.
+ * @param cwd - workspace working directory.
+ * @param sessionId - current top-level session, when known.
+ * @param signal - cancellation.
+ * @returns effective model, jobs, notice, and health.
+ */
+async status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>
+
+/**
+ * Acknowledge one pending one-time notice.
+ * @param input - workspace directory, session identity, and notice identity.
+ */
+async acknowledgeNotice(input: { readonly cwd: string readonly sessionId: string readonly noticeId: string }): Promise<void>
+
+/**
+ * Release startup-gated automatic work after an accepted top-level user prompt.
+ * @param input - workspace directory and session identity.
+ */
+async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
+
+/**
+ * Evaluate automatic reflection triggers at a settle boundary.
+ * @param input - workspace directory, session identity, trigger, and turn.
+ */
+async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'> readonly turnId?: string }): Promise<void>
+
+/**
+ * Enqueue a manual reflection for one workspace session.
+ * @param input - workspace directory, session identity, and optional turn.
+ * @returns the created or coalesced job view.
+ */
+async reflect(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<MemoryJobView>
+
+/**
+ * Retry a parked or backed-off job, preserving its captured input.
+ * @param input - workspace directory and optional exact job identity.
+ * @returns the retried job view.
+ */
+async retry(input: { readonly cwd: string; readonly jobId?: string }): Promise<MemoryJobView>
+```
+
+Types: [MemoryAutomationStatus](../../packages/memory/memory-automation/README.zh.md) · [MemoryJobView](../../packages/memory/memory/README.zh.md) · [MemoryReflectionTrigger](../../packages/memory/memory/README.zh.md)
+
+Source: [`packages/memory/memory-automation/src/index.ts`](../../packages/memory/memory-automation/src/index.ts)
 <!-- END GENERATED cordis-surface -->

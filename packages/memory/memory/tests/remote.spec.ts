@@ -32,6 +32,12 @@ describe('workspace memory Remote operations', () => {
       runtimePath: identity.runtimePath,
       revision: null,
       notes: [],
+      model: {
+        source: 'inherited',
+        available: false,
+        degradation: 'No session is selected; background memory work inherits the triggering session model.',
+      },
+      jobs: [],
     })
   })
 

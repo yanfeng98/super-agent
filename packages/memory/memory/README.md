@@ -45,6 +45,20 @@ Mount the service beside the session integration in a profile that should use wo
 | `updateBudgetChars` | `6000` | Character budget for change entries in one coalesced update projection; at least 128 |
 | `lockTimeoutMs` | `10000` | Maximum wait for the per-repository cross-process write lock |
 | `gitTimeoutMs` | `15000` | Maximum duration of one Git command before termination |
+| `memoryModel` | inherited | Dedicated `provider`, `model`, and optional `reasoningEffort`; unset inherits the triggering session model |
+| `writeNudgeTurns` | `10` | Accepted top-level user turns without a session memory commit before a write nudge |
+| `reflectionSteps` | `25` | Completed assistant steps between automatic reflection triggers |
+| `reflectionSnapshotChars` | `24000` | Character budget of one bounded reflection session snapshot |
+| `reflectionMaxSteps` | `8` | Maximum model/tool loop steps in one reflection attempt |
+| `reflectionMaxToolCalls` | `32` | Maximum draft tool calls in one reflection attempt |
+| `reflectionTimeoutMs` | `120000` | End-to-end deadline for one reflection attempt |
+| `workerMaxTokens` | `2048` | Output-token cap for one memory worker model request |
+| `backoffBaseMs` | `1000` | First retry delay after a failed automatic memory job |
+| `backoffMaxMs` | `300000` | Maximum retry delay after a failed automatic memory job |
+| `maxAttempts` | `5` | Failed attempts before a job parks for manual retry |
+| `maxQueuedPerSession` | `1` | Maximum queued reflection jobs per top-level session |
+| `maxQueuedTotal` | `16` | Maximum queued automatic memory jobs per workspace identity |
+| `maxActiveWriters` | `1` | Maximum concurrently running memory workers per workspace identity |
 
 Invalid configuration fails at plugin load with `MEMORY_INVALID_CONFIG` or the Schemastery validation error. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-memory) is the exhaustive field reference.
 
@@ -64,7 +78,7 @@ Recognized credential patterns (private key, bearer token, prefixed key, JWT tok
 
 ### User-facing Remote operations
 
-`MemoryService` extends the Typert Remote service and exposes four `memory/*` endpoints for the Web memory page. `workspaceSnapshot` reads the committed identity paths, `HEAD` revision, and note summaries without note bodies; `workspaceRead` returns one note's complete stored text for the editor; `workspaceWrite` and `workspaceDelete` commit user edits and deletes with writer kind `user` and require the editor's `expectedRevision`. A moved `HEAD` fails as `memory/conflict` carrying the current and expected revisions, and validation failures map to typed `memory/*` failures (`memory/invalid-note`, `memory/invalid-path`, `memory/credential-rejected`, `memory/note-too-large`, `memory/note-not-found`, `memory/workspace-unavailable`, `memory/lock-timeout`, `memory/invalid-request`, or `memory/failed`). Credential failures include only pattern categories, error messages are credential-masked, and a failed request never creates a partial commit. The client-safe request, result, and failure-detail types live in [`src/types.ts`](src/types.ts) and re-export through the `./client` entry.
+`MemoryService` extends the Typert Remote service and exposes seven `memory/*` endpoints for the Web memory page and CLI command parity. `workspaceSnapshot` reads the committed identity paths, `HEAD` revision, note summaries without note bodies, effective background model status with dedicated/inherited source and availability, durable automation jobs, any pending one-time session notice, and visible durable-state degradation; `workspaceRead` returns one note's complete stored text for the editor; `workspaceWrite` and `workspaceDelete` commit user edits and deletes with writer kind `user` and require the editor's `expectedRevision`; `workspaceReflect` enqueues a manual reflection for a top-level session; `workspaceRetry` retries a parked or backed-off job; and `workspaceAcknowledgeNotice` clears a pending one-time notice. A moved `HEAD` fails as `memory/conflict` carrying the current and expected revisions, and validation failures map to typed `memory/*` failures (`memory/invalid-note`, `memory/invalid-path`, `memory/credential-rejected`, `memory/note-too-large`, `memory/note-not-found`, `memory/workspace-unavailable`, `memory/lock-timeout`, `memory/invalid-request`, or `memory/failed`). Credential failures include only pattern categories, error messages are credential-masked, and a failed request never creates a partial commit. The client-safe request, result, and failure-detail types live in [`src/types.ts`](src/types.ts) and re-export through the `./client` entry.
 
 ### Projection compilation
 
@@ -109,7 +123,8 @@ This section explains the repository and projection structure; observable behavi
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [Memory session integration](../memory-session/README.md) — the `memory` tool, `/memory` command, and pre-step projection injection that consume this service.
+- [Memory session integration](../memory-session/README.md) — the `memory` tool, `/memory` command, write nudge, settle triggers, and pre-step projection injection that consume this service.
+- [Memory automation](../memory-automation/README.md) — durable reflection jobs, isolated draft workers, parent validation, and validated auto-commit.
 - [Web memory page](../../client/ui-memory/README.md) — the sidebar page and context block that call the `memory` Remote namespace.
 - [Memory group map](../README.md) — the group packages and how they compose.
 
@@ -150,7 +165,7 @@ Append-only: the update follows the reusable prefix and does not rewrite an earl
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **No automatic writers or recall here** — reflection, facts extraction, dream consolidation, the write nudge, and the recall sidecar are separate consumers; this package only serves their repository and projection operations.
+- **No automatic writers or recall here** — the separate `dsh-memory-automation` package owns reflection jobs and draft workers; facts extraction, dream consolidation, and the recall sidecar are later consumers; this package only serves their repository, configuration, status, and projection operations.
 - **Local execution host only** — memory repositories live on the local DSH home; remote execution-host filesystem tools do not access this service.
 - **No history merge** — concurrent writers serialize through the lock, and optimistic conflicts reject rather than merge divergent drafts.
 - **Snapshot reads scale with note count** — listing or projecting reads each committed note from Git objects without a persistent cache.

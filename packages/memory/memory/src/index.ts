@@ -9,8 +9,10 @@
 import { resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type { MemoryAutomationFace, MemoryAutomationStatus } from './automation-contract.ts'
 import { credentialCategories, maskCredentials } from './credentials.ts'
 import { Config, resolveConfig, type ResolvedConfig } from './config.ts'
+import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { MemoryError } from './error.ts'
 import { GitRunner } from './git.ts'
@@ -33,16 +35,24 @@ import {
   type MemoryCommittedChange,
   type MemoryCommitResult,
   type MemoryIdentity,
+  type MemorySessionCommit,
   type MemorySnapshot,
   type MemoryWriter,
 } from './repository.ts'
 import type {
+  MemoryJobView,
+  MemoryModelStatus,
+  MemoryReflectionTrigger,
   MemoryWorkspaceNote,
   MemoryWorkspaceNoteDeleteRequest,
   MemoryWorkspaceNoteDeleteValue,
+  MemoryWorkspaceNoticeAcknowledgeRequest,
+  MemoryWorkspaceNoticeAcknowledgeValue,
   MemoryWorkspaceNoteReadRequest,
   MemoryWorkspaceNoteWriteRequest,
   MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceReflectRequest,
+  MemoryWorkspaceRetryRequest,
   MemoryWorkspaceSnapshot,
   MemoryWorkspaceSnapshotRequest,
 } from './types.ts'
@@ -246,6 +256,33 @@ function remoteMemoryError(
       return new RemoteError('memory/lock-timeout', message, { timeoutMs: limits.lockTimeoutMs }, { cause: error })
     case 'MEMORY_INVALID_REQUEST':
       return new RemoteError('memory/invalid-request', message, { field: 'request' }, { cause: error })
+    case 'MEMORY_AUTOMATION_UNAVAILABLE':
+      return new RemoteError('memory/automation-unavailable', message, {
+        operation: typeof error.details?.['operation'] === 'string' ? error.details['operation'] : 'memory',
+      }, { cause: error })
+    case 'MEMORY_SESSION_UNAVAILABLE':
+      return new RemoteError('memory/session-unavailable', message, {
+        sessionId: typeof error.details?.['sessionId'] === 'string' ? error.details['sessionId'] : '',
+      }, { cause: error })
+    case 'MEMORY_JOB_NOT_FOUND':
+      return new RemoteError('memory/job-not-found', message, {
+        jobId: typeof error.details?.['jobId'] === 'string' ? error.details['jobId'] : null,
+      }, { cause: error })
+    case 'MEMORY_JOB_NOT_RETRYABLE':
+      return new RemoteError('memory/job-not-retryable', message, {
+        state: typeof error.details?.['state'] === 'string' ? error.details['state'] : 'unknown',
+      }, { cause: error })
+    case 'MEMORY_QUEUE_FULL':
+      return new RemoteError('memory/queue-full', message, {
+        maxQueuedTotal: typeof error.details?.['maxQueuedTotal'] === 'number' ? error.details['maxQueuedTotal'] : 0,
+      }, { cause: error })
+    case 'MEMORY_MODEL_UNAVAILABLE':
+      return new RemoteError('memory/model-unavailable', message, {
+        source: typeof error.details?.['source'] === 'string' ? error.details['source'] : 'inherited',
+        provider: typeof error.details?.['provider'] === 'string' ? error.details['provider'] : null,
+        model: typeof error.details?.['model'] === 'string' ? error.details['model'] : null,
+        reason: typeof error.details?.['reason'] === 'string' ? error.details['reason'] : message,
+      }, { cause: error })
     default:
       return new RemoteError('memory/failed', message, { memoryCode: error.code }, { cause: error })
   }
@@ -288,6 +325,8 @@ export class MemoryService extends TypertRemoteService {
   private readonly git: GitRunner
   private readonly repository: MemoryRepository
   private readonly identities = new Map<string, Promise<MemoryIdentity>>()
+  private readonly sessionCommits = new Map<string, Promise<MemorySessionCommit | null>>()
+  private automation: MemoryAutomationFace | undefined
 
   /**
    * @param ctx - plugin context carrying the subprocess seam.
@@ -340,6 +379,238 @@ export class MemoryService extends TypertRemoteService {
    */
   mask(text: string): string {
     return maskCredentials(text)
+  }
+
+  /**
+   * Attach the optional automatic memory runtime that supplies model, job, and
+   * reflection status. Only one runtime may be attached at a time.
+   * @param face - automatic memory runtime implementation.
+   * @returns disposer detaching this exact runtime.
+   */
+  attachAutomation(face: MemoryAutomationFace): () => void {
+    if (this.automation !== undefined) {
+      throw new MemoryError('memory: an automatic memory runtime is already attached', 'MEMORY_AUTOMATION_UNAVAILABLE', {
+        details: { operation: 'attach' },
+      })
+    }
+    this.automation = face
+    return () => {
+      if (this.automation === face) this.automation = undefined
+    }
+  }
+
+  /**
+   * Validate one complete note text against the configured format, byte limit,
+   * and credential screening rules.
+   * @param content - untrusted complete Markdown note text.
+   * @returns the same validated content.
+   */
+  validateNoteContent(content: string): string {
+    return validateNoteContent(content, this.config.maxNoteBytes)
+  }
+
+  /**
+   * Validate one untrusted repository-relative note path, including credential
+   * screening and traversal rules.
+   * @param path - untrusted note path.
+   * @returns the validated path.
+   */
+  validateNotePath(path: string): string {
+    screenNotePath(path)
+    return assertValidNotePath(path)
+  }
+
+  /**
+   * Check whether a provider/model selection can currently be prepared.
+   * @param provider - provider route.
+   * @param model - model id.
+   * @param reasoningEffort - optional explicit reasoning effort.
+   * @param signal - cancellation.
+   * @returns null when available, or a safe actionable reason.
+   */
+  async checkModelAvailable(
+    provider: string,
+    model: string,
+    reasoningEffort: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const llm = this.ctx.get('llm')
+    if (llm === undefined) return 'Language model service is unavailable; mount an LLM provider plugin.'
+    if (!llm.listProviders().some(entry => entry.id === provider)) {
+      return `Provider "${provider}" is unavailable; configure or enable a provider plugin for it.`
+    }
+    try {
+      const info = await llm.resolveModelInfo(provider, model, signal)
+      if (reasoningEffort !== undefined) {
+        if (info.reasoning === undefined || !info.reasoning.efforts.some(effort => effort.id === reasoningEffort)) {
+          return `Model "${provider}/${model}" does not support reasoning effort "${reasoningEffort}".`
+        }
+      }
+      return null
+    } catch (error) {
+      return `Model "${provider}/${model}" is unavailable: ${maskCredentials(error instanceof Error ? error.message : String(error))}`
+    }
+  }
+
+  /**
+   * Read the effective background memory model for one workspace/session.
+   * @param sessionId - current top-level session, when known.
+   * @param signal - cancellation.
+   * @returns effective source, provider/model selection, and availability.
+   */
+  async modelStatus(sessionId?: string, signal?: AbortSignal): Promise<MemoryModelStatus> {
+    if (this.config.memoryModel !== undefined) {
+      const selected = this.config.memoryModel
+      const degradation = await this.checkModelAvailable(
+        selected.provider,
+        selected.model,
+        selected.reasoningEffort,
+        signal,
+      )
+      return {
+        source: 'dedicated',
+        provider: selected.provider,
+        model: selected.model,
+        ...selected.reasoningEffort === undefined ? {} : { reasoningEffort: selected.reasoningEffort },
+        available: degradation === null,
+        ...degradation === null ? {} : { degradation },
+      }
+    }
+    return {
+      source: 'inherited',
+      available: false,
+      degradation: sessionId === undefined
+        ? 'No session is selected; background memory work inherits the triggering session model.'
+        : 'No automatic memory runtime is mounted to resolve the inherited session model.',
+    }
+  }
+
+  /**
+   * Read automation status for one workspace: effective model, jobs, notice, and
+   * durable-state health.
+   * @param cwd - workspace working directory.
+   * @param sessionId - current top-level session, when known.
+   * @param signal - cancellation.
+   * @returns automation status; empty jobs and base model status without a runtime.
+   */
+  async automationStatus(
+    cwd: string,
+    sessionId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<MemoryAutomationStatus> {
+    if (this.automation !== undefined) {
+      return this.automation.status(cwd, sessionId, this.signalOf(signal))
+    }
+    const model = await this.modelStatus(sessionId, signal)
+    return { model, jobs: [] }
+  }
+
+  /**
+   * Notify the automatic runtime that a top-level session accepted a user prompt.
+   * @param input - workspace directory and session identity.
+   */
+  async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    if (this.automation === undefined) return
+    try {
+      await this.automation.notifyPromptAccepted(input)
+    } catch (error) {
+      this.ctx.logger.warn(`memory automation prompt notification skipped: ${maskCredentials(error instanceof Error ? error.message : String(error))}`)
+    }
+  }
+
+  /**
+   * Evaluate automatic reflection triggers at a session settle boundary.
+   * @param input - workspace directory, session identity, trigger, and turn.
+   */
+  async evaluateReflection(input: {
+    readonly cwd: string
+    readonly sessionId: string
+    readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'>
+    readonly turnId?: string
+  }): Promise<void> {
+    if (this.automation === undefined) return
+    try {
+      await this.automation.evaluateReflection(input)
+    } catch (error) {
+      this.ctx.logger.warn(`memory reflection evaluation skipped: ${maskCredentials(error instanceof Error ? error.message : String(error))}`)
+    }
+  }
+
+  /**
+   * Enqueue one manual reflection for a workspace session.
+   * @param cwd - workspace working directory.
+   * @param sessionId - top-level workspace session to reflect on.
+   * @param turnId - originating turn, when the request came from a turn.
+   * @returns the created or coalesced job view.
+   */
+  async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView> {
+    if (this.automation === undefined) {
+      throw new MemoryError(
+        'memory automation is unavailable; mount @deepseek-ai/dsh-memory-automation',
+        'MEMORY_AUTOMATION_UNAVAILABLE',
+        { details: { operation: 'reflect' } },
+      )
+    }
+    return this.automation.reflect({ cwd, sessionId, ...turnId === undefined ? {} : { turnId } })
+  }
+
+  /**
+   * Retry a parked or backed-off memory job.
+   * @param cwd - workspace working directory.
+   * @param jobId - exact job identity, or omitted for the latest parked job.
+   * @returns the retried job view.
+   */
+  async retryMemoryJob(cwd: string, jobId?: string): Promise<MemoryJobView> {
+    if (this.automation === undefined) {
+      throw new MemoryError(
+        'memory automation is unavailable; mount @deepseek-ai/dsh-memory-automation',
+        'MEMORY_AUTOMATION_UNAVAILABLE',
+        { details: { operation: 'retry' } },
+      )
+    }
+    return this.automation.retry({ cwd, ...jobId === undefined ? {} : { jobId } })
+  }
+
+  /**
+   * Acknowledge one pending one-time memory notice for a session.
+   * @param cwd - workspace working directory.
+   * @param sessionId - session that received the notice.
+   * @param noticeId - notice identity from the snapshot.
+   */
+  async acknowledgeMemoryNotice(cwd: string, sessionId: string, noticeId: string): Promise<void> {
+    if (this.automation === undefined) {
+      throw new MemoryError(
+        'memory automation is unavailable; mount @deepseek-ai/dsh-memory-automation',
+        'MEMORY_AUTOMATION_UNAVAILABLE',
+        { details: { operation: 'acknowledge-notice' } },
+      )
+    }
+    await this.automation.acknowledgeNotice({ cwd, sessionId, noticeId })
+  }
+
+  /**
+   * Read the latest commit attributed to one session through its commit trailers.
+   * @param cwd - session working directory.
+   * @param sessionId - originating top-level session identity.
+   * @param signal - optional cancellation.
+   * @returns the latest attributed revision and time, or null when none exists.
+   */
+  async lastCommitForSession(
+    cwd: string,
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<MemorySessionCommit | null> {
+    const effective = this.signalOf(signal)
+    const identity = await this.resolveIdentity(cwd, effective)
+    const key = `${identity.id}\0${sessionId}`
+    const cached = this.sessionCommits.get(key)
+    if (cached !== undefined) return cached
+    const pending = this.repository.lastSessionCommit(identity, sessionId, effective).catch((error: unknown) => {
+      this.sessionCommits.delete(key)
+      throw error
+    })
+    this.sessionCommits.set(key, pending)
+    return pending
   }
 
   private projectionBudgets(): ProjectionBudgets {
@@ -481,11 +752,18 @@ export class MemoryService extends TypertRemoteService {
     }
     const effective = this.signalOf(options.signal)
     const identity = await this.resolveIdentity(cwd, effective)
-    return this.repository.commit(identity, normalized, {
+    const result = await this.repository.commit(identity, normalized, {
       writer,
       ...options.expectedRevision === undefined ? {} : { expectedRevision: options.expectedRevision },
       signal: effective,
     })
+    if (writer.sessionId !== undefined) {
+      this.sessionCommits.set(`${identity.id}\0${writer.sessionId}`, Promise.resolve({
+        revision: result.revision,
+        committedAt: result.committedAt,
+      }))
+    }
+    return result
   }
 
   /**
@@ -564,8 +842,13 @@ export class MemoryService extends TypertRemoteService {
     signal: AbortSignal,
   ): Promise<MemoryWorkspaceSnapshot> {
     const workspacePath = requireWorkspacePath(request)
+    const sessionId = request.sessionId
+    if (sessionId !== undefined && (typeof sessionId !== 'string' || sessionId === '')) {
+      invalidRemoteRequest('sessionId', 'memory snapshot sessionId must be a non-empty string when supplied')
+    }
     return this.remoteOperation({ workspacePath }, async (effective) => {
       const snapshot = await this.snapshot(workspacePath, effective)
+      const automation = await this.automationStatus(workspacePath, sessionId, effective)
       return {
         identity: snapshot.identity.id,
         repositoryPath: snapshot.identity.repositoryPath,
@@ -576,7 +859,83 @@ export class MemoryService extends TypertRemoteService {
           description: note.description,
           system: isSystemNotePath(note.path),
         })),
+        model: automation.model,
+        jobs: automation.jobs,
+        ...automation.notice === undefined ? {} : { notice: automation.notice },
+        ...automation.degraded === undefined ? {} : { degraded: automation.degraded },
       }
+    }, signal)
+  }
+
+  /**
+   * Enqueue a manual reflection for one workspace session from the Web page.
+   * @param request - workspace path and top-level session identity.
+   * @param signal - Remote call cancellation signal.
+   * @returns the created or coalesced reflection job view.
+   */
+  @Remote('workspaceReflect')
+  async workspaceReflect(
+    request: MemoryWorkspaceReflectRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryJobView> {
+    const workspacePath = requireWorkspacePath(request)
+    if (typeof request.sessionId !== 'string' || request.sessionId === '') {
+      invalidRemoteRequest('sessionId', 'memory reflect sessionId must be a non-empty string')
+    }
+    return this.remoteOperation({ workspacePath }, async (effective) => {
+      effective.throwIfAborted()
+      const view = await this.requestReflection(workspacePath, request.sessionId)
+      effective.throwIfAborted()
+      return view
+    }, signal)
+  }
+
+  /**
+   * Retry a parked or backed-off memory job from the Web page.
+   * @param request - workspace path and optional exact job identity.
+   * @param signal - Remote call cancellation signal.
+   * @returns the retried job view.
+   */
+  @Remote('workspaceRetry')
+  async workspaceRetry(
+    request: MemoryWorkspaceRetryRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryJobView> {
+    const workspacePath = requireWorkspacePath(request)
+    if (request.jobId !== undefined && (typeof request.jobId !== 'string' || request.jobId === '')) {
+      invalidRemoteRequest('jobId', 'memory retry jobId must be a non-empty string when supplied')
+    }
+    return this.remoteOperation({ workspacePath }, async (effective) => {
+      effective.throwIfAborted()
+      const view = await this.retryMemoryJob(workspacePath, request.jobId)
+      effective.throwIfAborted()
+      return view
+    }, signal)
+  }
+
+  /**
+   * Acknowledge one one-time memory notice for a session from the Web page.
+   * @param request - workspace path, session identity, and notice identity.
+   * @param signal - Remote call cancellation signal.
+   * @returns acknowledgement result.
+   */
+  @Remote('workspaceAcknowledgeNotice')
+  async workspaceAcknowledgeNotice(
+    request: MemoryWorkspaceNoticeAcknowledgeRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryWorkspaceNoticeAcknowledgeValue> {
+    const workspacePath = requireWorkspacePath(request)
+    if (typeof request.sessionId !== 'string' || request.sessionId === '') {
+      invalidRemoteRequest('sessionId', 'memory notice sessionId must be a non-empty string')
+    }
+    if (typeof request.noticeId !== 'string' || request.noticeId === '') {
+      invalidRemoteRequest('noticeId', 'memory noticeId must be a non-empty string')
+    }
+    return this.remoteOperation({ workspacePath }, async (effective) => {
+      effective.throwIfAborted()
+      await this.acknowledgeMemoryNotice(workspacePath, request.sessionId, request.noticeId)
+      effective.throwIfAborted()
+      return { acknowledged: true }
     }, signal)
   }
 
@@ -731,7 +1090,17 @@ export class MemoryService extends TypertRemoteService {
 
 export default MemoryService
 
-export type { Config, ResolvedConfig } from './config.ts'
+export type {
+  Config,
+  MemoryModelConfig,
+  ResolvedConfig,
+  ResolvedMemoryModelConfig,
+} from './config.ts'
+export type {
+  MemoryAutomationFace,
+  MemoryAutomationStatus,
+  MemoryTriggerNotification,
+} from './automation-contract.ts'
 export { MemoryError, type MemoryErrorCode } from './error.ts'
 export type { CredentialCategory } from './credentials.ts'
 export type { MemoryNote } from './note.ts'
@@ -740,6 +1109,7 @@ export type {
   MemoryCommittedChange,
   MemoryCommitResult,
   MemoryIdentity,
+  MemorySessionCommit,
   MemorySnapshot,
   MemoryWriter,
   MemoryWriterKind,
@@ -751,13 +1121,25 @@ export type {
   UpdateProjectionInput,
 } from './projection.ts'
 export type {
+  MemoryJobError,
+  MemoryJobKind,
+  MemoryJobState,
+  MemoryJobView,
+  MemoryModelSource,
+  MemoryModelStatus,
+  MemoryNoticeView,
+  MemoryReflectionTrigger,
   MemoryWorkspaceNote,
   MemoryWorkspaceNoteDeleteRequest,
   MemoryWorkspaceNoteDeleteValue,
+  MemoryWorkspaceNoticeAcknowledgeRequest,
+  MemoryWorkspaceNoticeAcknowledgeValue,
   MemoryWorkspaceNoteReadRequest,
   MemoryWorkspaceNoteSummary,
   MemoryWorkspaceNoteWriteRequest,
   MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceReflectRequest,
+  MemoryWorkspaceRetryRequest,
   MemoryWorkspaceSnapshot,
   MemoryWorkspaceSnapshotRequest,
 } from './types.ts'
