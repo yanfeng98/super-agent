@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-17-per-workspace-memory-repository-in-the-user-s-dsh-directory.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-17-per-workspace-memory-repository-in-the-user-s-dsh-directory.md
+/agent-note-per-workspace-memory-repository-in-the-user-s-dsh-directory:
+  en: 24224dd154e62397
+  zh: f44dc0dc74a161b0
+/agent-note-per-workspace-memory-repository-in-the-user-s-dsh-directory/problem:
+  en: c5bafbf261e5c216
+  zh: 2f0a263fcd8b5cbc
+/agent-note-per-workspace-memory-repository-in-the-user-s-dsh-directory/decision:
+  en: f1f81c4bae07cad4
+  zh: d38f12b9cf00fe16
+/agent-note-per-workspace-memory-repository-in-the-user-s-dsh-directory/alternatives-considered:
+  en: 1224a63387c4a2ae
+  zh: aaca2e1763c0a452
+/agent-note-per-workspace-memory-repository-in-the-user-s-dsh-directory/consequences:
+  en: 90a0c1a7da78b529
+  zh: 673a35d2ba617a70
