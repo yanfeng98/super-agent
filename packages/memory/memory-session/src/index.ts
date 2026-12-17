@@ -1,7 +1,8 @@
 /**
  * Workspace memory session integration: registers the `memory` tool, the
  * `/memory` command, committed-memory baseline/update projections, the write
- * nudge, and settle-time reflection triggers for top-level sessions.
+ * nudge, and settle-time reflection and facts extraction triggers for
+ * top-level sessions.
  *
  * @module @deepseek-ai/dsh-memory-session
  */
@@ -116,11 +117,17 @@ export async function apply(ctx: Context): Promise<void> {
     if (event.type === 'turn/end') {
       const cwd = sessionCwd(ctx, session)
       if (cwd === undefined) return
+      const turnId = String(event.data.turn)
       void ctx.memory.evaluateReflection({
         cwd,
         sessionId: String(session.id),
         trigger: 'steps',
-        turnId: String(event.data.turn),
+        turnId,
+      })
+      void ctx.memory.evaluateFacts({
+        cwd,
+        sessionId: String(session.id),
+        turnId,
       })
     }
   })

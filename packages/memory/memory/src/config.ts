@@ -33,6 +33,16 @@ export const DEFAULT_REFLECTION_MAX_STEPS = 8
 export const DEFAULT_REFLECTION_MAX_TOOL_CALLS = 32
 /** Default end-to-end deadline for one reflection worker run. */
 export const DEFAULT_REFLECTION_TIMEOUT_MS = 120_000
+/** Default settled top-level turns accumulated before facts extraction runs. */
+export const DEFAULT_FACTS_DEBOUNCE_TURNS = 4
+/** Default character budget for accumulated facts extraction turn deltas. */
+export const DEFAULT_FACTS_SNAPSHOT_CHARS = 24_000
+/** Default maximum model/tool loop iterations in one facts extraction worker run. */
+export const DEFAULT_FACTS_MAX_STEPS = 8
+/** Default maximum draft tool calls in one facts extraction worker run. */
+export const DEFAULT_FACTS_MAX_TOOL_CALLS = 32
+/** Default end-to-end deadline for one facts extraction worker run. */
+export const DEFAULT_FACTS_TIMEOUT_MS = 120_000
 /** Default per-request output-token cap for memory worker model calls. */
 export const DEFAULT_WORKER_MAX_TOKENS = 2_048
 /** Default first retry delay after a failed automatic memory job. */
@@ -88,6 +98,19 @@ export interface Config {
   reflectionMaxToolCalls?: number
   /** End-to-end deadline in milliseconds for one reflection worker run; defaults to 120000. */
   reflectionTimeoutMs?: number
+  /**
+   * Settled top-level turns accumulated before facts extraction; defaults to 4.
+   * The pending window keeps at most this many most recent turns within the snapshot budget.
+   */
+  factsDebounceTurns?: number
+  /** Character budget for accumulated facts extraction turn deltas; defaults to 24000. */
+  factsSnapshotChars?: number
+  /** Maximum model/tool loop steps in one facts extraction worker run; defaults to 8. */
+  factsMaxSteps?: number
+  /** Maximum draft tool calls in one facts extraction worker run; defaults to 32. */
+  factsMaxToolCalls?: number
+  /** End-to-end deadline in milliseconds for one facts extraction worker run; defaults to 120000. */
+  factsTimeoutMs?: number
   /** Per-request output-token cap for memory worker model calls; defaults to 2048. */
   workerMaxTokens?: number
   /** First retry delay in milliseconds after a failed automatic memory job; defaults to 1000. */
@@ -96,7 +119,7 @@ export interface Config {
   backoffMaxMs?: number
   /** Failed attempts before an automatic memory job parks for manual retry; defaults to 5. */
   maxAttempts?: number
-  /** Maximum queued reflection jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
+  /** Maximum queued automatic memory jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
   maxQueuedPerSession?: number
   /** Maximum queued automatic memory jobs per workspace identity; defaults to 16. */
   maxQueuedTotal?: number
@@ -150,6 +173,12 @@ export const Config: z<Config> = z.object({
   reflectionMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_REFLECTION_MAX_TOOL_CALLS),
   reflectionTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_TIMEOUT_MS),
+  factsDebounceTurns: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_DEBOUNCE_TURNS),
+  factsSnapshotChars: z.number().step(1).min(MIN_PROJECTION_BUDGET_CHARS).max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_FACTS_SNAPSHOT_CHARS),
+  factsMaxSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_MAX_STEPS),
+  factsMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_MAX_TOOL_CALLS),
+  factsTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_TIMEOUT_MS),
   workerMaxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_WORKER_MAX_TOKENS),
   backoffBaseMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_BACKOFF_BASE_MS),
   backoffMaxMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_BACKOFF_MAX_MS),
@@ -191,6 +220,16 @@ export interface ResolvedConfig {
   readonly reflectionMaxToolCalls: number
   /** End-to-end deadline in milliseconds for one reflection worker run. */
   readonly reflectionTimeoutMs: number
+  /** Settled top-level turns accumulated before facts extraction. */
+  readonly factsDebounceTurns: number
+  /** Character budget for accumulated facts extraction turn deltas. */
+  readonly factsSnapshotChars: number
+  /** Maximum model/tool loop steps in one facts extraction worker run. */
+  readonly factsMaxSteps: number
+  /** Maximum draft tool calls in one facts extraction worker run. */
+  readonly factsMaxToolCalls: number
+  /** End-to-end deadline in milliseconds for one facts extraction worker run. */
+  readonly factsTimeoutMs: number
   /** Per-request output-token cap for memory worker model calls. */
   readonly workerMaxTokens: number
   /** First retry delay in milliseconds after a failed automatic memory job. */
@@ -199,7 +238,7 @@ export interface ResolvedConfig {
   readonly backoffMaxMs: number
   /** Failed attempts before an automatic memory job parks. */
   readonly maxAttempts: number
-  /** Maximum queued reflection jobs per top-level session. */
+  /** Maximum queued automatic memory jobs per top-level session. */
   readonly maxQueuedPerSession: number
   /** Maximum queued automatic memory jobs per workspace identity. */
   readonly maxQueuedTotal: number
@@ -293,6 +332,23 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
       config.reflectionTimeoutMs ?? DEFAULT_REFLECTION_TIMEOUT_MS,
       1,
     ),
+    factsDebounceTurns: positiveInteger(
+      'factsDebounceTurns',
+      config.factsDebounceTurns ?? DEFAULT_FACTS_DEBOUNCE_TURNS,
+      1,
+    ),
+    factsSnapshotChars: positiveInteger(
+      'factsSnapshotChars',
+      config.factsSnapshotChars ?? DEFAULT_FACTS_SNAPSHOT_CHARS,
+      MIN_PROJECTION_BUDGET_CHARS,
+    ),
+    factsMaxSteps: positiveInteger('factsMaxSteps', config.factsMaxSteps ?? DEFAULT_FACTS_MAX_STEPS, 1),
+    factsMaxToolCalls: positiveInteger(
+      'factsMaxToolCalls',
+      config.factsMaxToolCalls ?? DEFAULT_FACTS_MAX_TOOL_CALLS,
+      1,
+    ),
+    factsTimeoutMs: positiveInteger('factsTimeoutMs', config.factsTimeoutMs ?? DEFAULT_FACTS_TIMEOUT_MS, 1),
     workerMaxTokens: positiveInteger('workerMaxTokens', config.workerMaxTokens ?? DEFAULT_WORKER_MAX_TOKENS, 1),
     backoffBaseMs,
     backoffMaxMs,

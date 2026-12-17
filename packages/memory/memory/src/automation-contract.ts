@@ -80,4 +80,10 @@ export interface MemoryAutomationFace {
   evaluateReflection(input: MemoryTriggerNotification & {
     readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'>
   }): Promise<void>
+  /**
+   * Record one settled top-level turn delta and enqueue facts extraction once
+   * the configured debounce count is reached.
+   * @param input - workspace directory, session identity, and settled turn.
+   */
+  evaluateFacts(input: MemoryTriggerNotification): Promise<void>
 }

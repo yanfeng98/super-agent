@@ -3833,6 +3833,19 @@ export interface Config {
   reflectionMaxToolCalls?: number
   /** End-to-end deadline in milliseconds for one reflection worker run; defaults to 120000. */
   reflectionTimeoutMs?: number
+  /**
+   * Settled top-level turns accumulated before facts extraction; defaults to 4.
+   * The pending window keeps at most this many most recent turns within the snapshot budget.
+   */
+  factsDebounceTurns?: number
+  /** Character budget for accumulated facts extraction turn deltas; defaults to 24000. */
+  factsSnapshotChars?: number
+  /** Maximum model/tool loop steps in one facts extraction worker run; defaults to 8. */
+  factsMaxSteps?: number
+  /** Maximum draft tool calls in one facts extraction worker run; defaults to 32. */
+  factsMaxToolCalls?: number
+  /** End-to-end deadline in milliseconds for one facts extraction worker run; defaults to 120000. */
+  factsTimeoutMs?: number
   /** Per-request output-token cap for memory worker model calls; defaults to 2048. */
   workerMaxTokens?: number
   /** First retry delay in milliseconds after a failed automatic memory job; defaults to 1000. */
@@ -3841,7 +3854,7 @@ export interface Config {
   backoffMaxMs?: number
   /** Failed attempts before an automatic memory job parks for manual retry; defaults to 5. */
   maxAttempts?: number
-  /** Maximum queued reflection jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
+  /** Maximum queued automatic memory jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
   maxQueuedPerSession?: number
   /** Maximum queued automatic memory jobs per workspace identity; defaults to 16. */
   maxQueuedTotal?: number

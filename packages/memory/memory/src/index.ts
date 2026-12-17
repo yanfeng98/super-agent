@@ -537,6 +537,24 @@ export class MemoryService extends TypertRemoteService {
   }
 
   /**
+   * Record one settled top-level turn delta and enqueue facts extraction once
+   * the configured debounce count is reached.
+   * @param input - workspace directory, session identity, and settled turn.
+   */
+  async evaluateFacts(input: {
+    readonly cwd: string
+    readonly sessionId: string
+    readonly turnId?: string
+  }): Promise<void> {
+    if (this.automation === undefined) return
+    try {
+      await this.automation.evaluateFacts(input)
+    } catch (error) {
+      this.ctx.logger.warn(`memory facts evaluation skipped: ${maskCredentials(error instanceof Error ? error.message : String(error))}`)
+    }
+  }
+
+  /**
    * Enqueue one manual reflection for a workspace session.
    * @param cwd - workspace working directory.
    * @param sessionId - top-level workspace session to reflect on.
@@ -1124,6 +1142,7 @@ export type {
   MemoryJobError,
   MemoryJobKind,
   MemoryJobState,
+  MemoryJobTrigger,
   MemoryJobView,
   MemoryModelSource,
   MemoryModelStatus,

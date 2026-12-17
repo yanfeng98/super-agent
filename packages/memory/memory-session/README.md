@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-session` connects `dsh-memory` to agent sessions. It registers the `memory` tool and `/memory` inspection, reflection, job, and retry commands; injects pinned baseline/update projections and a cadence-based write nudge into top-level sessions; and reports accepted prompts and settle boundaries so reflection jobs can run. Subagent, side, and rewind sessions receive no projection or automatic memory behavior but can call the tool when composed. All messages are durable sourced `user/message` entries with no new session event kind or agent-loop change.
+`dsh-memory-session` connects `dsh-memory` to agent sessions. It registers the `memory` tool and `/memory` inspection, reflection, job, and retry commands; injects pinned baseline/update projections and a cadence-based write nudge into top-level sessions; and reports accepted prompts and settle boundaries so reflection and facts extraction jobs can run. Subagent, side, and rewind sessions receive no projection or automatic memory behavior but can call the tool when composed. All messages are durable sourced `user/message` entries with no new session event kind or agent-loop change.
 
 ## Table of Contents
 
@@ -76,7 +76,7 @@ Projection messages are placed after the claimed user input of the step and befo
 
 When the `memory` tool is visible in the agent's tool registry, the pre-step also counts accepted top-level user prompts since the later of the last attributed memory commit (`Memory-Session-Id` trailer, including background writers triggered by this session) and the last delivered nudge. At `writeNudgeTurns` (default 10) it appends one short sourced advisory `<memory-write-reminder>` message with `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`. The nudge adds no model call, and its delivery resets the cadence; an absent memory tool skips it.
 
-A top-level `user/message` with source kind `user` notifies the memory service that the workspace accepted a prompt, releasing startup-gated automatic jobs. Accepted `compaction/end` events notify the compaction reflection trigger, and `turn/end` settle events notify the step-count trigger; the automation runtime evaluates priority, coalesces waiting jobs, and never receives notifications from subagent, side, or rewind sessions.
+A top-level `user/message` with source kind `user` notifies the memory service that the workspace accepted a prompt, releasing startup-gated automatic jobs. Accepted `compaction/end` events notify the compaction reflection trigger, and `turn/end` settle events notify the step-count reflection trigger and record the settled turn delta for facts extraction. The automation runtime accumulates those deltas durably, debounces until `factsDebounceTurns` (default 4) before running one facts job, evaluates reflection priority, coalesces waiting jobs, and never receives notifications from subagent, side, or rewind sessions.
 
 -----
 
@@ -168,7 +168,7 @@ Append-only: the nudge follows the existing prefix, never rewrites earlier messa
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Automation lives beside this package** — `/memory reflect`, `/memory retry`, `/memory jobs`, and the write nudge delegate job execution to `dsh-memory-automation`; facts extraction, dream consolidation, and the recall sidecar remain follow-up consumers.
+- **Automation lives beside this package** — `/memory reflect`, `/memory retry`, `/memory jobs`, the write nudge, and settled-turn facts extraction delegate job execution to `dsh-memory-automation`; dream consolidation and the recall sidecar remain follow-up consumers.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
 - **No recall injection** — this package does not run a model judge or deliver proactive recall reminders.
 

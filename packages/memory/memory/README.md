@@ -52,11 +52,16 @@ Mount the service beside the session integration in a profile that should use wo
 | `reflectionMaxSteps` | `8` | Maximum model/tool loop steps in one reflection attempt |
 | `reflectionMaxToolCalls` | `32` | Maximum draft tool calls in one reflection attempt |
 | `reflectionTimeoutMs` | `120000` | End-to-end deadline for one reflection attempt |
+| `factsDebounceTurns` | `4` | Settled top-level turns accumulated before facts extraction; the pending window keeps at most this many most recent turns |
+| `factsSnapshotChars` | `24000` | Character budget for accumulated settled-turn deltas sent to facts extraction |
+| `factsMaxSteps` | `8` | Maximum model/tool loop steps in one facts extraction attempt |
+| `factsMaxToolCalls` | `32` | Maximum draft tool calls in one facts extraction attempt |
+| `factsTimeoutMs` | `120000` | End-to-end deadline for one facts extraction attempt |
 | `workerMaxTokens` | `2048` | Output-token cap for one memory worker model request |
 | `backoffBaseMs` | `1000` | First retry delay after a failed automatic memory job |
 | `backoffMaxMs` | `300000` | Maximum retry delay after a failed automatic memory job |
 | `maxAttempts` | `5` | Failed attempts before a job parks for manual retry |
-| `maxQueuedPerSession` | `1` | Maximum queued reflection jobs per top-level session |
+| `maxQueuedPerSession` | `1` | Maximum queued automatic memory jobs per top-level session |
 | `maxQueuedTotal` | `16` | Maximum queued automatic memory jobs per workspace identity |
 | `maxActiveWriters` | `1` | Maximum concurrently running memory workers per workspace identity |
 
@@ -165,7 +170,7 @@ Append-only: the update follows the reusable prefix and does not rewrite an earl
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **No automatic writers or recall here** — the separate `dsh-memory-automation` package owns reflection jobs and draft workers; facts extraction, dream consolidation, and the recall sidecar are later consumers; this package only serves their repository, configuration, status, and projection operations.
+- **No automatic writers or recall here** — the separate `dsh-memory-automation` package owns reflection and facts extraction jobs, draft workers, and validated auto-commit; dream consolidation and the recall sidecar are later consumers; this package only serves their repository, configuration, status, and projection operations.
 - **Local execution host only** — memory repositories live on the local DSH home; remote execution-host filesystem tools do not access this service.
 - **No history merge** — concurrent writers serialize through the lock, and optimistic conflicts reject rather than merge divergent drafts.
 - **Snapshot reads scale with note count** — listing or projecting reads each committed note from Git objects without a persistent cache.

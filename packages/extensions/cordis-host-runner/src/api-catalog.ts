@@ -3569,6 +3569,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'input', description: 'workspace directory, session identity, trigger, and turn.' }],
       },
       {
+        signature: 'async evaluateFacts(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<void>',
+        description: 'Record one settled top-level turn delta and enqueue facts extraction once the configured debounce count is reached.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, and settled turn.' }],
+      },
+      {
         signature: 'async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView>',
         description: 'Enqueue one manual reflection for a workspace session.',
         parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'top-level workspace session to reflect on.' }, { name: 'turnId', description: 'originating turn, when the request came from a turn.' }],
@@ -3714,6 +3719,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         signature: 'async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'> readonly turnId?: string }): Promise<void>',
         description: 'Evaluate automatic reflection triggers at a settle boundary.',
         parameters: [{ name: 'input', description: 'workspace directory, session identity, trigger, and turn.' }],
+      },
+      {
+        signature: 'async evaluateFacts(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<void>',
+        description: 'Record one settled top-level turn delta and enqueue facts extraction once the configured debounce count is reached.',
+        parameters: [{ name: 'input', description: 'workspace directory, session identity, and settled turn.' }],
       },
       {
         signature: 'async reflect(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<MemoryJobView>',
@@ -11005,7 +11015,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryAutomationFace',
-    declaration: 'export interface MemoryAutomationFace {\n    status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>;\n    reflect(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly turnId?: string;\n    }): Promise<MemoryJobView>;\n    retry(input: {\n        readonly cwd: string;\n        readonly jobId?: string;\n    }): Promise<MemoryJobView>;\n    acknowledgeNotice(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly noticeId: string;\n    }): Promise<void>;\n    notifyPromptAccepted(input: MemoryTriggerNotification): Promise<void>;\n    evaluateReflection(input: MemoryTriggerNotification & {\n        readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'>;\n    }): Promise<void>;\n}',
+    declaration: 'export interface MemoryAutomationFace {\n    status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>;\n    reflect(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly turnId?: string;\n    }): Promise<MemoryJobView>;\n    retry(input: {\n        readonly cwd: string;\n        readonly jobId?: string;\n    }): Promise<MemoryJobView>;\n    acknowledgeNotice(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly noticeId: string;\n    }): Promise<void>;\n    notifyPromptAccepted(input: MemoryTriggerNotification): Promise<void>;\n    evaluateReflection(input: MemoryTriggerNotification & {\n        readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'>;\n    }): Promise<void>;\n    evaluateFacts(input: MemoryTriggerNotification): Promise<void>;\n}',
   },
   {
     name: 'MemoryAutomationStatus',
@@ -11045,15 +11055,19 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryJobKind',
-    declaration: 'export type MemoryJobKind = \'reflection\';',
+    declaration: 'export type MemoryJobKind = \'reflection\' | \'facts\';',
   },
   {
     name: 'MemoryJobState',
     declaration: 'export type MemoryJobState = \'queued\' | \'running\' | \'backoff\' | \'parked\' | \'completed\';',
   },
   {
+    name: 'MemoryJobTrigger',
+    declaration: 'export type MemoryJobTrigger = MemoryReflectionTrigger | \'turns\';',
+  },
+  {
     name: 'MemoryJobView',
-    declaration: 'export interface MemoryJobView {\n    readonly id: string;\n    readonly kind: MemoryJobKind;\n    readonly state: MemoryJobState;\n    readonly trigger: MemoryReflectionTrigger;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly attempts: number;\n    readonly maxAttempts: number;\n    readonly nextAttemptAt?: number;\n    readonly baseRevision?: string | null;\n    readonly resultRevision?: string;\n    readonly changedNotes?: number;\n    readonly error?: MemoryJobError;\n    readonly modelSource: MemoryModelSource;\n    readonly provider?: string;\n    readonly model?: string;\n}',
+    declaration: 'export interface MemoryJobView {\n    readonly id: string;\n    readonly kind: MemoryJobKind;\n    readonly state: MemoryJobState;\n    readonly trigger: MemoryJobTrigger;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly attempts: number;\n    readonly maxAttempts: number;\n    readonly nextAttemptAt?: number;\n    readonly baseRevision?: string | null;\n    readonly resultRevision?: string;\n    readonly changedNotes?: number;\n    readonly error?: MemoryJobError;\n    readonly modelSource: MemoryModelSource;\n    readonly provider?: string;\n    readonly model?: string;\n}',
   },
   {
     name: 'MemoryListResult',

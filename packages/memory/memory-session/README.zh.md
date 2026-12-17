@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory-session` 把 `dsh-memory` 接入 agent 会话。它注册 `memory` 工具以及 `/memory` 的检查、反思、任务与重试命令；向顶层会话注入钉住的基线/更新投影与按节奏触发的写入提醒；并报告已接受提示与 settle 边界以便反思任务运行。子代理、旁支与回退子会话不收到投影或自动记忆行为，但在组合暴露时可调用工具。所有消息都是持久带来源的 `user/message` 条目，不引入新会话事件类型或 agent-loop 改动。
+`dsh-memory-session` 把 `dsh-memory` 接入 agent 会话。它注册 `memory` 工具以及 `/memory` 的检查、反思、任务与重试命令；向顶层会话注入钉住的基线/更新投影与按节奏触发的写入提醒；并报告已接受提示与 settle 边界以便反思与事实抽取任务运行。子代理、旁支与回退子会话不收到投影或自动记忆行为，但在组合暴露时可调用工具。所有消息都是持久带来源的 `user/message` 条目，不引入新会话事件类型或 agent-loop 改动。
 
 ## 目录
 
@@ -76,7 +76,7 @@ kind: "package-reference"
 
 当 `memory` 工具在 agent 的工具注册表中可见时，pre-step 还会统计自最近一次归属本会话的记忆提交（`Memory-Session-Id` trailer，包括由该会话触发的后台写入者）与最近一次已投递提醒二者较晚之后，已接受的顶层用户提示数。达到 `writeNudgeTurns`（默认 10）时，追加一条带来源的简短建议消息 `<memory-write-reminder>`，来源为 `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`。提醒不发起模型调用，投递后重置节奏；工具不可见时跳过。
 
-来源类别为 `user` 的顶层 `user/message` 会通知记忆服务该工作区已接受提示，从而释放启动后等待的自动任务。已接受的 `compaction/end` 事件通知压缩反思触发，`turn/end` settle 事件通知步数触发；自动化运行时评估优先级、合并等待任务，且不会收到子代理、旁支或回退子会话的通知。
+来源类别为 `user` 的顶层 `user/message` 会通知记忆服务该工作区已接受提示，从而释放启动后等待的自动任务。已接受的 `compaction/end` 事件通知压缩反思触发，`turn/end` settle 事件通知步数反思触发并记录已结束回合增量供事实抽取。自动化运行时持久累积这些增量，去抖至 `factsDebounceTurns`（默认 4）后运行一次事实抽取任务，并评估反思优先级、合并等待任务，且不会收到子代理、旁支或回退子会话的通知。
 
 -----
 
@@ -168,7 +168,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **自动化位于本包旁侧** — `/memory reflect`、`/memory retry`、`/memory jobs` 与写入提醒把任务执行委托给 `dsh-memory-automation`；事实抽取、梦境整理与召回 sidecar 仍是后续消费者。
+- **自动化位于本包旁侧** — `/memory reflect`、`/memory retry`、`/memory jobs`、写入提醒与已结束回合的事实抽取把任务执行委托给 `dsh-memory-automation`；梦境整理与召回 sidecar 仍是后续消费者。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
 - **不注入召回提醒** — 本包不运行模型判断者，也不投递主动召回提醒。
 

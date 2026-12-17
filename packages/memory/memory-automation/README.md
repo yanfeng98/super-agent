@@ -1,5 +1,5 @@
 ---
-description: "Durable automatic workspace memory reflection jobs: settle triggers, isolated draft workers, parent validation, automatic commits, and backoff/parking."
+description: "Durable automatic workspace memory jobs: reflection and settled-turn facts extraction with isolated draft workers, parent validation, automatic commits, and backoff/parking."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-automation` runs automatic workspace memory reflection as durable internal jobs instead of Agent sessions. It captures the effective memory model and bounded session snapshot, lets an internal model worker edit only an isolated Markdown draft through closed tools, then validates and auto-commits accepted changes through the memory service with writer and session metadata. Failures back off, park with visible state, and retry with preserved input. It attaches to `ctx.memory` for page and command status.
+`dsh-memory-automation` runs automatic workspace memory reflection and settled-turn facts extraction as durable internal jobs instead of Agent sessions. It captures the effective memory model and a bounded session snapshot or accumulated turn deltas, lets an internal model worker edit only an isolated Markdown draft through closed tools, then validates and auto-commits accepted changes through the memory service with writer and session metadata. Failures back off, park with visible state, and retry with preserved input. It attaches to `ctx.memory` for page and command status.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount the runtime beside the memory service and session integration in a profile that should run automatic reflection. Configuration lives on `@deepseek-ai/dsh-memory`; invalid values fail that plugin at load.
+Mount the runtime beside the memory service and session integration in a profile that should run automatic reflection and facts extraction. Configuration lives on `@deepseek-ai/dsh-memory`; invalid values fail that plugin at load.
 
 ```yaml
 - id: memory
@@ -35,6 +35,7 @@ Mount the runtime beside the memory service and session integration in a profile
       provider: deepseek
       model: deepseek-chat
     reflectionSteps: 25
+    factsDebounceTurns: 4
     backoffBaseMs: 1000
     backoffMaxMs: 300000
     maxAttempts: 5
@@ -44,19 +45,19 @@ Mount the runtime beside the memory service and session integration in a profile
   name: '@deepseek-ai/dsh-memory-automation'
 ```
 
-The memory service owns the validated fields and defaults: `memoryModel` (dedicated provider, model, and optional reasoning effort; unset inherits the triggering session model), `reflectionSteps` (25), `reflectionSnapshotChars` (24000), `reflectionMaxSteps` (8), `reflectionMaxToolCalls` (32), `reflectionTimeoutMs` (120000), `workerMaxTokens` (2048), `backoffBaseMs` (1000), `backoffMaxMs` (300000), `maxAttempts` (5), `maxQueuedPerSession` (1), `maxQueuedTotal` (16), and `maxActiveWriters` (1). The complete field reference is the generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-memory).
+The memory service owns the validated fields and defaults: `memoryModel` (dedicated provider, model, and optional reasoning effort; unset inherits the triggering session model), `reflectionSteps` (25), `reflectionSnapshotChars` (24000), `reflectionMaxSteps` (8), `reflectionMaxToolCalls` (32), `reflectionTimeoutMs` (120000), `factsDebounceTurns` (4), `factsSnapshotChars` (24000), `factsMaxSteps` (8), `factsMaxToolCalls` (32), `factsTimeoutMs` (120000), `workerMaxTokens` (2048), `backoffBaseMs` (1000), `backoffMaxMs` (300000), `maxAttempts` (5), `maxQueuedPerSession` (1), `maxQueuedTotal` (16), and `maxActiveWriters` (1). The complete field reference is the generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-memory).
 
 ### Triggers and scheduler
 
-The session integration notifies the runtime when a top-level session accepts a user prompt, accepts a compaction, or reaches a turn settle. Compaction and step-count triggers are evaluated at settle with priority manual > compaction > step count. At most one reflection job is active (`running` or `backoff`) and at most one coalesced job is queued per top-level session; later triggers upgrade the waiting trigger and snapshot instead of creating extra jobs. Durable state is stored as `automation.json` under the identity runtime directory, alongside bounded completed-job history.
+The session integration notifies the runtime when a top-level session accepts a user prompt, accepts a compaction, or reaches a turn settle. Compaction and step-count reflection triggers are evaluated at settle with priority manual > compaction > step count. At most one reflection job is active (`running` or `backoff`) and at most one coalesced job is queued per top-level session; later triggers upgrade the waiting trigger and snapshot instead of creating extra jobs. Durable state is stored as `automation.json` under the identity runtime directory, alongside bounded completed-job history.
 
-After host startup, persisted queued or backed-off jobs stay gated until the workspace observes an accepted top-level user prompt or an explicit manual trigger or retry. Manual requests through `/memory reflect` or `memory.workspaceReflect` set the workspace gate for that explicit action. Running a job increments its attempt count and captures the base committed revision before materializing the draft.
+Each settled top-level turn appends a bounded, credential-masked turn delta to the durable `pendingFacts` window for its session. The window keeps at most `factsDebounceTurns` most recent turns and fits `factsSnapshotChars`; duplicate turn ids are ignored. Reaching the debounce count enqueues one `facts` job with trigger `turns`, coalescing into an existing queued facts job for the same session or leaving the deltas pending while the per-session or total queue limit is reached. Subagent, side, and rewind sessions never record deltas or enqueue facts jobs. Queued or backed-off jobs and pending facts wait after host startup until the workspace observes an accepted top-level user prompt or an explicit manual trigger or retry. Manual requests through `/memory reflect` or `memory.workspaceReflect` set the workspace gate for that explicit action. Running a job increments its attempt count and captures the base committed revision before materializing the draft.
 
 ### Isolated draft and parent commit
 
-Each attempt materializes committed notes at its base revision into `runtimePath/drafts/<jobId>`. The internal model worker runs a bounded tool loop over the closed draft tool set (`memory_draft_list`, `memory_draft_read`, `memory_draft_write`, `memory_draft_delete`) and calls the LLM service directly with purpose `memory-reflection`; it is never an Agent session and exposes no shell, filesystem, or repository operation. Draft reads mask recognized credentials before model output.
+Each attempt materializes committed notes at its base revision into `runtimePath/drafts/<jobId>`. The internal model worker runs a bounded tool loop over the closed draft tool set (`memory_draft_list`, `memory_draft_read`, `memory_draft_write`, `memory_draft_delete`) and calls the LLM service directly with purpose `memory-reflection` for reflection or `memory-facts` for facts extraction; it is never an Agent session and exposes no shell, filesystem, or repository operation. Draft reads mask recognized credentials before model output. The facts worker reads the existing draft notes and merges atomic durable facts into them, updating existing notes instead of creating duplicates; both workers' edited notes are compared against the base snapshot so unchanged or duplicate content produces no mutation or commit.
 
-When the worker finishes without tool calls, the parent scans the draft fail-closed for symlinks, non-regular files, unsafe or non-note paths, and oversized files. It compares draft notes with the committed snapshot to build one atomic `MemoryChange[]` batch and commits it through `MemoryService.commit` with `Memory-Writer-Kind: reflection`, the originating session id, and the turn id when applicable. A conflict against the base revision or any validation failure is recorded as a visible job failure and never leaves a partial commit.
+When the worker finishes without tool calls, the parent scans the draft fail-closed for symlinks, non-regular files, unsafe or non-note paths, and oversized files. It compares draft notes with the committed snapshot to build one atomic `MemoryChange[]` batch and commits it through `MemoryService.commit` with `Memory-Writer-Kind: reflection` or `facts`, the originating session id, and the turn id when applicable. Draft writes and the parent commit both reject malformed notes and recognized credentials; a conflict against the base revision or any validation failure is recorded as a visible job failure and never leaves a partial commit.
 
 ### Backoff, parking, retry, and notices
 
@@ -79,7 +80,7 @@ The runtime resolves an identity runtime record per workspace, serializes state 
 | [`src/index.ts`](src/index.ts) | `MemoryAutomation`, identity runtimes, durable queue, triggers, scheduler, worker commit path, backoff/parking, and memory service attachment |
 | [`src/state.ts`](src/state.ts) | Fail-closed state validation, atomic persistence, and corrupt-state quarantine |
 | [`src/draft.ts`](src/draft.ts) | Draft materialization, draft scan, and closed draft tool execution |
-| [`src/worker.ts`](src/worker.ts) | Internal reflection model loop, system prompt, and bounded tool dispatch |
+| [`src/worker.ts`](src/worker.ts) | Internal reflection and facts extraction model loops, system prompts, and bounded tool dispatch |
 | [`src/types.ts`](src/types.ts) | Persisted job, notice, state, model, and worker limit types |
 
 </details>
@@ -127,11 +128,40 @@ Zero direct tokens in main sessions beyond the existing memory projection budget
 
 Append-only through the existing memory projection/update messages; reflection itself does not rewrite a session's request prefix.
 
+### Internal facts extraction worker request
+
+#### What the model sees
+
+The worker receives a fixed system prompt describing atomic durable fact extraction, deduplication into existing notes, the note format, and the closed draft tool set, followed by one user message containing the trigger and the bounded credential-masked settled-turn deltas framed in `<turn-deltas>`. Each request declares the four draft tools `memory_draft_list`, `memory_draft_read`, `memory_draft_write`, and `memory_draft_delete` with their JSON schemas. Between requests, the worker receives its own assistant tool calls and canonical JSON draft-tool results, including credential-masked note reads.
+
+#### Token effect
+
+One bounded system prompt and up to `factsSnapshotChars` accumulated turn deltas are sent per facts extraction attempt, plus model/tool-loop messages capped by `factsMaxSteps`, `factsMaxToolCalls`, and `workerMaxTokens` per request.
+
+#### KV Cache effect
+
+Facts extraction requests are fresh internal calls with no conversation prefix reuse; each attempt starts a new message sequence, and later tool-loop steps append to that attempt only.
+
+### Automatic facts extraction commit
+
+#### What the model sees
+
+Committed facts extraction changes reach later session requests only through the ordinary workspace memory baseline or update projection, rendered by `dsh-memory-session` as reference context. The internal worker conversation and draft operations never enter any Agent session log or main model history.
+
+#### Token effect
+
+Zero direct tokens in main sessions beyond the existing memory projection budget; a later update projects the resulting committed change at most once per step.
+
+#### KV Cache effect
+
+Append-only through the existing memory projection/update messages; facts extraction itself does not rewrite a session's request prefix.
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Reflection only** — facts extraction, dream consolidation, and the recall sidecar are separate consumers that build on this runtime and memory service.
+- **Reflection and facts extraction only** — dream consolidation and the recall sidecar are separate consumers that build on this runtime and memory service.
+- **Bounded pending facts window** — when automatic writers or queue limits are busy, the durable pending-facts window keeps only the most recent `factsDebounceTurns` turns within `factsSnapshotChars`; older pending deltas are replaced by newer settled turns.
 - **Active workspace sessions only for manual targets** — `/memory reflect <sessionId>` resolves the current top-level session or another live attached session; stored older-session snapshot selection belongs to the dream consolidation surface.
 - **Single-process scheduler state** — durable state is checked atomically and commits serialize through the memory service lock, but concurrent host processes sharing one runtime directory do not coordinate the scheduler file.
 - **Plain tool-loop worker** — the internal worker is bounded by configured steps, tool calls, output tokens, and attempt deadlines rather than a separate sandboxed process.

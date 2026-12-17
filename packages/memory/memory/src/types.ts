@@ -44,13 +44,16 @@ export interface MemoryModelStatus {
 }
 
 /** Kind of durable automatic memory job. */
-export type MemoryJobKind = 'reflection'
+export type MemoryJobKind = 'reflection' | 'facts'
 
 /** Durable state of one automatic memory job. */
 export type MemoryJobState = 'queued' | 'running' | 'backoff' | 'parked' | 'completed'
 
 /** Why an automatic reflection was requested. */
 export type MemoryReflectionTrigger = 'steps' | 'compaction' | 'manual'
+
+/** Why an automatic memory job was requested. */
+export type MemoryJobTrigger = MemoryReflectionTrigger | 'turns'
 
 /** Structured visible failure of one memory job. */
 export interface MemoryJobError {
@@ -69,7 +72,7 @@ export interface MemoryJobView {
   /** Current durable job state. */
   readonly state: MemoryJobState
   /** Trigger that created or upgraded the job. */
-  readonly trigger: MemoryReflectionTrigger
+  readonly trigger: MemoryJobTrigger
   /** Originating top-level session identity, when known. */
   readonly sessionId?: string
   /** Originating turn identity, when the trigger occurred in a turn. */

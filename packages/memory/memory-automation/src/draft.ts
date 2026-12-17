@@ -1,5 +1,5 @@
 /**
- * Isolated reflection draft checkout and the restricted draft-note tool set.
+ * Isolated memory draft checkout and the restricted draft-note tool set.
  * The draft is materialized from committed notes at the job base revision;
  * the worker can only list, read, write, and delete repository-relative
  * Markdown note paths inside that directory. The parent scans the draft and
@@ -16,10 +16,10 @@ import type {} from '@deepseek-ai/dsh-memory'
 import { MemoryError } from '@deepseek-ai/dsh-memory'
 import type { MemoryNote } from '@deepseek-ai/dsh-memory'
 
-/** Maximum files accepted in one reflection draft. */
+/** Maximum files accepted in one memory draft. */
 const MAX_DRAFT_FILES = 128
 
-/** Model-facing names of the closed reflection draft tool set. */
+/** Model-facing names of the closed memory draft tool set. */
 export const DRAFT_TOOL_NAMES = {
   list: 'memory_draft_list',
   read: 'memory_draft_read',
@@ -27,16 +27,16 @@ export const DRAFT_TOOL_NAMES = {
   delete: 'memory_draft_delete',
 } as const
 
-/** Tool schemas offered to the reflection worker model. */
+/** Tool schemas offered to the internal memory worker model. */
 export const DRAFT_TOOLS: readonly ToolSchema[] = [
   {
     name: DRAFT_TOOL_NAMES.list,
-    description: 'List Markdown memory notes in the isolated reflection draft. Takes no arguments.',
+    description: 'List Markdown memory notes in the isolated memory draft. Takes no arguments.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: DRAFT_TOOL_NAMES.read,
-    description: 'Read one Markdown memory note from the isolated reflection draft.',
+    description: 'Read one Markdown memory note from the isolated memory draft.',
     parameters: {
       type: 'object',
       properties: {
@@ -48,7 +48,7 @@ export const DRAFT_TOOLS: readonly ToolSchema[] = [
   },
   {
     name: DRAFT_TOOL_NAMES.write,
-    description: 'Create or replace one complete Markdown note in the isolated reflection draft. Content must include YAML frontmatter with a non-empty description.',
+    description: 'Create or replace one complete Markdown note in the isolated memory draft. Content must include YAML frontmatter with a non-empty description.',
     parameters: {
       type: 'object',
       properties: {
@@ -61,7 +61,7 @@ export const DRAFT_TOOLS: readonly ToolSchema[] = [
   },
   {
     name: DRAFT_TOOL_NAMES.delete,
-    description: 'Delete one Markdown memory note from the isolated reflection draft.',
+    description: 'Delete one Markdown memory note from the isolated memory draft.',
     parameters: {
       type: 'object',
       properties: {
@@ -83,7 +83,7 @@ function draftPath(root: string, path: string, validate: (path: string) => strin
   const normalized = validate(path)
   const target = resolve(root, ...normalized.split('/'))
   if (target !== root && !target.startsWith(`${root}${sep}`)) {
-    throw new MemoryError('memory note path escapes the reflection draft', 'MEMORY_INVALID_PATH')
+    throw new MemoryError('memory note path escapes the memory draft', 'MEMORY_INVALID_PATH')
   }
   return target
 }
@@ -102,7 +102,7 @@ async function assertNoSymlink(root: string, target: string): Promise<void> {
       throw error
     }
     if (info.isSymbolicLink()) {
-      throw new MemoryError('memory note path crosses a symlink in the reflection draft', 'MEMORY_INVALID_PATH')
+      throw new MemoryError('memory note path crosses a symlink in the memory draft', 'MEMORY_INVALID_PATH')
     }
   }
 }
@@ -203,14 +203,14 @@ export async function executeDraftTool(
       await assertNoSymlink(resolve(draftDir), target)
       try {
         const info = await lstat(target)
-        if (info.isSymbolicLink()) throw new MemoryError('memory note path crosses a symlink in the reflection draft', 'MEMORY_INVALID_PATH')
+        if (info.isSymbolicLink()) throw new MemoryError('memory note path crosses a symlink in the memory draft', 'MEMORY_INVALID_PATH')
         if (info.size > maxNoteBytes) {
           throw new MemoryError(`memory note exceeds the configured ${maxNoteBytes}-byte limit`, 'MEMORY_NOTE_TOO_LARGE')
         }
         const content = await readFile(target, 'utf8')
         return { path: ctx.memory.mask(path), content: ctx.memory.mask(content) }
       } catch (error) {
-        if (errorCode(error) === 'ENOENT') throw new MemoryError('memory note was not found in the reflection draft', 'MEMORY_NOTE_NOT_FOUND')
+        if (errorCode(error) === 'ENOENT') throw new MemoryError('memory note was not found in the memory draft', 'MEMORY_NOTE_NOT_FOUND')
         throw error
       }
     }
@@ -232,15 +232,15 @@ export async function executeDraftTool(
       await assertNoSymlink(root, target)
       try {
         const info = await lstat(target)
-        if (info.isSymbolicLink()) throw new MemoryError('memory note path crosses a symlink in the reflection draft', 'MEMORY_INVALID_PATH')
+        if (info.isSymbolicLink()) throw new MemoryError('memory note path crosses a symlink in the memory draft', 'MEMORY_INVALID_PATH')
         await unlink(target)
         return { path: ctx.memory.mask(path), action: 'deleted' }
       } catch (error) {
-        if (errorCode(error) === 'ENOENT') throw new MemoryError('memory note was not found in the reflection draft', 'MEMORY_NOTE_NOT_FOUND')
+        if (errorCode(error) === 'ENOENT') throw new MemoryError('memory note was not found in the memory draft', 'MEMORY_NOTE_NOT_FOUND')
         throw error
       }
     }
     default:
-      throw new MemoryError(`unknown reflection draft tool "${name}"`, 'MEMORY_WORKER_FAILED')
+      throw new MemoryError(`unknown memory draft tool "${name}"`, 'MEMORY_WORKER_FAILED')
   }
 }

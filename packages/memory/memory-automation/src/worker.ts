@@ -1,7 +1,8 @@
 /**
- * Internal reflection model worker: a bounded, tool-calling loop over a closed
- * draft-note tool set. It calls the LLM service directly and never runs as an
- * Agent session; the parent scans and validates the isolated draft afterward.
+ * Internal automatic memory model workers: bounded, tool-calling loops over a
+ * closed draft-note tool set for reflection and facts extraction. They call
+ * the LLM service directly and never run as Agent sessions; the parent scans
+ * and validates the isolated draft afterward.
  *
  * @module @deepseek-ai/dsh-memory-automation/worker
  */
@@ -20,15 +21,12 @@ import type {
   RequestMessage,
 } from '@deepseek-ai/dsh-llm'
 import type { Context } from '@deepseek-ai/cordis'
-import type { MemoryReflectionTrigger } from '@deepseek-ai/dsh-memory'
+import type { MemoryJobKind, MemoryJobTrigger } from '@deepseek-ai/dsh-memory'
 import { DRAFT_TOOLS, executeDraftTool } from './draft.ts'
 import type { JobModel, WorkerLimits } from './types.ts'
 
-/** Fixed model-facing system prompt for the internal reflection worker. */
-export const REFLECTION_SYSTEM_PROMPT = [
-  'You are an internal workspace memory reflection worker. Review the bounded session snapshot and the existing memory notes in the isolated draft, then propose durable memory note changes using only the provided draft tools.',
-  '',
-  'You have no shell, filesystem, or repository control. You may only list, read, write, and delete Markdown notes inside the isolated draft. The parent process validates every proposed change and commits accepted changes automatically; never claim a change is committed yourself.',
+/** Shared model-facing note format and draft-tool contract lines. */
+const NOTE_FORMAT_LINES = [
   '',
   'Note format:',
   '- Every note is a Markdown file with YAML frontmatter containing a non-empty `description` string, for example:',
@@ -40,24 +38,53 @@ export const REFLECTION_SYSTEM_PROMPT = [
   '- Capture durable conventions, decisions, corrections, preferences, and reusable procedures likely to help future sessions. Do not store secrets, credentials, transient task state, or speculation.',
   '- Prefer updating an existing note over creating duplicates. Delete a note only when it is clearly obsolete or superseded.',
   '- Do not edit instruction files such as AGENTS.md and do not write outside note paths.',
+]
+
+/** Fixed model-facing system prompt for the internal reflection worker. */
+export const REFLECTION_SYSTEM_PROMPT = [
+  'You are an internal workspace memory reflection worker. Review the bounded session snapshot and the existing memory notes in the isolated draft, then propose durable memory note changes using only the provided draft tools.',
+  '',
+  'You have no shell, filesystem, or repository control. You may only list, read, write, and delete Markdown notes inside the isolated draft. The parent process validates every proposed change and commits accepted changes automatically; never claim a change is committed yourself.',
+  ...NOTE_FORMAT_LINES,
   '',
   'When finished, stop calling tools and reply with one short plain-text summary. If no memory change is warranted, make no writes.',
 ].join('\n')
 
-/** Input to one reflection worker run. */
-export interface ReflectionWorkerInput {
+/** Fixed model-facing system prompt for the internal facts extraction worker. */
+export const FACTS_SYSTEM_PROMPT = [
+  'You are an internal workspace memory facts extraction worker. Review the bounded deltas from settled session turns and the existing memory notes in the isolated draft, then merge atomic durable facts into memory notes using only the provided draft tools.',
+  '',
+  'You have no shell, filesystem, or repository control. You may only list, read, write, and delete Markdown notes inside the isolated draft. The parent process validates every proposed change and commits accepted changes automatically; never claim a change is committed yourself.',
+  '',
+  'Extraction rules:',
+  '- Extract only atomic, durable facts likely to help future sessions: project conventions, confirmed decisions, user preferences, corrections, constraints, and reusable lessons.',
+  '- Ignore transient task progress, one-off details, speculation, credentials, tokens, passwords, and secrets.',
+  '- Deduplicate before writing: read the relevant existing note, update it instead of creating a duplicate note, and do not repeat facts already recorded there. Merge related facts into the same note.',
+  ...NOTE_FORMAT_LINES,
+  '',
+  'When finished, stop calling tools and reply with one short plain-text summary. If no durable fact is warranted, make no writes.',
+].join('\n')
+
+/** Input to one automatic memory worker run. */
+export interface MemoryWorkerInput {
+  /** Worker kind: reflection over a session or facts extraction from settled turns. */
+  readonly kind: MemoryJobKind
   /** Captured model selection. */
   readonly model: JobModel
-  /** Bounded credential-masked session snapshot. */
+  /** Bounded credential-masked session snapshot or settled turn deltas. */
   readonly snapshot: string
-  /** Trigger that started the reflection. */
-  readonly trigger: MemoryReflectionTrigger
+  /** Trigger that started the job. */
+  readonly trigger: MemoryJobTrigger
   /** Isolated draft directory. */
   readonly draftDir: string
   /** Configured worker bounds. */
   readonly limits: WorkerLimits
   /** Attempt cancellation. */
   readonly signal: AbortSignal
+}
+
+function workerLabel(kind: MemoryJobKind): string {
+  return kind === 'facts' ? 'facts extraction worker' : 'reflection worker'
 }
 
 function workerError(code: string, message: string): Error & { code: string } {
@@ -74,7 +101,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function userInput(input: ReflectionWorkerInput): string {
+function userInput(input: MemoryWorkerInput): string {
+  if (input.kind === 'facts') {
+    const snapshot = input.snapshot.trim() === '' ? '(no settled turn content captured)' : input.snapshot.trim()
+    return [
+      `Facts extraction trigger: ${input.trigger}.`,
+      '',
+      'Settled turn deltas:',
+      '<turn-deltas>',
+      snapshot,
+      '</turn-deltas>',
+      '',
+      'Inspect the isolated draft with the draft tools, merge the durable facts into the appropriate notes without duplicates, and finish without tool calls when done.',
+    ].join('\n')
+  }
   const snapshot = input.snapshot.trim() === '' ? '(no session content captured)' : input.snapshot.trim()
   return [
     `Reflection trigger: ${input.trigger}.`,
@@ -110,17 +150,18 @@ function blocksSummary(blocks: readonly ContentBlock[]): string {
 }
 
 /**
- * Run one reflection worker attempt to completion. The worker edits only the
- * isolated draft directory and returns when the model finishes without tool
- * calls; failures escape for the parent's backoff or parking decision.
+ * Run one automatic memory worker attempt to completion. The worker edits only
+ * the isolated draft directory and returns when the model finishes without
+ * tool calls; failures escape for the parent's backoff or parking decision.
  * @param ctx - plugin context carrying the memory service and LLM runtime.
- * @param input - model selection, session snapshot, draft, bounds, and cancellation.
+ * @param input - worker kind, model selection, snapshot, draft, bounds, and cancellation.
  * @returns the final plain-text summary.
  */
-export async function runReflectionWorker(ctx: Context, input: ReflectionWorkerInput): Promise<string> {
+export async function runMemoryWorker(ctx: Context, input: MemoryWorkerInput): Promise<string> {
   const llm = ctx.get('llm')
+  const label = workerLabel(input.kind)
   if (llm === undefined) {
-    throw workerError('MEMORY_MODEL_UNAVAILABLE', 'the language model service is unavailable for memory reflection')
+    throw workerError('MEMORY_MODEL_UNAVAILABLE', `the language model service is unavailable for memory ${input.kind}`)
   }
   const { model } = input
   if (model.provider === undefined || model.model === undefined) {
@@ -145,11 +186,11 @@ export async function runReflectionWorker(ctx: Context, input: ReflectionWorkerI
       ...model.reasoningEffort === undefined
         ? {}
         : { reasoningEffort: brandString<ReasoningEffortId>(model.reasoningEffort) },
-      system: REFLECTION_SYSTEM_PROMPT,
+      system: input.kind === 'facts' ? FACTS_SYSTEM_PROMPT : REFLECTION_SYSTEM_PROMPT,
       messages: [...messages],
       tools: [...DRAFT_TOOLS],
       maxTokens: input.limits.maxTokens,
-      purpose: 'memory-reflection',
+      purpose: input.kind === 'facts' ? 'memory-facts' : 'memory-reflection',
       signal: input.signal,
     }
     const assembler = new BlockAssembler()
@@ -167,7 +208,7 @@ export async function runReflectionWorker(ctx: Context, input: ReflectionWorkerI
       throw LlmError.fromFailure(finish.failure)
     }
     if (finish.kind === 'max-tokens') {
-      throw workerError('MEMORY_WORKER_MAX_TOKENS', 'reflection worker response reached the output-token cap')
+      throw workerError('MEMORY_WORKER_MAX_TOKENS', `${label} response reached the output-token cap`)
     }
     const blocks = assembler.blocks()
     const summary = blocksSummary(blocks)
@@ -180,7 +221,7 @@ export async function runReflectionWorker(ctx: Context, input: ReflectionWorkerI
     }))
     for (const call of calls) {
       if (toolCalls >= input.limits.maxToolCalls) {
-        throw workerError('MEMORY_WORKER_TOOL_BUDGET', `reflection worker exceeded ${input.limits.maxToolCalls} draft tool calls`)
+        throw workerError('MEMORY_WORKER_TOOL_BUDGET', `${label} exceeded ${input.limits.maxToolCalls} draft tool calls`)
       }
       toolCalls += 1
       let resultText: string
@@ -210,8 +251,8 @@ export async function runReflectionWorker(ctx: Context, input: ReflectionWorkerI
       }))
     }
     if (step === input.limits.maxSteps - 1) {
-      throw workerError('MEMORY_WORKER_MAX_STEPS', `reflection worker exceeded ${input.limits.maxSteps} model steps`)
+      throw workerError('MEMORY_WORKER_MAX_STEPS', `${label} exceeded ${input.limits.maxSteps} model steps`)
     }
   }
-  throw workerError('MEMORY_WORKER_MAX_STEPS', `reflection worker exceeded ${input.limits.maxSteps} model steps`)
+  throw workerError('MEMORY_WORKER_MAX_STEPS', `${label} exceeded ${input.limits.maxSteps} model steps`)
 }

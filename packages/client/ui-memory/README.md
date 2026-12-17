@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-memory` adds the optional **Memory** sidebar entry and root-scoped main panel for the current workspace's committed memory repository: it lists and searches notes, opens a validated Markdown editor, and saves or deletes with optimistic revision checks as user commits. It shows the effective background model, dedicated or inherited source, availability, one-time inherited-cost notices, and durable reflection job controls with manual reflection and retry. Dedicated Chat blocks render memory baseline/update context and write reminders. Every visible string is localized.
+`dsh-client-ui-memory` adds the optional **Memory** sidebar entry and root-scoped main panel for the current workspace's committed memory repository: it lists and searches notes, opens a validated Markdown editor, and saves or deletes with optimistic revision checks as user commits. It shows the effective background model, dedicated or inherited source, availability, one-time inherited-cost notices, and durable automatic memory job controls with manual reflection and retry. Dedicated Chat blocks render memory baseline/update context and write reminders. Every visible string is localized.
 
 ## Table of Contents
 
@@ -50,7 +50,7 @@ The list groups committed notes into **System notes** (`system/`) and **Other no
 
 ### Model status, notices, and automation
 
-The page header area reports the effective background model as `provider/model`, marks it **Dedicated** or **Inherited**, shows the inherited-cost explanation when inherited, and surfaces a visible degraded reason when the provider or model is unavailable. When the runtime issues a pending one-time inherited-cost notice for the current session, a notice banner appears with a **Dismiss** action that acknowledges it through the memory Remote; the notice is never model context. The **Reflection and jobs** section refreshes the snapshot, triggers **Reflect now** for the current top-level session, lists durable jobs with localized state, trigger, attempt count, completion result, and failure text, and offers **Retry** for parked or backoff jobs. Session-unavailable, queue-full, model-unavailable, job-not-found, and missing-runtime failures are mapped to localized guidance.
+The page header area reports the effective background model as `provider/model`, marks it **Dedicated** or **Inherited**, shows the inherited-cost explanation when inherited, and surfaces a visible degraded reason when the provider or model is unavailable. When the runtime issues a pending one-time inherited-cost notice for the current session, a notice banner appears with a **Dismiss** action that acknowledges it through the memory Remote; the notice is never model context. The **Reflection and jobs** section refreshes the snapshot, triggers **Reflect now** for the current top-level session, lists durable reflection and facts extraction jobs with localized state, trigger (including **Settled turns** for facts extraction), attempt count, completion result, and failure text, and offers **Retry** for parked or backoff jobs. Session-unavailable, queue-full, model-unavailable, job-not-found, and missing-runtime failures are mapped to localized guidance.
 
 ### Memory context blocks
 
@@ -107,7 +107,7 @@ None; the page does not influence model requests or the preview prefix.
 
 - **Current workspace only** — there is no cross-workspace memory overview and no editing of another project's repository.
 - **Existing committed notes only** — the page views, edits, and deletes committed notes; it does not create a new note path from the empty state.
-- **Reflection only** — the page triggers reflection and retries jobs; facts extraction, dream consolidation, and recall controls belong to later automation surfaces.
+- **Reflection trigger only** — the page triggers manual reflection and retries any automatic job, but only displays facts extraction jobs and leaves dream consolidation and recall controls to later automation surfaces.
 - **No live push refresh** — the snapshot refreshes after page operations, the explicit Refresh jobs action, retries, conflict reloads, and workspace changes; another client's commit or a background job state change appears after the next refresh or reload.
 
 <a id="dev-note"></a>

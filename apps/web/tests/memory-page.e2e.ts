@@ -79,6 +79,12 @@ describe('web e2e: workspace memory curation and context rendering', () => {
           attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
           changedNotes: 1, resultRevision: deploy.revision,
         },
+        {
+          id: 'completed-facts-job', kind: 'facts', state: 'completed', trigger: 'turns',
+          sessionId: String(agent.session.id), createdAt: now - 6000, updatedAt: now - 4000,
+          attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
+          changedNotes: 1, resultRevision: deploy.revision,
+        },
       ],
       notices: {
         [String(agent.session.id)]: [{
@@ -168,8 +174,9 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     await memoryPage.locator('[data-memory-notice]').waitFor({ timeout: 10_000 })
     expect(await memoryPage.locator('[data-memory-notice]').innerText()).toContain('may add model usage')
     expect(await memoryPage.locator('[data-memory-job="parked"]').count()).toBe(1)
-    expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(1)
+    expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(2)
     expect(await memoryPage.locator('[data-memory-job="parked"]').innerText()).toContain('Provider "replay" is unavailable')
+    expect(await memoryPage.locator('[data-memory-job-id="completed-facts-job"]').innerText()).toContain('Settled turns')
     if (process.env.DSH_MEMORY_EVIDENCE_DIR !== undefined) {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-page.png') })

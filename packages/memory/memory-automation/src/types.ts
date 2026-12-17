@@ -8,21 +8,22 @@
 
 import type {
   MemoryJobError,
+  MemoryJobKind,
   MemoryJobState,
+  MemoryJobTrigger,
   MemoryModelSource,
-  MemoryReflectionTrigger,
 } from '@deepseek-ai/dsh-memory'
 
 /** One persisted automation job record. */
 export interface PersistedJob {
   /** Stable job identity. */
   readonly id: string
-  /** Job kind; only reflection exists in this release. */
-  readonly kind: 'reflection'
+  /** Job kind: reflection over the session or facts extraction from settled turns. */
+  readonly kind: MemoryJobKind
   /** Durable job state. */
   readonly state: MemoryJobState
   /** Trigger that created or upgraded the job. */
-  readonly trigger: MemoryReflectionTrigger
+  readonly trigger: MemoryJobTrigger
   /** Originating top-level session identity, when known. */
   readonly sessionId?: string
   /** Originating turn identity, when triggered in a turn. */
@@ -59,6 +60,16 @@ export interface PersistedJob {
   readonly input?: string
 }
 
+/** One persisted settled top-level turn delta awaiting facts extraction. */
+export interface PersistedFactsDelta {
+  /** Turn number the delta was captured from. */
+  readonly turnId: string
+  /** Bounded credential-masked user and assistant text from the settled turn. */
+  readonly text: string
+  /** Unix epoch milliseconds when the turn settled. */
+  readonly createdAt: number
+}
+
 /** One persisted one-time session notice. */
 export interface PersistedNotice {
   /** Notice identity for acknowledgement. */
@@ -83,6 +94,8 @@ export interface PersistedState {
   readonly notices: Record<string, PersistedNotice[]>
   /** Total session step count at the latest accepted reflection trigger, keyed by session identity. */
   readonly sessionSteps: Record<string, number>
+  /** Settled turn deltas awaiting facts debounce, keyed by session identity. */
+  readonly pendingFacts: Record<string, PersistedFactsDelta[]>
 }
 
 /** Configuration-derived limits for one job attempt. */

@@ -52,11 +52,16 @@ kind: "package-reference"
 | `reflectionMaxSteps` | `8` | 单次反思尝试的最大模型/工具循环步数 |
 | `reflectionMaxToolCalls` | `32` | 单次反思尝试的最大草稿工具调用数 |
 | `reflectionTimeoutMs` | `120000` | 单次反思尝试的端到端期限 |
+| `factsDebounceTurns` | `4` | 事实抽取前累计的已结束顶层回合数；待处理窗口最多保留最近这么多个回合 |
+| `factsSnapshotChars` | `24000` | 发送给事实抽取的已结束回合增量累计字符预算 |
+| `factsMaxSteps` | `8` | 单次事实抽取尝试的最大模型/工具循环步数 |
+| `factsMaxToolCalls` | `32` | 单次事实抽取尝试的最大草稿工具调用数 |
+| `factsTimeoutMs` | `120000` | 单次事实抽取尝试的端到端期限 |
 | `workerMaxTokens` | `2048` | 记忆 worker 单次模型请求的输出 token 上限 |
 | `backoffBaseMs` | `1000` | 自动记忆任务失败后的首次重试延迟 |
 | `backoffMaxMs` | `300000` | 自动记忆任务失败后的最大重试延迟 |
 | `maxAttempts` | `5` | 任务停泊等待手动重试前的失败尝试次数 |
-| `maxQueuedPerSession` | `1` | 每个顶层会话的最大排队反思任务数 |
+| `maxQueuedPerSession` | `1` | 每个顶层会话的最大排队自动记忆任务数 |
 | `maxQueuedTotal` | `16` | 每个工作区身份的最大排队自动记忆任务数 |
 | `maxActiveWriters` | `1` | 每个工作区身份的最大并发记忆 worker 数 |
 
@@ -165,7 +170,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **不含自动写入或召回** — 反思、事实抽取、梦境整合、写入提醒与召回 sidecar 都是独立消费者；本包只服务它们的仓库与投影操作。
+- **不含自动写入或召回** — 反思与事实抽取任务、草稿 worker 与校验后自动提交位于独立的 `dsh-memory-automation` 包；梦境整合与召回 sidecar 是后续消费者；本包只服务它们的仓库、配置、状态与投影操作。
 - **仅本地执行主机** — 记忆仓库位于本地 DSH 用户目录；远程执行主机的文件系统工具不会访问本服务。
 - **不合并历史** — 并发写入者通过锁串行化，乐观冲突会拒绝而不是合并分歧草稿。
 - **快照读取随笔记数量增长** — 列表或投影会从 Git 对象读取每条已提交笔记，不使用持久缓存。

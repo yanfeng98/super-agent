@@ -2,7 +2,7 @@
 
 English | [中文](memory.zh.md)
 
-Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, projection budget, and Remote contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool, `/memory` commands, write nudge, settle notifications, and top-level projection delivery; the [memory automation README](../../packages/memory/memory-automation/README.md) owns durable reflection jobs, isolated draft workers, parent validation, and validated auto-commit; the [Web memory page README](../../packages/client/ui-memory/README.md) owns the sidebar page, model/job controls, editor, and dedicated context blocks. This page records the service boundary and how the subsystem fits the Host.
+Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, projection budget, and Remote contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool, `/memory` commands, write nudge, settle notifications, and top-level projection delivery; the [memory automation README](../../packages/memory/memory-automation/README.md) owns durable reflection and settled-turn facts extraction jobs, isolated draft workers, parent validation, and validated auto-commit; the [Web memory page README](../../packages/client/ui-memory/README.md) owns the sidebar page, model/job controls, editor, and dedicated context blocks. This page records the service boundary and how the subsystem fits the Host.
 
 ## Identity and authority
 
@@ -14,11 +14,11 @@ A valid note is a repository-relative `.md` path with YAML frontmatter carrying 
 
 ## Projection and tool consumption
 
-The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection in an isolated draft through an internal model worker, and commits parent-validated changes through the same service. Recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
+The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection and settled-turn facts extraction in isolated drafts through internal model workers, and commits parent-validated changes through the same service. Recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
 
 ## Management Remote and Web surface
 
-The service exposes a typed `memory` Remote namespace (`workspaceSnapshot`, `workspaceRead`, `workspaceWrite`, `workspaceDelete`, `workspaceReflect`, `workspaceRetry`, and `workspaceAcknowledgeNotice`) used by the Web memory page. Snapshot and read return committed data, effective background model status with dedicated/inherited source and availability, durable reflection job views, any pending one-time inherited-cost notice, and visible durable-state degradation; write and delete commit as writer kind `user` with an explicit `expectedRevision` so a moved `HEAD` fails as `memory/conflict` with current and expected revisions and leaves the draft intact; reflect and retry drive the automation runtime through the same validated commit path; acknowledgement clears the session notice without entering model context. Validation failures map to typed `memory/*` Remote failures, credential rejections name only pattern categories, and expected failures never create partial commits. The Web page is scoped to the current workspace: it lists system and external notes, filters by path and description, opens a stored note for editing, saves and deletes with frontmatter validation and optimistic conflict handling, shows model source and degraded state, dismisses the one-time inherited-cost notice, triggers reflection, retries parked jobs, and shows an explicit empty state when no workspace is available. Chat renders memory baseline and update messages through the `conversation.chat.context` chain as a dedicated collapsible block with the label, source identity, and pinned revision visible, and renders write nudges as a distinct write-reminder card; other context sources keep the generic row.
+The service exposes a typed `memory` Remote namespace (`workspaceSnapshot`, `workspaceRead`, `workspaceWrite`, `workspaceDelete`, `workspaceReflect`, `workspaceRetry`, and `workspaceAcknowledgeNotice`) used by the Web memory page. Snapshot and read return committed data, effective background model status with dedicated/inherited source and availability, durable reflection and facts extraction job views, any pending one-time inherited-cost notice, and visible durable-state degradation; write and delete commit as writer kind `user` with an explicit `expectedRevision` so a moved `HEAD` fails as `memory/conflict` with current and expected revisions and leaves the draft intact; reflect and retry drive the automation runtime through the same validated commit path; acknowledgement clears the session notice without entering model context. Validation failures map to typed `memory/*` Remote failures, credential rejections name only pattern categories, and expected failures never create partial commits. The Web page is scoped to the current workspace: it lists system and external notes, filters by path and description, opens a stored note for editing, saves and deletes with frontmatter validation and optimistic conflict handling, shows model source and degraded state, dismisses the one-time inherited-cost notice, triggers reflection, retries parked jobs, and shows an explicit empty state when no workspace is available. Chat renders memory baseline and update messages through the `conversation.chat.context` chain as a dedicated collapsible block with the label, source identity, and pinned revision visible, and renders write nudges as a distinct write-reminder card; other context sources keep the generic row.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -113,6 +113,13 @@ async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: st
  * @param input - workspace directory, session identity, trigger, and turn.
  */
 async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'> readonly turnId?: string }): Promise<void>
+
+/**
+ * Record one settled top-level turn delta and enqueue facts extraction once
+ * the configured debounce count is reached.
+ * @param input - workspace directory, session identity, and settled turn.
+ */
+async evaluateFacts(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<void>
 
 /**
  * Enqueue one manual reflection for a workspace session.
@@ -331,6 +338,13 @@ async notifyPromptAccepted(input: { readonly cwd: string; readonly sessionId: st
  * @param input - workspace directory, session identity, trigger, and turn.
  */
 async evaluateReflection(input: { readonly cwd: string readonly sessionId: string readonly trigger: Exclude<MemoryReflectionTrigger, 'manual'> readonly turnId?: string }): Promise<void>
+
+/**
+ * Record one settled top-level turn delta and enqueue facts extraction once
+ * the configured debounce count is reached.
+ * @param input - workspace directory, session identity, and settled turn.
+ */
+async evaluateFacts(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<void>
 
 /**
  * Enqueue a manual reflection for one workspace session.

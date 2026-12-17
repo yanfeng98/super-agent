@@ -75,6 +75,7 @@ function jobTriggerLabel(job: MemoryJobView, t: Translate): string {
     case 'steps': return t('automation.job.trigger.steps')
     case 'compaction': return t('automation.job.trigger.compaction')
     case 'manual': return t('automation.job.trigger.manual')
+    case 'turns': return t('automation.job.trigger.turns')
     /* v8 ignore next -- closed trigger union */
     default: return job.trigger
   }

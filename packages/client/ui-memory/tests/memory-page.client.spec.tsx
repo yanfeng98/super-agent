@@ -385,6 +385,20 @@ describe('MemoryPage model status, notices, and automation controls', () => {
     })
   })
 
+  it('renders facts extraction jobs with the settled-turn trigger label', async () => {
+    const factsJob: MemoryJobView = {
+      id: 'job-facts-1234', kind: 'facts', state: 'running', trigger: 'turns',
+      createdAt: 1, updatedAt: 1, attempts: 1, maxAttempts: 5, modelSource: 'inherited',
+      provider: 'mock', model: 'mock',
+    }
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>()
+      .mockResolvedValue(okay({ ...snapshot, jobs: [factsJob] }))
+    const { props } = makeProps({ readSnapshot })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('运行中')).toBeTruthy()
+    expect(screen.getByText('已结束回合')).toBeTruthy()
+  })
+
   it('triggers reflection, renders job states, retries parked jobs, and maps failures', async () => {
     const states: NonNullable<MemoryWorkspaceSnapshot['jobs']> = [
       {

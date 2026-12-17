@@ -1,7 +1,8 @@
 /**
- * Automatic workspace memory runtime: durable reflection jobs, session
- * settle triggers, isolated draft workers, parent validation and auto-commit,
- * failure backoff and parking, and model inheritance with usage notices.
+ * Automatic workspace memory runtime: durable reflection and settled-turn
+ * facts extraction jobs, session settle triggers, isolated draft workers,
+ * parent validation and auto-commit, failure backoff and parking, and model
+ * inheritance with usage notices.
  *
  * @module @deepseek-ai/dsh-memory-automation
  */
@@ -19,6 +20,8 @@ import type {
   MemoryAutomationFace,
   MemoryAutomationStatus,
   MemoryIdentity,
+  MemoryJobKind,
+  MemoryJobTrigger,
   MemoryJobView,
   MemoryModelStatus,
   MemoryNoticeView,
@@ -27,13 +30,14 @@ import type {
   ResolvedConfig,
 } from '@deepseek-ai/dsh-memory'
 import { materializeDraft, scanDraft } from './draft.ts'
-import { loadState, saveState } from './state.ts'
-import type { JobModel, PersistedJob, PersistedNotice, PersistedState, WorkerLimits } from './types.ts'
-import { runReflectionWorker } from './worker.ts'
+import { emptyState, loadState, saveState } from './state.ts'
+import type { JobModel, PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState, WorkerLimits } from './types.ts'
+import { runMemoryWorker } from './worker.ts'
 
 declare module '@deepseek-ai/dsh-llm/types' {
   interface LlmRequestPurposeMap {
     'memory-reflection': true
+    'memory-facts': true
   }
 }
 
@@ -48,7 +52,8 @@ const MAX_COMPLETED_JOBS = 50
 /** Maximum characters of a stored session snapshot. */
 const MAX_SNAPSHOT_HEADER = '(earlier session content omitted)\n'
 
-const TRIGGER_PRIORITY: Record<MemoryReflectionTrigger, number> = {
+const TRIGGER_PRIORITY: Record<MemoryJobTrigger, number> = {
+  turns: 0,
   steps: 1,
   compaction: 2,
   manual: 3,
@@ -90,6 +95,14 @@ function textFromContent(content: readonly { readonly type: string; readonly tex
     if (block.type === 'text' && typeof block.text === 'string') parts.push(block.text)
   }
   return parts.join('\n').trim()
+}
+
+/** Bound one facts delta or combined snapshot while keeping its most recent content. */
+function boundFactsText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text
+  if (maxChars <= MAX_SNAPSHOT_HEADER.length) return text.slice(text.length - maxChars)
+  const tailBudget = Math.max(0, maxChars - MAX_SNAPSHOT_HEADER.length)
+  return `${MAX_SNAPSHOT_HEADER}${text.slice(text.length - tailBudget)}`
 }
 
 function deterministicJitter(seed: string): number {
@@ -213,7 +226,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     const loaded = await loadState(runtime.identity.runtimePath)
     if (loaded.kind === 'corrupt') {
       runtime.health = `Durable memory automation state was malformed and was discarded (${this.ctx.memory.mask(loaded.reason)}).`
-      runtime.state = { version: 1, jobs: [], notices: {}, sessionSteps: {} }
+      runtime.state = emptyState()
       this.ctx.logger.warn(`memory automation: ${runtime.health}`)
       return
     }
@@ -254,7 +267,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         key: identity.id,
         cwd,
         identity,
-        state: { version: 1, jobs: [], notices: {}, sessionSteps: {} },
+        state: emptyState(),
         gateOpen: false,
         lock: Promise.resolve(),
         pumping: false,
@@ -307,6 +320,53 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     let count = 0
     for (const event of events) if (event.type === 'step/end') count += 1
     return count
+  }
+
+  private async turnDelta(
+    session: Session,
+    turnId: string | undefined,
+    maxChars: number,
+  ): Promise<{ readonly turnId: string; readonly text: string } | undefined> {
+    const events = await session.readEvents()
+    let endIndex = -1
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const event = events[index]
+      if (event?.type !== 'turn/end') continue
+      if (turnId === undefined || String(event.data.turn) === turnId) {
+        endIndex = index
+        break
+      }
+    }
+    if (endIndex < 0) return undefined
+    const endEvent = events[endIndex]
+    /* v8 ignore next -- the loop above selected a turn/end event */
+    if (endEvent?.type !== 'turn/end') return undefined
+    const resolvedTurnId = String(endEvent.data.turn)
+    let startIndex = 0
+    for (let index = endIndex - 1; index >= 0; index -= 1) {
+      const event = events[index]
+      if (event?.type === 'turn/start' && String(event.data.turn) === resolvedTurnId) {
+        startIndex = index
+        break
+      }
+    }
+    const parts: string[] = []
+    for (let index = startIndex; index < endIndex; index += 1) {
+      const event = events[index]
+      if (event === undefined) continue
+      if (event.type === 'user/message') {
+        if (event.data.source.kind === 'user') {
+          const text = textFromContent(event.data.content)
+          if (text !== '') parts.push(`[User]\n${text}`)
+        }
+      } else if (event.type === 'assistant/message') {
+        const text = textFromContent(event.data.message.content)
+        if (text !== '') parts.push(`[Assistant]\n${text}`)
+      }
+    }
+    const masked = this.ctx.memory.mask(parts.join('\n\n')).trim()
+    if (masked === '') return undefined
+    return { turnId: resolvedTurnId, text: boundFactsText(masked, maxChars) }
   }
 
   private async sessionSnapshot(session: Session, maxChars: number): Promise<string> {
@@ -424,7 +484,8 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   }
 
   private buildJob(input: {
-    readonly trigger: MemoryReflectionTrigger
+    readonly kind: MemoryJobKind
+    readonly trigger: MemoryJobTrigger
     readonly sessionId: string
     readonly turnId?: string
     readonly model: JobModel
@@ -434,7 +495,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   }): PersistedJob {
     return {
       id: randomUUID(),
-      kind: 'reflection',
+      kind: input.kind,
       state: 'queued',
       trigger: input.trigger,
       sessionId: input.sessionId,
@@ -456,6 +517,95 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return { ...state, jobs: state.jobs.map(job => job.id === id ? update(job) : job) }
   }
 
+  private queuedPerSessionReached(state: PersistedState, sessionId: string): boolean {
+    return state.jobs.filter(job => job.sessionId === sessionId && job.state === 'queued').length
+      >= this.config.maxQueuedPerSession
+  }
+
+  private buildFactsSnapshot(deltas: readonly PersistedFactsDelta[]): string {
+    const text = deltas.map(delta => `Turn ${delta.turnId}:\n${delta.text}`).join('\n\n')
+    return boundFactsText(text, this.config.factsSnapshotChars)
+  }
+
+  private enqueueFactsLocked(runtime: IdentityRuntime, sessionId: string, model: JobModel): PersistedJob | undefined {
+    const pending = runtime.state.pendingFacts[sessionId] ?? []
+    if (pending.length < this.config.factsDebounceTurns) return undefined
+    const snapshot = this.buildFactsSnapshot(pending)
+    const turnId = pending[pending.length - 1]?.turnId
+    const now = Date.now()
+    const queued = runtime.state.jobs.find(
+      job => job.kind === 'facts' && job.sessionId === sessionId && job.state === 'queued',
+    )
+    if (queued !== undefined) {
+      const { requiresPrompt: previousGate, ...queuedRest } = queued
+      const gateClosed = previousGate === true && !runtime.gateOpen
+      const combined = queued.input === undefined || queued.input === ''
+        ? snapshot
+        : boundFactsText(`${queued.input}\n\n${snapshot}`, this.config.factsSnapshotChars)
+      const updated: PersistedJob = {
+        ...queuedRest,
+        ...turnId === undefined ? {} : { turnId },
+        updatedAt: now,
+        ...gateClosed ? { requiresPrompt: true as const } : {},
+        modelSource: model.source,
+        ...model.provider === undefined ? {} : { provider: model.provider },
+        ...model.model === undefined ? {} : { model: model.model },
+        ...model.reasoningEffort === undefined ? {} : { reasoningEffort: model.reasoningEffort },
+        input: combined,
+      }
+      const { [sessionId]: _consumed, ...pendingFacts } = runtime.state.pendingFacts
+      runtime.state = pruneCompleted({
+        ...runtime.state,
+        pendingFacts,
+        jobs: runtime.state.jobs.map(job => job.id === queued.id ? updated : job),
+      })
+      return updated
+    }
+    if (this.queuedPerSessionReached(runtime.state, sessionId)) return undefined
+    if (this.nextQueuedLimitReached(runtime.state)) return undefined
+    const job = this.buildJob({
+      kind: 'facts',
+      trigger: 'turns',
+      sessionId,
+      ...turnId === undefined ? {} : { turnId },
+      model,
+      snapshot,
+      requiresPrompt: !runtime.gateOpen,
+      now,
+    })
+    const { [sessionId]: _consumed, ...pendingFacts } = runtime.state.pendingFacts
+    runtime.state = pruneCompleted({
+      ...runtime.state,
+      pendingFacts,
+      jobs: [...runtime.state.jobs, job],
+    })
+    return job
+  }
+
+  private async flushReadyFacts(runtime: IdentityRuntime): Promise<void> {
+    if (this.isDisposed()) return
+    const ready = Object.entries(runtime.state.pendingFacts)
+      .filter(([, deltas]) => deltas.length >= this.config.factsDebounceTurns)
+      .map(([sessionId]) => sessionId)
+    for (const sessionId of ready) {
+      const session = this.findSession(sessionId)
+      if (session === undefined || !isTopLevelSession(session)) continue
+      let model: JobModel
+      try {
+        model = await this.captureModel(sessionId, session)
+      } catch (error) {
+        this.ctx.logger.warn(`memory facts model capture skipped: ${this.ctx.memory.mask(errorMessage(error))}`)
+        continue
+      }
+      if (this.isDisposed()) return
+      await this.withLock(runtime, async () => {
+        if (this.isDisposed()) return
+        const job = this.enqueueFactsLocked(runtime, sessionId, model)
+        if (job !== undefined) await this.persist(runtime)
+      })
+    }
+  }
+
   private async enqueueOrCoalesce(
     runtime: IdentityRuntime,
     input: {
@@ -470,7 +620,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   ): Promise<PersistedJob> {
     const now = Date.now()
     const sameSession = runtime.state.jobs.filter(job => job.sessionId === input.sessionId)
-    const queued = sameSession.find(job => job.state === 'queued')
+    const queued = sameSession.find(job => job.kind === 'reflection' && job.state === 'queued')
     if (queued !== undefined) {
       const trigger = TRIGGER_PRIORITY[input.trigger] > TRIGGER_PRIORITY[queued.trigger] ? input.trigger : queued.trigger
       const { requiresPrompt: previousGate, ...queuedRest } = queued
@@ -495,6 +645,13 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       await this.persist(runtime)
       return updated
     }
+    if (this.queuedPerSessionReached(runtime.state, input.sessionId)) {
+      throw new MemoryError(
+        `memory automation per-session queue is full (limit ${this.config.maxQueuedPerSession})`,
+        'MEMORY_QUEUE_FULL',
+        { details: { maxQueuedPerSession: this.config.maxQueuedPerSession } },
+      )
+    }
     if (this.nextQueuedLimitReached(runtime.state)) {
       throw new MemoryError(
         `memory automation queue is full (limit ${this.config.maxQueuedTotal})`,
@@ -503,6 +660,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       )
     }
     const job = this.buildJob({
+      kind: 'reflection',
       trigger: input.trigger,
       sessionId: input.sessionId,
       ...input.turnId === undefined ? {} : { turnId: input.turnId },
@@ -725,11 +883,11 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     })
   }
 
-  private workerLimits(): WorkerLimits {
+  private workerLimits(kind: MemoryJobKind): WorkerLimits {
     return {
-      maxSteps: this.config.reflectionMaxSteps,
-      maxToolCalls: this.config.reflectionMaxToolCalls,
-      timeoutMs: this.config.reflectionTimeoutMs,
+      maxSteps: kind === 'facts' ? this.config.factsMaxSteps : this.config.reflectionMaxSteps,
+      maxToolCalls: kind === 'facts' ? this.config.factsMaxToolCalls : this.config.reflectionMaxToolCalls,
+      timeoutMs: kind === 'facts' ? this.config.factsTimeoutMs : this.config.reflectionTimeoutMs,
       maxTokens: this.config.workerMaxTokens,
       maxNoteBytes: this.config.maxNoteBytes,
     }
@@ -740,9 +898,10 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     const controller = new AbortController()
     runtime.running.set(job.id, controller)
     const timeoutController = new AbortController()
+    const timeoutMs = job.kind === 'facts' ? this.config.factsTimeoutMs : this.config.reflectionTimeoutMs
     const timer = setTimeout(() => {
-      timeoutController.abort(new Error(`memory reflection worker timed out after ${this.config.reflectionTimeoutMs}ms`))
-    }, this.config.reflectionTimeoutMs)
+      timeoutController.abort(new Error(`memory ${job.kind} worker timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
     timer.unref()
     const signal = AbortSignal.any([controller.signal, timeoutController.signal])
     const draftDir = join(runtime.identity.runtimePath, 'drafts', job.id)
@@ -790,12 +949,13 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         model: job.model,
         ...job.reasoningEffort === undefined ? {} : { reasoningEffort: job.reasoningEffort },
       }
-      await runReflectionWorker(this.ctx, {
+      await runMemoryWorker(this.ctx, {
+        kind: job.kind,
         model,
         snapshot: job.input ?? '',
         trigger: job.trigger,
         draftDir,
-        limits: this.workerLimits(),
+        limits: this.workerLimits(job.kind),
         signal,
       })
       signal.throwIfAborted()
@@ -814,7 +974,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       let changedNotes = 0
       if (mutations.length > 0) {
         const writer: MemoryWriter = {
-          kind: 'reflection',
+          kind: job.kind === 'facts' ? 'facts' : 'reflection',
           ...job.sessionId === undefined ? {} : { sessionId: job.sessionId },
           ...job.turnId === undefined ? {} : { turnId: job.turnId },
         }
@@ -851,7 +1011,14 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       await rm(draftDir, { recursive: true, force: true }).catch((_cleanupError: unknown) => {
         // The draft is isolated runtime state; a leftover directory is never authoritative.
       })
-      if (!this.isDisposed()) this.kick(runtime)
+      if (!this.isDisposed()) {
+        try {
+          await this.flushReadyFacts(runtime)
+        } catch (error) {
+          this.ctx.logger.warn(`memory facts queue retry skipped: ${this.ctx.memory.mask(errorMessage(error))}`)
+        }
+        if (!this.isDisposed()) this.kick(runtime)
+      }
     }
   }
 
@@ -866,6 +1033,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       this.clearPromptGate(runtime)
       await this.persist(runtime)
     })
+    await this.flushReadyFacts(runtime)
     this.scheduleBackoffTimers(runtime)
     this.kick(runtime)
   }
@@ -898,6 +1066,40 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         stepCount,
         requiresPrompt: !runtime.gateOpen,
       })
+    })
+    this.kick(runtime)
+  }
+
+  /**
+   * Record one settled top-level turn delta and enqueue facts extraction once
+   * the configured debounce count is reached.
+   * @param input - workspace directory, session identity, and settled turn.
+   */
+  async evaluateFacts(input: {
+    readonly cwd: string
+    readonly sessionId: string
+    readonly turnId?: string
+  }): Promise<void> {
+    const runtime = await this.runtimeFor(input.cwd)
+    const session = this.findSession(input.sessionId)
+    if (session === undefined || !isTopLevelSession(session)) return
+    const perTurnChars = Math.max(1, Math.floor(this.config.factsSnapshotChars / this.config.factsDebounceTurns))
+    const delta = await this.turnDelta(session, input.turnId, perTurnChars)
+    if (delta === undefined) return
+    const model = await this.captureModel(input.sessionId, session)
+    await this.withLock(runtime, async () => {
+      const existing = runtime.state.pendingFacts[input.sessionId] ?? []
+      if (existing.some(entry => entry.turnId === delta.turnId)) return
+      const next: PersistedFactsDelta[] = [
+        ...existing,
+        { turnId: delta.turnId, text: delta.text, createdAt: Date.now() },
+      ].slice(-this.config.factsDebounceTurns)
+      runtime.state = {
+        ...runtime.state,
+        pendingFacts: { ...runtime.state.pendingFacts, [input.sessionId]: next },
+      }
+      this.enqueueFactsLocked(runtime, input.sessionId, model)
+      await this.persist(runtime)
     })
     this.kick(runtime)
   }

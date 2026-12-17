@@ -8,16 +8,18 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { MemoryJobState, MemoryReflectionTrigger } from '@deepseek-ai/dsh-memory'
-import type { PersistedJob, PersistedNotice, PersistedState } from './types.ts'
+import type { MemoryJobKind, MemoryJobState, MemoryJobTrigger } from '@deepseek-ai/dsh-memory'
+import type { PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState } from './types.ts'
 
 /** File name holding one identity's automation state. */
 export const STATE_FILE = 'automation.json'
 
 const JOB_STATES: ReadonlySet<string> = new Set<MemoryJobState>(['queued', 'running', 'backoff', 'parked', 'completed'])
-const TRIGGERS: ReadonlySet<string> = new Set<MemoryReflectionTrigger>(['steps', 'compaction', 'manual'])
+const JOB_KINDS: ReadonlySet<string> = new Set<MemoryJobKind>(['reflection', 'facts'])
+const TRIGGERS: ReadonlySet<string> = new Set<MemoryJobTrigger>(['steps', 'compaction', 'manual', 'turns'])
 const MAX_JOBS = 500
 const MAX_NOTICES_PER_SESSION = 20
+const MAX_PENDING_FACTS_PER_SESSION = 4096
 const MAX_STRING = 1_000_000
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,9 +57,14 @@ function parseJob(raw: unknown): PersistedJob {
   const trigger = stringField(raw, 'trigger')
   const kind = stringField(raw, 'kind')
   const modelSource = stringField(raw, 'modelSource')
-  if (id === undefined || kind !== 'reflection') throw new Error('automation job identity or kind is invalid')
+  if (id === undefined || kind === undefined || !JOB_KINDS.has(kind)) {
+    throw new Error('automation job identity or kind is invalid')
+  }
   if (state === undefined || !JOB_STATES.has(state)) throw new Error('automation job state is invalid')
   if (trigger === undefined || !TRIGGERS.has(trigger)) throw new Error('automation job trigger is invalid')
+  if ((kind === 'reflection' && trigger === 'turns') || (kind === 'facts' && trigger !== 'turns')) {
+    throw new Error('automation job kind and trigger disagree')
+  }
   if (modelSource !== 'dedicated' && modelSource !== 'inherited') throw new Error('automation job model source is invalid')
   const errorRaw = raw['error']
   let error: PersistedJob['error']
@@ -81,9 +88,9 @@ function parseJob(raw: unknown): PersistedJob {
   if (requiresPrompt !== undefined && requiresPrompt !== true) throw new Error('automation job prompt gate is invalid')
   const job: PersistedJob = {
     id,
-    kind,
+    kind: kind as MemoryJobKind,
     state: state as MemoryJobState,
-    trigger: trigger as MemoryReflectionTrigger,
+    trigger: trigger as MemoryJobTrigger,
     ...optionalField('sessionId', optionalString(raw, 'sessionId', 200)),
     ...optionalField('turnId', optionalString(raw, 'turnId', 200)),
     createdAt: numberField(raw, 'createdAt', false) as number,
@@ -111,6 +118,39 @@ function validRevision(value: unknown): boolean {
 
 function optionalField<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
   return value === undefined ? {} : { [key]: value } as { [P in K]?: V }
+}
+
+function parseFactsDelta(raw: unknown): PersistedFactsDelta {
+  if (!isRecord(raw)) throw new Error('automation pending facts delta is invalid')
+  const turnId = optionalString(raw, 'turnId', 200)
+  const text = stringField(raw, 'text', MAX_STRING)
+  if (turnId === undefined || text === undefined || text === '') {
+    throw new Error('automation pending facts delta fields are invalid')
+  }
+  return {
+    turnId,
+    text,
+    createdAt: numberField(raw, 'createdAt', false) as number,
+  }
+}
+
+function parsePendingFacts(raw: unknown): Record<string, PersistedFactsDelta[]> {
+  if (raw === undefined) return {}
+  if (!isRecord(raw)) throw new Error('automation state pending facts are invalid')
+  const pendingFacts: Record<string, PersistedFactsDelta[]> = {}
+  for (const [sessionId, value] of Object.entries(raw)) {
+    if (!Array.isArray(value) || value.length > MAX_PENDING_FACTS_PER_SESSION) {
+      throw new Error('automation pending facts list is invalid')
+    }
+    const deltas = value.map(parseFactsDelta)
+    const turns = new Set<string>()
+    for (const delta of deltas) {
+      if (turns.has(delta.turnId)) throw new Error('automation pending facts contain duplicate turns')
+      turns.add(delta.turnId)
+    }
+    pendingFacts[sessionId] = deltas
+  }
+  return pendingFacts
 }
 
 function parseNotice(raw: unknown): PersistedNotice {
@@ -164,15 +204,16 @@ export function parsePersistedState(raw: unknown): PersistedState {
     }
     sessionSteps[sessionId] = value
   }
-  return { version: 1, jobs, notices, sessionSteps }
+  const pendingFacts = parsePendingFacts(raw['pendingFacts'])
+  return { version: 1, jobs, notices, sessionSteps, pendingFacts }
 }
 
 /**
  * Create a fresh empty durable state.
- * @returns empty state with no jobs, notices, or session step marks.
+ * @returns empty state with no jobs, notices, session step marks, or pending facts.
  */
 export function emptyState(): PersistedState {
-  return { version: 1, jobs: [], notices: {}, sessionSteps: {} }
+  return { version: 1, jobs: [], notices: {}, sessionSteps: {}, pendingFacts: {} }
 }
 
 /** Result of reading one identity's state file. */

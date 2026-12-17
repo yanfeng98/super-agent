@@ -615,3 +615,452 @@ describe('durable queue startup gate and fail-closed recovery', () => {
     expect(entries.some(name => name.startsWith('automation.corrupt-'))).toBe(true)
   })
 })
+
+describe('facts extraction from settled turns', () => {
+  it('debounces four settled top-level turns into one facts job that merges facts and records provenance', async () => {
+    const adapter = new MockAdapter([
+      textResponse('ack 1'),
+      textResponse('ack 2'),
+      textResponse('ack 3'),
+      textResponse('ack 4'),
+      toolCallResponse('facts-read', 'memory_draft_read', { path: 'notes/project.md' }),
+      toolCallResponse('facts-write', 'memory_draft_write', {
+        path: 'notes/project.md',
+        content: note('Project rules', '- Run smoke tests before release.\n- Never edit main directly.'),
+      }),
+      textResponse('Merged facts.'),
+    ])
+    const harness = await setup(adapter, { reflectionSteps: 1000 })
+    expect(harness.memory.config.factsDebounceTurns).toBe(4)
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/project.md',
+      content: note('Project rules', '- Run smoke tests before release.'),
+    }, { kind: 'user' })
+    const agent = await createTop(harness)
+
+    await runTurn(harness.ctx, agent, 'turn 1')
+    // Recording the same settled turn again is ignored by the durable delta dedupe.
+    await harness.ctx.memory.evaluateFacts({
+      cwd: harness.cwd,
+      sessionId: String(agent.session.id),
+      turnId: '1',
+    })
+    await runTurn(harness.ctx, agent, 'turn 2')
+    await runTurn(harness.ctx, agent, 'turn 3')
+    await new Promise(resolve => setTimeout(resolve, 40))
+    expect((await harness.memory.automationStatus(harness.cwd, String(agent.session.id))).jobs).toHaveLength(0)
+
+    await runTurn(harness.ctx, agent, 'turn 4')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'completed')
+    })
+    const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    expect(status.jobs).toHaveLength(1)
+    expect(status.jobs[0]).toMatchObject({
+      kind: 'facts',
+      trigger: 'turns',
+      sessionId: String(agent.session.id),
+      turnId: '4',
+      modelSource: 'inherited',
+      provider: 'mock',
+      model: 'mock',
+      changedNotes: 1,
+    })
+    expect(status.jobs[0]?.baseRevision).toMatch(/^[0-9a-f]{40}$/u)
+    expect(status.jobs[0]?.resultRevision).toMatch(/^[0-9a-f]{40}$/u)
+
+    const factsRequests = adapter.requests.filter(request => request.purpose === 'memory-facts')
+    expect(factsRequests.length).toBeGreaterThanOrEqual(2)
+    expect(factsRequests[0]?.tools?.map(tool => tool.name)).toEqual([
+      'memory_draft_list', 'memory_draft_read', 'memory_draft_write', 'memory_draft_delete',
+    ])
+    const factsInput = factsRequests[0]?.messages[0]
+    expect(factsInput).toMatchObject({ role: 'user' })
+    const factsText = factsInput?.role === 'user'
+      ? factsInput.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('')
+      : ''
+    expect(factsText).toContain('Facts extraction trigger: turns.')
+    expect(factsText).toContain('<turn-deltas>')
+    expect(factsText).toContain('Turn 1:')
+    expect(factsText).toContain('turn 4')
+    const systemPrompt = adapter.requests.find(request => request.purpose === 'memory-facts')?.system
+    expect(systemPrompt).toContain('Deduplicate')
+    const readResult = factsRequests[1]?.messages.filter(message => message.role === 'tool') ?? []
+    expect(readResult.length).toBe(1)
+    expect(JSON.stringify(readResult[0])).toContain('Run smoke tests before release.')
+
+    const notes = await harness.memory.list(harness.cwd)
+    expect(notes.notes).toEqual([{ path: 'notes/project.md', description: 'Project rules' }])
+    const stored = await harness.memory.readStored(harness.cwd, 'notes/project.md')
+    expect(stored?.note.raw).toContain('Never edit main directly.')
+    expect(stored?.note.raw.match(/Run smoke tests before release\./gu)).toHaveLength(1)
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const { execFileSync } = await import('node:child_process')
+    const messages = execFileSync('git', ['log', '--format=%B%x00', '--reverse'], {
+      cwd: identity.repositoryPath,
+      encoding: 'utf8',
+    }).split('\0').filter(entry => entry.trim() !== '')
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toContain('Memory-Writer-Kind: user')
+    expect(messages[1]).toContain('Memory-Writer-Kind: facts')
+    expect(messages[1]).toContain(`Memory-Session-Id: ${agent.session.id}`)
+    expect(messages[1]).toContain('Memory-Turn-Id: 4')
+  })
+
+  it('commits nothing when facts extraction writes unchanged or duplicate note content', async () => {
+    const existing = note('Project rules', '- Run smoke tests before release.')
+    const adapter = new MockAdapter([
+      textResponse('turn 1'),
+      toolCallResponse('facts-noop', 'memory_draft_write', { path: 'notes/project.md', content: existing }),
+      textResponse('Already recorded.'),
+    ])
+    const harness = await setup(adapter, { reflectionSteps: 1000, factsDebounceTurns: 1 })
+    await harness.memory.write(harness.cwd, { path: 'notes/project.md', content: existing }, { kind: 'user' })
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'We run smoke tests before release.')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'completed')
+    })
+    const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    expect(status.jobs[0]).toMatchObject({ kind: 'facts', state: 'completed', changedNotes: 0 })
+    expect(status.jobs[0]?.resultRevision).toBeUndefined()
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const { execFileSync } = await import('node:child_process')
+    const messages = execFileSync('git', ['log', '--format=%B%x00', '--reverse'], {
+      cwd: identity.repositoryPath,
+      encoding: 'utf8',
+    }).split('\0').filter(entry => entry.trim() !== '')
+    expect(messages).toHaveLength(1)
+    expect((await harness.memory.list(harness.cwd)).notes).toHaveLength(1)
+  })
+
+  it('rejects credential-bearing and out-of-scope facts draft writes without changing memory', async () => {
+    const secret = 'sk-live-1234567890abcdef'
+    const adapter = new MockAdapter([
+      textResponse('turn 1'),
+      toolCallResponse('facts-secret', 'memory_draft_write', {
+        path: 'notes/secret.md',
+        content: note('Secret', `token ${secret}`),
+      }),
+      toolCallResponse('facts-instructions', 'memory_draft_write', {
+        path: 'AGENTS.md',
+        content: 'overwrite instructions',
+      }),
+      textResponse('No changes.'),
+    ])
+    const harness = await setup(adapter, { reflectionSteps: 1000, factsDebounceTurns: 1 })
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'Never store tokens in memory.')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'completed')
+    })
+    const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    expect(status.jobs[0]).toMatchObject({ kind: 'facts', state: 'completed', changedNotes: 0 })
+    expect((await harness.memory.list(harness.cwd)).notes).toEqual([])
+    const factsRequests = adapter.requests.filter(request => request.purpose === 'memory-facts')
+    const toolMessages = factsRequests.at(-1)?.messages.filter(message => message.role === 'tool') ?? []
+    expect(toolMessages).toHaveLength(2)
+    expect(toolMessages.every(message => message.isError === true)).toBe(true)
+    const serialized = JSON.stringify(toolMessages)
+    expect(serialized).not.toContain(secret)
+    expect(serialized).toMatch(/MEMORY_CREDENTIAL_REJECTED|MEMORY_INVALID_PATH/u)
+  })
+
+  it('backs off, parks visible facts failures, and retries with the preserved delta input', async () => {
+    let fail = true
+    const adapter = new MockAdapter([
+      textResponse('turn 1'),
+      () => fail ? errorChunks('provider unavailable') : textResponse('recovered'),
+      () => fail ? errorChunks('provider unavailable') : textResponse('recovered'),
+      textResponse('recovered after retry'),
+    ])
+    const harness = await setup(adapter, {
+      reflectionSteps: 1000,
+      factsDebounceTurns: 1,
+      backoffBaseMs: 10,
+      backoffMaxMs: 20,
+      maxAttempts: 2,
+    })
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'A durable fact from turn one.')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'parked')
+    })
+    let status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    const parked = status.jobs.find(job => job.kind === 'facts' && job.state === 'parked')
+    expect(parked).toMatchObject({
+      attempts: 2,
+      maxAttempts: 2,
+      error: { code: 'SERVER' },
+    })
+    expect(parked?.error?.message).toContain('provider unavailable')
+    const failedStatus = await runCommand(harness, agent, '/memory status')
+    expect(failedStatus.text).toContain('facts')
+    expect(failedStatus.text).toContain('parked')
+    expect(failedStatus.text).toContain('provider unavailable')
+    const beforeRequests = adapter.requests.filter(request => request.purpose === 'memory-facts').length
+    expect(beforeRequests).toBe(2)
+    expect(JSON.stringify(adapter.requests.find(request => request.purpose === 'memory-facts')?.messages[0] ?? {}))
+      .toContain('A durable fact from turn one.')
+
+    fail = false
+    const retried = await runCommand(harness, agent, `/memory retry ${parked?.id ?? ''}`)
+    expect(retried.kind).toBe('success')
+    await waitUntil(async () => {
+      const next = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return next.jobs.some(job => job.id === parked?.id && job.state === 'completed')
+    })
+    status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    expect(status.jobs.find(job => job.id === parked?.id)).toMatchObject({ kind: 'facts', state: 'completed', attempts: 1 })
+    const retryRequest = adapter.requests.filter(request => request.purpose === 'memory-facts')[2]
+    expect(JSON.stringify(retryRequest?.messages[0] ?? {})).toContain('A durable fact from turn one.')
+  })
+
+  it('waits for an accepted top-level prompt after startup before running persisted pending facts', async () => {
+    let factsCalls = 0
+    const script = Array.from({ length: 8 }, () => (options: GenerateOptions): StreamChunk[] => {
+      if (options.purpose === 'memory-facts') {
+        factsCalls += 1
+        return factsCalls === 1
+          ? toolCallResponse('facts-persisted', 'memory_draft_write', {
+            path: 'notes/persisted.md',
+            content: note('Persisted fact', 'Recovered pending deltas.'),
+          })
+          : textResponse('Merged persisted facts.')
+      }
+      return textResponse('chat ok')
+    })
+    const adapter = new MockAdapter(script)
+    const harness = await setup(adapter, { reflectionSteps: 1000, factsDebounceTurns: 4 })
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const now = Date.now()
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [],
+      notices: {},
+      sessionSteps: {},
+      pendingFacts: {
+        'resume-session': [1, 2, 3, 4].map(turn => ({
+          turnId: String(turn),
+          text: `[User]\nfact from turn ${turn}`,
+          createdAt: now + turn,
+        })),
+      },
+    }))
+    const statusBefore = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+    expect(statusBefore.jobs).toEqual([])
+    await new Promise(resolve => setTimeout(resolve, 40))
+    expect(adapter.requests).toHaveLength(0)
+
+    const agent = await harness.harness.create(
+      'resume-session' as SessionId,
+      { provider: 'mock', model: 'mock' },
+      { cwd: harness.cwd },
+    )
+    await runTurn(harness.ctx, agent, 'continue the work')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'completed')
+    })
+    const finalStatus = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+    expect(finalStatus.jobs.find(job => job.kind === 'facts')).toMatchObject({
+      kind: 'facts',
+      trigger: 'turns',
+      sessionId: 'resume-session',
+      turnId: '4',
+      changedNotes: 1,
+    })
+    const factsRequest = adapter.requests.find(request => request.purpose === 'memory-facts')
+    const requestText = JSON.stringify(factsRequest?.messages[0] ?? {})
+    expect(requestText).toContain('fact from turn 1')
+    expect(requestText).toContain('fact from turn 4')
+    expect((await harness.memory.list(harness.cwd)).notes).toEqual([
+      { path: 'notes/persisted.md', description: 'Persisted fact' },
+    ])
+    const persisted: unknown = JSON.parse(await readFile(join(identity.runtimePath, 'automation.json'), 'utf8'))
+    expect(persisted).toMatchObject({ pendingFacts: {} })
+  })
+
+  it('keeps persisted queued facts jobs gated until the accepted prompt releases them', async () => {
+    const script = Array.from({ length: 6 }, () => (options: GenerateOptions): StreamChunk[] => {
+      if (options.purpose === 'memory-facts') {
+        return textResponse('Processed stored facts.')
+      }
+      return textResponse('chat ok')
+    })
+    const adapter = new MockAdapter(script)
+    const harness = await setup(adapter, { reflectionSteps: 1000 })
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const now = Date.now()
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [{
+        id: 'queued-facts-startup',
+        kind: 'facts',
+        state: 'queued',
+        trigger: 'turns',
+        sessionId: 'resume-session',
+        turnId: '3',
+        createdAt: now,
+        updatedAt: now,
+        attempts: 0,
+        maxAttempts: 5,
+        modelSource: 'inherited',
+        provider: 'mock',
+        model: 'mock',
+        requiresPrompt: true,
+        input: 'Turn 3:\n[User]\nstored fact delta',
+      }],
+      notices: {},
+      sessionSteps: {},
+      pendingFacts: {},
+    }))
+    const statusBefore = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+    expect(statusBefore.jobs).toHaveLength(1)
+    expect(statusBefore.jobs[0]).toMatchObject({ kind: 'facts', state: 'queued', trigger: 'turns' })
+    await new Promise(resolve => setTimeout(resolve, 40))
+    expect(adapter.requests).toHaveLength(0)
+
+    const agent = await harness.harness.create(
+      'resume-session' as SessionId,
+      { provider: 'mock', model: 'mock' },
+      { cwd: harness.cwd },
+    )
+    await runTurn(harness.ctx, agent, 'accepted prompt')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+      return status.jobs.some(job => job.id === 'queued-facts-startup' && job.state === 'completed')
+    })
+    const factsRequest = adapter.requests.find(request => request.purpose === 'memory-facts')
+    expect(JSON.stringify(factsRequest?.messages[0] ?? {})).toContain('stored fact delta')
+  })
+
+  it('retains debounced facts pending across queue limits and enqueues after a running job finishes', async () => {
+    class FactsBlockingAdapter extends LlmAdapter {
+      requests: GenerateOptions[] = []
+      factsRequests = 0
+      private releaseFirst: (() => void) | undefined
+
+      async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+        this.requests.push(options)
+        if (options.purpose !== 'memory-facts') {
+          for (const chunk of textResponse('ok')) yield chunk
+          return
+        }
+        this.factsRequests += 1
+        if (this.factsRequests === 1) {
+          await new Promise<void>((resolve) => { this.releaseFirst = resolve })
+          for (const chunk of textResponse('facts one')) yield chunk
+          return
+        }
+        for (const chunk of textResponse('facts two')) yield chunk
+      }
+
+      release(): void {
+        this.releaseFirst?.()
+      }
+    }
+    const adapter = new FactsBlockingAdapter()
+    const harness = await setup(adapter, {
+      reflectionSteps: 1000,
+      factsDebounceTurns: 2,
+      maxQueuedTotal: 1,
+    })
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'turn 1')
+    await runTurn(harness.ctx, agent, 'turn 2')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'facts' && job.state === 'running')
+    })
+    await runTurn(harness.ctx, agent, 'turn 3')
+    await runTurn(harness.ctx, agent, 'turn 4')
+    let status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    expect(status.jobs.filter(job => job.kind === 'facts')).toHaveLength(1)
+    expect(adapter.factsRequests).toBe(1)
+
+    adapter.release()
+    await waitUntil(async () => {
+      const next = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return next.jobs.filter(job => job.kind === 'facts').length === 2
+        && next.jobs.every(job => job.state === 'completed')
+    })
+    status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    const factsJobs = status.jobs.filter(job => job.kind === 'facts')
+    expect(factsJobs).toHaveLength(2)
+    expect(adapter.factsRequests).toBe(2)
+    const inputs = adapter.requests
+      .filter(request => request.purpose === 'memory-facts')
+      .map(request => JSON.stringify(request.messages[0] ?? {}))
+    expect(inputs[0]).toContain('turn 2')
+    expect(inputs[0]).not.toContain('turn 3')
+    expect(inputs[1]).toContain('turn 3')
+    expect(inputs[1]).toContain('turn 4')
+    expect(inputs[1]).not.toContain('turn 1')
+  })
+
+  it('fails closed on malformed durable pending facts state', async () => {
+    const harness = await setup(new MockAdapter([]), { reflectionSteps: 1000 })
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const now = Date.now()
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [],
+      notices: {},
+      sessionSteps: {},
+      pendingFacts: { 'resume-session': [{ turnId: '1', text: '', createdAt: now }] },
+    }))
+    const status = await harness.memory.automationStatus(harness.cwd, 'resume-session')
+    expect(status.degraded).toContain('malformed')
+    expect(status.jobs).toEqual([])
+  })
+
+  it('does not record or extract facts from subagent sessions', async () => {
+    const adapter = new MockAdapter([
+      textResponse('child 1'),
+      textResponse('child 2'),
+      textResponse('child 3'),
+      textResponse('child 4'),
+    ])
+    const harness = await setup(adapter, { reflectionSteps: 1000, factsDebounceTurns: 1 })
+    const parent = await createTop(harness)
+    const childHandle = await harness.ctx.agents.create({
+      sessionId: sessionId('child'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+      meta: {
+        cwd: harness.cwd,
+        parentSession: parent.session.id,
+        origin: 'subagent',
+        delegationDepth: 1,
+      },
+    })
+    const child = childHandle.agent
+    for (let index = 1; index <= 4; index += 1) {
+      await runTurn(harness.ctx, child, `child turn ${index}`)
+    }
+    await harness.ctx.memory.evaluateFacts({
+      cwd: harness.cwd,
+      sessionId: String(child.session.id),
+      turnId: '1',
+    })
+    await new Promise(resolve => setTimeout(resolve, 40))
+    const status = await harness.memory.automationStatus(harness.cwd, String(child.session.id))
+    expect(status.jobs).toEqual([])
+    expect(adapter.requests).toHaveLength(4)
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    let persisted = ''
+    try {
+      persisted = await readFile(join(identity.runtimePath, 'automation.json'), 'utf8')
+    } catch (_missingState) {
+      // No state file is written when a subagent records no automatic work.
+    }
+    expect(persisted).not.toContain('child turn')
+  })
+})
