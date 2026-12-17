@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-17-auto-commit-validated-memory-drafts-without-per-write-confirmation.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-17-auto-commit-validated-memory-drafts-without-per-write-confirmation.md
+/agent-note-auto-commit-validated-memory-drafts-without-per-write-confirmation:
+  en: e1d3835a7e97a43d
+  zh: d12abe20844f1c64
+/agent-note-auto-commit-validated-memory-drafts-without-per-write-confirmation/problem:
+  en: d04ed965931e6f11
+  zh: d73c5b09b9ef37df
+/agent-note-auto-commit-validated-memory-drafts-without-per-write-confirmation/decision:
+  en: 9c454b18cb3c5bb9
+  zh: 324dd453567acb58
+/agent-note-auto-commit-validated-memory-drafts-without-per-write-confirmation/alternatives-considered:
+  en: eac2b30a7c2b5f6f
+  zh: f5de520df5e0894c
+/agent-note-auto-commit-validated-memory-drafts-without-per-write-confirmation/consequences:
+  en: 8a0d3119ee3509fd
+  zh: c01852414828e693
