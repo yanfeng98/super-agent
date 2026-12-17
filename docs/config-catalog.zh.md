@@ -3789,6 +3789,40 @@ export interface McpManagedServerEntry {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-manager -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-memory -->
+<a id="deepseek-aidsh-memory"></a>
+
+## `@deepseek-ai/dsh-memory`
+
+- `inject`: `subprocess`
+- `source`: [`packages/memory/memory/src/config.ts`](../packages/memory/memory/src/config.ts)
+
+```ts config-catalog
+/**
+ * Deployment configuration for {@link MemoryService}. Omitted fields use the
+ * documented defaults; invalid values fail plugin load.
+ */
+export interface Config {
+  /** Root directory holding per-identity memory repositories; defaults to `$DSH_HOME/data/memory`. */
+  memoryRoot?: string
+  /** Root directory holding runtime write locks beside the repositories; defaults to `$DSH_HOME/state/memory`. */
+  runtimeRoot?: string
+  /** Maximum UTF-8 byte length accepted for one note file; must be at least 256. */
+  maxNoteBytes?: number
+  /** Character budget for `system/` note headings and bodies in one baseline projection; must be at least 128. */
+  systemBudgetChars?: number
+  /** Character budget for external note path/description entries in one baseline projection; must be at least 128. */
+  externalBudgetChars?: number
+  /** Character budget for change entries in one update projection; must be at least 128. */
+  updateBudgetChars?: number
+  /** Maximum milliseconds a commit waits for the per-repository write lock; defaults to 10000. */
+  lockTimeoutMs?: number
+  /** Maximum milliseconds one git command may run before termination; defaults to 15000. */
+  gitTimeoutMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-memory -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 <a id="deepseek-aidsh-message-feedback"></a>
 
@@ -7138,6 +7172,7 @@ export interface Config {
 | `@deepseek-ai/dsh-lsp` | — | [`packages/lsp/lsp/src/index.ts`](../packages/lsp/lsp/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-account` | `mcpManager` · `connectorAccounts` | [`packages/mcp/mcp-account/src/index.ts`](../packages/mcp/mcp-account/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-resources` | `tools` | [`packages/mcp/mcp-resources/src/index.ts`](../packages/mcp/mcp-resources/src/index.ts) |
+| `@deepseek-ai/dsh-memory-session` | `agents` · `memory` · `sessionProjections` · `tools` · `workingDirectory` | [`packages/memory/memory-session/src/index.ts`](../packages/memory/memory-session/src/index.ts) |
 | `@deepseek-ai/dsh-message-quotes` | — | [`packages/session/message-quotes/src/index.ts`](../packages/session/message-quotes/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-recommendations` | `pluginManager` · `agents` · `skills` · `actionCards` | [`packages/extensions/plugin-recommendations/src/index.ts`](../packages/extensions/plugin-recommendations/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-policy-git` | `fs` · `sandboxPolicy` · `workingDirectory` | [`packages/experimental/sandbox-policy-git/src/index.ts`](../packages/experimental/sandbox-policy-git/src/index.ts) |

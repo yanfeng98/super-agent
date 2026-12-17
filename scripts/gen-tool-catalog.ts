@@ -86,6 +86,8 @@ import * as StagehandBrowserTools from '@deepseek-ai/dsh-experimental-browser-us
 import TeamService from '@deepseek-ai/dsh-agent-team'
 import * as ToolTeam from '@deepseek-ai/dsh-tool-agent-team'
 import * as ToolTodo from '@deepseek-ai/dsh-tool-todo'
+import MemoryService from '@deepseek-ai/dsh-memory'
+import * as MemorySession from '@deepseek-ai/dsh-memory-session'
 import type PluginManager from '@deepseek-ai/dsh-plugin-manager'
 import * as PluginManagerTools from '@deepseek-ai/dsh-plugin-manager/tools'
 import type PluginMarket from '@deepseek-ai/dsh-plugin-market'
@@ -291,6 +293,23 @@ const TOOL_PACKAGES: ToolPackage[] = [
         request: () => Promise.reject(new Error('gen-tool-catalog: MCP requests are unreachable during schema harvest')),
       })
     },
+  },
+  {
+    pkg: '@deepseek-ai/dsh-memory-session',
+    dir: 'memory-session',
+    source: 'packages/memory/memory-session/src/tool.ts',
+    requires: ['ctx.tools', 'ctx.memory', 'ctx.workingDirectory', 'ctx.agents', 'ctx.sessionProjections'],
+    writes: ['tool/call', 'tool/result', 'memory commit', 'user/message memory projection'],
+    async mount(ctx) {
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(LocalSubprocessRuntime)
+      await ctx.plugin(MemoryService, {
+        memoryRoot: resolve(root, '.tmp/tool-catalog/memory'),
+        runtimeRoot: resolve(root, '.tmp/tool-catalog/memory-runtime'),
+      })
+      await ctx.plugin(MemorySession)
+    },
+    note: 'The memory tool operates only on the current workspace memory repository derived from the session working directory; only committed HEAD notes are visible. This package is optional and disabled by default; mount it beside @deepseek-ai/dsh-memory per profile.',
   },
   {
     pkg: '@deepseek-ai/dsh-experimental-browser-use-stagehand-native',

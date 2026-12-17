@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memory Session",
+    "description": "Adds the model-facing memory tool and pinned committed-memory projections to top-level sessions."
+  }
+}

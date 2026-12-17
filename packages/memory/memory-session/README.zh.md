@@ -1,0 +1,145 @@
+---
+description: "面向模型的工作区记忆工具，以及顶层会话的钉住已提交记忆基线与更新投影。"
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-memory-session
+
+[English](README.md) | 中文
+
+## 概述
+
+`dsh-memory-session` 把 `dsh-memory` 服务接入 agent 会话。它注册一个 `memory` 工具，对已提交工作区记忆提供 list、search、read、write 与 delete，并向顶层用户会话注入一次钉住的基线或一条有界合并更新。子代理、旁支与回退子会话不收到投影，但当组合暴露该工具时可以调用。投影消息是持久的带来源 `user/message` 条目；不引入新的会话事件类型，也不修改 agent loop。
+
+## 目录
+
+- [使用本包](#use-this-package)
+- [理解实现](#understand-the-implementation)
+- [进一步探索](#further-exploration)
+- [模型体验](#model-experience)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## 使用本包
+
+在需要暴露工作区记忆的 profile 中先挂载 `dsh-memory`，再挂载 `dsh-memory-session`。仓库根目录、笔记限制、投影预算与超时由服务配置拥有；本包没有自己的配置。
+
+```yaml
+- id: memory
+  name: '@deepseek-ai/dsh-memory'
+- id: memory-session
+  name: '@deepseek-ai/dsh-memory-session'
+```
+
+插件依赖 `agents`、`memory`、`sessionProjections`、`tools` 与 `workingDirectory`。它的工具注册属于挂载它的组合：子代理只有在组合继承或包含该注册时才会看到 `memory`，`tools.restrict({ deny: ['memory'] })` 这样的限制会隐藏它。
+
+### `memory` 工具
+
+`memory` 每次调用对当前工作区身份执行一个操作，身份由会话工作目录推导。它从不授予任意文件系统访问；只通过记忆服务读取已提交 `HEAD`。
+
+| 操作 | 必填字段 | 行为 |
+|---|---|---|
+| `list` | `operation` | 返回已提交 `revision` 以及按路径排序的已遮蔽笔记路径与描述 |
+| `search` | `operation`、`query` | 返回已提交 `revision` 与匹配项，要求所有查询词出现在路径、描述或正文中 |
+| `read` | `operation`、`path` | 读取一条已提交笔记，返回已遮蔽的描述与完整笔记内容 |
+| `write` | `operation`、`path`、`content` | 校验带 frontmatter 的完整 Markdown 笔记，立即提交并返回新 `revision` 与 `created` 或 `updated` |
+| `delete` | `operation`、`path` | 删除一条已提交笔记，返回新 `revision` 与 `deleted` |
+
+每个结果都是携带 `operation` 的规范 JSON；写入与删除提交记录写入者类别 `tool`、来源会话 id 与打开的回合号。校验与凭据失败会抛出 `MEMORY_INVALID_PATH`、`MEMORY_INVALID_NOTE`、`MEMORY_CREDENTIAL_REJECTED`、`MEMORY_NOTE_NOT_FOUND`、`MEMORY_CONFLICT` 与 `MEMORY_LOCK_TIMEOUT` 等 `MemoryError` 代码；凭据错误只报告模式类别。
+
+### 投影消息
+
+在顶层会话的合格 pre-step 中，插件读取仅 Host 的记忆 pin 投影，并让记忆服务编译投影。没有已提交记忆的会话不会收到基线。有新提交记忆的新会话收到一次钉住身份与修订的基线；已有钉住修订绝不会被静默改写。`HEAD` 移动后，下一次请求最多收到一条从钉住修订到当前 `HEAD` 的有界更新，中间多次提交会合并。钉住修订缺失或身份变化会生成带重置提示的新基线，接受的压缩（不带 `error` 的 `compaction/end`）会在当前 `HEAD` 生成新基线；失败的压缩不会。恢复与分叉在其修订仍存在时复用记录的 pin。
+
+投影消息位于该步骤已认领的用户输入之后、运行时上下文追加之前。其来源为 `{ kind: 'memory', form: 'recall', phase: 'baseline' | 'update', identity, revision }`，更新还带 `fromRevision`，基线还带 `reset` 与 `reason`。笔记名称与正文经过凭据遮蔽，不能关闭功能自有的 `<memory-context>`、`<memory-update>` 或 `<system-reminder>` 框架。记忆失败会记录警告并跳过，不会令主任务失败。
+
+-----
+
+<a id="understand-the-implementation"></a>
+## 理解实现
+
+<details>
+<summary>实现细节——点击展开</summary>
+
+本节说明投影与工具接线；可观察行为见[使用本包](#use-this-package)。
+
+### 设计
+
+- **仅 Host 的 pin 投影。** `memoryContext` 同步折叠已提交事件：最近的基线或更新记忆来源记录身份、修订与 pin 序号，接受的 `compaction/end` 记录其序号。压缩发生在最近 pin 之后时 `needsFreshBaseline()` 为真；恢复与分叉通过会话投影契约从继承日志重建同一状态。
+- **Pre-step 注入。** 监听器通过 `next()` 委托下游，跳过被拒绝或首条为空的步骤以及非顶层会话，编译计划，并在最后一条已认领用户消息之后插入一条带来源的消息，同时保留 `startsRequestSeries` 与下游上下文。
+- **复用既有持久通道。** 投影消息是声明了来源类别的普通 `user/message` 事件；无需新会话事件，回溯、恢复与审计都能重建。
+- **工具封装服务。** 工具只把模型参数与会话 cwd/回合身份转换为记忆服务操作，并返回服务的规范 JSON 结果。
+
+### 源码地图
+
+| 文件 | 职责 |
+|---|---|
+| [`src/index.ts`](src/index.ts) | 插件入口、顶层资格判断、pre-step 监听器 |
+| [`src/tool.ts`](src/tool.ts) | `memory` 工具定义、参数检查与输出投影 |
+| [`src/context-projection.ts`](src/context-projection.ts) | 仅 Host 的 `memoryContext` 投影与 pin 辅助 |
+| [`src/source.ts`](src/source.ts) | 持久的 `memory` 消息来源类型与消息构造 |
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## 进一步探索
+
+- [记忆服务](../memory/README.zh.md) — 工具与投影背后的身份、仓库、笔记、凭据与预算契约。
+- [记忆组映射](../README.zh.md) — 组内包及其组合方式。
+- [生成的工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-memory-session) — 发给模型的确切 `memory` 工具 schema。
+
+-----
+
+<a id="model-experience"></a>
+## 模型体验
+
+### `memory` 工具定义
+
+#### 模型看到什么
+
+模型收到由 [`src/tool.ts`](src/tool.ts) 生成的 `memory` 工具定义，操作包括 `list`、`search`、`read`、`write` 与 `delete`，参数为 `operation`、`path`、`query` 与 `content`。生成的[工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-memory-session)记录确切的描述与参数 schema。结果是携带 `operation`、修订与各操作字段的规范 JSON 字符串。
+
+#### Token 影响
+
+暴露该工具的组合在每次模型请求中增加一次固定的工具定义 schema；每条结果的 token 成本取决于请求的笔记或搜索摘录长度。
+
+#### KV 缓存影响
+
+结果仅追加；固定的工具定义在请求前缀中保持稳定，直到组合变化。
+
+### 已提交记忆投影消息
+
+#### 模型看到什么
+
+顶层会话收到一条带来源的 user 角色 `<system-reminder>` 消息，包含用于钉住基线的 `<memory-context>` 或用于合并更新的 `<memory-update>`。它包含参考上下文框架、`systemBudgetChars` 内的 system 笔记内容、`externalBudgetChars` 内的外部路径与描述，以及省略或截断提示。外部正文不包含在内。
+
+#### Token 影响
+
+记忆为空或先前钉住的扩展历史仍匹配已提交记忆时为零 token；否则每个合格步骤最多一条有界基线或更新。
+
+#### KV 缓存影响
+
+仅追加：基线保持钉住，后续更新跟在可复用前缀之后而不改写基线，压缩会为压缩后的历史触发新基线。
+
+## 已知限制与延期工作
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **仅含投影与工具** — 写入提醒、召回 sidecar、自动写入者、`/memory` 命令与 Web 页面都是本包与 `dsh-memory` 的后续消费者。
+- **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
+- **不注入召回提醒** — 本包不运行模型判断者，也不投递主动提醒。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者工作上下文——点击展开</summary>
+
+无。
+
+</details>

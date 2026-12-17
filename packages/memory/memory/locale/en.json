@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace Memory",
+    "description": "Per-workspace user-private Markdown and Git memory repositories for durable cross-session notes."
+  }
+}

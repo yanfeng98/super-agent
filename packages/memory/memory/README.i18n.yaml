@@ -1,0 +1,73 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/memory/README.md
+/:
+  en: 29ee58c8de5c4350
+  zh: 1c621bb4dd3bfc3d
+/deepseek-ai-dsh-memory:
+  en: bbf00b4347d57138
+  zh: dc66c1ce3d7fb64d
+/deepseek-ai-dsh-memory/summary:
+  en: 2aaf8d1be1d73a78
+  zh: 846f08fdec9a8541
+/deepseek-ai-dsh-memory/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-memory/use-this-package:
+  en: 9dc72a550029de68
+  zh: e5d0f6d047d79b16
+/deepseek-ai-dsh-memory/use-this-package/identity-and-storage:
+  en: bf7f45325aecaac7
+  zh: 528de6ba134fd146
+/deepseek-ai-dsh-memory/use-this-package/notes-commits-and-failures:
+  en: 4e64793458de1bc9
+  zh: 8b0453574c0e1930
+/deepseek-ai-dsh-memory/use-this-package/projection-compilation:
+  en: c0d0c7bca0dd52f1
+  zh: 82a9baa20b417004
+/deepseek-ai-dsh-memory/understand-the-implementation:
+  en: 85e29ac91294bdcd
+  zh: 9934f6de090be24a
+/deepseek-ai-dsh-memory/understand-the-implementation/design:
+  en: ee9d64a7f716724e
+  zh: 818c7d7e386ebcd3
+/deepseek-ai-dsh-memory/understand-the-implementation/source-map:
+  en: 77ac641c5839429b
+  zh: 02aeff43a8d5fa70
+/deepseek-ai-dsh-memory/further-exploration:
+  en: 630796ba8f9aa39e
+  zh: 8c70c34f4911c7c6
+/deepseek-ai-dsh-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-memory/model-experience/committed-memory-baseline:
+  en: 49c584089e740ac5
+  zh: d59ec18a74470fdb
+/deepseek-ai-dsh-memory/model-experience/committed-memory-baseline/what-the-model-sees:
+  en: 097734b518d865b9
+  zh: 5123de59e3ccc75c
+/deepseek-ai-dsh-memory/model-experience/committed-memory-baseline/token-effect:
+  en: 94529a8e33e04733
+  zh: 10ff56a810314b2c
+/deepseek-ai-dsh-memory/model-experience/committed-memory-baseline/kv-cache-effect:
+  en: e92e5fcedc4cdc19
+  zh: 8cd36e422ba619d0
+/deepseek-ai-dsh-memory/model-experience/committed-memory-update:
+  en: 1b6af17302736038
+  zh: 5c58001c992844a5
+/deepseek-ai-dsh-memory/model-experience/committed-memory-update/what-the-model-sees:
+  en: f65829d32f4f4cb1
+  zh: 6bd208b5d63b3802
+/deepseek-ai-dsh-memory/model-experience/committed-memory-update/token-effect:
+  en: 5f56713c0e564fd0
+  zh: ef95bb6133846cf2
+/deepseek-ai-dsh-memory/model-experience/committed-memory-update/kv-cache-effect:
+  en: 3d4487057486d257
+  zh: 2e9f5d55ea07b165
+/deepseek-ai-dsh-memory/known-limitations-and-deferred-work:
+  en: f9139db3aa92bf48
+  zh: 9e95fb86a7769d48
+/deepseek-ai-dsh-memory/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea

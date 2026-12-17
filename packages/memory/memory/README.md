@@ -1,0 +1,159 @@
+---
+description: "User-private per-workspace Markdown-plus-Git memory repositories: identity resolution, committed note operations, credential screening, locking, and projection compilation."
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-memory
+
+English | [中文](README.zh.md)
+
+## Summary
+
+`dsh-memory` provides the host-side workspace memory service. Inside Git, each identity is its main checkout/common repository root so linked worktrees share one memory; outside Git it is the canonical working directory. Each identity owns a lazy user-private Markdown-plus-Git repository under the configurable memory root, with runtime locks beside it; only committed `HEAD` is authoritative. The service validates note paths, frontmatter descriptions, and recognized credentials, serializes commits across processes, and renders bounded masked baseline and update projections. It registers no prompt, tool, or model call itself.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+Mount the service beside the session integration in a profile that should use workspace memory. No default profile mounts it. The service requires the `subprocess` seam for Git operations.
+
+```yaml
+- id: memory
+  name: '@deepseek-ai/dsh-memory'
+  config:
+    memoryRoot: !!js dshPath('data', 'memory')
+    runtimeRoot: !!js dshPath('state', 'memory')
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `memoryRoot` | `$DSH_HOME/data/memory` | Root directory containing one repository per workspace identity |
+| `runtimeRoot` | `$DSH_HOME/state/memory` | Root directory containing runtime state (`gitconfig`, write lock, temporary indexes) beside the repositories |
+| `maxNoteBytes` | `32768` | Maximum UTF-8 byte size of one note; at least 256 |
+| `systemBudgetChars` | `8000` | Character budget for `system/` note headings and bodies in one baseline projection; at least 128 |
+| `externalBudgetChars` | `4000` | Character budget for external note path/description entries in one baseline projection; at least 128 |
+| `updateBudgetChars` | `6000` | Character budget for change entries in one coalesced update projection; at least 128 |
+| `lockTimeoutMs` | `10000` | Maximum wait for the per-repository cross-process write lock |
+| `gitTimeoutMs` | `15000` | Maximum duration of one Git command before termination |
+
+Invalid configuration fails at plugin load with `MEMORY_INVALID_CONFIG` or the Schemastery validation error. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-memory) is the exhaustive field reference.
+
+### Identity and storage
+
+A session's working directory resolves to one identity. Inside a Git checkout the identity is the main checkout/common repository root, so a linked worktree shares the main checkout's repository; outside Git it is the canonical working directory after resolving symlinks. No Workspace record is required. The memory repository directory is `memoryRoot/<hash>` and runtime state is `runtimeRoot/<hash>`; neither is created until the first write. Reads and projections of an identity without a repository return empty memory.
+
+Committed `HEAD` is the only authoritative memory. The repository is a normal Git repository with files materialized in its working tree, so a person may inspect or edit them; an uncommitted edit takes effect only after it is committed. Service writes build blobs, a temporary index, a tree, and a commit object under the per-repository file lock, then update `HEAD` atomically and synchronize the changed working-tree paths. Every commit records `Memory-Writer-Kind`, optional `Memory-Session-Id`, and optional `Memory-Turn-Id` trailers.
+
+### Notes, commits, and failures
+
+A note path is a normalized repository-relative `.md` path; absolute paths, traversal, backslashes, control characters, `.git` segments, symlinks, and paths escaping the repository are rejected with `MEMORY_INVALID_PATH`. A note begins with YAML frontmatter carrying a non-empty string `description`; malformed YAML, missing delimiters, or a blank description fail with `MEMORY_INVALID_NOTE`. Oversized notes fail with `MEMORY_NOTE_TOO_LARGE`. Notes under `system/` are projected with their bodies; every other note is external and projected only by path and description.
+
+Recognized credential patterns (private key, bearer token, prefixed key, JWT token, high-entropy bare key, assignment, and whitespace-obfuscated forms, after stripping zero-width and normalizing non-breaking characters) are rejected on note paths and contents with `MEMORY_CREDENTIAL_REJECTED`; the error names only the pattern categories and never echoes matched text. Already stored committed material is masked with `***` in model-bound lists, search excerpts, reads, and projections.
+
+`commit()` accepts validated writes and deletes atomically with an optional `expectedRevision`. A mismatch fails with `MEMORY_CONFLICT` carrying `currentRevision` and `expectedRevision` before any change is applied, so a failed request never leaves a partial commit. The cross-process lock serializes concurrent writers; lock exhaustion fails with `MEMORY_LOCK_TIMEOUT`.
+
+### Projection compilation
+
+`compileProjection()` compares the session's pinned revision with committed `HEAD`. With no pin it emits an initial baseline when committed memory has notes; with a pin it returns no message while `HEAD` matches, emits one coalesced update listing net system-note changes and added/updated/removed external entries after `HEAD` moves, and emits a fresh baseline with a reset notice when the pinned revision or identity is no longer available. `forceBaseline` requests a fresh baseline after an accepted compaction. Budget overruns state which notes were truncated or omitted rather than silently dropping them. The session integration in `dsh-memory-session` decides when to inject these messages.
+
+-----
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
+
+<details>
+<summary>Implementation internals — click to expand</summary>
+
+This section explains the repository and projection structure; observable behavior and failure codes are covered in [Use this package](#use-this-package).
+
+### Design
+
+- **Committed-object atomicity.** Validation happens before the lock. Under the lock, blobs and an isolated temporary index build the new tree and commit object; `git update-ref HEAD` is the single atomic publication point. Working-tree files are synchronized after publication, so a failed validation, conflict, or Git command leaves `HEAD` and working-tree content of rejected changes untouched.
+- **Shared identity.** Git discovery reads `--show-toplevel` and `--git-common-dir`; a common directory named `.git` identifies the main checkout so linked worktrees map to one repository, while submodules and non-Git directories keep their own path identity.
+- **Masking before rendering.** Projection rendering masks credentials and escapes feature-owned tags in descriptions, paths, and bodies; raw stored notes remain available internally for future user-facing editors through `snapshot()`, while model-facing APIs return masked values.
+- **Single service owner.** Identity caching, Git execution, note parsing, credential screening, lock serialization, and projection rendering live in this package so later commands, Web UI, automation, and recall consumers share one authoritative implementation.
+
+### Source map
+
+| File | Role |
+|---|---|
+| [`src/index.ts`](src/index.ts) | `MemoryService`, public note operations, projection planning, and entry exports |
+| [`src/repository.ts`](src/repository.ts) | Identity resolution, Git plumbing, locking, commits, and snapshots |
+| [`src/git.ts`](src/git.ts) | Subprocess-backed Git runner with output and timeout bounds |
+| [`src/config.ts`](src/config.ts) | Schemastery configuration, defaults, and validation |
+| [`src/note.ts`](src/note.ts) | Path rules, frontmatter parsing, and note types |
+| [`src/credentials.ts`](src/credentials.ts) | Credential categories, screening, and `***` masking |
+| [`src/projection.ts`](src/projection.ts) | Budgeted baseline and update text rendering |
+| [`src/error.ts`](src/error.ts) | `MemoryError` and stable failure codes |
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## Further Exploration
+
+- [Memory session integration](../memory-session/README.md) — the `memory` tool and pre-step projection injection that consume this service.
+- [Memory group map](../README.md) — the group packages and how they compose.
+
+-----
+
+<a id="model-experience"></a>
+## Model Experience
+
+### Committed memory baseline
+
+#### What the model sees
+
+The session integration injects the rendered `<memory-context>` baseline as a sourced user-role message. It contains the revision and reference-context framing, `system/` note bodies within `systemBudgetChars`, external note path and description entries within `externalBudgetChars`, and omission or truncation notices when a budget is exceeded.
+
+#### Token effect
+
+One retained message per pinned baseline; system bodies occupy at most the system budget plus bounded notices, and external entries occupy at most the external budget plus bounded notices.
+
+#### KV Cache effect
+
+Append-only: the baseline message follows the existing conversation prefix until compaction shadows it, and existing entries are not rewritten by later commits.
+
+### Committed memory update
+
+#### What the model sees
+
+After `HEAD` moves, the session integration injects the rendered `<memory-update>` message for one step. It lists changed `system/` note content and added, updated, or removed external entries from the pinned revision to current `HEAD`, with a reset baseline notice when the pinned revision is unavailable.
+
+#### Token effect
+
+At most one bounded update per step after a commit; change bodies fit `updateBudgetChars` plus bounded omission or truncation notices.
+
+#### KV Cache effect
+
+Append-only: the update follows the reusable prefix and does not rewrite an earlier pinned baseline.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **No automatic writers or recall here** — reflection, facts extraction, dream consolidation, the write nudge, and the recall sidecar are separate consumers; this package only serves their repository and projection operations.
+- **Local execution host only** — memory repositories live on the local DSH home; remote execution-host filesystem tools do not access this service.
+- **No history merge** — concurrent writers serialize through the lock, and optimistic conflicts reject rather than merge divergent drafts.
+- **Snapshot reads scale with note count** — listing or projecting reads each committed note from Git objects without a persistent cache.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

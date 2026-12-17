@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "工作区记忆",
+    "description": "按工作区保存的用户私有 Markdown 与 Git 记忆仓库，用于持久的跨会话笔记。"
+  }
+}

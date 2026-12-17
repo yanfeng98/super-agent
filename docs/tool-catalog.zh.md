@@ -24,6 +24,7 @@
 | `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | - | - |
 | `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-memory-session` | `memory` | `ctx.tools`, `ctx.memory`, `ctx.workingDirectory`, `ctx.agents`, `ctx.sessionProjections` | `tool/call`, `tool/result`, `memory commit`, `user/message memory projection` | - | memory 工具只操作由会话工作目录推导的当前工作区记忆仓库；只有已提交 HEAD 的笔记可见。本包可选且默认禁用；按 profile 与 @deepseek-ai/dsh-memory 一起挂载。 |
 | `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`、`stagehand_extract`、`stagehand_navigate`、`stagehand_observe`、`stagehand_screenshot`、`stagehand_tabs` | `ctx.browserUse`、`ctx.agents`、`ctx.tools`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`、`ctx.userQuestions` | `tool/call`、`tool/result after an answer or timeout`、`late user/message` | - | ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才启用前台超时与 pending 结果，同时问题仍可回答；timed 模式内 `timeout: -1` 让本次调用无限期阻塞。 |
 | `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`、`ctx.tools`、`ctx.ptcRuntime`、`ctx.systemPrompt` | `tool/call`、`one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`、`tool/result` | - | PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中声明其作用域提供的其他工具。程序绑定按提交顺序进入共享的受守卫工具流水线；并行安全的函数体最多重叠 maxParallelSubCalls 个，嵌套结果保持与外层程序关联。最终超时时间与 maxSubCallsPerMinute 决定调用总额度；超限会终止程序。 |
@@ -516,6 +517,52 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 ```
 
 来源： [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+
+<a id="deepseek-aidsh-memory-session"></a>
+
+## `@deepseek-ai/dsh-memory-session`
+
+### `memory`
+
+读取并更新用户的持久工作区记忆仓库。已提交笔记跨会话保留；只有已提交 HEAD 可见。笔记是带 YAML frontmatter 的 Markdown 文件，frontmatter 必须包含非空 `description`（例如 `---\ndescription: Short summary\n---\nBody`）。路径是仓库相对路径并以 `.md` 结尾；`system/` 下的笔记会作为参考上下文投影到会话，其他路径按路径与描述列出。操作：list 列出已提交笔记；search 按查询词搜索已提交笔记；read 按路径读取一条已提交笔记；write 用路径与内容写入（创建或替换）完整笔记；delete 按路径删除一条已提交笔记。写入与删除会立即提交并返回新修订。看起来像已识别凭据的内容会被拒绝且绝不回显。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "description": "Operation to perform: list, search, read, write, or delete.",
+      "enum": [
+        "list",
+        "search",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Repository-relative .md note path. Required for read, write, and delete."
+    },
+    "query": {
+      "type": "string",
+      "description": "Non-empty search terms matched case-insensitively across path, description, and body. Required for search."
+    },
+    "content": {
+      "type": "string",
+      "description": "Complete Markdown note including YAML frontmatter with a non-empty description. Required for write."
+    }
+  },
+  "required": [
+    "operation"
+  ]
+}
+```
+
+Source: [`packages/memory/memory-session/src/tool.ts`](../packages/memory/memory-session/src/tool.ts)
+
+memory 工具只操作由会话工作目录推导的当前工作区记忆仓库；只有已提交 HEAD 的笔记可见。本包可选且默认禁用；按 profile 与 @deepseek-ai/dsh-memory 一起挂载。
 
 <a id="deepseek-aidsh-experimental-browser-use-stagehand-native"></a>
 

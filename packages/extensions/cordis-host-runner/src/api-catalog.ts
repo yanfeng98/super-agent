@@ -3501,6 +3501,78 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'memory',
+    summary: 'Workspace memory service.',
+    description: 'Workspace memory service. It registers no prompt, tool, or model behavior; the memory session integration consumes this service through `ctx.memory`.',
+    methods: [
+      {
+        signature: 'readonly config: ResolvedConfig',
+        description: 'Resolved, validated service configuration.',
+        parameters: [],
+      },
+      {
+        signature: 'resolveIdentity(cwd: string, signal?: AbortSignal): Promise<MemoryIdentity>',
+        description: 'Resolve the workspace memory identity for a session working directory.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the canonical identity, repository path, and runtime path.',
+      },
+      {
+        signature: 'mask(text: string): string',
+        description: 'Mask recognized credential material in text before model-bound rendering.',
+        parameters: [{ name: 'text', description: 'text to mask.' }],
+        returns: 'text with recognized credential spans replaced by `***`.',
+      },
+      {
+        signature: 'async snapshot(cwd: string, signal?: AbortSignal): Promise<MemorySnapshot>',
+        description: 'Read the committed snapshot at `HEAD` without creating a repository. Returned notes contain raw stored text; callers rendering toward a model must use the masked list/search/read/compile methods.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the committed revision and valid notes.',
+      },
+      {
+        signature: 'async list(cwd: string, signal?: AbortSignal): Promise<MemoryListResult>',
+        description: 'List committed memory notes with credential-masked paths and descriptions.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the committed revision and note summaries.',
+      },
+      {
+        signature: 'async search(cwd: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>',
+        description: 'Search committed memory notes lexically. All query terms must occur in the note\'s path, description, or body, ignoring case.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'query', description: 'non-empty search query.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'matching note summaries with masked excerpts.',
+      },
+      {
+        signature: 'async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>',
+        description: 'Read one committed memory note with recognized credential material masked.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the masked note and its committed revision.',
+      },
+      {
+        signature: 'async commit( cwd: string, changes: readonly MemoryChange[], writer: MemoryWriter, options: MemoryCommitOptions = {}, ): Promise<MemoryCommitResult>',
+        description: 'Commit one or more validated note changes atomically under the repository write lock.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'changes', description: 'note writes and deletes.' }, { name: 'writer', description: 'writer kind, session id, and turn id recorded in trailers.' }, { name: 'options', description: 'optimistic revision check and cancellation.' }],
+        returns: 'the new revision and per-change outcomes.',
+      },
+      {
+        signature: 'async write( cwd: string, input: { readonly path: string; readonly content: string }, writer: MemoryWriter, options: MemoryCommitOptions = {}, ): Promise<MemoryWriteResult>',
+        description: 'Write one validated note, creating or updating it at committed `HEAD`.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'input', description: 'note path and complete Markdown content with frontmatter.' }, { name: 'writer', description: 'writer kind, session id, and turn id recorded in trailers.' }, { name: 'options', description: 'optimistic revision check and cancellation.' }],
+        returns: 'the new revision and change outcome.',
+      },
+      {
+        signature: 'async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCommitOptions = {}, ): Promise<MemoryDeleteResult>',
+        description: 'Delete one committed note.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'writer', description: 'writer kind, session id, and turn id recorded in trailers.' }, { name: 'options', description: 'optimistic revision check and cancellation.' }],
+        returns: 'the new revision and deletion outcome.',
+      },
+      {
+        signature: 'async compileProjection( cwd: string, options: CompileProjectionOptions = {}, ): Promise<MemoryProjectionPlan>',
+        description: 'Compile the baseline or update projection for one model step from the committed `HEAD` and the session\'s pinned revision.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'options', description: 'pinned revision, forced baseline, and cancellation.' }],
+        returns: 'the projection plan; `none` when no message should be injected.',
+      },
+    ],
+  },
+  {
     key: 'messageFeedback',
     summary: 'Canonical message-feedback service.',
     description: 'Canonical message-feedback service. Every operation resolves the wire `sessionId` to a live Session before touching the log. It does so itself rather than through Typert\'s `session` lookup, because that lookup is Agent-bound and refuses a subagent child by design, while feedback needs only the Session behind the id: a live child\'s log is readable and ratable like any other. Mutations append to the live log; `list` reads the final state of the Session\'s feedback projection.',
@@ -8363,6 +8435,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type CompactionTrigger = \'pressure\' | \'context-overflow\';',
   },
   {
+    name: 'CompileProjectionOptions',
+    declaration: 'export interface CompileProjectionOptions {\n    readonly pinned?: MemoryPinnedRevision | null;\n    readonly forceBaseline?: boolean;\n    readonly forceBaselineReason?: \'compaction\';\n    readonly signal?: AbortSignal;\n}',
+  },
+  {
     name: 'CompositionRowEnablement',
     declaration: 'export type CompositionRowEnablement = boolean | \'conditional\';',
   },
@@ -10771,6 +10847,82 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type McpServerRegistration = Omit<EntryInput, \'enabled\'>;',
   },
   {
+    name: 'MemoryBaselineReason',
+    declaration: 'export type MemoryBaselineReason = \'initial\' | \'compaction\' | \'reset\' | \'identity\';',
+  },
+  {
+    name: 'MemoryChange',
+    declaration: 'export type MemoryChange = {\n    readonly kind: \'write\';\n    readonly path: string;\n    readonly content: string;\n} | {\n    readonly kind: \'delete\';\n    readonly path: string;\n};',
+  },
+  {
+    name: 'MemoryCommitOptions',
+    declaration: 'export interface MemoryCommitOptions {\n    readonly expectedRevision?: string | null;\n    readonly signal?: AbortSignal;\n}',
+  },
+  {
+    name: 'MemoryCommitResult',
+    declaration: 'export interface MemoryCommitResult {\n    readonly identity: MemoryIdentity;\n    readonly revision: string;\n    readonly changes: readonly MemoryCommittedChange[];\n}',
+  },
+  {
+    name: 'MemoryCommittedChange',
+    declaration: 'export interface MemoryCommittedChange {\n    readonly path: string;\n    readonly action: \'created\' | \'updated\' | \'deleted\';\n}',
+  },
+  {
+    name: 'MemoryDeleteResult',
+    declaration: 'export interface MemoryDeleteResult {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'deleted\';\n}',
+  },
+  {
+    name: 'MemoryIdentity',
+    declaration: 'export interface MemoryIdentity {\n    readonly id: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n}',
+  },
+  {
+    name: 'MemoryListResult',
+    declaration: 'export interface MemoryListResult {\n    readonly revision: string | null;\n    readonly notes: readonly MemoryNoteSummary[];\n}',
+  },
+  {
+    name: 'MemoryNote',
+    declaration: 'export interface MemoryNote {\n    readonly path: string;\n    readonly description: string;\n    readonly body: string;\n    readonly raw: string;\n}',
+  },
+  {
+    name: 'MemoryNoteSummary',
+    declaration: 'export interface MemoryNoteSummary {\n    readonly path: string;\n    readonly description: string;\n}',
+  },
+  {
+    name: 'MemoryPinnedRevision',
+    declaration: 'export interface MemoryPinnedRevision {\n    readonly identity: string;\n    readonly revision: string;\n}',
+  },
+  {
+    name: 'MemoryProjectionPlan',
+    declaration: 'export type MemoryProjectionPlan = {\n    readonly kind: \'none\';\n} | {\n    readonly kind: \'baseline\';\n    readonly identity: MemoryIdentity;\n    readonly revision: string;\n    readonly reset: boolean;\n    readonly reason: MemoryBaselineReason;\n    readonly text: string;\n} | {\n    readonly kind: \'update\';\n    readonly identity: MemoryIdentity;\n    readonly fromRevision: string;\n    readonly revision: string;\n    readonly text: string;\n};',
+  },
+  {
+    name: 'MemoryReadResult',
+    declaration: 'export interface MemoryReadResult extends MemoryNoteSummary {\n    readonly revision: string;\n    readonly content: string;\n}',
+  },
+  {
+    name: 'MemorySearchMatch',
+    declaration: 'export interface MemorySearchMatch extends MemoryNoteSummary {\n    readonly excerpt: string;\n}',
+  },
+  {
+    name: 'MemorySearchResult',
+    declaration: 'export interface MemorySearchResult {\n    readonly revision: string | null;\n    readonly matches: readonly MemorySearchMatch[];\n}',
+  },
+  {
+    name: 'MemorySnapshot',
+    declaration: 'export interface MemorySnapshot {\n    readonly identity: MemoryIdentity;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryNote[];\n}',
+  },
+  {
+    name: 'MemoryWriter',
+    declaration: 'export interface MemoryWriter {\n    readonly kind: MemoryWriterKind;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n}',
+  },
+  {
+    name: 'MemoryWriteResult',
+    declaration: 'export interface MemoryWriteResult {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'created\' | \'updated\';\n}',
+  },
+  {
+    name: 'MemoryWriterKind',
+    declaration: 'export type MemoryWriterKind = \'tool\' | \'web\' | \'command\' | \'user\' | \'reflection\' | \'facts\' | \'dream\';',
+  },
+  {
     name: 'Mergeability',
     declaration: 'export type Mergeability = \'mergeable\' | \'conflicting\' | \'unknown\';',
   },
@@ -11793,10 +11945,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ResolvedAlwaysRetryPolicy',
     declaration: 'export interface ResolvedAlwaysRetryPolicy extends ResolvedRetryBackoff {\n    readonly mode: \'always\';\n}',
-  },
-  {
-    name: 'ResolvedConfig',
-    declaration: 'export interface ResolvedConfig {\n    readonly thresholdChars: number;\n    readonly headChars: number;\n    readonly tailChars: number;\n}',
   },
   {
     name: 'ResolvedConnectionRetryPolicy',

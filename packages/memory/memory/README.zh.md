@@ -1,0 +1,159 @@
+---
+description: "按工作区保存的用户私有 Markdown 与 Git 记忆仓库：身份解析、已提交笔记操作、凭据筛查、锁串行化与投影编译。"
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-memory
+
+[English](README.md) | 中文
+
+## 概述
+
+`dsh-memory` 提供 Host 侧工作区记忆服务。在 Git 内，每个身份是主检出/公共仓库根目录，使链接的 worktree 共享一份记忆；在 Git 之外，它是规范化工作目录。每个身份在可配置记忆根目录下拥有惰性的用户私有 Markdown 与 Git 仓库，运行时锁位于其旁；只有已提交的 `HEAD` 是权威记忆。服务校验笔记路径、frontmatter 描述与已识别凭据，跨进程串行化提交，并渲染有界遮蔽基线与更新投影。它本身不注册提示词、工具或模型调用。
+
+## 目录
+
+- [使用本包](#use-this-package)
+- [理解实现](#understand-the-implementation)
+- [进一步探索](#further-exploration)
+- [模型体验](#model-experience)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## 使用本包
+
+在需要使用工作区记忆的 profile 中，把服务与会话集成一起挂载。默认 profile 不会挂载它。服务依赖 `subprocess` 接缝来执行 Git 操作。
+
+```yaml
+- id: memory
+  name: '@deepseek-ai/dsh-memory'
+  config:
+    memoryRoot: !!js dshPath('data', 'memory')
+    runtimeRoot: !!js dshPath('state', 'memory')
+```
+
+| 字段 | 默认值 | 含义 |
+|---|---|---|
+| `memoryRoot` | `$DSH_HOME/data/memory` | 存放每个工作区身份仓库的根目录 |
+| `runtimeRoot` | `$DSH_HOME/state/memory` | 存放位于仓库旁的运行时状态（`gitconfig`、写锁、临时索引）的根目录 |
+| `maxNoteBytes` | `32768` | 单条笔记的最大 UTF-8 字节数；至少为 256 |
+| `systemBudgetChars` | `8000` | 一次基线投影中 `system/` 笔记标题与正文的字符预算；至少为 128 |
+| `externalBudgetChars` | `4000` | 一次基线投影中外部笔记路径/描述条目的字符预算；至少为 128 |
+| `updateBudgetChars` | `6000` | 一次合并更新投影中变更条目的字符预算；至少为 128 |
+| `lockTimeoutMs` | `10000` | 等待每仓库跨进程写锁的最长毫秒数 |
+| `gitTimeoutMs` | `15000` | 单条 Git 命令终止前的最长毫秒数 |
+
+无效配置在插件加载时以 `MEMORY_INVALID_CONFIG` 或 Schemastery 校验错误失败。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)是字段的穷尽式参考。
+
+### 身份与存储
+
+会话的工作目录解析为一个身份。在 Git 检出内，身份是主检出/公共仓库根目录，因此链接的 worktree 共享主检出的仓库；在 Git 之外，它是解析符号链接后的规范化工作目录。不需要 Workspace 记录。记忆仓库目录为 `memoryRoot/<hash>`，运行时状态为 `runtimeRoot/<hash>`；两者都要到首次写入时才创建。对尚无仓库的身份执行读取或投影会得到空记忆。
+
+已提交的 `HEAD` 是唯一的权威记忆。仓库是普通 Git 仓库，文件会物化在工作树中，因此人可以查看或编辑；未提交的编辑只有提交后才生效。服务写入会在每仓库文件锁下构造 blob、临时索引、树与提交对象，然后原子更新 `HEAD` 并同步已变更的工作树路径。每次提交记录 `Memory-Writer-Kind`、可选的 `Memory-Session-Id` 与可选的 `Memory-Turn-Id` trailer。
+
+### 笔记、提交与失败
+
+笔记路径是规范化的仓库相对 `.md` 路径；绝对路径、路径穿越、反斜杠、控制字符、`.git` 段、符号链接以及逃逸出仓库的路径都会以 `MEMORY_INVALID_PATH` 拒绝。笔记以 YAML frontmatter 开头，必须携带非空字符串 `description`；损坏的 YAML、缺少分隔符或空白描述会以 `MEMORY_INVALID_NOTE` 失败。过大的笔记以 `MEMORY_NOTE_TOO_LARGE` 失败。`system/` 下的笔记会连同正文投影；其他笔记都是外部笔记，只投影路径与描述。
+
+已识别的凭据模式（私钥、Bearer token、带前缀密钥、JWT token、高熵裸密钥、赋值与空白混淆形式，在去除零宽字符并规范化不换行字符之后识别）在笔记路径与正文上会以 `MEMORY_CREDENTIAL_REJECTED` 拒绝；错误只报告模式类别，绝不回显匹配文本。已经存储在已提交内容中的材料，在面向模型的列表、搜索摘录、读取与投影中以 `***` 遮蔽。
+
+`commit()` 以可选 `expectedRevision` 原子接受已校验的写入与删除。不匹配会在应用任何修改前以携带 `currentRevision` 与 `expectedRevision` 的 `MEMORY_CONFLICT` 失败，因此失败请求不会留下部分提交。跨进程锁串行化并发写入者；锁等待耗尽以 `MEMORY_LOCK_TIMEOUT` 失败。
+
+### 投影编译
+
+`compileProjection()` 将会话钉住的修订与已提交 `HEAD` 比较。没有 pin 时，如果已提交记忆包含笔记，生成初始基线；有 pin 时，`HEAD` 匹配则不返回消息，`HEAD` 移动后生成一条合并更新，列出 `system/` 笔记的净变更以及新增/更新/删除的外部条目；当钉住的修订或身份不再可用时，生成带重置提示的新基线。`forceBaseline` 在接受的压缩后请求新基线。预算超限会说明哪些笔记被截断或省略，而不是静默丢弃。`dsh-memory-session` 中的会话集成决定何时注入这些消息。
+
+-----
+
+<a id="understand-the-implementation"></a>
+## 理解实现
+
+<details>
+<summary>实现细节——点击展开</summary>
+
+本节说明仓库与投影结构；可观察行为与失败代码见[使用本包](#use-this-package)。
+
+### 设计
+
+- **已提交对象原子性。** 校验在加锁前完成。锁内，blob 与隔离的临时索引构造新树与提交对象；`git update-ref HEAD` 是唯一的原子发布点。工作树文件在发布后同步，因此校验失败、冲突或 Git 命令失败不会改动 `HEAD`，也不会留下被拒修改的工作树内容。
+- **共享身份。** Git 发现读取 `--show-toplevel` 与 `--git-common-dir`；名为 `.git` 的公共目录标识主检出，使链接的 worktree 映射到同一仓库，而子模块与非 Git 目录保留各自路径身份。
+- **渲染前遮蔽。** 投影渲染在描述、路径与正文中遮蔽凭据并转义功能自有标签；原始存储笔记通过 `snapshot()` 保留给未来面向用户的编辑器，而面向模型的接口返回已遮蔽值。
+- **单一服务所有者。** 身份缓存、Git 执行、笔记解析、凭据筛查、锁串行化与投影渲染都位于本包，使后续命令、Web UI、自动写入与召回消费者共享一份权威实现。
+
+### 源码地图
+
+| 文件 | 职责 |
+|---|---|
+| [`src/index.ts`](src/index.ts) | `MemoryService`、公共笔记操作、投影规划与入口导出 |
+| [`src/repository.ts`](src/repository.ts) | 身份解析、Git 管线、锁、提交与快照 |
+| [`src/git.ts`](src/git.ts) | 带输出与超时界限的子进程 Git 执行器 |
+| [`src/config.ts`](src/config.ts) | Schemastery 配置、默认值与校验 |
+| [`src/note.ts`](src/note.ts) | 路径规则、frontmatter 解析与笔记类型 |
+| [`src/credentials.ts`](src/credentials.ts) | 凭据类别、筛查与 `***` 遮蔽 |
+| [`src/projection.ts`](src/projection.ts) | 有界基线与更新文本渲染 |
+| [`src/error.ts`](src/error.ts) | `MemoryError` 与稳定失败代码 |
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## 进一步探索
+
+- [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具与 pre-step 投影注入。
+- [记忆组映射](../README.zh.md) — 组内包及其组合方式。
+
+-----
+
+<a id="model-experience"></a>
+## 模型体验
+
+### 已提交记忆基线
+
+#### 模型看到什么
+
+会话集成把渲染后的 `<memory-context>` 基线作为带来源的 user 角色消息注入。它包含修订与参考上下文框架、`systemBudgetChars` 内的 `system/` 笔记正文、`externalBudgetChars` 内的外部笔记路径与描述条目，以及预算超限时的省略或截断提示。
+
+#### Token 影响
+
+每个钉住基线一条保留消息；system 正文最多占用 system 预算加有界提示，外部条目最多占用 external 预算加有界提示。
+
+#### KV 缓存影响
+
+仅追加：基线消息跟在已有对话前缀之后，直到压缩将其遮蔽，后续提交不会改写已有条目。
+
+### 已提交记忆更新
+
+#### 模型看到什么
+
+`HEAD` 移动后，会话集成为一个步骤注入渲染后的 `<memory-update>` 消息。它列出从钉住修订到当前 `HEAD` 的 `system/` 笔记内容变化，以及新增、更新或删除的外部条目；钉住修订不可用时附带重置基线提示。
+
+#### Token 影响
+
+提交后每个步骤最多一条有界更新；变更正文受 `updateBudgetChars` 及有界省略或截断提示限制。
+
+#### KV 缓存影响
+
+仅追加：更新跟在可复用前缀之后，不会改写更早的钉住基线。
+
+## 已知限制与延期工作
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **不含自动写入或召回** — 反思、事实抽取、梦境整合、写入提醒与召回 sidecar 都是独立消费者；本包只服务它们的仓库与投影操作。
+- **仅本地执行主机** — 记忆仓库位于本地 DSH 用户目录；远程执行主机的文件系统工具不会访问本服务。
+- **不合并历史** — 并发写入者通过锁串行化，乐观冲突会拒绝而不是合并分歧草稿。
+- **快照读取随笔记数量增长** — 列表或投影会从 Git 对象读取每条已提交笔记，不使用持久缓存。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者工作上下文——点击展开</summary>
+
+无。
+
+</details>

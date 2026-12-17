@@ -20,6 +20,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | - | - |
 | `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-memory-session` | `memory` | `ctx.tools`, `ctx.memory`, `ctx.workingDirectory`, `ctx.agents`, `ctx.sessionProjections` | `tool/call`, `tool/result`, `memory commit`, `user/message memory projection` | - | The memory tool operates only on the current workspace memory repository derived from the session working directory; only committed HEAD notes are visible. This package is optional and disabled by default; mount it beside @deepseek-ai/dsh-memory per profile. |
 | `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`, `stagehand_extract`, `stagehand_navigate`, `stagehand_observe`, `stagehand_screenshot`, `stagehand_tabs` | `ctx.browserUse`, `ctx.agents`, `ctx.tools`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`, `ctx.userQuestions` | `tool/call`, `tool/result after an answer or timeout`, `late user/message` | - | ask_user_question keeps the original blocking behavior by default; set `mode: timed` to opt into a foreground timeout and pending result while the question remains answerable. In timed mode, `timeout: -1` keeps that call blocking indefinitely. |
 | `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`, `ctx.tools`, `ctx.ptcRuntime`, `ctx.systemPrompt` | `tool/call`, `one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`, `tool/result` | - | A PTC root registry exposes only run_code to the model and declares the other tools its scope offers in a generated TypeScript SDK. Program bindings enter the shared guarded tool pipeline in submission order; concurrency-safe bodies overlap up to maxParallelSubCalls, and nested results remain linked to the outer program. The resolved timeout and maxSubCallsPerMinute set the total call allowance; exceeding it terminates the program. |
@@ -512,6 +513,52 @@ Read an MCP resource by URI from the named server. Use a listed URI or an expand
 ```
 
 Source: [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+
+<a id="deepseek-aidsh-memory-session"></a>
+
+## `@deepseek-ai/dsh-memory-session`
+
+### `memory`
+
+Read and update the user's durable workspace memory repository. Committed notes persist across sessions; only committed HEAD is visible. Notes are Markdown files with YAML frontmatter containing a non-empty `description` (for example `---\ndescription: Short summary\n---\nBody`). Paths are repository-relative and end in `.md`; notes under `system/` are projected into sessions as reference context, while other paths are listed by path and description. Operations: list committed notes; search committed notes with query terms; read one committed note by path; write (create or replace) a complete note with path and content; delete one committed note by path. Writes and deletes commit immediately and return the new revision. Content that looks like a recognized credential is rejected and never echoed.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "description": "Operation to perform: list, search, read, write, or delete.",
+      "enum": [
+        "list",
+        "search",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Repository-relative .md note path. Required for read, write, and delete."
+    },
+    "query": {
+      "type": "string",
+      "description": "Non-empty search terms matched case-insensitively across path, description, and body. Required for search."
+    },
+    "content": {
+      "type": "string",
+      "description": "Complete Markdown note including YAML frontmatter with a non-empty description. Required for write."
+    }
+  },
+  "required": [
+    "operation"
+  ]
+}
+```
+
+Source: [`packages/memory/memory-session/src/tool.ts`](../packages/memory/memory-session/src/tool.ts)
+
+The memory tool operates only on the current workspace memory repository derived from the session working directory; only committed HEAD notes are visible. This package is optional and disabled by default; mount it beside @deepseek-ai/dsh-memory per profile.
 
 <a id="deepseek-aidsh-experimental-browser-use-stagehand-native"></a>
 
