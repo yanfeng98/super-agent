@@ -1,0 +1,7 @@
+# Enable the optional workspace memory composition for this scenario.
+- id: memory
+  disabled: false
+- id: memory-session
+  disabled: false
+- id: ui-memory
+  disabled: false

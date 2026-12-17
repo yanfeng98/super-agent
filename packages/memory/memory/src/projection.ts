@@ -100,6 +100,12 @@ const FRAME_TAGS = [
 ].join('|')
 const FRAME_TAG_PATTERN = new RegExp(`<(\\/?(?:${FRAME_TAGS}))(?=[\\s/>])`, 'giu')
 
+/**
+ * Mask credentials and escape feature-owned frame delimiters in untrusted note
+ * text before projection rendering.
+ * @param value - untrusted note body, path, or description.
+ * @returns text that cannot close a feature-owned tag and carries no recognized credential.
+ */
 export function escapeProjectionText(value: string): string {
   return maskCredentials(value).replace(FRAME_TAG_PATTERN, '&lt;$1')
 }

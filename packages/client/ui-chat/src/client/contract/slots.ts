@@ -29,7 +29,7 @@ import type { FlowMotionRows } from '../chat/flow-motion.ts'
 import type { ToolCallId } from './store.ts'
 import type { ChatConversationViewNode, ChatNode, ChatNodeKind } from './chat-nodes.ts'
 import type {
-  ChatNodeProcessSource, ChatNodeSource, ChatSnapshot, ChatTurnProcessPresentation,
+  ChatNodeProcessSource, ChatNodeSource, ChatSnapshot, ChatTurnProcessPresentation, ContextMessageNode,
 } from './snapshot.ts'
 import type { TurnProcessSpec } from './turn-process.ts'
 import type { PerformanceUsageMode } from '../../chat-settings.ts'
@@ -261,6 +261,22 @@ export interface UserBeforeOwnerProps {
   readonly source: unknown
   /** Chat row kind that owns the decoration site. */
   readonly kind: 'user' | 'steering'
+}
+
+/**
+ * Owner currency of one injected-context row. Chain selectors decide from the
+ * durable source whether an entry presents the row; the first non-null
+ * selection renders in place of the default context disclosure.
+ */
+export interface ContextBeforeOwnerProps {
+  /** Durable model-facing content blocks of the context message. */
+  readonly content: ContextMessageNode['content']
+  /** Durable message source; Chat does not interpret it. */
+  readonly source: unknown
+  /** Role and producer label projected from the durable source. */
+  readonly producer: ContextMessageNode['producer']
+  /** Producer-declared information form; null for the opaque presentation. */
+  readonly form: ContextMessageNode['form']
 }
 
 /** Stable owner currency delivered to a keyed Chat renderer. */
@@ -512,6 +528,16 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
       kind: 'chain'
       scope: 'session'
       owner: UserBeforeOwnerProps
+    }
+    /**
+     * Presentation for one injected-context row, selected by its durable
+     * source. The first non-null selector result replaces the default context
+     * disclosure; all-null keeps the default row.
+     */
+    'conversation.chat.context': {
+      kind: 'chain'
+      scope: 'session'
+      owner: ContextBeforeOwnerProps
     }
     /**
      * Renderer for one consecutive group of durable message images. The owner

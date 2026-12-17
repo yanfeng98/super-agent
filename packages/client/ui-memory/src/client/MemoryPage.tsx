@@ -1,0 +1,640 @@
+/** Workspace memory management page: list, search, view, edit, and delete committed notes. */
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import clsx from 'clsx'
+import {
+  Button, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDatabaseOutlineRegular,
+  IconEditOutlineRegular, IconSaveOutlineRegular, IconSearchOutlineRegular, IconTrashOutlineRegular,
+  IconWarningOutlineRegular, Input, Modal, StateDot,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {
+  MemoryWorkspaceNote, MemoryWorkspaceNoteSummary, MemoryWorkspaceSnapshot,
+} from '@deepseek-ai/dsh-memory/client'
+import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
+import type { MemoryCallFailure, MemoryPageInjected } from './api.ts'
+import { failureNumber, failureString, failureStringList } from './api.ts'
+import css from './MemoryPage.module.css'
+
+/** Props of the root-scoped memory main panel. */
+export type MemoryPageProps = PropsRuntime<'main'>
+  & InjectFace<MemoryPageInjected>
+  & PropsLocale<'memory'>
+
+type Translate = MemoryPageProps['t']
+
+type Feedback =
+  | { readonly kind: 'saved'; readonly revision: string }
+  | { readonly kind: 'deleted'; readonly revision: string }
+  | { readonly kind: 'conflict'; readonly action: 'save' | 'delete'; readonly currentRevision: string | null }
+  | { readonly kind: 'error'; readonly action: 'save' | 'delete'; readonly failure: MemoryCallFailure }
+
+function shortRevision(revision: string): string {
+  return revision.length > 12 ? `${revision.slice(0, 12)}…` : revision
+}
+
+function describeFailure(failure: MemoryCallFailure, t: Translate): string {
+  switch (failure.code) {
+    case 'memory/invalid-note':
+      return t('error.invalidNote')
+    case 'memory/invalid-path':
+      return t('error.invalidPath')
+    case 'memory/credential-rejected': {
+      const categories = failureStringList(failure.details, 'categories')
+      return t('error.credentialRejected', {
+        categories: categories.length > 0 ? categories.join(', ') : t('error.unknownCategories'),
+      })
+    }
+    case 'memory/note-too-large':
+      return t('error.noteTooLarge', { maxBytes: failureNumber(failure.details, 'maxBytes') ?? 0 })
+    case 'memory/note-not-found':
+      return t('error.notFound')
+    case 'memory/workspace-unavailable':
+      return t('error.workspaceUnavailable')
+    case 'memory/lock-timeout':
+      return t('error.lockTimeout')
+    case 'memory/invalid-request':
+      return t('error.invalidRequest')
+    case 'gateway/internal':
+      return t('error.transport', { message: failure.message })
+    default:
+      return t('error.failed', { message: failure.message })
+  }
+}
+
+interface NoteGroupProps {
+  readonly title: string
+  readonly notes: readonly MemoryWorkspaceNoteSummary[]
+  readonly selectedPath: string | null
+  readonly onSelect: (path: string) => void
+  readonly t: Translate
+}
+
+function NoteGroup({ title, notes, selectedPath, onSelect, t }: NoteGroupProps) {
+  if (notes.length === 0) return null
+  return (
+    <section className={css.noteGroup} aria-label={title}>
+      <h2 className={css.sectionTitle}>{title}</h2>
+      <ul className={css.listRows}>
+        {notes.map(note => (
+          <li key={note.path}>
+            <button
+              type="button"
+              className={clsx(css.noteRow, selectedPath === note.path && css.noteRowSelected)}
+              aria-current={selectedPath === note.path ? 'true' : undefined}
+              onClick={() => { onSelect(note.path) }}
+            >
+              <span className={css.noteHeader}>
+                <IconEditOutlineRegular size={14} className={css.noteIcon} aria-hidden="true" />
+                <span className={css.notePath}>{note.path}</span>
+                {note.system && <span className={css.noteBadge}>{t('badge.system')}</span>}
+              </span>
+              <span className={css.noteDescription}>{note.description}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+interface WorkspaceMemoryViewProps extends PropsLocale<'memory'> {
+  readonly workspace: WorkspaceView
+  readonly readSnapshot: MemoryPageInjected['readSnapshot']
+  readonly readNote: MemoryPageInjected['readNote']
+  readonly writeNote: MemoryPageInjected['writeNote']
+  readonly deleteNote: MemoryPageInjected['deleteNote']
+}
+
+function WorkspaceMemoryView({
+  workspace, readSnapshot, readNote, writeNote, deleteNote, t,
+}: WorkspaceMemoryViewProps) {
+  const [snapshot, setSnapshot] = useState<MemoryWorkspaceSnapshot | null>(null)
+  const [snapshotLoading, setSnapshotLoading] = useState(true)
+  const [snapshotError, setSnapshotError] = useState<MemoryCallFailure | null>(null)
+  const [snapshotVersion, setSnapshotVersion] = useState(0)
+  const [search, setSearch] = useState('')
+  const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const [note, setNote] = useState<MemoryWorkspaceNote | null>(null)
+  const [draft, setDraft] = useState('')
+  const [noteLoading, setNoteLoading] = useState(false)
+  const [noteError, setNoteError] = useState<MemoryCallFailure | null>(null)
+  const [noteVersion, setNoteVersion] = useState(0)
+  const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const mutating = useRef(false)
+  const editorId = useId()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setSnapshotLoading(true)
+    setSnapshotError(null)
+    void readSnapshot(workspace.path, controller.signal).then((result) => {
+      if (controller.signal.aborted) return
+      setSnapshotLoading(false)
+      if (result.ok) {
+        setSnapshot(result.value)
+        setSnapshotError(null)
+      } else {
+        setSnapshotError(result.failure)
+      }
+    })
+    return () => { controller.abort() }
+  }, [workspace.path, readSnapshot, snapshotVersion])
+
+  useEffect(() => {
+    if (selectedPath === null) {
+      setNote(null)
+      setDraft('')
+      setNoteError(null)
+      setNoteLoading(false)
+      return
+    }
+    const controller = new AbortController()
+    setNote(null)
+    setDraft('')
+    setNoteError(null)
+    setNoteLoading(true)
+    void readNote(workspace.path, selectedPath, controller.signal).then((result) => {
+      if (controller.signal.aborted) return
+      setNoteLoading(false)
+      if (result.ok) {
+        setNote(result.value)
+        setDraft(result.value.content)
+      } else {
+        setNoteError(result.failure)
+      }
+    })
+    return () => { controller.abort() }
+  }, [workspace.path, selectedPath, noteVersion, readNote])
+
+  useEffect(() => {
+    if (snapshot === null || selectedPath === null) return
+    if (!snapshot.notes.some(entry => entry.path === selectedPath)) {
+      setSelectedPath(null)
+      setFeedback(null)
+    }
+  }, [snapshot, selectedPath])
+
+  const noteIndex = useMemo(
+    () => new TextSearchIndex(snapshot?.notes ?? [], entry => ({
+      substring: [entry.path, entry.description],
+    })),
+    [snapshot],
+  )
+  const filtered = useMemo(() => noteIndex.search(search), [noteIndex, search])
+  const systemNotes = useMemo(() => filtered.filter(entry => entry.system), [filtered])
+  const externalNotes = useMemo(() => filtered.filter(entry => !entry.system), [filtered])
+
+  const retrySnapshot = useCallback(() => {
+    setSnapshotVersion(value => value + 1)
+  }, [])
+
+  const openNote = useCallback((path: string) => {
+    setFeedback(null)
+    setDeleteConfirm(false)
+    setSelectedPath(current => current === path ? current : path)
+  }, [])
+
+  const closeNote = useCallback(() => {
+    setFeedback(null)
+    setDeleteConfirm(false)
+    setSelectedPath(null)
+  }, [])
+
+  const retryNote = useCallback(() => {
+    setNoteVersion(value => value + 1)
+  }, [])
+
+  const reloadLatest = useCallback(() => {
+    setFeedback(null)
+    setNoteVersion(value => value + 1)
+    setSnapshotVersion(value => value + 1)
+  }, [])
+
+  const dismissFeedback = useCallback(() => {
+    setFeedback(null)
+  }, [])
+
+  const requestDelete = useCallback(() => {
+    setDeleteConfirm(true)
+  }, [])
+
+  const closeDeleteConfirm = useCallback(() => {
+    if (busy !== 'delete') setDeleteConfirm(false)
+  }, [busy])
+
+  const cancelDelete = useCallback(() => {
+    setDeleteConfirm(false)
+  }, [])
+
+  const save = useCallback(() => {
+    if (note === null || selectedPath === null || mutating.current) return
+    mutating.current = true
+    setBusy('save')
+    setFeedback(null)
+    void writeNote(workspace.path, selectedPath, draft, note.revision).then((result) => {
+      mutating.current = false
+      setBusy(null)
+      if (result.ok) {
+        setNote(current => current !== null && current.path === selectedPath
+          ? { ...current, revision: result.value.revision, content: draft }
+          : current)
+        setFeedback({ kind: 'saved', revision: result.value.revision })
+        setSnapshotVersion(value => value + 1)
+        return
+      }
+      if (result.failure.code === 'memory/conflict') {
+        setFeedback({
+          kind: 'conflict',
+          action: 'save',
+          currentRevision: failureString(result.failure.details, 'currentRevision'),
+        })
+        return
+      }
+      setFeedback({ kind: 'error', action: 'save', failure: result.failure })
+    })
+  }, [draft, note, selectedPath, workspace.path, writeNote])
+
+  const confirmDelete = useCallback(() => {
+    if (note === null || selectedPath === null || mutating.current) return
+    mutating.current = true
+    setBusy('delete')
+    setFeedback(null)
+    void deleteNote(workspace.path, selectedPath, note.revision).then((result) => {
+      mutating.current = false
+      setBusy(null)
+      setDeleteConfirm(false)
+      if (result.ok) {
+        setSelectedPath(null)
+        setNote(null)
+        setDraft('')
+        setFeedback({ kind: 'deleted', revision: result.value.revision })
+        setSnapshotVersion(value => value + 1)
+        return
+      }
+      if (result.failure.code === 'memory/conflict') {
+        setFeedback({
+          kind: 'conflict',
+          action: 'delete',
+          currentRevision: failureString(result.failure.details, 'currentRevision'),
+        })
+        return
+      }
+      setFeedback({ kind: 'error', action: 'delete', failure: result.failure })
+    })
+  }, [deleteNote, note, selectedPath, workspace.path])
+
+  const searchChanged = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setSearch(event.target.value)
+  }, [])
+
+  const clearSearch = useCallback(() => { setSearch('') }, [])
+
+  const snapshotSummary = selectedPath === null
+    ? undefined
+    : snapshot?.notes.find(entry => entry.path === selectedPath)
+  const dirty = note !== null && draft !== note.content
+  const deleting = busy === 'delete'
+  const saving = busy === 'save'
+  const hasNotes = (snapshot?.notes.length ?? 0) > 0
+  const noMatches = search.trim() !== '' && filtered.length === 0
+
+  return (
+    <section
+      className={clsx(css.page, selectedPath !== null && css.hasDetails)}
+      aria-label={t('title')}
+      data-testid="memory-page"
+    >
+      <div className={css.listPane}>
+        <div className={css.listScroll}>
+          <div className={css.listContent}>
+            <header className={css.heading}>
+              <div className={css.headingText}>
+                <h1 className={css.title}>{t('title')}</h1>
+                <p className={css.workspace} title={workspace.path}>
+                  {t('workspace', { name: workspace.title.trim() === '' ? workspace.path : workspace.title })}
+                </p>
+              </div>
+              {snapshot !== null && (
+                <div className={css.meta} data-memory-snapshot-meta>
+                  <span className={css.revisionBadge}>
+                    {snapshot.revision === null
+                      ? t('revision.none')
+                      : t('revision', { revision: shortRevision(snapshot.revision) })}
+                  </span>
+                  <span>{t('notes.count', { count: snapshot.notes.length })}</span>
+                </div>
+              )}
+            </header>
+
+            {snapshot === null && snapshotLoading && (
+              <div className={css.state} role="status">
+                <StateDot state="ongoing" />
+                <p>{t('loading')}</p>
+              </div>
+            )}
+
+            {snapshot === null && !snapshotLoading && snapshotError !== null && (
+              <div className={css.state} role="alert">
+                <IconWarningOutlineRegular size={24} className={css.stateIcon} aria-hidden="true" />
+                <p className={css.stateTitle}>{t('error.load')}</p>
+                <p className={css.stateDetail}>{describeFailure(snapshotError, t)}</p>
+                <Button variant="outline" onClick={retrySnapshot}>{t('retry')}</Button>
+              </div>
+            )}
+
+            {snapshot !== null && (
+              <>
+                <div className={css.searchTools}>
+                  <div className={css.searchField}>
+                    <Input
+                      type="search"
+                      icon={<IconSearchOutlineRegular />}
+                      aria-label={t('search.label')}
+                      placeholder={t('search.placeholder')}
+                      value={search}
+                      onChange={searchChanged}
+                    />
+                    {search !== '' && (
+                      <Button
+                        size="sm"
+                        className={css.searchClear}
+                        aria-label={t('search.clear')}
+                        onClick={clearSearch}
+                      >
+                        <IconCloseOutlineRegular />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {snapshotError !== null && (
+                  <div className={css.notice} role="alert">
+                    <p>{t('error.load')} {describeFailure(snapshotError, t)}</p>
+                    <Button variant="outline" size="sm" onClick={retrySnapshot}>{t('retry')}</Button>
+                  </div>
+                )}
+                <div className={css.list}>
+                  {feedback?.kind === 'deleted' && (
+                    <div className={clsx(css.feedback, css.feedbackSuccess)} role="status" data-memory-feedback="deleted">
+                      <p>{t('feedback.deleted', { revision: shortRevision(feedback.revision) })}</p>
+                    </div>
+                  )}
+                  {!hasNotes && !noMatches && (
+                    <div className={css.empty} role="status">
+                      <IconDatabaseOutlineRegular size={28} className={css.emptyIcon} aria-hidden="true" />
+                      <h2 className={css.emptyTitle}>{t('list.empty.title')}</h2>
+                      <p className={css.emptyDescription}>{t('list.empty.description')}</p>
+                    </div>
+                  )}
+                  {hasNotes && noMatches && (
+                    <div className={css.empty} role="status">
+                      <IconSearchOutlineRegular size={28} className={css.emptyIcon} aria-hidden="true" />
+                      <p className={css.emptyTitle}>{t('list.noMatches', { query: search.trim() })}</p>
+                    </div>
+                  )}
+                  {hasNotes && !noMatches && (
+                    <>
+                      <NoteGroup
+                        title={t('list.system')}
+                        notes={systemNotes}
+                        selectedPath={selectedPath}
+                        onSelect={openNote}
+                        t={t}
+                      />
+                      <NoteGroup
+                        title={t('list.external')}
+                        notes={externalNotes}
+                        selectedPath={selectedPath}
+                        onSelect={openNote}
+                        t={t}
+                      />
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <aside className={css.detail} aria-label={selectedPath ?? t('select.title')}>
+        {selectedPath === null && (
+          <div className={css.detailPlaceholder}>
+            <IconDatabaseOutlineRegular size={28} className={css.emptyIcon} aria-hidden="true" />
+            <h2 className={css.emptyTitle}>{t('select.title')}</h2>
+            <p className={css.emptyDescription}>{t('select.description')}</p>
+          </div>
+        )}
+        {selectedPath !== null && (
+          <div className={css.detailBody}>
+            <div className={css.detailHeader}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={css.backButton}
+                icon={<IconChevronLeftOutlineRegular size={14} />}
+                onClick={closeNote}
+              >
+                {t('editor.close')}
+              </Button>
+              <div className={css.detailPathRow}>
+                <h2 className={css.detailPath}>{selectedPath}</h2>
+                {snapshotSummary?.system === true && (
+                  <span className={css.noteBadge}>{t('badge.system')}</span>
+                )}
+              </div>
+              {snapshotSummary !== undefined && (
+                <p className={css.detailDescription}>{snapshotSummary.description}</p>
+              )}
+              <div className={css.detailMeta}>
+                {note !== null && (
+                  <span className={css.revisionBadge}>
+                    {t('editor.revision', { revision: shortRevision(note.revision) })}
+                  </span>
+                )}
+                {dirty && <span className={css.unsaved}>{t('editor.unsaved')}</span>}
+              </div>
+            </div>
+
+            {noteLoading && note === null && (
+              <div className={css.state} role="status">
+                <StateDot state="ongoing" />
+                <p>{t('editor.loading')}</p>
+              </div>
+            )}
+
+            {noteError !== null && note === null && (
+              <div className={css.state} role="alert">
+                <IconWarningOutlineRegular size={22} className={css.stateIcon} aria-hidden="true" />
+                <p className={css.stateTitle}>{t('editor.loadFailed')}</p>
+                <p className={css.stateDetail}>{describeFailure(noteError, t)}</p>
+                <Button variant="outline" onClick={retryNote}>{t('retry')}</Button>
+              </div>
+            )}
+
+            {note !== null && (
+              <>
+                {feedback !== null && (
+                  <div
+                    className={clsx(css.feedback,
+                      feedback.kind === 'saved' || feedback.kind === 'deleted' ? css.feedbackSuccess : undefined,
+                      feedback.kind === 'conflict' ? css.feedbackConflict : undefined,
+                      feedback.kind === 'error' ? css.feedbackError : undefined)}
+                    role={feedback.kind === 'error' || feedback.kind === 'conflict' ? 'alert' : 'status'}
+                    data-memory-feedback={feedback.kind}
+                  >
+                    {feedback.kind === 'saved' && (
+                      <p>{t('feedback.saved', { revision: shortRevision(feedback.revision) })}</p>
+                    )}
+                    {feedback.kind === 'deleted' && (
+                      <p>{t('feedback.deleted', { revision: shortRevision(feedback.revision) })}</p>
+                    )}
+                    {feedback.kind === 'conflict' && (
+                      <>
+                        <p>
+                          {t(feedback.action === 'save' ? 'conflict.save' : 'conflict.delete', {
+                            current: feedback.currentRevision === null
+                              ? t('conflict.noRevision')
+                              : shortRevision(feedback.currentRevision),
+                          })}
+                        </p>
+                        <div className={css.feedbackActions}>
+                          <Button size="sm" variant="outline" onClick={reloadLatest}>{t('conflict.reload')}</Button>
+                          <Button size="sm" variant="ghost" onClick={dismissFeedback}>{t('conflict.dismiss')}</Button>
+                        </div>
+                      </>
+                    )}
+                    {feedback.kind === 'error' && (
+                      <p>{describeFailure(feedback.failure, t)}</p>
+                    )}
+                  </div>
+                )}
+
+                <label className={css.editorLabel} htmlFor={editorId}>
+                  {t('editor.contentLabel')}
+                </label>
+                <textarea
+                  id={editorId}
+                  className={css.editor}
+                  value={draft}
+                  spellCheck={false}
+                  disabled={busy !== null}
+                  aria-invalid={feedback?.kind === 'error' ? true : undefined}
+                  onChange={(event) => { setDraft(event.target.value) }}
+                />
+
+                <div className={css.actions}>
+                  <Button
+                    variant="primary"
+                    icon={<IconSaveOutlineRegular size={14} />}
+                    disabled={!dirty || busy !== null}
+                    aria-busy={saving}
+                    onClick={save}
+                  >
+                    {saving ? t('editor.saving') : t('editor.save')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className={css.deleteAction}
+                    icon={<IconTrashOutlineRegular size={14} />}
+                    disabled={busy !== null}
+                    aria-busy={deleting}
+                    onClick={requestDelete}
+                  >
+                    {deleting ? t('editor.deleting') : t('editor.delete')}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {note === null && !noteLoading && noteError === null && (
+              <div className={css.state} role="status">
+                <p>{t('editor.loading')}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </aside>
+
+      <Modal
+        open={deleteConfirm}
+        title={t('delete.title')}
+        description={t('delete.description', { path: selectedPath ?? '' })}
+        closeLabel={t('delete.close')}
+        onClose={closeDeleteConfirm}
+        footer={(
+          <div className={css.modalActions}>
+            <Button variant="outline" disabled={deleting} onClick={cancelDelete}>
+              {t('delete.cancel')}
+            </Button>
+            <Button
+              variant="outline"
+              className={css.deleteAction}
+              aria-busy={deleting}
+              disabled={deleting}
+              onClick={confirmDelete}
+            >
+              {deleting ? t('editor.deleting') : t('delete.confirm')}
+            </Button>
+          </div>
+        )}
+      />
+    </section>
+  )
+}
+
+/**
+ * Render the root-scoped Workspace Memory page for the current workspace.
+ * @param props - root hooks, injected memory Remote callbacks, and locale seat.
+ * @returns the memory page, a workspace-loading state, or an explicit no-workspace state.
+ */
+export function MemoryPage(props: MemoryPageProps) {
+  const { useSessions, useWorkspaces, t, readSnapshot, readNote, writeNote, deleteNote } = props
+  const currentSessionId = useSessions(state => Object.values(state.byId)
+    .find(session => (session.retainedBy.mainView ?? 0) > 0)?.id)
+  const workspace = useWorkspaces((state) => {
+    if (currentSessionId !== undefined) {
+      const owned = state.items.find(item => item.sessionIds.includes(currentSessionId))
+      if (owned !== undefined) return owned
+    }
+    return state.items[0]
+  })
+  const phase = useWorkspaces(state => state.phase)
+
+  if (workspace === undefined) {
+    if (phase !== 'ready') {
+      return (
+        <section className={css.page} aria-label={t('title')} data-testid="memory-page">
+          <div className={css.state} role="status">
+            <StateDot state="ongoing" />
+            <p>{t('loadingWorkspace')}</p>
+          </div>
+        </section>
+      )
+    }
+    return (
+      <section className={css.page} aria-label={t('title')} data-testid="memory-page">
+        <div className={css.noWorkspace} role="status">
+          <IconDatabaseOutlineRegular size={28} className={css.emptyIcon} aria-hidden="true" />
+          <h1 className={css.emptyTitle}>{t('noWorkspace.title')}</h1>
+          <p className={css.emptyDescription}>{t('noWorkspace.description')}</p>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <WorkspaceMemoryView
+      key={workspace.workspaceId}
+      workspace={workspace}
+      readSnapshot={readSnapshot}
+      readNote={readNote}
+      writeNote={writeNote}
+      deleteNote={deleteNote}
+      t={t}
+    />
+  )
+}

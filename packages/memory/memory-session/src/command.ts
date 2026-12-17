@@ -1,0 +1,185 @@
+/**
+ * Human-facing `/memory` command: inspect the current workspace memory
+ * repository without a model round trip.
+ *
+ * @module @deepseek-ai/dsh-memory-session/command
+ */
+
+import type { Context } from '@deepseek-ai/cordis'
+import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
+import { MemoryError } from '@deepseek-ai/dsh-memory'
+import type {} from '@deepseek-ai/dsh-working-directory'
+import { isTopLevelMemorySession } from './eligibility.ts'
+
+const USAGE = 'Usage: /memory [status|list|search <query>|open]'
+
+type MemoryCommand =
+  | { readonly kind: 'status' }
+  | { readonly kind: 'list' }
+  | { readonly kind: 'search'; readonly query: string }
+  | { readonly kind: 'open' }
+  | { readonly kind: 'invalid'; readonly text: string }
+
+function invalid(text: string): MemoryCommand {
+  return { kind: 'invalid', text }
+}
+
+function parseMemoryCommand(rawInput: string): MemoryCommand {
+  const input = rawInput.trim()
+  if (input === '') return { kind: 'status' }
+  const match = /^(\S+)(?:\s+([\s\S]*))?$/u.exec(input)
+  /* v8 ignore next 2 -- the non-empty trimmed input always matches the first group */
+  if (match === null) return { kind: 'status' }
+  const name = (match[1] ?? '').toLowerCase()
+  const rest = (match[2] ?? '').trim()
+  switch (name) {
+    case 'status':
+      return rest === '' ? { kind: 'status' } : invalid(`/memory status takes no arguments.\n${USAGE}`)
+    case 'list':
+      return rest === '' ? { kind: 'list' } : invalid(`/memory list takes no arguments.\n${USAGE}`)
+    case 'open':
+      return rest === '' ? { kind: 'open' } : invalid(`/memory open takes no arguments.\n${USAGE}`)
+    case 'search':
+      return rest === '' ? invalid(`/memory search requires a non-empty query.\n${USAGE}`) : { kind: 'search', query: rest }
+    default:
+      return invalid(`Unknown /memory subcommand "${name}".\n${USAGE}`)
+  }
+}
+
+function memoryFailure(ctx: Context, error: MemoryError): CommandResult {
+  let hint: string
+  switch (error.code) {
+    case 'MEMORY_IDENTITY_UNAVAILABLE':
+      hint = 'Check that the session working directory exists and is readable, then retry.'
+      break
+    case 'MEMORY_CREDENTIAL_REJECTED':
+      hint = `Remove the recognized credential pattern (${(error.categories ?? []).join(', ') || 'credential'}) and retry.`
+      break
+    case 'MEMORY_INVALID_PATH':
+      hint = 'Use a repository-relative .md path without traversal, reserved segments, or absolute paths.'
+      break
+    case 'MEMORY_INVALID_NOTE':
+      hint = 'Include YAML frontmatter with a non-empty description and valid note text.'
+      break
+    case 'MEMORY_NOTE_TOO_LARGE':
+      hint = 'Shorten the note below the configured byte limit, then retry.'
+      break
+    case 'MEMORY_LOCK_TIMEOUT':
+      hint = 'Another memory write is in progress. Wait for it to finish and retry.'
+      break
+    case 'MEMORY_GIT_FAILED':
+      hint = 'Check that git is available and the memory repository is readable, then retry.'
+      break
+    case 'MEMORY_NOTE_NOT_FOUND':
+      hint = 'Check the committed note path with /memory list, then retry.'
+      break
+    case 'MEMORY_CONFLICT':
+      hint = 'The memory repository changed. Reload the notes and retry.'
+      break
+    case 'MEMORY_INVALID_REQUEST':
+    case 'MEMORY_INVALID_WRITER':
+    case 'MEMORY_INVALID_CONFIG':
+      hint = 'Check the command arguments and memory configuration, then retry.'
+      break
+    /* v8 ignore next 2 -- MemoryErrorCode is closed and every member is handled above */
+    default:
+      hint = 'Check the memory repository and retry.'
+  }
+  return {
+    kind: 'error',
+    text: `${ctx.memory.mask(error.message)}\n${hint}`,
+  }
+}
+
+async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation): Promise<CommandResult> {
+  if (!isTopLevelMemorySession(invocation.agent.session)) {
+    return { kind: 'error', text: 'The /memory command is available only in top-level sessions.' }
+  }
+  const command = parseMemoryCommand(invocation.rawInput)
+  if (command.kind === 'invalid') return { kind: 'error', text: command.text }
+  const cwd = ctx.workingDirectory.get(invocation.agent.session)
+  try {
+    switch (command.kind) {
+      case 'status': {
+        const snapshot = await ctx.memory.snapshot(cwd, invocation.signal)
+        const system = snapshot.notes.filter(note => note.path.startsWith('system/')).length
+        const external = snapshot.notes.length - system
+        const lines = [
+          'Workspace memory',
+          `Identity: ${snapshot.identity.id}`,
+          `Repository: ${snapshot.identity.repositoryPath}`,
+          `Revision: ${snapshot.revision ?? 'none'}`,
+          `Notes: ${snapshot.notes.length} (${system} system, ${external} external)`,
+        ]
+        if (snapshot.revision === null) {
+          lines.push('No committed memory yet; the repository is created on the first memory write.')
+        }
+        lines.push('', `Commands: ${USAGE}`)
+        return { kind: 'success', text: lines.join('\n') }
+      }
+      case 'list': {
+        const result = await ctx.memory.list(cwd, invocation.signal)
+        if (result.notes.length === 0) {
+          return { kind: 'success', text: 'No committed memory notes.' }
+        }
+        return {
+          kind: 'success',
+          text: [
+            `Workspace memory notes (revision ${result.revision ?? 'none'}):`,
+            ...result.notes.map(note => `${note.path} — ${note.description}`),
+          ].join('\n'),
+        }
+      }
+      case 'search': {
+        const result = await ctx.memory.search(cwd, command.query, invocation.signal)
+        const query = ctx.memory.mask(command.query)
+        if (result.matches.length === 0) {
+          return { kind: 'success', text: `No memory notes match "${query}".` }
+        }
+        return {
+          kind: 'success',
+          text: [
+            `Workspace memory search for "${query}" (revision ${result.revision ?? 'none'}):`,
+            ...result.matches.flatMap(match => [
+              `${match.path} — ${match.description}`,
+              `  ${match.excerpt.replace(/\s+/gu, ' ').trim()}`,
+            ]),
+          ].join('\n'),
+        }
+      }
+      case 'open': {
+        const identity = await ctx.memory.resolveIdentity(cwd, invocation.signal)
+        return {
+          kind: 'success',
+          text: [
+            `Memory repository: ${identity.repositoryPath}`,
+            `Runtime state: ${identity.runtimePath}`,
+            'Only committed HEAD is authoritative; inspect or edit the repository with git or a file browser.',
+          ].join('\n'),
+        }
+      }
+      /* v8 ignore next 2 -- MemoryCommand is closed and invalid is handled above */
+      default:
+        return { kind: 'error', text: USAGE }
+    }
+  } catch (error) {
+    if (invocation.signal.aborted) return { kind: 'error', text: 'Memory command cancelled.' }
+    if (error instanceof MemoryError) return memoryFailure(ctx, error)
+    throw error
+  }
+}
+
+/**
+ * Register `/memory` when the composition provides the commands registry.
+ * @param ctx - plugin context carrying memory, working directory, and commands services.
+ */
+export function registerMemoryCommand(ctx: Context): void {
+  ctx.inject(['commands'], (scope) => {
+    scope.commands.register({
+      name: 'memory',
+      description: 'Inspect the current workspace memory repository',
+      input: { hint: '[status|list|search <query>|open]' },
+      handler: invocation => executeMemoryCommand(ctx, invocation),
+    })
+  })
+}

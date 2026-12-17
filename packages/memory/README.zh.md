@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`memory/` 组提供可选、用户私有的工作区记忆能力。每个工作区身份在 DSH 用户目录下拥有一个 Markdown 与 Git 仓库；只有已提交的 `HEAD` 笔记是权威记忆。服务包负责身份解析、笔记校验、提交串行化、搜索与投影编译。会话包注册 `memory` 工具，并向顶层会话注入一次钉住的基线或有界更新；子代理只有在组合暴露该工具时才能调用，且不会收到投影。这些包按 profile 挂载，不属于默认 profile 组合。
+`memory/` 组提供可选、用户私有的工作区记忆：在 DSH 用户目录下为每个工作区身份维护一个 Markdown 与 Git 仓库，只有已提交的 `HEAD` 具有权威性。服务负责身份、校验、串行提交、搜索、投影编译与 Web `memory` Remote。会话包增加 `memory` 工具、`/memory` 检查命令以及顶层会话的钉住基线/更新投影；子代理只在组合暴露时获得工具且不收到投影。客户端 `ui-memory` 包增加当前工作区页面与上下文块。这些包默认禁用，按 profile 启用。
 
 ## 目录
 
@@ -25,7 +25,7 @@ kind: "package-group"
 | 包 | 职责 | ctx key |
 |---|---|---|
 | [`memory/`](memory/README.zh.md) | 工作区身份、惰性 Markdown 与 Git 仓库、已提交笔记操作、凭据筛查与投影渲染 | `ctx.memory` |
-| [`memory-session/`](memory-session/README.zh.md) | 面向模型的 `memory` 工具，以及顶层会话的钉住基线/更新投影消息 | — |
+| [`memory-session/`](memory-session/README.zh.md) | 面向模型的 `memory` 工具、`/memory` 检查命令，以及顶层会话的钉住基线/更新投影消息 | — |
 
 -----
 
@@ -34,7 +34,8 @@ kind: "package-group"
 
 - [记忆服务](memory/README.zh.md) — 配置、仓库契约、笔记格式与投影预算。
 - [记忆会话集成](memory-session/README.zh.md) — 工具操作、会话投影语义与模型体验。
-- [记忆子系统](../../docs/subsystems/memory.zh.md) — 服务边界、身份、已提交笔记与投影所有权。
+- [记忆子系统](../../docs/subsystems/memory.zh.md) — 服务边界、身份、已提交笔记、投影所有权与 Web 页面 Remote。
+- [Web 记忆页面](../client/ui-memory/README.zh.md) — 侧栏页面、编辑器、乐观冲突与记忆上下文块。
 - [生成的配置目录](../../docs/config-catalog.zh.md#deepseek-aidsh-memory) — 每个受支持的记忆服务配置字段。
 - [生成的工具目录](../../docs/tool-catalog.zh.md#deepseek-aidsh-memory-session) — 模型收到的确切 `memory` 工具定义。
 

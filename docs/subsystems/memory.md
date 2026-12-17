@@ -2,7 +2,7 @@
 
 English | [中文](memory.zh.md)
 
-Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, and projection budget contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool and top-level projection delivery. This page records the service boundary and how the subsystem fits the Host.
+Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, projection budget, and Remote contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool, `/memory` command, and top-level projection delivery; the [Web memory page README](../../packages/client/ui-memory/README.md) owns the sidebar page, editor, and dedicated context blocks. This page records the service boundary and how the subsystem fits the Host.
 
 ## Identity and authority
 
@@ -14,7 +14,11 @@ A valid note is a repository-relative `.md` path with YAML frontmatter carrying 
 
 ## Projection and tool consumption
 
-The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. Internal writers and recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
+The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, and `open` subcommands that answer without a model round trip and return actionable usage or repository errors. Internal writers and recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
+
+## Management Remote and Web surface
+
+The service exposes a typed `memory` Remote namespace (`workspaceSnapshot`, `workspaceRead`, `workspaceWrite`, and `workspaceDelete`) used by the Web memory page. Snapshot and read return committed data; write and delete commit as writer kind `user` with an explicit `expectedRevision` so a moved `HEAD` fails as `memory/conflict` with current and expected revisions and leaves the draft intact. Validation failures map to typed `memory/*` Remote failures, credential rejections name only pattern categories, and expected failures never create partial commits. The Web page is scoped to the current workspace: it lists system and external notes, filters by path and description, opens a stored note for editing, saves and deletes with frontmatter validation and optimistic conflict handling, and shows an explicit empty state when no workspace is available. Chat renders memory baseline and update messages through the `conversation.chat.context` chain as a dedicated collapsible block with the label, source identity, and pinned revision visible; other context sources keep the generic row.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -75,6 +79,16 @@ async list(cwd: string, signal?: AbortSignal): Promise<MemoryListResult>
 async search(cwd: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>
 
 /**
+ * Read one committed note's stored text without masking for a user-facing
+ * editor. Model-bound callers must use {@link MemoryService.read}.
+ * @param cwd - session working directory.
+ * @param path - repository-relative note path.
+ * @param signal - optional cancellation.
+ * @returns the stored note and its committed revision, or null when no committed note exists.
+ */
+async readStored( cwd: string, path: string, signal?: AbortSignal, ): Promise<{ readonly revision: string; readonly note: MemoryNote } | null>
+
+/**
  * Read one committed memory note with recognized credential material masked.
  * @param cwd - session working directory.
  * @param path - repository-relative note path.
@@ -115,6 +129,40 @@ async write( cwd: string, input: { readonly path: string; readonly content: stri
 async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCommitOptions = {}, ): Promise<MemoryDeleteResult>
 
 /**
+ * Read the committed snapshot of one workspace's memory for the Web page.
+ * @param request - workspace directory path.
+ * @param signal - Remote call cancellation signal.
+ * @returns identity, repository location, revision, and note summaries.
+ */
+@Remote('workspaceSnapshot') async workspaceSnapshot( request: MemoryWorkspaceSnapshotRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceSnapshot>
+
+/**
+ * Read one committed note's complete stored text for the Web editor.
+ * @param request - workspace directory path and note path.
+ * @param signal - Remote call cancellation signal.
+ * @returns the stored note and committed revision.
+ */
+@Remote('workspaceRead') async workspaceRead( request: MemoryWorkspaceNoteReadRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNote>
+
+/**
+ * Create or replace one committed note from the Web page as a user change,
+ * rejecting a moved `HEAD` against the editor's loaded revision.
+ * @param request - workspace path, note path, complete Markdown content, and expected revision.
+ * @param signal - Remote call cancellation signal.
+ * @returns the new committed revision and change action.
+ */
+@Remote('workspaceWrite') async workspaceWrite( request: MemoryWorkspaceNoteWriteRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoteWriteValue>
+
+/**
+ * Delete one committed note from the Web page as a user change, rejecting a
+ * moved `HEAD` against the editor's loaded revision.
+ * @param request - workspace path, note path, and expected revision.
+ * @param signal - Remote call cancellation signal.
+ * @returns the new committed revision.
+ */
+@Remote('workspaceDelete') async workspaceDelete( request: MemoryWorkspaceNoteDeleteRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoteDeleteValue>
+
+/**
  * Compile the baseline or update projection for one model step from the
  * committed `HEAD` and the session's pinned revision.
  * @param cwd - session working directory.
@@ -124,7 +172,7 @@ async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCo
 async compileProjection( cwd: string, options: CompileProjectionOptions = {}, ): Promise<MemoryProjectionPlan>
 ```
 
-Types: [CompileProjectionOptions](../../packages/memory/memory/README.md) · [MemoryChange](../../packages/memory/memory/README.md) · [MemoryCommitOptions](../../packages/memory/memory/README.md) · [MemoryCommitResult](../../packages/memory/memory/README.md) · [MemoryDeleteResult](../../packages/memory/memory/README.md) · [MemoryIdentity](../../packages/memory/memory/README.md) · [MemoryListResult](../../packages/memory/memory/README.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.md) · [MemoryReadResult](../../packages/memory/memory/README.md) · [MemorySearchResult](../../packages/memory/memory/README.md) · [MemorySnapshot](../../packages/memory/memory/README.md) · [MemoryWriteResult](../../packages/memory/memory/README.md) · [MemoryWriter](../../packages/memory/memory/README.md)
+Types: [CompileProjectionOptions](../../packages/memory/memory/README.md) · [MemoryChange](../../packages/memory/memory/README.md) · [MemoryCommitOptions](../../packages/memory/memory/README.md) · [MemoryCommitResult](../../packages/memory/memory/README.md) · [MemoryDeleteResult](../../packages/memory/memory/README.md) · [MemoryIdentity](../../packages/memory/memory/README.md) · [MemoryListResult](../../packages/memory/memory/README.md) · [MemoryNote](../../packages/memory/memory/README.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.md) · [MemoryReadResult](../../packages/memory/memory/README.md) · [MemorySearchResult](../../packages/memory/memory/README.md) · [MemorySnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceNote](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteReadRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshotRequest](../../packages/memory/memory/README.md) · [MemoryWriteResult](../../packages/memory/memory/README.md) · [MemoryWriter](../../packages/memory/memory/README.md)
 
 Source: [`packages/memory/memory/src/index.ts`](../../packages/memory/memory/src/index.ts)
 <!-- END GENERATED cordis-surface -->

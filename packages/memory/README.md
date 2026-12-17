@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `memory/` group provides an optional, user-private workspace memory capability. Each workspace identity owns a Markdown-and-Git repository under the DSH user directory; only committed `HEAD` notes are authoritative. The service package owns identity resolution, note validation, commit serialization, search, and projection compilation. The session package registers the `memory` tool and injects one pinned baseline or bounded update into top-level sessions, while subagents receive the tool only when their composition exposes it and never receive projections. The packages are mounted per profile and are not part of a default profile composition.
+The `memory/` group provides optional, user-private workspace memory: one Markdown-and-Git repository per workspace identity under the DSH user directory, authoritative only at committed `HEAD`. The service owns identity, validation, serialized commits, search, projection compilation, and the Web `memory` Remote. The session package adds the `memory` tool, `/memory` inspection command, and pinned baseline/update projections for top-level sessions; subagents get the tool only when composed and never projections. The client `ui-memory` package adds the current-workspace page and context blocks. Packages are disabled by default and enabled per profile.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ The `memory/` group provides an optional, user-private workspace memory capabili
 | Package | Role | ctx key |
 |---|---|---|
 | [`memory/`](memory/README.md) | Workspace identity, lazy Markdown-plus-Git repositories, committed note operations, credential screening, and projection rendering | `ctx.memory` |
-| [`memory-session/`](memory-session/README.md) | Model-facing `memory` tool and pinned baseline/update projection messages for top-level sessions | — |
+| [`memory-session/`](memory-session/README.md) | Model-facing `memory` tool, `/memory` inspection command, and pinned baseline/update projection messages for top-level sessions | — |
 
 -----
 
@@ -34,7 +34,8 @@ The `memory/` group provides an optional, user-private workspace memory capabili
 
 - [Memory service](memory/README.md) — configuration, repository contract, note format, and projection budgets.
 - [Memory session integration](memory-session/README.md) — tool operations, session projection semantics, and model experience.
-- [Memory subsystem](../../docs/subsystems/memory.md) — service boundary, identity, committed notes, and projection ownership.
+- [Memory subsystem](../../docs/subsystems/memory.md) — service boundary, identity, committed notes, projection ownership, and the Web page Remote.
+- [Web memory page](../client/ui-memory/README.md) — sidebar page, editor, optimistic conflicts, and memory context blocks.
 - [Generated configuration catalog](../../docs/config-catalog.md#deepseek-aidsh-memory) — every accepted memory service configuration field.
 - [Generated tool catalog](../../docs/tool-catalog.md#deepseek-aidsh-memory-session) — the exact `memory` tool definition the model receives.
 

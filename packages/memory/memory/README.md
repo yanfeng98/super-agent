@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory` provides the host-side workspace memory service. Inside Git, each identity is its main checkout/common repository root so linked worktrees share one memory; outside Git it is the canonical working directory. Each identity owns a lazy user-private Markdown-plus-Git repository under the configurable memory root, with runtime locks beside it; only committed `HEAD` is authoritative. The service validates note paths, frontmatter descriptions, and recognized credentials, serializes commits across processes, and renders bounded masked baseline and update projections. It registers no prompt, tool, or model call itself.
+`dsh-memory` provides the host-side workspace memory service. Inside Git, each identity is its main checkout/common repository root so linked worktrees share one memory; outside Git it is the canonical working directory. Each identity owns a lazy user-private Markdown-plus-Git repository under the configurable memory root, with runtime locks beside it; only committed `HEAD` is authoritative. The service validates note paths, frontmatter descriptions, and recognized credentials, serializes commits across processes, and renders bounded masked baseline and update projections. It also exposes the typed `memory` Remote namespace used by the Web memory page. It registers no prompt, tool, or model call itself.
 
 ## Table of Contents
 
@@ -62,6 +62,10 @@ Recognized credential patterns (private key, bearer token, prefixed key, JWT tok
 
 `commit()` accepts validated writes and deletes atomically with an optional `expectedRevision`. A mismatch fails with `MEMORY_CONFLICT` carrying `currentRevision` and `expectedRevision` before any change is applied, so a failed request never leaves a partial commit. The cross-process lock serializes concurrent writers; lock exhaustion fails with `MEMORY_LOCK_TIMEOUT`.
 
+### User-facing Remote operations
+
+`MemoryService` extends the Typert Remote service and exposes four `memory/*` endpoints for the Web memory page. `workspaceSnapshot` reads the committed identity paths, `HEAD` revision, and note summaries without note bodies; `workspaceRead` returns one note's complete stored text for the editor; `workspaceWrite` and `workspaceDelete` commit user edits and deletes with writer kind `user` and require the editor's `expectedRevision`. A moved `HEAD` fails as `memory/conflict` carrying the current and expected revisions, and validation failures map to typed `memory/*` failures (`memory/invalid-note`, `memory/invalid-path`, `memory/credential-rejected`, `memory/note-too-large`, `memory/note-not-found`, `memory/workspace-unavailable`, `memory/lock-timeout`, `memory/invalid-request`, or `memory/failed`). Credential failures include only pattern categories, error messages are credential-masked, and a failed request never creates a partial commit. The client-safe request, result, and failure-detail types live in [`src/types.ts`](src/types.ts) and re-export through the `./client` entry.
+
 ### Projection compilation
 
 `compileProjection()` compares the session's pinned revision with committed `HEAD`. With no pin it emits an initial baseline when committed memory has notes; with a pin it returns no message while `HEAD` matches, emits one coalesced update listing net system-note changes and added/updated/removed external entries after `HEAD` moves, and emits a fresh baseline with a reset notice when the pinned revision or identity is no longer available. `forceBaseline` requests a fresh baseline after an accepted compaction. Budget overruns state which notes were truncated or omitted rather than silently dropping them. The session integration in `dsh-memory-session` decides when to inject these messages.
@@ -95,6 +99,8 @@ This section explains the repository and projection structure; observable behavi
 | [`src/credentials.ts`](src/credentials.ts) | Credential categories, screening, and `***` masking |
 | [`src/projection.ts`](src/projection.ts) | Budgeted baseline and update text rendering |
 | [`src/error.ts`](src/error.ts) | `MemoryError` and stable failure codes |
+| [`src/types.ts`](src/types.ts) | Client-safe Remote request/result types and Remote failure detail declarations |
+| [`src/client.ts`](src/client.ts) | Client-namespace type re-export of `src/types.ts` |
 
 </details>
 
@@ -103,7 +109,8 @@ This section explains the repository and projection structure; observable behavi
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [Memory session integration](../memory-session/README.md) — the `memory` tool and pre-step projection injection that consume this service.
+- [Memory session integration](../memory-session/README.md) — the `memory` tool, `/memory` command, and pre-step projection injection that consume this service.
+- [Web memory page](../../client/ui-memory/README.md) — the sidebar page and context block that call the `memory` Remote namespace.
 - [Memory group map](../README.md) — the group packages and how they compose.
 
 -----

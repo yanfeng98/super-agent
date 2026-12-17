@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory` 提供 Host 侧工作区记忆服务。在 Git 内，每个身份是主检出/公共仓库根目录，使链接的 worktree 共享一份记忆；在 Git 之外，它是规范化工作目录。每个身份在可配置记忆根目录下拥有惰性的用户私有 Markdown 与 Git 仓库，运行时锁位于其旁；只有已提交的 `HEAD` 是权威记忆。服务校验笔记路径、frontmatter 描述与已识别凭据，跨进程串行化提交，并渲染有界遮蔽基线与更新投影。它本身不注册提示词、工具或模型调用。
+`dsh-memory` 提供 Host 侧工作区记忆服务。在 Git 内，每个身份是主检出/公共仓库根目录，使链接的 worktree 共享一份记忆；在 Git 之外，它是规范化工作目录。每个身份在可配置记忆根目录下拥有惰性的用户私有 Markdown 与 Git 仓库，运行时锁位于其旁；只有已提交的 `HEAD` 是权威记忆。服务校验笔记路径、frontmatter 描述与已识别凭据，跨进程串行化提交，并渲染有界遮蔽基线与更新投影。它还提供供 Web 记忆页面使用的类型化 `memory` Remote 命名空间。它本身不注册提示词、工具或模型调用。
 
 ## 目录
 
@@ -62,6 +62,10 @@ kind: "package-reference"
 
 `commit()` 以可选 `expectedRevision` 原子接受已校验的写入与删除。不匹配会在应用任何修改前以携带 `currentRevision` 与 `expectedRevision` 的 `MEMORY_CONFLICT` 失败，因此失败请求不会留下部分提交。跨进程锁串行化并发写入者；锁等待耗尽以 `MEMORY_LOCK_TIMEOUT` 失败。
 
+### 面向用户的 Remote 操作
+
+`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面提供四个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订与不包含正文的笔记摘要；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
+
 ### 投影编译
 
 `compileProjection()` 将会话钉住的修订与已提交 `HEAD` 比较。没有 pin 时，如果已提交记忆包含笔记，生成初始基线；有 pin 时，`HEAD` 匹配则不返回消息，`HEAD` 移动后生成一条合并更新，列出 `system/` 笔记的净变更以及新增/更新/删除的外部条目；当钉住的修订或身份不再可用时，生成带重置提示的新基线。`forceBaseline` 在接受的压缩后请求新基线。预算超限会说明哪些笔记被截断或省略，而不是静默丢弃。`dsh-memory-session` 中的会话集成决定何时注入这些消息。
@@ -95,6 +99,8 @@ kind: "package-reference"
 | [`src/credentials.ts`](src/credentials.ts) | 凭据类别、筛查与 `***` 遮蔽 |
 | [`src/projection.ts`](src/projection.ts) | 有界基线与更新文本渲染 |
 | [`src/error.ts`](src/error.ts) | `MemoryError` 与稳定失败代码 |
+| [`src/types.ts`](src/types.ts) | 客户端安全的 Remote 请求/结果类型与 Remote 失败详情声明 |
+| [`src/client.ts`](src/client.ts) | `src/types.ts` 的客户端命名空间类型重导出 |
 
 </details>
 
@@ -103,7 +109,8 @@ kind: "package-reference"
 <a id="further-exploration"></a>
 ## 进一步探索
 
-- [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具与 pre-step 投影注入。
+- [记忆会话集成](../memory-session/README.zh.md) — 消费本服务的 `memory` 工具、`/memory` 命令与 pre-step 投影注入。
+- [Web 记忆页面](../../client/ui-memory/README.zh.md) — 调用 `memory` Remote 命名空间的侧栏页面与上下文块。
 - [记忆组映射](../README.zh.md) — 组内包及其组合方式。
 
 -----

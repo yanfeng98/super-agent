@@ -11,6 +11,7 @@ import type {} from '@deepseek-ai/dsh-memory'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import { registerMemoryCommand } from './command.ts'
 import {
   memoryContextProjectionDefinition,
   needsFreshBaseline,
@@ -46,6 +47,7 @@ function errorMessage(error: unknown): string {
 export async function apply(ctx: Context): Promise<void> {
   const projection = await ctx.sessionProjections.register(memoryContextProjectionDefinition)
   registerMemoryTool(ctx)
+  registerMemoryCommand(ctx)
   ctx.on('agent/pre-step', async (
     { agent, messages, step, signal },
     next,

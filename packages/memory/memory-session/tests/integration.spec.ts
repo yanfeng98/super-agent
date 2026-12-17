@@ -5,6 +5,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { CompactionId } from '@deepseek-ai/dsh-compaction'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
 import MemoryService from '@deepseek-ai/dsh-memory'
 import type { MemoryMessageSource } from '@deepseek-ai/dsh-memory-session'
@@ -12,6 +13,7 @@ import { isTopLevelMemorySession } from '../src/eligibility.ts'
 import { MEMORY_TOOL_NAME } from '../src/tool.ts'
 import * as MemorySession from '@deepseek-ai/dsh-memory-session'
 import SubprocessLocal from '@deepseek-ai/dsh-subprocess-local'
+import CommandRuntime from '@deepseek-ai/dsh-commands'
 import {
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
@@ -50,6 +52,7 @@ async function setup(adapter: MockAdapter, config: { systemBudgetChars?: number;
   const ctx = new Context()
   cleanups.push({ ctx, root })
   await ctx.plugin(SubprocessLocal)
+  await ctx.plugin(CommandRuntime)
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin(MemoryService, {
     memoryRoot: join(root, 'memory'),
@@ -358,7 +361,7 @@ describe('memory session projection and tool integration', () => {
     const fork = (await harness.ctx.agents.create({
       sessionId: sessionId('fork'),
       seed: inherited,
-      inheritedEventCount: inherited.length,
+      inheritedEventCount: SessionLogOffset(inherited.length),
       meta: { cwd: harness.cwd, isSeeded: true, parentSession: parent.session.id },
       agentOptions: { provider: 'mock', model: 'mock' },
     })).agent
@@ -433,6 +436,103 @@ describe('memory session projection and tool integration', () => {
       revision: replacement.revision,
     })
     expect(resetMessages[2]?.text).toContain('The previously pinned memory revision is unavailable.')
+  })
+
+  it('runs /memory status/list/search/open without a model round trip and reports actionable errors', async () => {
+    const adapter = new MockAdapter([])
+    const harness = await setup(adapter)
+    const agent = await createTop(harness)
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const runCommand = async (line: string, target: Agent = agent) => {
+      const execution = await harness.ctx.commands.execute(target, line, [], new AbortController().signal)
+      if (execution === undefined) throw new Error(`command did not resolve: ${line}`)
+      return execution.result
+    }
+
+    const descriptor = harness.ctx.commands.list(agent).find(command => command.name === 'memory')
+    expect(descriptor).toMatchObject({
+      name: 'memory',
+      description: 'Inspect the current workspace memory repository',
+      input: { hint: '[status|list|search <query>|open]' },
+    })
+
+    let result = await runCommand('/memory status')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`Identity: ${identity.id}`)
+    expect(result.text).toContain(`Repository: ${identity.repositoryPath}`)
+    expect(result.text).toContain('Revision: none')
+    expect(result.text).toContain('Notes: 0 (0 system, 0 external)')
+    expect(result.text).toContain('/memory [status|list|search <query>|open]')
+
+    await harness.memory.write(harness.cwd, {
+      path: 'system/style.md',
+      content: memoryNote('Style rules', 'Use tabs.'),
+    }, { kind: 'user' })
+    const written = await harness.memory.write(harness.cwd, {
+      path: 'notes/deploy.md',
+      content: memoryNote('Deploy steps', 'Run the smoke test before release.'),
+    }, { kind: 'user' })
+
+    result = await runCommand('/memory status')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`Revision: ${written.revision}`)
+    expect(result.text).toContain('Notes: 2 (1 system, 1 external)')
+
+    result = await runCommand('/memory list')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`Workspace memory notes (revision ${written.revision}):`)
+    expect(result.text).toContain('notes/deploy.md — Deploy steps')
+    expect(result.text).toContain('system/style.md — Style rules')
+
+    result = await runCommand('/memory search smoke release')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`Workspace memory search for "smoke release" (revision ${written.revision}):`)
+    expect(result.text).toContain('notes/deploy.md — Deploy steps')
+    expect(result.text).toContain('Run the smoke test before release.')
+
+    result = await runCommand('/memory search absent')
+    expect(result).toEqual({ kind: 'success', text: 'No memory notes match "absent".' })
+
+    result = await runCommand('/memory open')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`Memory repository: ${identity.repositoryPath}`)
+    expect(result.text).toContain(`Runtime state: ${identity.runtimePath}`)
+
+    result = await runCommand('/memory')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('Workspace memory')
+
+    for (const line of [
+      '/memory search',
+      '/memory search   ',
+      '/memory status extra',
+      '/memory list extra',
+      '/memory open extra',
+      '/memory unknown',
+    ]) {
+      const failed = await runCommand(line)
+      expect(failed.kind).toBe('error')
+      expect(failed.text).toContain('/memory')
+    }
+
+    expect(adapter.requests).toHaveLength(0)
+    const log = await agent.session.readEvents()
+    expect(log.filter(event => event.type === 'turn/start')).toHaveLength(0)
+    expect(log.filter(event => event.type === 'command/run').length).toBeGreaterThan(0)
+
+    const child = await createChild(harness, agent)
+    const refused = await runCommand('/memory status', child)
+    expect(refused.kind).toBe('error')
+    expect(refused.text).toContain('top-level')
+  })
+
+  it('reports an actionable error when the session working directory is unavailable', async () => {
+    const harness = await setup(new MockAdapter([]))
+    const agent = await createTop(harness)
+    await rm(harness.cwd, { recursive: true, force: true })
+    const execution = await harness.ctx.commands.execute(agent, '/memory status', [], new AbortController().signal)
+    expect(execution?.result.kind).toBe('error')
+    expect(execution?.result.text).toContain('Check that the session working directory exists')
   })
 })
 

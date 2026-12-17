@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory-session` 把 `dsh-memory` 服务接入 agent 会话。它注册一个 `memory` 工具，对已提交工作区记忆提供 list、search、read、write 与 delete，并向顶层用户会话注入一次钉住的基线或一条有界合并更新。子代理、旁支与回退子会话不收到投影，但当组合暴露该工具时可以调用。投影消息是持久的带来源 `user/message` 条目；不引入新的会话事件类型，也不修改 agent loop。
+`dsh-memory-session` 把 `dsh-memory` 服务接入 agent 会话。它注册一个 `memory` 工具，对已提交工作区记忆提供 list、search、read、write 与 delete，在组合提供命令注册表时注册 `/memory` 检查命令，并向顶层用户会话注入一次钉住的基线或一条有界合并更新。子代理、旁支与回退子会话不收到投影，但当组合暴露该工具时可以调用。投影消息是持久的带来源 `user/message` 条目；不引入新的会话事件类型，也不修改 agent loop。
 
 ## 目录
 
@@ -34,7 +34,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-memory-session'
 ```
 
-插件依赖 `agents`、`memory`、`sessionProjections`、`tools` 与 `workingDirectory`。它的工具注册属于挂载它的组合：子代理只有在组合继承或包含该注册时才会看到 `memory`，`tools.restrict({ deny: ['memory'] })` 这样的限制会隐藏它。
+插件依赖 `agents`、`memory`、`sessionProjections`、`tools` 与 `workingDirectory`。它的工具注册属于挂载它的组合：子代理只有在组合继承或包含该注册时才会看到 `memory`，`tools.restrict({ deny: ['memory'] })` 这样的限制会隐藏它。当 commands 服务处于活动状态时，插件还通过可选注入注册 `/memory`；没有命令注册表的组合仍可加载工具与投影。
 
 ### `memory` 工具
 
@@ -49,6 +49,19 @@ kind: "package-reference"
 | `delete` | `operation`、`path` | 删除一条已提交笔记，返回新 `revision` 与 `deleted` |
 
 每个结果都是携带 `operation` 的规范 JSON；写入与删除提交记录写入者类别 `tool`、来源会话 id 与打开的回合号。校验与凭据失败会抛出 `MEMORY_INVALID_PATH`、`MEMORY_INVALID_NOTE`、`MEMORY_CREDENTIAL_REJECTED`、`MEMORY_NOTE_NOT_FOUND`、`MEMORY_CONFLICT` 与 `MEMORY_LOCK_TIMEOUT` 等 `MemoryError` 代码；凭据错误只报告模式类别。
+
+### `/memory` 命令
+
+`/memory` 检查当前工作区记忆仓库，不消耗模型步骤。它只在顶层会话中可用；子代理执行时会收到错误而不是运行命令。命令接受一个子命令，并对多余参数返回用法提示：
+
+| 输入 | 行为 |
+|---|---|
+| `/memory status`（或不带参数的 `/memory`） | 输出记忆身份、仓库路径、已提交修订、按命名空间统计的笔记数量以及命令用法行 |
+| `/memory list` | 列出已提交笔记路径与已遮蔽描述，或说明尚无已提交笔记 |
+| `/memory search <query>` | 输出带已遮蔽摘录的已提交匹配项；缺少查询词会报错 |
+| `/memory open` | 输出记忆仓库与运行时状态路径，但不创建仓库 |
+
+预期的 `MemoryError` 失败会转为带下一步操作建议且经过凭据遮蔽的可操作命令错误文本；凭据拒绝只报告模式类别，锁、身份、笔记格式、路径与大小失败都会说明恢复操作。被取消的命令返回取消错误，未知子命令或多余参数会显示用法行。命令只记录正常的 `command/run` 与 `command/done` 生命周期事件；其输出是直接 UI 文本，绝不进入模型上下文。
 
 ### 投影消息
 
@@ -79,6 +92,7 @@ kind: "package-reference"
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口、顶层资格判断、pre-step 监听器 |
 | [`src/tool.ts`](src/tool.ts) | `memory` 工具定义、参数检查与输出投影 |
+| [`src/command.ts`](src/command.ts) | `/memory` 命令解析、status/list/search/open 处理与可操作失败 |
 | [`src/context-projection.ts`](src/context-projection.ts) | 仅 Host 的 `memoryContext` 投影与 pin 辅助 |
 | [`src/source.ts`](src/source.ts) | 持久的 `memory` 消息来源类型与消息构造 |
 
@@ -89,7 +103,8 @@ kind: "package-reference"
 <a id="further-exploration"></a>
 ## 进一步探索
 
-- [记忆服务](../memory/README.zh.md) — 工具与投影背后的身份、仓库、笔记、凭据与预算契约。
+- [记忆服务](../memory/README.zh.md) — 工具、命令与投影背后的身份、仓库、笔记、凭据与预算契约。
+- [Web 记忆页面](../../client/ui-memory/README.zh.md) — 侧栏页面与专用记忆上下文块。
 - [记忆组映射](../README.zh.md) — 组内包及其组合方式。
 - [生成的工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-memory-session) — 发给模型的确切 `memory` 工具 schema。
 
@@ -130,7 +145,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅含投影与工具** — 写入提醒、召回 sidecar、自动写入者、`/memory` 命令与 Web 页面都是本包与 `dsh-memory` 的后续消费者。
+- **仅含检查命令** — `/memory` 报告状态、笔记、搜索与位置；反思、梦境与重试子命令属于自动化运行时。写入提醒、召回 sidecar 与自动写入者都是本包与 `dsh-memory` 的后续消费者。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
 - **不注入召回提醒** — 本包不运行模型判断者，也不投递主动提醒。
 

@@ -47,6 +47,9 @@
       "path": "../../goal/goal"
     },
     {
+      "path": "../../memory/memory"
+    },
+    {
       "path": "../../schedule/schedule"
     },
     {

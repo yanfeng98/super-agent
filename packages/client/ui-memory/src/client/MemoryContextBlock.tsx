@@ -1,0 +1,148 @@
+/** Dedicated Web rendering for workspace memory projection and update context. */
+import { useCallback, useId, useMemo, useState } from 'react'
+import {
+  IconChevronDownOutlineRegular, IconChevronUpOutlineRegular, IconQuoteOutlineRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import css from './MemoryContextBlock.module.css'
+
+/** Maximum characters of memory context text rendered before a truncation notice. */
+const MAX_CONTEXT_CHARS = 20_000
+
+/** Source fields recognized for one workspace memory context message. */
+export interface MemoryContextView {
+  /** Projection phase: pinned baseline or coalesced update. */
+  readonly phase: 'baseline' | 'update'
+  /** Workspace memory identity the message belongs to. */
+  readonly identity: string
+  /** Committed revision the message advances the pin to. */
+  readonly revision: string
+  /** Previously pinned revision for an update. */
+  readonly fromRevision?: string
+  /** Whether the baseline replaced an unavailable pin. */
+  readonly reset?: boolean
+}
+
+/** Props of the registered memory context chain component. */
+export type MemoryContextBlockProps = PropsRuntime<'conversation.chat.context'>
+  & PropsLocale<'memory'>
+  & { readonly matched: MemoryContextView }
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value !== ''
+}
+
+/**
+ * Decode a durable Chat message source into a memory context view.
+ * @param source - durable `user/message` source.
+ * @returns the recognized view, or null for any other source or malformed record.
+ */
+export function memoryContextView(source: unknown): MemoryContextView | null {
+  if (typeof source !== 'object' || source === null || Array.isArray(source)) return null
+  const record = source as Record<string, unknown>
+  if (record['kind'] !== 'memory') return null
+  const phase = record['phase']
+  const identity = record['identity']
+  const revision = record['revision']
+  if (!nonEmptyString(identity) || !nonEmptyString(revision)) return null
+  if (phase === 'baseline') {
+    return {
+      phase,
+      identity,
+      revision,
+      ...record['reset'] === true ? { reset: true } : {},
+    }
+  }
+  if (phase === 'update') {
+    const fromRevision = record['fromRevision']
+    if (!nonEmptyString(fromRevision)) return null
+    return { phase, identity, revision, fromRevision }
+  }
+  return null
+}
+
+function modelFacingText(content: PropsRuntime<'conversation.chat.context'>['content']): {
+  readonly text: string
+  readonly truncated: boolean
+} {
+  const parts: string[] = []
+  for (const block of content as readonly unknown[]) {
+    if (typeof block === 'object' && block !== null && !Array.isArray(block)
+      && Reflect.get(block, 'type') === 'text' && typeof Reflect.get(block, 'text') === 'string') {
+      parts.push(Reflect.get(block, 'text') as string)
+    } else {
+      try { parts.push(JSON.stringify(block)) } catch (_unserializable) { parts.push(String(block)) }
+    }
+  }
+  const text = parts.join('')
+  return text.length > MAX_CONTEXT_CHARS
+    ? { text: text.slice(0, MAX_CONTEXT_CHARS), truncated: true }
+    : { text, truncated: false }
+}
+
+function shortRevision(revision: string): string {
+  return revision.length > 12 ? `${revision.slice(0, 12)}…` : revision
+}
+
+/**
+ * Render one workspace memory baseline or update as a distinct collapsible
+ * reference-context card that keeps its label and source visible while folded.
+ * @param props - durable message content, matched source fields, and locale seat.
+ * @returns the memory context card.
+ */
+export function MemoryContextBlock(props: MemoryContextBlockProps) {
+  const { content, matched, t } = props
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  const toggle = useCallback(() => { setOpen(value => !value) }, [])
+  const { text, truncated } = useMemo(() => modelFacingText(content), [content])
+  const kindLabel = matched.phase === 'update' ? t('context.update') : t('context.baseline')
+  const revisionText = matched.phase === 'update' && matched.fromRevision !== undefined
+    ? t('context.sourceUpdate', {
+      from: shortRevision(matched.fromRevision),
+      to: shortRevision(matched.revision),
+    })
+    : t('context.source', { revision: shortRevision(matched.revision) })
+  const revisionTitle = matched.phase === 'update' && matched.fromRevision !== undefined
+    ? `${matched.fromRevision} → ${matched.revision}`
+    : matched.revision
+  return (
+    <section
+      className={css.root}
+      data-memory-context={matched.phase}
+      data-memory-context-open={open || undefined}
+      aria-label={kindLabel}
+    >
+      <div className={css.header}>
+        <span className={css.icon} aria-hidden="true"><IconQuoteOutlineRegular size={16} /></span>
+        <span className={css.label} data-memory-context-label>{kindLabel}</span>
+        <span className={css.reference}>{t('context.reference')}</span>
+        {matched.reset === true && <span className={css.reset} data-memory-context-reset>{t('context.reset')}</span>}
+        <button
+          type="button"
+          className={css.toggle}
+          aria-expanded={open}
+          aria-controls={contentId}
+          aria-label={t(open ? 'context.collapse' : 'context.expand')}
+          onClick={toggle}
+        >
+          {open ? <IconChevronUpOutlineRegular size={14} /> : <IconChevronDownOutlineRegular size={14} />}
+        </button>
+      </div>
+      <div className={css.source} data-memory-context-source>
+        <span className={css.revision} title={revisionTitle} data-memory-context-revision>{revisionText}</span>
+        <span className={css.separator} aria-hidden="true">·</span>
+        <span className={css.identity} title={matched.identity} data-memory-context-identity>
+          {t('context.identity', { identity: matched.identity })}
+        </span>
+      </div>
+      {open && (
+        <div className={css.body} id={contentId}>
+          <pre className={css.content} data-memory-context-content>{text}</pre>
+          {truncated && <p className={css.truncated}>{t('context.truncated', { count: MAX_CONTEXT_CHARS })}</p>}
+        </div>
+      )}
+    </section>
+  )
+}

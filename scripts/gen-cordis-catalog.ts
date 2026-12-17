@@ -1302,6 +1302,15 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   MemoryBaselineSource: '../../packages/memory/memory-session/README.md',
   MemoryMessageSource: '../../packages/memory/memory-session/README.md',
   MemoryUpdateSource: '../../packages/memory/memory-session/README.md',
+  MemoryWorkspaceNoteSummary: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceSnapshotRequest: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceSnapshot: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNoteReadRequest: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNote: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNoteWriteRequest: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNoteWriteValue: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNoteDeleteRequest: '../../packages/memory/memory/README.md',
+  MemoryWorkspaceNoteDeleteValue: '../../packages/memory/memory/README.md',
 }
 
 /** TypeScript lib and pinned framework types with no repository-owned data page. */

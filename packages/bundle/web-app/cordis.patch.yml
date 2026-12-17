@@ -208,6 +208,20 @@
       name: '@deepseek-ai/dsh-tool-session-control'
       disabled: true
 
+    # Optional cross-session workspace memory: the user-private repository and
+    # service, the model-facing tool/projection integration, and the Web page
+    # plus context rendering. Disabled by default; enable the three rows per
+    # profile when the feature should be available.
+    - id: memory
+      name: '@deepseek-ai/dsh-memory'
+      disabled: true
+    - id: memory-session
+      name: '@deepseek-ai/dsh-memory-session'
+      disabled: true
+    - id: ui-memory
+      name: '@deepseek-ai/dsh-client-ui-memory'
+      disabled: true
+
     # One background job's observation record streamed over Typert Remote;
     # the roster rides the session control stream above.
     - id: job-controller

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-session` connects the `dsh-memory` service to agent sessions. It registers one `memory` tool offering list, search, read, write, and delete over committed workspace memory, and injects one pinned baseline or one bounded coalesced update into top-level user sessions. Subagent, side, and rewind child sessions receive no projection but can call the tool when their composition exposes it. Projection messages are durable sourced `user/message` entries; no new session event kind or agent-loop change is introduced.
+`dsh-memory-session` connects the `dsh-memory` service to agent sessions. It registers one `memory` tool offering list, search, read, write, and delete over committed workspace memory, registers `/memory` inspection commands when a command registry is composed, and injects one pinned baseline or one bounded coalesced update into top-level user sessions. Subagent, side, and rewind child sessions receive no projection but can call the tool when their composition exposes it. Projection messages are durable sourced `user/message` entries; no new session event kind or agent-loop change is introduced.
 
 ## Table of Contents
 
@@ -34,7 +34,7 @@ Mount `dsh-memory` and then `dsh-memory-session` in a profile that should expose
   name: '@deepseek-ai/dsh-memory-session'
 ```
 
-The plugin requires `agents`, `memory`, `sessionProjections`, `tools`, and `workingDirectory`. Its tool registration belongs to the mounting composition: a subagent sees `memory` only when its composition inherits or includes that registration, and a restriction such as `tools.restrict({ deny: ['memory'] })` hides it.
+The plugin requires `agents`, `memory`, `sessionProjections`, `tools`, and `workingDirectory`. Its tool registration belongs to the mounting composition: a subagent sees `memory` only when its composition inherits or includes that registration, and a restriction such as `tools.restrict({ deny: ['memory'] })` hides it. When a commands service is active, the plugin also registers `/memory` through optional injection; compositions without a command registry still load the tool and projection.
 
 ### The `memory` tool
 
@@ -49,6 +49,19 @@ The plugin requires `agents`, `memory`, `sessionProjections`, `tools`, and `work
 | `delete` | `operation`, `path` | Deletes one committed note and returns the new `revision` and `deleted` |
 
 Every result is canonical JSON carrying `operation`; write and delete commits record writer kind `tool`, the originating session id, and the open turn number. Validation and credential failures raise `MemoryError` codes such as `MEMORY_INVALID_PATH`, `MEMORY_INVALID_NOTE`, `MEMORY_CREDENTIAL_REJECTED`, `MEMORY_NOTE_NOT_FOUND`, `MEMORY_CONFLICT`, and `MEMORY_LOCK_TIMEOUT`; credential errors name only pattern categories.
+
+### The `/memory` command
+
+`/memory` inspects the current workspace memory repository without consuming a model step. It is available only in top-level sessions; a subagent receives an error rather than running it. The command takes one subcommand and rejects extra arguments with a usage message:
+
+| Input | Behavior |
+|---|---|
+| `/memory status` (or bare `/memory`) | Prints the memory identity, repository path, committed revision, note counts by namespace, and the command usage line |
+| `/memory list` | Lists committed note paths and masked descriptions, or reports that no notes are committed |
+| `/memory search <query>` | Prints committed matches with masked excerpts; a missing query is an error |
+| `/memory open` | Prints the memory repository and runtime-state paths without creating a repository |
+
+Expected `MemoryError` failures become actionable command error text with a next step and credential-masked diagnostics; credential rejections name only their pattern categories, and lock, identity, note-format, path, and size failures state the recovery action. A cancelled command returns a cancellation error, and unknown subcommands or extra arguments show the usage line. The command records only its normal `command/run` and `command/done` lifecycle events; its output is direct UI text and never enters model context.
 
 ### Projection messages
 
@@ -79,6 +92,7 @@ This section explains the projection and tool wiring; observable behavior is cov
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry, top-level eligibility, pre-step listener |
 | [`src/tool.ts`](src/tool.ts) | `memory` tool definition, argument checks, and output projection |
+| [`src/command.ts`](src/command.ts) | `/memory` command parser, status/list/search/open handlers, and actionable failures |
 | [`src/context-projection.ts`](src/context-projection.ts) | Host-only `memoryContext` projection and pin helpers |
 | [`src/source.ts`](src/source.ts) | Durable `memory` message-source types and message construction |
 
@@ -89,7 +103,8 @@ This section explains the projection and tool wiring; observable behavior is cov
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [Memory service](../memory/README.md) — identity, repository, note, credential, and budget contracts behind the tool and projection.
+- [Memory service](../memory/README.md) — identity, repository, note, credential, and budget contracts behind the tool, command, and projection.
+- [Web memory page](../../client/ui-memory/README.md) — the sidebar page and dedicated memory context block.
 - [Memory group map](../README.md) — the group packages and how they compose.
 - [Generated tool catalog](../../../docs/tool-catalog.md#deepseek-aidsh-memory-session) — the exact `memory` tool schema sent to the model.
 
@@ -130,7 +145,7 @@ Append-only: a baseline stays pinned, each later update follows the reusable pre
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Projection and tool only** — the write nudge, recall sidecar, automatic writers, `/memory` commands, and Web page are follow-up consumers of this package and `dsh-memory`.
+- **Inspection command only** — `/memory` reports status, notes, search, and locations; reflection, dream, and retry subcommands belong to the automation runtime. The write nudge, recall sidecar, and automatic writers are follow-up consumers of this package and `dsh-memory`.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
 - **No recall injection** — this package does not run a model judge or deliver proactive reminders.
 

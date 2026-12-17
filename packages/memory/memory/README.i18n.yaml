@@ -9,8 +9,8 @@
   en: bbf00b4347d57138
   zh: dc66c1ce3d7fb64d
 /deepseek-ai-dsh-memory/summary:
-  en: 2aaf8d1be1d73a78
-  zh: 846f08fdec9a8541
+  en: d085dda3eb476f24
+  zh: 2d9c95783bfaf130
 /deepseek-ai-dsh-memory/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -23,6 +23,9 @@
 /deepseek-ai-dsh-memory/use-this-package/notes-commits-and-failures:
   en: 4e64793458de1bc9
   zh: 8b0453574c0e1930
+/deepseek-ai-dsh-memory/use-this-package/user-facing-remote-operations:
+  en: c49a475c9047acdc
+  zh: ad7a186a863ff1d1
 /deepseek-ai-dsh-memory/use-this-package/projection-compilation:
   en: c0d0c7bca0dd52f1
   zh: 82a9baa20b417004
@@ -33,11 +36,11 @@
   en: ee9d64a7f716724e
   zh: 818c7d7e386ebcd3
 /deepseek-ai-dsh-memory/understand-the-implementation/source-map:
-  en: 77ac641c5839429b
-  zh: 02aeff43a8d5fa70
+  en: 04aeff304eea1a45
+  zh: 5651ba9fa7197bbe
 /deepseek-ai-dsh-memory/further-exploration:
-  en: 630796ba8f9aa39e
-  zh: 8c70c34f4911c7c6
+  en: 35cb1b6925ab6e95
+  zh: 5988e4511d5c19fb
 /deepseek-ai-dsh-memory/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90

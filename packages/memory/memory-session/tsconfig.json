@@ -24,6 +24,9 @@
       "path": "../../compaction/compaction"
     },
     {
+      "path": "../../interaction/commands"
+    },
+    {
       "path": "../../llm/llm"
     },
     {

@@ -7,13 +7,20 @@
  */
 
 import { resolve } from 'node:path'
-import { Context, Service } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
+import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { credentialCategories, maskCredentials } from './credentials.ts'
 import { Config, resolveConfig, type ResolvedConfig } from './config.ts'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { MemoryError } from './error.ts'
 import { GitRunner } from './git.ts'
-import { assertValidNotePath, parseNote, screenNotePath, type MemoryNote } from './note.ts'
+import {
+  assertValidNotePath,
+  isSystemNotePath,
+  parseNote,
+  screenNotePath,
+  type MemoryNote,
+} from './note.ts'
 import {
   renderBaselineProjection,
   renderUpdateProjection,
@@ -29,6 +36,16 @@ import {
   type MemorySnapshot,
   type MemoryWriter,
 } from './repository.ts'
+import type {
+  MemoryWorkspaceNote,
+  MemoryWorkspaceNoteDeleteRequest,
+  MemoryWorkspaceNoteDeleteValue,
+  MemoryWorkspaceNoteReadRequest,
+  MemoryWorkspaceNoteWriteRequest,
+  MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceSnapshot,
+  MemoryWorkspaceSnapshotRequest,
+} from './types.ts'
 
 /** Maximum characters of a search excerpt returned by the memory service. */
 const SEARCH_EXCERPT_CHARS = 240
@@ -171,6 +188,69 @@ function validateNoteContent(content: unknown, maxNoteBytes: number): string {
   return content
 }
 
+function invalidRemoteRequest(field: string, message: string): never {
+  throw new RemoteError('memory/invalid-request', message, { field })
+}
+
+function requireWorkspacePath(request: { readonly workspacePath?: unknown }): string {
+  if (typeof request.workspacePath !== 'string' || request.workspacePath === '') {
+    invalidRemoteRequest('workspacePath', 'memory workspacePath must be a non-empty string')
+  }
+  return request.workspacePath
+}
+
+function requireNotePath(request: { readonly path?: unknown }): string {
+  if (typeof request.path !== 'string' || request.path === '') {
+    invalidRemoteRequest('path', 'memory note path must be a non-empty string')
+  }
+  return request.path
+}
+
+function requireExpectedRevision(value: unknown): string | null {
+  if (value === null) return null
+  if (typeof value !== 'string' || value === '') {
+    invalidRemoteRequest('expectedRevision', 'memory expectedRevision must be a non-empty revision or null')
+  }
+  return value
+}
+
+function remoteMemoryError(
+  error: MemoryError,
+  limits: { readonly maxNoteBytes: number; readonly lockTimeoutMs: number },
+  request: { readonly workspacePath: string; readonly path?: string },
+): RemoteError {
+  const message = maskCredentials(error.message)
+  switch (error.code) {
+    case 'MEMORY_IDENTITY_UNAVAILABLE':
+      return new RemoteError('memory/workspace-unavailable', message, {
+        workspacePath: request.workspacePath,
+      }, { cause: error })
+    case 'MEMORY_INVALID_PATH':
+      return new RemoteError('memory/invalid-path', message, { path: request.path ?? '' }, { cause: error })
+    case 'MEMORY_INVALID_NOTE':
+      return new RemoteError('memory/invalid-note', message, { path: request.path ?? '' }, { cause: error })
+    case 'MEMORY_NOTE_TOO_LARGE':
+      return new RemoteError('memory/note-too-large', message, { maxBytes: limits.maxNoteBytes }, { cause: error })
+    case 'MEMORY_CREDENTIAL_REJECTED':
+      return new RemoteError('memory/credential-rejected', message, {
+        categories: [...(error.categories ?? [])],
+      }, { cause: error })
+    case 'MEMORY_NOTE_NOT_FOUND':
+      return new RemoteError('memory/note-not-found', message, { path: request.path ?? '' }, { cause: error })
+    case 'MEMORY_CONFLICT':
+      return new RemoteError('memory/conflict', message, {
+        currentRevision: error.currentRevision ?? null,
+        expectedRevision: error.expectedRevision ?? null,
+      }, { cause: error })
+    case 'MEMORY_LOCK_TIMEOUT':
+      return new RemoteError('memory/lock-timeout', message, { timeoutMs: limits.lockTimeoutMs }, { cause: error })
+    case 'MEMORY_INVALID_REQUEST':
+      return new RemoteError('memory/invalid-request', message, { field: 'request' }, { cause: error })
+    default:
+      return new RemoteError('memory/failed', message, { memoryCode: error.code }, { cause: error })
+  }
+}
+
 function excerpt(body: string, terms: readonly string[]): string {
   const lower = body.toLowerCase()
   let index = -1
@@ -198,7 +278,7 @@ function descriptionOf(note: MemoryNote): string {
  * Workspace memory service. It registers no prompt, tool, or model behavior;
  * the memory session integration consumes this service through `ctx.memory`.
  */
-export class MemoryService extends Service {
+export class MemoryService extends TypertRemoteService {
   static inject = ['subprocess']
   static Config = Config
 
@@ -326,6 +406,26 @@ export class MemoryService extends Service {
   }
 
   /**
+   * Read one committed note's stored text without masking for a user-facing
+   * editor. Model-bound callers must use {@link MemoryService.read}.
+   * @param cwd - session working directory.
+   * @param path - repository-relative note path.
+   * @param signal - optional cancellation.
+   * @returns the stored note and its committed revision, or null when no committed note exists.
+   */
+  async readStored(
+    cwd: string,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<{ readonly revision: string; readonly note: MemoryNote } | null> {
+    screenNotePath(path)
+    assertValidNotePath(path)
+    const effective = this.signalOf(signal)
+    const identity = await this.resolveIdentity(cwd, effective)
+    return this.repository.readNote(identity, path, effective)
+  }
+
+  /**
    * Read one committed memory note with recognized credential material masked.
    * @param cwd - session working directory.
    * @param path - repository-relative note path.
@@ -333,11 +433,7 @@ export class MemoryService extends Service {
    * @returns the masked note and its committed revision.
    */
   async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult> {
-    screenNotePath(path)
-    assertValidNotePath(path)
-    const effective = this.signalOf(signal)
-    const identity = await this.resolveIdentity(cwd, effective)
-    const found = await this.repository.readNote(identity, path, effective)
+    const found = await this.readStored(cwd, path, signal)
     if (found === null) {
       throw new MemoryError('memory note was not found at committed HEAD', 'MEMORY_NOTE_NOT_FOUND')
     }
@@ -434,6 +530,139 @@ export class MemoryService extends Service {
   }
 
   /**
+   * Run one Remote operation, translating expected memory failures into typed
+   * Remote failures with masked diagnostics.
+   * @param request - workspace path and optional note path for error details.
+   * @param operation - operation receiving the call cancellation signal.
+   * @param signal - Remote call cancellation signal.
+   * @returns the operation result.
+   */
+  private async remoteOperation<T>(
+    request: { readonly workspacePath: string; readonly path?: string },
+    operation: (signal: AbortSignal) => Promise<T>,
+    signal: AbortSignal,
+  ): Promise<T> {
+    try {
+      return await operation(signal)
+    } catch (error) {
+      if (error instanceof MemoryError) {
+        throw remoteMemoryError(error, this.config, request)
+      }
+      throw error
+    }
+  }
+
+  /**
+   * Read the committed snapshot of one workspace's memory for the Web page.
+   * @param request - workspace directory path.
+   * @param signal - Remote call cancellation signal.
+   * @returns identity, repository location, revision, and note summaries.
+   */
+  @Remote('workspaceSnapshot')
+  async workspaceSnapshot(
+    request: MemoryWorkspaceSnapshotRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryWorkspaceSnapshot> {
+    const workspacePath = requireWorkspacePath(request)
+    return this.remoteOperation({ workspacePath }, async (effective) => {
+      const snapshot = await this.snapshot(workspacePath, effective)
+      return {
+        identity: snapshot.identity.id,
+        repositoryPath: snapshot.identity.repositoryPath,
+        runtimePath: snapshot.identity.runtimePath,
+        revision: snapshot.revision,
+        notes: snapshot.notes.map(note => ({
+          path: note.path,
+          description: note.description,
+          system: isSystemNotePath(note.path),
+        })),
+      }
+    }, signal)
+  }
+
+  /**
+   * Read one committed note's complete stored text for the Web editor.
+   * @param request - workspace directory path and note path.
+   * @param signal - Remote call cancellation signal.
+   * @returns the stored note and committed revision.
+   */
+  @Remote('workspaceRead')
+  async workspaceRead(
+    request: MemoryWorkspaceNoteReadRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryWorkspaceNote> {
+    const workspacePath = requireWorkspacePath(request)
+    const path = requireNotePath(request)
+    return this.remoteOperation({ workspacePath, path }, async (effective) => {
+      const found = await this.readStored(workspacePath, path, effective)
+      if (found === null) {
+        throw new MemoryError('memory note was not found at committed HEAD', 'MEMORY_NOTE_NOT_FOUND')
+      }
+      return {
+        revision: found.revision,
+        path: found.note.path,
+        description: found.note.description,
+        content: found.note.raw,
+      }
+    }, signal)
+  }
+
+  /**
+   * Create or replace one committed note from the Web page as a user change,
+   * rejecting a moved `HEAD` against the editor's loaded revision.
+   * @param request - workspace path, note path, complete Markdown content, and expected revision.
+   * @param signal - Remote call cancellation signal.
+   * @returns the new committed revision and change action.
+   */
+  @Remote('workspaceWrite')
+  async workspaceWrite(
+    request: MemoryWorkspaceNoteWriteRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryWorkspaceNoteWriteValue> {
+    const workspacePath = requireWorkspacePath(request)
+    const path = requireNotePath(request)
+    if (typeof request.content !== 'string') {
+      invalidRemoteRequest('content', 'memory note content must be a string')
+    }
+    const expectedRevision = requireExpectedRevision(request.expectedRevision)
+    return this.remoteOperation({ workspacePath, path }, async (effective) => {
+      const result = await this.write(
+        workspacePath,
+        { path, content: request.content },
+        { kind: 'user' },
+        { expectedRevision, signal: effective },
+      )
+      return { revision: result.revision, path: result.path, action: result.action }
+    }, signal)
+  }
+
+  /**
+   * Delete one committed note from the Web page as a user change, rejecting a
+   * moved `HEAD` against the editor's loaded revision.
+   * @param request - workspace path, note path, and expected revision.
+   * @param signal - Remote call cancellation signal.
+   * @returns the new committed revision.
+   */
+  @Remote('workspaceDelete')
+  async workspaceDelete(
+    request: MemoryWorkspaceNoteDeleteRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryWorkspaceNoteDeleteValue> {
+    const workspacePath = requireWorkspacePath(request)
+    const path = requireNotePath(request)
+    const expectedRevision = requireExpectedRevision(request.expectedRevision)
+    return this.remoteOperation({ workspacePath, path }, async (effective) => {
+      const result = await this.delete(
+        workspacePath,
+        path,
+        { kind: 'user' },
+        { expectedRevision, signal: effective },
+      )
+      return { revision: result.revision, path: result.path, action: result.action }
+    }, signal)
+  }
+
+  /**
    * Compile the baseline or update projection for one model step from the
    * committed `HEAD` and the session's pinned revision.
    * @param cwd - session working directory.
@@ -521,3 +750,14 @@ export type {
   ProjectionBudgets,
   UpdateProjectionInput,
 } from './projection.ts'
+export type {
+  MemoryWorkspaceNote,
+  MemoryWorkspaceNoteDeleteRequest,
+  MemoryWorkspaceNoteDeleteValue,
+  MemoryWorkspaceNoteReadRequest,
+  MemoryWorkspaceNoteSummary,
+  MemoryWorkspaceNoteWriteRequest,
+  MemoryWorkspaceNoteWriteValue,
+  MemoryWorkspaceSnapshot,
+  MemoryWorkspaceSnapshotRequest,
+} from './types.ts'

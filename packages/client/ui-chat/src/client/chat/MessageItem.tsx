@@ -471,9 +471,13 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
 })
 
 /** Injected-context keyed Chat renderer. */
-export const ContextMessageNodeView = memo(function ContextMessageNodeView({ node, t }: ChatNodeViewProps<'context'>) {
+export const ContextMessageNodeView = memo(function ContextMessageNodeView({
+  node, t, renderSlotChain,
+}: ChatNodeViewProps<'context'> & {
+  renderSlotChain?: PropsRenderSlots<'conversation.chat.context'>['renderSlotChain']
+}) {
   const data = node.data
-  return (
+  const fallback = (
     <ContextInjectionRow
       content={data.content}
       source={data.source}
@@ -482,6 +486,13 @@ export const ContextMessageNodeView = memo(function ContextMessageNodeView({ nod
       t={t}
     />
   )
+  if (renderSlotChain === undefined) return fallback
+  return renderSlotChain('conversation.chat.context', {
+    content: data.content,
+    source: data.source,
+    producer: data.producer,
+    form: data.form,
+  }, { fallback })
 })
 
 /** Automatic compaction keyed Chat renderer. */

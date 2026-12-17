@@ -3541,6 +3541,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'matching note summaries with masked excerpts.',
       },
       {
+        signature: 'async readStored( cwd: string, path: string, signal?: AbortSignal, ): Promise<{ readonly revision: string; readonly note: MemoryNote } | null>',
+        description: 'Read one committed note\'s stored text without masking for a user-facing editor. Model-bound callers must use MemoryService.read.',
+        parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the stored note and its committed revision, or null when no committed note exists.',
+      },
+      {
         signature: 'async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>',
         description: 'Read one committed memory note with recognized credential material masked.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'signal', description: 'optional cancellation.' }],
@@ -3563,6 +3569,30 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Delete one committed note.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'writer', description: 'writer kind, session id, and turn id recorded in trailers.' }, { name: 'options', description: 'optimistic revision check and cancellation.' }],
         returns: 'the new revision and deletion outcome.',
+      },
+      {
+        signature: '@Remote(\'workspaceSnapshot\') async workspaceSnapshot( request: MemoryWorkspaceSnapshotRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceSnapshot>',
+        description: 'Read the committed snapshot of one workspace\'s memory for the Web page.',
+        parameters: [{ name: 'request', description: 'workspace directory path.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'identity, repository location, revision, and note summaries.',
+      },
+      {
+        signature: '@Remote(\'workspaceRead\') async workspaceRead( request: MemoryWorkspaceNoteReadRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNote>',
+        description: 'Read one committed note\'s complete stored text for the Web editor.',
+        parameters: [{ name: 'request', description: 'workspace directory path and note path.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the stored note and committed revision.',
+      },
+      {
+        signature: '@Remote(\'workspaceWrite\') async workspaceWrite( request: MemoryWorkspaceNoteWriteRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoteWriteValue>',
+        description: 'Create or replace one committed note from the Web page as a user change, rejecting a moved `HEAD` against the editor\'s loaded revision.',
+        parameters: [{ name: 'request', description: 'workspace path, note path, complete Markdown content, and expected revision.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the new committed revision and change action.',
+      },
+      {
+        signature: '@Remote(\'workspaceDelete\') async workspaceDelete( request: MemoryWorkspaceNoteDeleteRequest, signal: AbortSignal, ): Promise<MemoryWorkspaceNoteDeleteValue>',
+        description: 'Delete one committed note from the Web page as a user change, rejecting a moved `HEAD` against the editor\'s loaded revision.',
+        parameters: [{ name: 'request', description: 'workspace path, note path, and expected revision.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the new committed revision.',
       },
       {
         signature: 'async compileProjection( cwd: string, options: CompileProjectionOptions = {}, ): Promise<MemoryProjectionPlan>',
@@ -10909,6 +10939,42 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'MemorySnapshot',
     declaration: 'export interface MemorySnapshot {\n    readonly identity: MemoryIdentity;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryNote[];\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNote',
+    declaration: 'export interface MemoryWorkspaceNote {\n    readonly revision: string;\n    readonly path: string;\n    readonly description: string;\n    readonly content: string;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteDeleteRequest',
+    declaration: 'export interface MemoryWorkspaceNoteDeleteRequest {\n    readonly workspacePath: string;\n    readonly path: string;\n    readonly expectedRevision: string | null;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteDeleteValue',
+    declaration: 'export interface MemoryWorkspaceNoteDeleteValue {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'deleted\';\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteReadRequest',
+    declaration: 'export interface MemoryWorkspaceNoteReadRequest {\n    readonly workspacePath: string;\n    readonly path: string;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteSummary',
+    declaration: 'export interface MemoryWorkspaceNoteSummary {\n    readonly path: string;\n    readonly description: string;\n    readonly system: boolean;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteWriteRequest',
+    declaration: 'export interface MemoryWorkspaceNoteWriteRequest {\n    readonly workspacePath: string;\n    readonly path: string;\n    readonly content: string;\n    readonly expectedRevision: string | null;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceNoteWriteValue',
+    declaration: 'export interface MemoryWorkspaceNoteWriteValue {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'created\' | \'updated\';\n}',
+  },
+  {
+    name: 'MemoryWorkspaceSnapshot',
+    declaration: 'export interface MemoryWorkspaceSnapshot {\n    readonly identity: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n    readonly revision: string | null;\n    readonly notes: readonly MemoryWorkspaceNoteSummary[];\n}',
+  },
+  {
+    name: 'MemoryWorkspaceSnapshotRequest',
+    declaration: 'export interface MemoryWorkspaceSnapshotRequest {\n    readonly workspacePath: string;\n}',
   },
   {
     name: 'MemoryWriter',
