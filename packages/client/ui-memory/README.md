@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-memory` adds the optional **Memory** sidebar entry and root-scoped main panel for the current workspace's committed memory repository: it lists and searches notes, opens a validated Markdown editor, and saves or deletes with optimistic revision checks as user commits. It shows the effective background model, dedicated or inherited source, availability, one-time memory notices (inherited cost, recall configuration, recall gate), and durable job controls with manual reflection from the current or an older workspace session, dream consolidation, and retry. Dedicated Chat blocks render memory baseline/update context, write reminders, and memory recall reminders with their source note and reference-only disclaimer. Every visible string is localized.
+`dsh-client-ui-memory` adds the optional **Memory** sidebar entry and root-scoped main panel for the current workspace's committed memory repository: it lists and searches notes, opens a validated Markdown editor, and saves or deletes with optimistic revision checks as user commits. It shows the effective background model, dedicated or inherited source, availability, one-time memory notices, and durable job controls with session reflection, dream consolidation, and retry. Dedicated Chat blocks render memory baseline/update context, write reminders, and memory recall reminders with source note and disclaimer. Every visible string is localized.
 
 ## Table of Contents
 

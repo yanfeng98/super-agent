@@ -873,16 +873,23 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   async status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus> {
     const runtime = await this.runtimeFor(cwd, signal)
     const model = await this.resolveModelStatus(sessionId, signal)
-    const jobs = [...runtime.state.jobs]
-      .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt)
-      .map(viewOf)
-    const notices = sessionId === undefined ? [] : runtime.state.notices[sessionId] ?? []
-    const pending = [...notices].reverse().find(notice => !notice.acknowledged)
+    const state = await this.withLock(runtime, () => {
+      const jobs = [...runtime.state.jobs]
+        .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt)
+        .map(viewOf)
+      const notices = sessionId === undefined ? [] : runtime.state.notices[sessionId] ?? []
+      const pending = [...notices].reverse().find(notice => !notice.acknowledged)
+      return {
+        jobs,
+        pending,
+        health: runtime.health,
+      }
+    })
     return {
       model,
-      jobs,
-      ...pending === undefined || sessionId === undefined ? {} : { notice: noticeViewOf(pending, sessionId) },
-      ...runtime.health === undefined ? {} : { degraded: runtime.health },
+      jobs: state.jobs,
+      ...state.pending === undefined || sessionId === undefined ? {} : { notice: noticeViewOf(state.pending, sessionId) },
+      ...state.health === undefined ? {} : { degraded: state.health },
     }
   }
 
