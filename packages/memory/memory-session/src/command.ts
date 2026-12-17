@@ -13,7 +13,7 @@ import type { MemoryJobView, MemoryModelStatus } from '@deepseek-ai/dsh-memory'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { isTopLevelMemorySession } from './eligibility.ts'
 
-const USAGE = 'Usage: /memory [status|list|search <query>|open|reflect [sessionId]|retry [jobId]|jobs]'
+const USAGE = 'Usage: /memory [status|list|search <query>|open|reflect [sessionId]|dream|retry [jobId]|jobs]'
 
 type MemoryCommand =
   | { readonly kind: 'status' }
@@ -21,6 +21,7 @@ type MemoryCommand =
   | { readonly kind: 'search'; readonly query: string }
   | { readonly kind: 'open' }
   | { readonly kind: 'reflect'; readonly sessionId?: string }
+  | { readonly kind: 'dream' }
   | { readonly kind: 'retry'; readonly jobId?: string }
   | { readonly kind: 'jobs' }
   | { readonly kind: 'invalid'; readonly text: string }
@@ -54,6 +55,8 @@ function parseMemoryCommand(rawInput: string): MemoryCommand {
         ? { kind: 'reflect', sessionId: rest }
         : invalid(`/memory reflect accepts at most one session id.\n${USAGE}`)
     }
+    case 'dream':
+      return rest === '' ? { kind: 'dream' } : invalid(`/memory dream takes no arguments.\n${USAGE}`)
     case 'retry': {
       if (rest === '') return { kind: 'retry' }
       return /^\S+$/u.test(rest)
@@ -99,7 +102,7 @@ function memoryFailure(ctx: Context, error: MemoryError): CommandResult {
       hint = 'Mount @deepseek-ai/dsh-memory-automation in this profile to run reflection or retry jobs.'
       break
     case 'MEMORY_SESSION_UNAVAILABLE':
-      hint = 'Use a current top-level session of this workspace; subagent or missing sessions cannot be reflected.'
+      hint = 'Use a top-level session of this workspace that is still available; missing, stored-unavailable, or subagent sessions cannot be reflected.'
       break
     case 'MEMORY_JOB_NOT_FOUND':
       hint = 'Check /memory jobs for the parked job id and retry.'
@@ -242,6 +245,13 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
           text: `Reflection ${job.id} is ${job.state} for session ${targetSession} (${job.trigger}). Check /memory jobs for status and failures.`,
         }
       }
+      case 'dream': {
+        const job = await ctx.memory.requestDream(cwd, sessionId)
+        return {
+          kind: 'success',
+          text: `Dream consolidation ${job.id} is ${job.state} (${job.trigger}). Check /memory jobs for status and failures.`,
+        }
+      }
       case 'retry': {
         const job = await ctx.memory.retryMemoryJob(cwd, command.jobId)
         return {
@@ -280,7 +290,7 @@ export function registerMemoryCommand(ctx: Context): void {
     scope.commands.register({
       name: 'memory',
       description: 'Inspect and control the current workspace memory repository',
-      input: { hint: '[status|list|search <query>|open|reflect [sessionId]|retry [jobId]|jobs]' },
+      input: { hint: '[status|list|search <query>|open|reflect [sessionId]|dream|retry [jobId]|jobs]' },
       handler: invocation => executeMemoryCommand(ctx, invocation),
     })
   })

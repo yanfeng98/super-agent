@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-session` connects `dsh-memory` to agent sessions. It registers the `memory` tool and `/memory` inspection, reflection, job, and retry commands; injects pinned baseline/update projections and a cadence-based write nudge into top-level sessions; and reports accepted prompts and settle boundaries so reflection and facts extraction jobs can run. Subagent, side, and rewind sessions receive no projection or automatic memory behavior but can call the tool when composed. All messages are durable sourced `user/message` entries with no new session event kind or agent-loop change.
+`dsh-memory-session` connects `dsh-memory` to agent sessions. It registers the `memory` tool and `/memory` inspection, reflection, dream, job, and retry commands; injects pinned baseline/update projections and a cadence-based write nudge into top-level sessions; and reports accepted prompts, settle boundaries, idle periods, and session close so reflection, facts extraction, and dream jobs can run. Subagent, side, and rewind sessions receive no projection or automatic memory behavior but can call the tool when composed. All messages are durable sourced `user/message` entries with no new session event kind or agent-loop change.
 
 ## Table of Contents
 
@@ -60,9 +60,10 @@ Every result is canonical JSON carrying `operation`; write and delete commits re
 | `/memory list` | Lists committed note paths and masked descriptions, or reports that no notes are committed |
 | `/memory search <query>` | Prints committed matches with masked excerpts; a missing query is an error |
 | `/memory open` | Prints the memory repository and runtime-state paths without creating a repository |
-| `/memory reflect [sessionId]` | Enqueues manual reflection for the current top-level session or the named live top-level session of this workspace without a model round trip |
-| `/memory retry [jobId]` | Retries the named parked or backed-off reflection job, or the latest parked job when omitted |
-| `/memory jobs` | Lists durable reflection job states, triggers, attempts, writer metadata, and visible failures |
+| `/memory reflect [sessionId]` | Enqueues manual reflection for the current top-level session or a named available top-level session of this workspace, live or stored, using the same bounded snapshot without a model round trip |
+| `/memory dream` | Enqueues manual workspace dream consolidation and reports its job state |
+| `/memory retry [jobId]` | Retries the named parked or backed-off memory job, or the latest parked job when omitted |
+| `/memory jobs` | Lists durable reflection, facts extraction, and dream job states, triggers, attempts, writer metadata, and visible failures |
 
 Expected `MemoryError` failures become actionable command error text with a next step and credential-masked diagnostics; credential rejections name only their pattern categories, and lock, identity, note-format, path, and size failures state the recovery action. A cancelled command returns a cancellation error, and unknown subcommands or extra arguments show the usage line. The command records only its normal `command/run` and `command/done` lifecycle events; its output is direct UI text and never enters model context.
 
@@ -76,7 +77,7 @@ Projection messages are placed after the claimed user input of the step and befo
 
 When the `memory` tool is visible in the agent's tool registry, the pre-step also counts accepted top-level user prompts since the later of the last attributed memory commit (`Memory-Session-Id` trailer, including background writers triggered by this session) and the last delivered nudge. At `writeNudgeTurns` (default 10) it appends one short sourced advisory `<memory-write-reminder>` message with `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`. The nudge adds no model call, and its delivery resets the cadence; an absent memory tool skips it.
 
-A top-level `user/message` with source kind `user` notifies the memory service that the workspace accepted a prompt, releasing startup-gated automatic jobs. Accepted `compaction/end` events notify the compaction reflection trigger, and `turn/end` settle events notify the step-count reflection trigger and record the settled turn delta for facts extraction. The automation runtime accumulates those deltas durably, debounces until `factsDebounceTurns` (default 4) before running one facts job, evaluates reflection priority, coalesces waiting jobs, and never receives notifications from subagent, side, or rewind sessions.
+A top-level `user/message` with source kind `user` notifies the memory service that the workspace accepted a prompt, releasing startup-gated automatic jobs and cancelling any pending idle dream timer. Accepted `compaction/end` events notify the compaction reflection trigger, and `turn/end` settle events notify the step-count reflection trigger, record the settled turn delta for facts extraction, and schedule the configured idle dream check. Top-level agent or session close notifies the close dream trigger; `turn/start` and user prompts cancel a pending idle check. The automation runtime accumulates deltas durably, debounces until `factsDebounceTurns` (default 4) before running one facts job, evaluates reflection priority, coalesces waiting jobs, and never receives notifications from subagent, side, or rewind sessions.
 
 -----
 
@@ -168,7 +169,8 @@ Append-only: the nudge follows the existing prefix, never rewrites earlier messa
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Automation lives beside this package** — `/memory reflect`, `/memory retry`, `/memory jobs`, the write nudge, and settled-turn facts extraction delegate job execution to `dsh-memory-automation`; dream consolidation and the recall sidecar remain follow-up consumers.
+- **Automation lives beside this package** — `/memory reflect`, `/memory dream`, `/memory retry`, `/memory jobs`, the write nudge, facts extraction, and idle/close dream triggers delegate job execution to `dsh-memory-automation`; the recall sidecar remains a follow-up consumer.
+- **Stored older sessions need a session reader** — `/memory reflect <sessionId>` for an older stored top-level session requires a mounted session query or session data reader; an unavailable session returns an explicit error.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
 - **No recall injection** — this package does not run a model judge or deliver proactive recall reminders.
 

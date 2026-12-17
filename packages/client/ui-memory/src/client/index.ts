@@ -79,6 +79,11 @@ export function apply(ctx: ClientContext): void {
       settle(() => ctx.remote.memory.workspaceDelete({ workspacePath, path, expectedRevision })),
     reflect: (workspacePath, sessionId): Promise<MemoryCallResult<MemoryJobView>> =>
       settle(() => ctx.remote.memory.workspaceReflect({ workspacePath, sessionId })),
+    dream: (workspacePath, sessionId): Promise<MemoryCallResult<MemoryJobView>> =>
+      settle(() => ctx.remote.memory.workspaceDream({
+        workspacePath,
+        ...sessionId === undefined ? {} : { sessionId },
+      })),
     retryJob: (workspacePath, jobId): Promise<MemoryCallResult<MemoryJobView>> =>
       settle(() => ctx.remote.memory.workspaceRetry({
         workspacePath,

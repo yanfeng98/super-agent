@@ -15,8 +15,8 @@ import type { PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState
 export const STATE_FILE = 'automation.json'
 
 const JOB_STATES: ReadonlySet<string> = new Set<MemoryJobState>(['queued', 'running', 'backoff', 'parked', 'completed'])
-const JOB_KINDS: ReadonlySet<string> = new Set<MemoryJobKind>(['reflection', 'facts'])
-const TRIGGERS: ReadonlySet<string> = new Set<MemoryJobTrigger>(['steps', 'compaction', 'manual', 'turns'])
+const JOB_KINDS: ReadonlySet<string> = new Set<MemoryJobKind>(['reflection', 'facts', 'dream'])
+const TRIGGERS: ReadonlySet<string> = new Set<MemoryJobTrigger>(['steps', 'compaction', 'manual', 'turns', 'idle', 'close'])
 const MAX_JOBS = 500
 const MAX_NOTICES_PER_SESSION = 20
 const MAX_PENDING_FACTS_PER_SESSION = 4096
@@ -62,9 +62,11 @@ function parseJob(raw: unknown): PersistedJob {
   }
   if (state === undefined || !JOB_STATES.has(state)) throw new Error('automation job state is invalid')
   if (trigger === undefined || !TRIGGERS.has(trigger)) throw new Error('automation job trigger is invalid')
-  if ((kind === 'reflection' && trigger === 'turns') || (kind === 'facts' && trigger !== 'turns')) {
-    throw new Error('automation job kind and trigger disagree')
-  }
+  let validPair: boolean
+  if (kind === 'facts') validPair = trigger === 'turns'
+  else if (kind === 'dream') validPair = trigger === 'idle' || trigger === 'close' || trigger === 'manual'
+  else validPair = trigger === 'steps' || trigger === 'compaction' || trigger === 'manual'
+  if (!validPair) throw new Error('automation job kind and trigger disagree')
   if (modelSource !== 'dedicated' && modelSource !== 'inherited') throw new Error('automation job model source is invalid')
   const errorRaw = raw['error']
   let error: PersistedJob['error']
@@ -205,7 +207,22 @@ export function parsePersistedState(raw: unknown): PersistedState {
     sessionSteps[sessionId] = value
   }
   const pendingFacts = parsePendingFacts(raw['pendingFacts'])
-  return { version: 1, jobs, notices, sessionSteps, pendingFacts }
+  const rawLastDreamAt = raw['lastDreamAt']
+  let lastDreamAt: number | undefined
+  if (rawLastDreamAt !== undefined) {
+    if (typeof rawLastDreamAt !== 'number' || !Number.isSafeInteger(rawLastDreamAt) || rawLastDreamAt < 0) {
+      throw new Error('automation state dream timestamp is invalid')
+    }
+    lastDreamAt = rawLastDreamAt
+  }
+  return {
+    version: 1,
+    jobs,
+    notices,
+    sessionSteps,
+    pendingFacts,
+    ...lastDreamAt === undefined ? {} : { lastDreamAt },
+  }
 }
 
 /**

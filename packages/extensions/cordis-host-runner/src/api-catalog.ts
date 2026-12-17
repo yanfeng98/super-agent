@@ -3576,8 +3576,29 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       {
         signature: 'async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView>',
         description: 'Enqueue one manual reflection for a workspace session.',
-        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'top-level workspace session to reflect on.' }, { name: 'turnId', description: 'originating turn, when the request came from a turn.' }],
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'top-level workspace session to reflect on, live or stored.' }, { name: 'turnId', description: 'originating turn, when the request came from a turn.' }],
         returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'async requestDream(cwd: string, sessionId?: string): Promise<MemoryJobView>',
+        description: 'Enqueue one manual dream consolidation for a workspace.',
+        parameters: [{ name: 'cwd', description: 'workspace working directory.' }, { name: 'sessionId', description: 'current top-level session used for inherited model selection, when available.' }],
+        returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'async scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Schedule the idle dream check for one top-level workspace session.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
+      },
+      {
+        signature: 'cancelIdleDream(sessionId: string): void',
+        description: 'Cancel a pending idle dream check for one session.',
+        parameters: [{ name: 'sessionId', description: 'top-level session identity.' }],
+      },
+      {
+        signature: 'async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Notify the automatic runtime that one top-level session closed.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
       },
       {
         signature: 'async retryMemoryJob(cwd: string, jobId?: string): Promise<MemoryJobView>',
@@ -3657,6 +3678,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the created or coalesced reflection job view.',
       },
       {
+        signature: '@Remote(\'workspaceDream\') async workspaceDream( request: MemoryWorkspaceDreamRequest, signal: AbortSignal, ): Promise<MemoryJobView>',
+        description: 'Enqueue a manual dream consolidation for one workspace from the Web page.',
+        parameters: [{ name: 'request', description: 'workspace path and optional current session identity.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
+        returns: 'the created or coalesced dream job view.',
+      },
+      {
         signature: '@Remote(\'workspaceRetry\') async workspaceRetry( request: MemoryWorkspaceRetryRequest, signal: AbortSignal, ): Promise<MemoryJobView>',
         description: 'Retry a parked or backed-off memory job from the Web page.',
         parameters: [{ name: 'request', description: 'workspace path and optional exact job identity.' }, { name: 'signal', description: 'Remote call cancellation signal.' }],
@@ -3727,9 +3754,31 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'async reflect(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<MemoryJobView>',
-        description: 'Enqueue a manual reflection for one workspace session.',
+        description: 'Enqueue a manual reflection for one workspace session, live or stored in this workspace.',
         parameters: [{ name: 'input', description: 'workspace directory, session identity, and optional turn.' }],
         returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'async dream(input: { readonly cwd: string; readonly sessionId?: string }): Promise<MemoryJobView>',
+        description: 'Enqueue a manual dream consolidation for one workspace. Manual requests bypass the automatic minimum interval and coalesce with active or queued dream jobs.',
+        parameters: [{ name: 'input', description: 'workspace directory and optional current session identity.' }],
+        returns: 'the created or coalesced job view.',
+      },
+      {
+        signature: 'scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Schedule the idle dream check for one top-level workspace session.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
+        returns: 'after the timer is scheduled.',
+      },
+      {
+        signature: 'cancelIdleDream(sessionId: string): void',
+        description: 'Cancel a pending idle dream check for one session.',
+        parameters: [{ name: 'sessionId', description: 'top-level session identity.' }],
+      },
+      {
+        signature: 'async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>',
+        description: 'Observe that a top-level workspace session closed and evaluate a close-triggered dream.',
+        parameters: [{ name: 'input', description: 'workspace directory and session identity.' }],
       },
       {
         signature: 'async retry(input: { readonly cwd: string; readonly jobId?: string }): Promise<MemoryJobView>',
@@ -11015,7 +11064,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryAutomationFace',
-    declaration: 'export interface MemoryAutomationFace {\n    status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>;\n    reflect(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly turnId?: string;\n    }): Promise<MemoryJobView>;\n    retry(input: {\n        readonly cwd: string;\n        readonly jobId?: string;\n    }): Promise<MemoryJobView>;\n    acknowledgeNotice(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly noticeId: string;\n    }): Promise<void>;\n    notifyPromptAccepted(input: MemoryTriggerNotification): Promise<void>;\n    evaluateReflection(input: MemoryTriggerNotification & {\n        readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'>;\n    }): Promise<void>;\n    evaluateFacts(input: MemoryTriggerNotification): Promise<void>;\n}',
+    declaration: 'export interface MemoryAutomationFace {\n    status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>;\n    reflect(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly turnId?: string;\n    }): Promise<MemoryJobView>;\n    dream(input: {\n        readonly cwd: string;\n        readonly sessionId?: string;\n    }): Promise<MemoryJobView>;\n    scheduleIdleDream(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n    }): Promise<void>;\n    cancelIdleDream(sessionId: string): void;\n    notifySessionClosed(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n    }): Promise<void>;\n    retry(input: {\n        readonly cwd: string;\n        readonly jobId?: string;\n    }): Promise<MemoryJobView>;\n    acknowledgeNotice(input: {\n        readonly cwd: string;\n        readonly sessionId: string;\n        readonly noticeId: string;\n    }): Promise<void>;\n    notifyPromptAccepted(input: MemoryTriggerNotification): Promise<void>;\n    evaluateReflection(input: MemoryTriggerNotification & {\n        readonly trigger: Exclude<MemoryReflectionTrigger, \'manual\'>;\n    }): Promise<void>;\n    evaluateFacts(input: MemoryTriggerNotification): Promise<void>;\n}',
   },
   {
     name: 'MemoryAutomationStatus',
@@ -11046,6 +11095,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MemoryDeleteResult {\n    readonly revision: string;\n    readonly path: string;\n    readonly action: \'deleted\';\n}',
   },
   {
+    name: 'MemoryDreamTrigger',
+    declaration: 'export type MemoryDreamTrigger = \'idle\' | \'close\' | \'manual\';',
+  },
+  {
     name: 'MemoryIdentity',
     declaration: 'export interface MemoryIdentity {\n    readonly id: string;\n    readonly repositoryPath: string;\n    readonly runtimePath: string;\n}',
   },
@@ -11055,7 +11108,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryJobKind',
-    declaration: 'export type MemoryJobKind = \'reflection\' | \'facts\';',
+    declaration: 'export type MemoryJobKind = \'reflection\' | \'facts\' | \'dream\';',
   },
   {
     name: 'MemoryJobState',
@@ -11063,7 +11116,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MemoryJobTrigger',
-    declaration: 'export type MemoryJobTrigger = MemoryReflectionTrigger | \'turns\';',
+    declaration: 'export type MemoryJobTrigger = MemoryReflectionTrigger | \'turns\' | MemoryDreamTrigger;',
   },
   {
     name: 'MemoryJobView',
@@ -11128,6 +11181,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'MemoryTriggerNotification',
     declaration: 'export interface MemoryTriggerNotification {\n    readonly cwd: string;\n    readonly sessionId: string;\n    readonly turnId?: string;\n}',
+  },
+  {
+    name: 'MemoryWorkspaceDreamRequest',
+    declaration: 'export interface MemoryWorkspaceDreamRequest {\n    readonly workspacePath: string;\n    readonly sessionId?: string;\n}',
   },
   {
     name: 'MemoryWorkspaceNote',

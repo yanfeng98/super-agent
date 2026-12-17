@@ -453,7 +453,7 @@ describe('memory session projection and tool integration', () => {
     expect(descriptor).toMatchObject({
       name: 'memory',
       description: 'Inspect and control the current workspace memory repository',
-      input: { hint: '[status|list|search <query>|open|reflect [sessionId]|retry [jobId]|jobs]' },
+      input: { hint: '[status|list|search <query>|open|reflect [sessionId]|dream|retry [jobId]|jobs]' },
     })
 
     let result = await runCommand('/memory status')
@@ -462,7 +462,7 @@ describe('memory session projection and tool integration', () => {
     expect(result.text).toContain(`Repository: ${identity.repositoryPath}`)
     expect(result.text).toContain('Revision: none')
     expect(result.text).toContain('Notes: 0 (0 system, 0 external)')
-    expect(result.text).toContain('/memory [status|list|search <query>|open|reflect [sessionId]|retry [jobId]|jobs]')
+    expect(result.text).toContain('/memory [status|list|search <query>|open|reflect [sessionId]|dream|retry [jobId]|jobs]')
 
     await harness.memory.write(harness.cwd, {
       path: 'system/style.md',

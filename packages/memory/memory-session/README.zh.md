@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory-session` 把 `dsh-memory` 接入 agent 会话。它注册 `memory` 工具以及 `/memory` 的检查、反思、任务与重试命令；向顶层会话注入钉住的基线/更新投影与按节奏触发的写入提醒；并报告已接受提示与 settle 边界以便反思与事实抽取任务运行。子代理、旁支与回退子会话不收到投影或自动记忆行为，但在组合暴露时可调用工具。所有消息都是持久带来源的 `user/message` 条目，不引入新会话事件类型或 agent-loop 改动。
+`dsh-memory-session` 把 `dsh-memory` 接入 agent 会话。它注册 `memory` 工具以及 `/memory` 的检查、反思、梦境、任务与重试命令；向顶层会话注入钉住的基线/更新投影与按节奏触发的写入提醒；并报告已接受提示、settle 边界、空闲时段与会话关闭，以便反思、事实抽取与梦境任务运行。子代理、旁支与回退子会话不收到投影或自动记忆行为，但在组合暴露时可调用工具。所有消息都是持久带来源的 `user/message` 条目，不引入新会话事件类型或 agent-loop 改动。
 
 ## 目录
 
@@ -60,9 +60,10 @@ kind: "package-reference"
 | `/memory list` | 列出已提交笔记路径与已遮蔽描述，或说明尚无已提交笔记 |
 | `/memory search <query>` | 输出带已遮蔽摘录的已提交匹配项；缺少查询词会报错 |
 | `/memory open` | 输出记忆仓库与运行时状态路径，但不创建仓库 |
-| `/memory reflect [sessionId]` | 不经过模型回合，为当前顶层会话或该工作区指定的活跃顶层会话排队手动反思 |
-| `/memory retry [jobId]` | 重试指定或最近一个停泊/退避中的反思任务 |
-| `/memory jobs` | 列出持久反思任务状态、触发、尝试次数、来源与可见失败 |
+| `/memory reflect [sessionId]` | 不经过模型回合，使用同一有界快照为当前顶层会话或该工作区指定的可用顶层会话（活跃或已存储）排队手动反思 |
+| `/memory dream` | 排队手动工作区梦境整理并报告其任务状态 |
+| `/memory retry [jobId]` | 重试指定或最近一个停泊/退避中的记忆任务 |
+| `/memory jobs` | 列出持久反思、事实抽取与梦境任务状态、触发、尝试次数、来源与可见失败 |
 
 预期的 `MemoryError` 失败会转为带下一步操作建议且经过凭据遮蔽的可操作命令错误文本；凭据拒绝只报告模式类别，锁、身份、笔记格式、路径与大小失败都会说明恢复操作。被取消的命令返回取消错误，未知子命令或多余参数会显示用法行。命令只记录正常的 `command/run` 与 `command/done` 生命周期事件；其输出是直接 UI 文本，绝不进入模型上下文。
 
@@ -76,7 +77,7 @@ kind: "package-reference"
 
 当 `memory` 工具在 agent 的工具注册表中可见时，pre-step 还会统计自最近一次归属本会话的记忆提交（`Memory-Session-Id` trailer，包括由该会话触发的后台写入者）与最近一次已投递提醒二者较晚之后，已接受的顶层用户提示数。达到 `writeNudgeTurns`（默认 10）时，追加一条带来源的简短建议消息 `<memory-write-reminder>`，来源为 `{ kind: 'memory', form: 'notice', phase: 'nudge', summary, identity, turns }`。提醒不发起模型调用，投递后重置节奏；工具不可见时跳过。
 
-来源类别为 `user` 的顶层 `user/message` 会通知记忆服务该工作区已接受提示，从而释放启动后等待的自动任务。已接受的 `compaction/end` 事件通知压缩反思触发，`turn/end` settle 事件通知步数反思触发并记录已结束回合增量供事实抽取。自动化运行时持久累积这些增量，去抖至 `factsDebounceTurns`（默认 4）后运行一次事实抽取任务，并评估反思优先级、合并等待任务，且不会收到子代理、旁支或回退子会话的通知。
+来源类别为 `user` 的顶层 `user/message` 会通知记忆服务该工作区已接受提示，从而释放启动后等待的自动任务并取消待处理的空闲梦境计时器。已接受的 `compaction/end` 事件通知压缩反思触发，`turn/end` settle 事件通知步数反思触发、记录已结束回合增量供事实抽取并调度配置的空闲梦境检查。顶层 agent 或会话关闭会通知关闭梦境触发；`turn/start` 与用户提示会取消待处理的空闲检查。自动化运行时持久累积增量，去抖至 `factsDebounceTurns`（默认 4）后运行一次事实抽取任务，并评估反思优先级、合并等待任务，且不会收到子代理、旁支或回退子会话的通知。
 
 -----
 
@@ -168,7 +169,8 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **自动化位于本包旁侧** — `/memory reflect`、`/memory retry`、`/memory jobs`、写入提醒与已结束回合的事实抽取把任务执行委托给 `dsh-memory-automation`；梦境整理与召回 sidecar 仍是后续消费者。
+- **自动化位于本包旁**——`/memory reflect`、`/memory dream`、`/memory retry`、`/memory jobs`、写入提醒、事实抽取以及空闲/关闭梦境触发把任务执行委托给 `dsh-memory-automation`；召回 sidecar 仍属于后续消费者。
+- **已存储较旧会话需要会话读取器**——为非活跃已存储顶层会话执行 `/memory reflect <sessionId>` 需要挂载会话查询或会话数据读取器；会话不可用时会返回明确错误。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
 - **不注入召回提醒** — 本包不运行模型判断者，也不投递主动召回提醒。
 

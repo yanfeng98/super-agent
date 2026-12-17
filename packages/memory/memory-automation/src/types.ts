@@ -18,7 +18,7 @@ import type {
 export interface PersistedJob {
   /** Stable job identity. */
   readonly id: string
-  /** Job kind: reflection over the session or facts extraction from settled turns. */
+  /** Job kind: reflection over the session, facts extraction from settled turns, or dream consolidation. */
   readonly kind: MemoryJobKind
   /** Durable job state. */
   readonly state: MemoryJobState
@@ -96,6 +96,8 @@ export interface PersistedState {
   readonly sessionSteps: Record<string, number>
   /** Settled turn deltas awaiting facts debounce, keyed by session identity. */
   readonly pendingFacts: Record<string, PersistedFactsDelta[]>
+  /** Unix epoch milliseconds when the latest dream consolidation was triggered, when any. */
+  readonly lastDreamAt?: number
 }
 
 /** Configuration-derived limits for one job attempt. */

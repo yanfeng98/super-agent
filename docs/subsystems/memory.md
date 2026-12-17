@@ -2,7 +2,7 @@
 
 English | [中文](memory.zh.md)
 
-Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, projection budget, and Remote contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool, `/memory` commands, write nudge, settle notifications, and top-level projection delivery; the [memory automation README](../../packages/memory/memory-automation/README.md) owns durable reflection and settled-turn facts extraction jobs, isolated draft workers, parent validation, and validated auto-commit; the [Web memory page README](../../packages/client/ui-memory/README.md) owns the sidebar page, model/job controls, editor, and dedicated context blocks. This page records the service boundary and how the subsystem fits the Host.
+Workspace memory is an optional, user-private capability that stores durable Markdown notes in one Git repository per workspace identity under the DSH user directory. The [memory package README](../../packages/memory/memory/README.md) owns the repository, note, credential, projection budget, and Remote contracts; the [memory session integration README](../../packages/memory/memory-session/README.md) owns the `memory` tool, `/memory` commands, write nudge, settle notifications, and top-level projection delivery; the [memory automation README](../../packages/memory/memory-automation/README.md) owns durable reflection, settled-turn facts extraction, and dream consolidation jobs, isolated draft workers, parent validation, and validated auto-commit; the [Web memory page README](../../packages/client/ui-memory/README.md) owns the sidebar page, model/job controls, editor, and dedicated context blocks. This page records the service boundary and how the subsystem fits the Host.
 
 ## Identity and authority
 
@@ -14,11 +14,11 @@ A valid note is a repository-relative `.md` path with YAML frontmatter carrying 
 
 ## Projection and tool consumption
 
-The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection and settled-turn facts extraction in isolated drafts through internal model workers, and commits parent-validated changes through the same service. Recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
+The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `dream`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection, settled-turn facts extraction, and dream consolidation in isolated drafts through internal model workers, and commits parent-validated changes through the same service. Dream consolidation runs after the configured idle delay, on top-level session close, or manually at most once per minimum interval for automatic triggers; stored older top-level sessions of the same workspace are available for manual reflection with bounded masked snapshots. Recall sidecars consume the same service later; they do not change the service's ownership of identity, validation, commits, and projection compilation.
 
 ## Management Remote and Web surface
 
-The service exposes a typed `memory` Remote namespace (`workspaceSnapshot`, `workspaceRead`, `workspaceWrite`, `workspaceDelete`, `workspaceReflect`, `workspaceRetry`, and `workspaceAcknowledgeNotice`) used by the Web memory page. Snapshot and read return committed data, effective background model status with dedicated/inherited source and availability, durable reflection and facts extraction job views, any pending one-time inherited-cost notice, and visible durable-state degradation; write and delete commit as writer kind `user` with an explicit `expectedRevision` so a moved `HEAD` fails as `memory/conflict` with current and expected revisions and leaves the draft intact; reflect and retry drive the automation runtime through the same validated commit path; acknowledgement clears the session notice without entering model context. Validation failures map to typed `memory/*` Remote failures, credential rejections name only pattern categories, and expected failures never create partial commits. The Web page is scoped to the current workspace: it lists system and external notes, filters by path and description, opens a stored note for editing, saves and deletes with frontmatter validation and optimistic conflict handling, shows model source and degraded state, dismisses the one-time inherited-cost notice, triggers reflection, retries parked jobs, and shows an explicit empty state when no workspace is available. Chat renders memory baseline and update messages through the `conversation.chat.context` chain as a dedicated collapsible block with the label, source identity, and pinned revision visible, and renders write nudges as a distinct write-reminder card; other context sources keep the generic row.
+The service exposes a typed `memory` Remote namespace (`workspaceSnapshot`, `workspaceRead`, `workspaceWrite`, `workspaceDelete`, `workspaceReflect`, `workspaceDream`, `workspaceRetry`, and `workspaceAcknowledgeNotice`) used by the Web memory page. Snapshot and read return committed data, effective background model status with dedicated/inherited source and availability, durable reflection, facts extraction, and dream job views, any pending one-time inherited-cost notice, and visible durable-state degradation; write and delete commit as writer kind `user` with an explicit `expectedRevision` so a moved `HEAD` fails as `memory/conflict` with current and expected revisions and leaves the draft intact; reflect (for a live or older stored top-level session of the workspace), dream, and retry drive the automation runtime through the same validated commit path; acknowledgement clears the session notice without entering model context. Validation failures map to typed `memory/*` Remote failures, credential rejections name only pattern categories, and expected failures never create partial commits. The Web page is scoped to the current workspace: it lists system and external notes, filters by path and description, opens a stored note for editing, saves and deletes with frontmatter validation and optimistic conflict handling, shows model source and degraded state, dismisses the one-time inherited-cost notice, selects the current or an older same-workspace top-level session for reflection, triggers dream consolidation, retries parked jobs, and shows an explicit empty state when no workspace is available. Chat renders memory baseline and update messages through the `conversation.chat.context` chain as a dedicated collapsible block with the label, source identity, and pinned revision visible, and renders write nudges as a distinct write-reminder card; other context sources keep the generic row.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -124,11 +124,37 @@ async evaluateFacts(input: { readonly cwd: string readonly sessionId: string rea
 /**
  * Enqueue one manual reflection for a workspace session.
  * @param cwd - workspace working directory.
- * @param sessionId - top-level workspace session to reflect on.
+ * @param sessionId - top-level workspace session to reflect on, live or stored.
  * @param turnId - originating turn, when the request came from a turn.
  * @returns the created or coalesced job view.
  */
 async requestReflection(cwd: string, sessionId: string, turnId?: string): Promise<MemoryJobView>
+
+/**
+ * Enqueue one manual dream consolidation for a workspace.
+ * @param cwd - workspace working directory.
+ * @param sessionId - current top-level session used for inherited model selection, when available.
+ * @returns the created or coalesced job view.
+ */
+async requestDream(cwd: string, sessionId?: string): Promise<MemoryJobView>
+
+/**
+ * Schedule the idle dream check for one top-level workspace session.
+ * @param input - workspace directory and session identity.
+ */
+async scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
+
+/**
+ * Cancel a pending idle dream check for one session.
+ * @param sessionId - top-level session identity.
+ */
+cancelIdleDream(sessionId: string): void
+
+/**
+ * Notify the automatic runtime that one top-level session closed.
+ * @param input - workspace directory and session identity.
+ */
+async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
 
 /**
  * Retry a parked or backed-off memory job.
@@ -250,6 +276,14 @@ async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCo
 @Remote('workspaceReflect') async workspaceReflect( request: MemoryWorkspaceReflectRequest, signal: AbortSignal, ): Promise<MemoryJobView>
 
 /**
+ * Enqueue a manual dream consolidation for one workspace from the Web page.
+ * @param request - workspace path and optional current session identity.
+ * @param signal - Remote call cancellation signal.
+ * @returns the created or coalesced dream job view.
+ */
+@Remote('workspaceDream') async workspaceDream( request: MemoryWorkspaceDreamRequest, signal: AbortSignal, ): Promise<MemoryJobView>
+
+/**
  * Retry a parked or backed-off memory job from the Web page.
  * @param request - workspace path and optional exact job identity.
  * @param signal - Remote call cancellation signal.
@@ -301,7 +335,7 @@ async delete( cwd: string, path: string, writer: MemoryWriter, options: MemoryCo
 async compileProjection( cwd: string, options: CompileProjectionOptions = {}, ): Promise<MemoryProjectionPlan>
 ```
 
-Types: [CompileProjectionOptions](../../packages/memory/memory/README.md) · [MemoryAutomationFace](../../packages/memory/memory/README.md) · [MemoryAutomationStatus](../../packages/memory/memory-automation/README.md) · [MemoryChange](../../packages/memory/memory/README.md) · [MemoryCommitOptions](../../packages/memory/memory/README.md) · [MemoryCommitResult](../../packages/memory/memory/README.md) · [MemoryDeleteResult](../../packages/memory/memory/README.md) · [MemoryIdentity](../../packages/memory/memory/README.md) · [MemoryJobView](../../packages/memory/memory/README.md) · [MemoryListResult](../../packages/memory/memory/README.md) · [MemoryModelStatus](../../packages/memory/memory/README.md) · [MemoryNote](../../packages/memory/memory/README.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.md) · [MemoryReadResult](../../packages/memory/memory/README.md) · [MemoryReflectionTrigger](../../packages/memory/memory/README.md) · [MemorySearchResult](../../packages/memory/memory/README.md) · [MemorySessionCommit](../../packages/memory/memory/README.md) · [MemorySnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceNote](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteReadRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoticeAcknowledgeRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoticeAcknowledgeValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceReflectRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceRetryRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshotRequest](../../packages/memory/memory/README.md) · [MemoryWriteResult](../../packages/memory/memory/README.md) · [MemoryWriter](../../packages/memory/memory/README.md)
+Types: [CompileProjectionOptions](../../packages/memory/memory/README.md) · [MemoryAutomationFace](../../packages/memory/memory/README.md) · [MemoryAutomationStatus](../../packages/memory/memory-automation/README.md) · [MemoryChange](../../packages/memory/memory/README.md) · [MemoryCommitOptions](../../packages/memory/memory/README.md) · [MemoryCommitResult](../../packages/memory/memory/README.md) · [MemoryDeleteResult](../../packages/memory/memory/README.md) · [MemoryIdentity](../../packages/memory/memory/README.md) · [MemoryJobView](../../packages/memory/memory/README.md) · [MemoryListResult](../../packages/memory/memory/README.md) · [MemoryModelStatus](../../packages/memory/memory/README.md) · [MemoryNote](../../packages/memory/memory/README.md) · [MemoryProjectionPlan](../../packages/memory/memory/README.md) · [MemoryReadResult](../../packages/memory/memory/README.md) · [MemoryReflectionTrigger](../../packages/memory/memory/README.md) · [MemorySearchResult](../../packages/memory/memory/README.md) · [MemorySessionCommit](../../packages/memory/memory/README.md) · [MemorySnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceDreamRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNote](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteDeleteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteReadRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoteWriteValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoticeAcknowledgeRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceNoticeAcknowledgeValue](../../packages/memory/memory/README.md) · [MemoryWorkspaceReflectRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceRetryRequest](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshot](../../packages/memory/memory/README.md) · [MemoryWorkspaceSnapshotRequest](../../packages/memory/memory/README.md) · [MemoryWriteResult](../../packages/memory/memory/README.md) · [MemoryWriter](../../packages/memory/memory/README.md)
 
 Source: [`packages/memory/memory/src/index.ts`](../../packages/memory/memory/src/index.ts)
 
@@ -347,11 +381,40 @@ async evaluateReflection(input: { readonly cwd: string readonly sessionId: strin
 async evaluateFacts(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<void>
 
 /**
- * Enqueue a manual reflection for one workspace session.
+ * Enqueue a manual reflection for one workspace session, live or stored in
+ * this workspace.
  * @param input - workspace directory, session identity, and optional turn.
  * @returns the created or coalesced job view.
  */
 async reflect(input: { readonly cwd: string readonly sessionId: string readonly turnId?: string }): Promise<MemoryJobView>
+
+/**
+ * Enqueue a manual dream consolidation for one workspace. Manual requests
+ * bypass the automatic minimum interval and coalesce with active or queued
+ * dream jobs.
+ * @param input - workspace directory and optional current session identity.
+ * @returns the created or coalesced job view.
+ */
+async dream(input: { readonly cwd: string; readonly sessionId?: string }): Promise<MemoryJobView>
+
+/**
+ * Schedule the idle dream check for one top-level workspace session.
+ * @param input - workspace directory and session identity.
+ * @returns after the timer is scheduled.
+ */
+scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
+
+/**
+ * Cancel a pending idle dream check for one session.
+ * @param sessionId - top-level session identity.
+ */
+cancelIdleDream(sessionId: string): void
+
+/**
+ * Observe that a top-level workspace session closed and evaluate a close-triggered dream.
+ * @param input - workspace directory and session identity.
+ */
+async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
 
 /**
  * Retry a parked or backed-off job, preserving its captured input.

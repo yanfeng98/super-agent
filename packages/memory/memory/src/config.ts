@@ -25,6 +25,10 @@ export const DEFAULT_GIT_TIMEOUT_MS = 15_000
 export const DEFAULT_WRITE_NUDGE_TURNS = 10
 /** Default completed assistant steps between automatic reflection runs. */
 export const DEFAULT_REFLECTION_STEPS = 25
+/** Default idle time after a top-level session settles before an automatic dream consolidation. */
+export const DEFAULT_DREAM_IDLE_MS = 30 * 60 * 1000
+/** Default minimum interval between automatic dream consolidation runs for one workspace. */
+export const DEFAULT_DREAM_MIN_INTERVAL_MS = 24 * 60 * 60 * 1000
 /** Default character budget for one reflection session snapshot. */
 export const DEFAULT_REFLECTION_SNAPSHOT_CHARS = 24_000
 /** Default maximum model/tool loop iterations in one reflection worker run. */
@@ -90,6 +94,10 @@ export interface Config {
   writeNudgeTurns?: number
   /** Completed assistant steps since the last reflection trigger before automatic reflection; defaults to 25. */
   reflectionSteps?: number
+  /** Idle milliseconds after a top-level session settles before automatic dream consolidation; defaults to 1800000. */
+  dreamIdleMs?: number
+  /** Minimum milliseconds between automatic dream consolidation runs per workspace; defaults to 86400000. */
+  dreamMinIntervalMs?: number
   /** Character budget for one bounded reflection session snapshot; defaults to 24000. */
   reflectionSnapshotChars?: number
   /** Maximum model/tool loop steps in one reflection worker run; defaults to 8. */
@@ -167,6 +175,8 @@ export const Config: z<Config> = z.object({
   }),
   writeNudgeTurns: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_WRITE_NUDGE_TURNS),
   reflectionSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_STEPS),
+  dreamIdleMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_DREAM_IDLE_MS),
+  dreamMinIntervalMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_DREAM_MIN_INTERVAL_MS),
   reflectionSnapshotChars: z.number().step(1).min(MIN_PROJECTION_BUDGET_CHARS).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_REFLECTION_SNAPSHOT_CHARS),
   reflectionMaxSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_MAX_STEPS),
@@ -212,6 +222,10 @@ export interface ResolvedConfig {
   readonly writeNudgeTurns: number
   /** Completed assistant steps between automatic reflection triggers. */
   readonly reflectionSteps: number
+  /** Idle milliseconds after a top-level session settles before automatic dream consolidation. */
+  readonly dreamIdleMs: number
+  /** Minimum milliseconds between automatic dream consolidation runs per workspace. */
+  readonly dreamMinIntervalMs: number
   /** Character budget for one reflection session snapshot. */
   readonly reflectionSnapshotChars: number
   /** Maximum model/tool loop steps in one reflection worker run. */
@@ -316,6 +330,12 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
     ...memoryModel === undefined ? {} : { memoryModel },
     writeNudgeTurns: positiveInteger('writeNudgeTurns', config.writeNudgeTurns ?? DEFAULT_WRITE_NUDGE_TURNS, 1),
     reflectionSteps: positiveInteger('reflectionSteps', config.reflectionSteps ?? DEFAULT_REFLECTION_STEPS, 1),
+    dreamIdleMs: positiveInteger('dreamIdleMs', config.dreamIdleMs ?? DEFAULT_DREAM_IDLE_MS, 1),
+    dreamMinIntervalMs: positiveInteger(
+      'dreamMinIntervalMs',
+      config.dreamMinIntervalMs ?? DEFAULT_DREAM_MIN_INTERVAL_MS,
+      1,
+    ),
     reflectionSnapshotChars: positiveInteger(
       'reflectionSnapshotChars',
       config.reflectionSnapshotChars ?? DEFAULT_REFLECTION_SNAPSHOT_CHARS,

@@ -1,8 +1,8 @@
 /**
  * Internal automatic memory model workers: bounded, tool-calling loops over a
- * closed draft-note tool set for reflection and facts extraction. They call
- * the LLM service directly and never run as Agent sessions; the parent scans
- * and validates the isolated draft afterward.
+ * closed draft-note tool set for reflection, facts extraction, and dream
+ * consolidation. They call the LLM service directly and never run as Agent
+ * sessions; the parent scans and validates the isolated draft afterward.
  *
  * @module @deepseek-ai/dsh-memory-automation/worker
  */
@@ -65,14 +65,33 @@ export const FACTS_SYSTEM_PROMPT = [
   'When finished, stop calling tools and reply with one short plain-text summary. If no durable fact is warranted, make no writes.',
 ].join('\n')
 
+/** Fixed model-facing system prompt for the internal dream consolidation worker. */
+export const DREAM_SYSTEM_PROMPT = [
+  'You are an internal workspace memory dream consolidation worker. Review every existing memory note in the isolated draft and consolidate the shared memory repository.',
+  '',
+  'You have no shell, filesystem, or repository control. You may only list, read, write, and delete Markdown notes inside the isolated draft. The parent process validates every proposed change and commits accepted changes automatically; never claim a change is committed yourself.',
+  '',
+  'Consolidation work:',
+  '- Merge duplicate or overlapping notes into one clear note, keeping the most accurate durable content and a non-empty description.',
+  '- Update stale, contradicted, or outdated statements, and delete notes that are clearly obsolete or fully merged into another note.',
+  '- Audit reusable-procedure notes: keep reusable workflow notes as ordinary memory notes, fix stale steps or descriptions, and merge repeated procedures. Do not install or treat notes as executable skills.',
+  '- Keep `system/` notes short and always useful because their bodies are projected into future sessions; move detailed procedure material to external notes listed by path and description.',
+  '- Preserve durable conventions, decisions, corrections, preferences, and lessons. Do not store secrets, credentials, transient task state, or speculation.',
+  ...NOTE_FORMAT_LINES,
+  '',
+  'Inspect all existing notes before changing anything. When finished, stop calling tools and reply with one short plain-text summary. If no consolidation is warranted, make no writes.',
+].join('\n')
+
 /** Input to one automatic memory worker run. */
 export interface MemoryWorkerInput {
-  /** Worker kind: reflection over a session or facts extraction from settled turns. */
+  /** Worker kind: reflection over a session, facts extraction from settled turns, or dream consolidation. */
   readonly kind: MemoryJobKind
   /** Captured model selection. */
   readonly model: JobModel
-  /** Bounded credential-masked session snapshot or settled turn deltas. */
+  /** Bounded credential-masked session snapshot, settled turn deltas, or empty dream input. */
   readonly snapshot: string
+  /** Number of committed notes materialized in the draft for a dream consolidation run. */
+  readonly noteCount?: number
   /** Trigger that started the job. */
   readonly trigger: MemoryJobTrigger
   /** Isolated draft directory. */
@@ -84,7 +103,21 @@ export interface MemoryWorkerInput {
 }
 
 function workerLabel(kind: MemoryJobKind): string {
-  return kind === 'facts' ? 'facts extraction worker' : 'reflection worker'
+  if (kind === 'facts') return 'facts extraction worker'
+  if (kind === 'dream') return 'dream consolidation worker'
+  return 'reflection worker'
+}
+
+function systemPromptFor(kind: MemoryJobKind): string {
+  if (kind === 'facts') return FACTS_SYSTEM_PROMPT
+  if (kind === 'dream') return DREAM_SYSTEM_PROMPT
+  return REFLECTION_SYSTEM_PROMPT
+}
+
+function purposeFor(kind: MemoryJobKind): 'memory-reflection' | 'memory-facts' | 'memory-dream' {
+  if (kind === 'facts') return 'memory-facts'
+  if (kind === 'dream') return 'memory-dream'
+  return 'memory-reflection'
 }
 
 function workerError(code: string, message: string): Error & { code: string } {
@@ -102,6 +135,14 @@ function errorMessage(error: unknown): string {
 }
 
 function userInput(input: MemoryWorkerInput): string {
+  if (input.kind === 'dream') {
+    return [
+      `Dream consolidation trigger: ${input.trigger}.`,
+      `Committed notes in the isolated draft: ${String(input.noteCount ?? 0)}.`,
+      '',
+      'Inspect every note with the draft tools, merge duplicates and outdated notes, audit reusable-procedure notes, then write only the consolidated note changes worth keeping. Finish without tool calls when done.',
+    ].join('\n')
+  }
   if (input.kind === 'facts') {
     const snapshot = input.snapshot.trim() === '' ? '(no settled turn content captured)' : input.snapshot.trim()
     return [
@@ -186,11 +227,11 @@ export async function runMemoryWorker(ctx: Context, input: MemoryWorkerInput): P
       ...model.reasoningEffort === undefined
         ? {}
         : { reasoningEffort: brandString<ReasoningEffortId>(model.reasoningEffort) },
-      system: input.kind === 'facts' ? FACTS_SYSTEM_PROMPT : REFLECTION_SYSTEM_PROMPT,
+      system: systemPromptFor(input.kind),
       messages: [...messages],
       tools: [...DRAFT_TOOLS],
       maxTokens: input.limits.maxTokens,
-      purpose: input.kind === 'facts' ? 'memory-facts' : 'memory-reflection',
+      purpose: purposeFor(input.kind),
       signal: input.signal,
     }
     const assembler = new BlockAssembler()

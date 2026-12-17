@@ -47,11 +47,32 @@ export interface MemoryAutomationFace {
    */
   status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus>
   /**
-   * Enqueue a manual reflection for one workspace session.
+   * Enqueue a manual reflection for one workspace session, live or stored.
    * @param input - workspace directory, session identity, and optional turn.
    * @returns the created or coalesced job view.
    */
   reflect(input: { readonly cwd: string; readonly sessionId: string; readonly turnId?: string }): Promise<MemoryJobView>
+  /**
+   * Enqueue a manual dream consolidation for one workspace.
+   * @param input - workspace directory and optional current session identity.
+   * @returns the created or coalesced job view.
+   */
+  dream(input: { readonly cwd: string; readonly sessionId?: string }): Promise<MemoryJobView>
+  /**
+   * Schedule the idle dream check for one top-level workspace session.
+   * @param input - workspace directory and session identity.
+   */
+  scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
+  /**
+   * Cancel a pending idle dream check for one session.
+   * @param sessionId - top-level session identity.
+   */
+  cancelIdleDream(sessionId: string): void
+  /**
+   * Observe that a top-level workspace session closed and evaluate a close dream.
+   * @param input - workspace directory and session identity.
+   */
+  notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void>
   /**
    * Retry a parked or backed-off job.
    * @param input - workspace directory and optional exact job identity.

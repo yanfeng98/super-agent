@@ -49,10 +49,15 @@ export interface MemoryPageInjected {
     path: string,
     expectedRevision: string | null,
   ) => Promise<MemoryCallResult<MemoryWorkspaceNoteDeleteValue>>
-  /** Enqueue manual reflection for one top-level session. */
+  /** Enqueue manual reflection for one top-level session, live or stored. */
   readonly reflect: (
     workspacePath: string,
     sessionId: string,
+  ) => Promise<MemoryCallResult<MemoryJobView>>
+  /** Enqueue manual dream consolidation for one workspace. */
+  readonly dream: (
+    workspacePath: string,
+    sessionId?: string,
   ) => Promise<MemoryCallResult<MemoryJobView>>
   /** Retry a parked or backed-off memory job. */
   readonly retryJob: (

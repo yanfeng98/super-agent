@@ -8,6 +8,8 @@ import type { Browser, Page } from 'playwright'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import type {} from '@deepseek-ai/dsh-memory'
 import type {} from '@deepseek-ai/dsh-memory-session'
 import {
@@ -85,6 +87,18 @@ describe('web e2e: workspace memory curation and context rendering', () => {
           attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
           changedNotes: 1, resultRevision: deploy.revision,
         },
+        {
+          id: 'parked-dream-job', kind: 'dream', state: 'parked', trigger: 'idle',
+          sessionId: String(agent.session.id), createdAt: now - 4000, updatedAt: now - 2500,
+          attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
+          error: { code: 'MEMORY_MODEL_UNAVAILABLE', message: 'Dream consolidation model was unavailable.' },
+        },
+        {
+          id: 'completed-dream-job', kind: 'dream', state: 'completed', trigger: 'close',
+          sessionId: String(agent.session.id), createdAt: now - 6000, updatedAt: now - 4500,
+          attempts: 1, maxAttempts: 1, modelSource: 'inherited', provider: 'replay', model: 'replay',
+          changedNotes: 2, resultRevision: deploy.revision,
+        },
       ],
       notices: {
         [String(agent.session.id)]: [{
@@ -94,6 +108,19 @@ describe('web e2e: workspace memory curation and context rendering', () => {
       },
       sessionSteps: {},
     }))
+    // Seed an older top-level workspace session for manual reflection selection
+    // after writing durable automation state so the workspace runtime loads it.
+    const olderSessionId = brandString<SessionId>('older-memory-session')
+    const olderHandle = await scaffold.ctx.agents.create({
+      sessionId: olderSessionId,
+      meta: { cwd: workspaceDir },
+      agentOptions: scaffold.ctx.agentDefaultModel.currentSelection(),
+    })
+    olderHandle.agent.session.append('turn/start', { turn: 1 })
+    await scaffold.ctx.sessionController.rename({ sessionId: olderSessionId, title: 'Earlier deployment review' })
+    const currentWorkspace = await scaffold.ctx.workspaceRegistry.resolveByPath(workspaceDir)
+    await currentWorkspace?.attachSession(olderSessionId)
+    await olderHandle.dispose()
     agent.session.append('user/message', createUserMessage({
       content: [{
         type: 'text',
@@ -173,10 +200,15 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     expect(await memoryPage.locator('[data-memory-model-cost]').count()).toBe(1)
     await memoryPage.locator('[data-memory-notice]').waitFor({ timeout: 10_000 })
     expect(await memoryPage.locator('[data-memory-notice]').innerText()).toContain('may add model usage')
-    expect(await memoryPage.locator('[data-memory-job="parked"]').count()).toBe(1)
-    expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(2)
-    expect(await memoryPage.locator('[data-memory-job="parked"]').innerText()).toContain('Provider "replay" is unavailable')
+    expect(await memoryPage.locator('[data-memory-job="parked"]').count()).toBe(2)
+    expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(3)
+    expect(await memoryPage.locator('[data-memory-job="parked"]').first().innerText()).toContain('Provider "replay" is unavailable')
     expect(await memoryPage.locator('[data-memory-job-id="completed-facts-job"]').innerText()).toContain('Settled turns')
+    expect(await memoryPage.locator('[data-memory-job-kind="dream"]').count()).toBe(2)
+    await memoryPage.locator('[data-memory-model]').waitFor({ timeout: 10_000 })
+    const targetSelect = memoryPage.getByLabel('Reflection session')
+    await targetSelect.waitFor({ timeout: 10_000 })
+    await targetSelect.selectOption({ label: 'Older session: Earlier deployment review' })
     if (process.env.DSH_MEMORY_EVIDENCE_DIR !== undefined) {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.screenshot({ path: join(process.env.DSH_MEMORY_EVIDENCE_DIR, 'after-memory-page.png') })
@@ -186,6 +218,8 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     await memoryPage.locator('[data-memory-notice]').waitFor({ state: 'detached', timeout: 10_000 })
     await memoryPage.getByRole('button', { name: 'Reflect now', exact: true }).click()
     await memoryPage.getByText(/Reflection queued as/u).waitFor({ timeout: 10_000 })
+    await memoryPage.getByRole('button', { name: 'Dream now', exact: true }).click()
+    await memoryPage.getByText(/Dream consolidation queued as/u).waitFor({ timeout: 10_000 })
     await memoryPage.getByRole('button', { name: 'Retry', exact: true }).first().click()
     await memoryPage.getByText(/queued for retry/u).waitFor({ timeout: 10_000 })
     expect(tripwire.pageErrors).toEqual([])

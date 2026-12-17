@@ -43,6 +43,7 @@ import type {
   MemoryJobView,
   MemoryModelStatus,
   MemoryReflectionTrigger,
+  MemoryWorkspaceDreamRequest,
   MemoryWorkspaceNote,
   MemoryWorkspaceNoteDeleteRequest,
   MemoryWorkspaceNoteDeleteValue,
@@ -557,7 +558,7 @@ export class MemoryService extends TypertRemoteService {
   /**
    * Enqueue one manual reflection for a workspace session.
    * @param cwd - workspace working directory.
-   * @param sessionId - top-level workspace session to reflect on.
+   * @param sessionId - top-level workspace session to reflect on, live or stored.
    * @param turnId - originating turn, when the request came from a turn.
    * @returns the created or coalesced job view.
    */
@@ -570,6 +571,57 @@ export class MemoryService extends TypertRemoteService {
       )
     }
     return this.automation.reflect({ cwd, sessionId, ...turnId === undefined ? {} : { turnId } })
+  }
+
+  /**
+   * Enqueue one manual dream consolidation for a workspace.
+   * @param cwd - workspace working directory.
+   * @param sessionId - current top-level session used for inherited model selection, when available.
+   * @returns the created or coalesced job view.
+   */
+  async requestDream(cwd: string, sessionId?: string): Promise<MemoryJobView> {
+    if (this.automation === undefined) {
+      throw new MemoryError(
+        'memory automation is unavailable; mount @deepseek-ai/dsh-memory-automation',
+        'MEMORY_AUTOMATION_UNAVAILABLE',
+        { details: { operation: 'dream' } },
+      )
+    }
+    return this.automation.dream({ cwd, ...sessionId === undefined ? {} : { sessionId } })
+  }
+
+  /**
+   * Schedule the idle dream check for one top-level workspace session.
+   * @param input - workspace directory and session identity.
+   */
+  async scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    if (this.automation === undefined) return
+    try {
+      await this.automation.scheduleIdleDream(input)
+    } catch (error) {
+      this.ctx.logger.warn(`memory dream idle schedule skipped: ${maskCredentials(error instanceof Error ? error.message : String(error))}`)
+    }
+  }
+
+  /**
+   * Cancel a pending idle dream check for one session.
+   * @param sessionId - top-level session identity.
+   */
+  cancelIdleDream(sessionId: string): void {
+    this.automation?.cancelIdleDream(sessionId)
+  }
+
+  /**
+   * Notify the automatic runtime that one top-level session closed.
+   * @param input - workspace directory and session identity.
+   */
+  async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    if (this.automation === undefined) return
+    try {
+      await this.automation.notifySessionClosed(input)
+    } catch (error) {
+      this.ctx.logger.warn(`memory dream close trigger skipped: ${maskCredentials(error instanceof Error ? error.message : String(error))}`)
+    }
   }
 
   /**
@@ -909,6 +961,29 @@ export class MemoryService extends TypertRemoteService {
   }
 
   /**
+   * Enqueue a manual dream consolidation for one workspace from the Web page.
+   * @param request - workspace path and optional current session identity.
+   * @param signal - Remote call cancellation signal.
+   * @returns the created or coalesced dream job view.
+   */
+  @Remote('workspaceDream')
+  async workspaceDream(
+    request: MemoryWorkspaceDreamRequest,
+    signal: AbortSignal,
+  ): Promise<MemoryJobView> {
+    const workspacePath = requireWorkspacePath(request)
+    if (request.sessionId !== undefined && (typeof request.sessionId !== 'string' || request.sessionId === '')) {
+      invalidRemoteRequest('sessionId', 'memory dream sessionId must be a non-empty string when supplied')
+    }
+    return this.remoteOperation({ workspacePath }, async (effective) => {
+      effective.throwIfAborted()
+      const view = await this.requestDream(workspacePath, request.sessionId)
+      effective.throwIfAborted()
+      return view
+    }, signal)
+  }
+
+  /**
    * Retry a parked or backed-off memory job from the Web page.
    * @param request - workspace path and optional exact job identity.
    * @param signal - Remote call cancellation signal.
@@ -1139,6 +1214,7 @@ export type {
   UpdateProjectionInput,
 } from './projection.ts'
 export type {
+  MemoryDreamTrigger,
   MemoryJobError,
   MemoryJobKind,
   MemoryJobState,
@@ -1148,6 +1224,7 @@ export type {
   MemoryModelStatus,
   MemoryNoticeView,
   MemoryReflectionTrigger,
+  MemoryWorkspaceDreamRequest,
   MemoryWorkspaceNote,
   MemoryWorkspaceNoteDeleteRequest,
   MemoryWorkspaceNoteDeleteValue,

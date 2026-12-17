@@ -248,6 +248,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'memory/workspaceWrite': 'owner-only', // user-private workspace memory; never exposed to a share viewer
   'memory/workspaceDelete': 'owner-only', // user-private workspace memory; never exposed to a share viewer
   'memory/workspaceReflect': 'owner-only', // user-private workspace memory automation; never exposed to a share viewer
+  'memory/workspaceDream': 'owner-only', // user-private workspace memory automation; never exposed to a share viewer
   'memory/workspaceRetry': 'owner-only', // user-private workspace memory automation; never exposed to a share viewer
   'memory/workspaceAcknowledgeNotice': 'owner-only', // user-private workspace memory notice; never exposed to a share viewer
   'messageFeedback/delete': 'owner-only', // owner message feedback

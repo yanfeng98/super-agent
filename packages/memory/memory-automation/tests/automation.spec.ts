@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { CompactionId } from '@deepseek-ai/dsh-compaction'
-import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
+import { LlmAdapter, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
-import type { SessionId, UserMessage } from '@deepseek-ai/dsh-session'
+import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import MemoryService from '@deepseek-ai/dsh-memory'
 import type { Config as MemoryConfig } from '@deepseek-ai/dsh-memory'
@@ -20,7 +21,7 @@ import {
   mountAgentLoopTestHarness,
   type AgentLoopTestHarness,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MockAdapter, textResponse, toolCallResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
 const cleanups: { ctx: Context; root: string }[] = []
@@ -1062,5 +1063,274 @@ describe('facts extraction from settled turns', () => {
       // No state file is written when a subagent records no automatic work.
     }
     expect(persisted).not.toContain('child turn')
+  })
+})
+
+
+describe('dream consolidation and older-session reflection', () => {
+  it('runs dream consolidation in an isolated draft, consolidates notes, commits as dream, and parks failures visibly', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('dream-list', 'memory_draft_list', {}),
+      toolCallResponse('dream-read', 'memory_draft_read', { path: 'notes/old.md' }),
+      toolCallResponse('dream-write', 'memory_draft_write', {
+        path: 'notes/merged.md',
+        content: note('Merged procedure', 'Run the smoke test before release, then publish.'),
+      }),
+      toolCallResponse('dream-delete', 'memory_draft_delete', { path: 'notes/old.md' }),
+      textResponse('Consolidated duplicates and audited procedures.'),
+    ])
+    const harness = await setup(adapter, { reflectionSteps: 1000 })
+    await harness.memory.write(harness.cwd, {
+      path: 'system/rules.md',
+      content: note('Rules', 'Keep changes small.'),
+    }, { kind: 'user' })
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/old.md',
+      content: note('Old procedure', 'Run the smoke test.'),
+    }, { kind: 'user' })
+    const agent = await createTop(harness)
+    const result = await runCommand(harness, agent, '/memory dream')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('Dream consolidation')
+    expect(result.text).toContain('queued')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+      return status.jobs.some(job => job.kind === 'dream' && job.state === 'completed')
+    })
+    const status = await harness.memory.automationStatus(harness.cwd, String(agent.session.id))
+    const job = status.jobs.find(candidate => candidate.kind === 'dream')
+    expect(job).toMatchObject({
+      kind: 'dream',
+      trigger: 'manual',
+      sessionId: String(agent.session.id),
+      changedNotes: 2,
+    })
+    expect(job?.resultRevision).toMatch(/^[0-9a-f]{40}$/u)
+    const notes = await harness.memory.list(harness.cwd)
+    expect(notes.notes).toEqual([
+      { path: 'notes/merged.md', description: 'Merged procedure' },
+      { path: 'system/rules.md', description: 'Rules' },
+    ])
+    const workerRequest = adapter.requests.find(request => request.purpose === 'memory-dream')
+    expect(workerRequest?.tools?.map(tool => tool.name)).toEqual([
+      'memory_draft_list', 'memory_draft_read', 'memory_draft_write', 'memory_draft_delete',
+    ])
+    const systemPrompt = typeof workerRequest?.system === 'string' ? workerRequest.system : ''
+    expect(systemPrompt).toContain('dream consolidation worker')
+    expect(systemPrompt).toContain('reusable-procedure')
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const { execFileSync } = await import('node:child_process')
+    const messages = execFileSync('git', ['log', '--format=%B%x00', '--reverse'], {
+      cwd: identity.repositoryPath,
+      encoding: 'utf8',
+    }).split('\0').filter(entry => entry.trim() !== '')
+    expect(messages.at(-1)).toContain('Memory-Writer-Kind: dream')
+    expect(messages.at(-1)).toContain(`Memory-Session-Id: ${agent.session.id}`)
+    const jobsCommand = await runCommand(harness, agent, '/memory jobs')
+    expect(jobsCommand.text).toContain('dream completed')
+
+    const failingAdapter = new MockAdapter([() => errorChunks('dream worker unavailable')])
+    const failing = await setup(failingAdapter, {
+      reflectionSteps: 1000,
+      backoffBaseMs: 10,
+      backoffMaxMs: 20,
+      maxAttempts: 1,
+    })
+    const failingAgent = await createTop(failing)
+    await failing.memory.write(failing.cwd, {
+      path: 'notes/one.md',
+      content: note('One', 'Durable content.'),
+    }, { kind: 'user' })
+    await expect(failing.memory.requestDream(failing.cwd, String(failingAgent.session.id)))
+      .resolves.toMatchObject({ kind: 'dream', trigger: 'manual', state: 'queued' })
+    await waitUntil(async () => {
+      const current = await failing.memory.automationStatus(failing.cwd, String(failingAgent.session.id))
+      return current.jobs.some(job => job.kind === 'dream' && job.state === 'parked')
+    })
+    const parkedStatus = await failing.memory.automationStatus(failing.cwd, String(failingAgent.session.id))
+    const parkedDream = parkedStatus.jobs.find(job => job.kind === 'dream')
+    expect(parkedDream).toMatchObject({ state: 'parked' })
+    expect(parkedDream?.error?.message).toContain('dream worker unavailable')
+    const statusText = await runCommand(failing, failingAgent, '/memory status')
+    expect(statusText.text).toContain('parked')
+  })
+
+  it('triggers dream on session idle and close at most once within the minimum interval', async () => {
+    const adapter = new MockAdapter([
+      textResponse('turn one'),
+      textResponse('dream one'),
+      textResponse('turn two'),
+      textResponse('dream two'),
+    ])
+    const harness = await setup(adapter, {
+      reflectionSteps: 1000,
+      dreamIdleMs: 25,
+      dreamMinIntervalMs: 80,
+    })
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/one.md',
+      content: note('One', 'First note.'),
+    }, { kind: 'user' })
+    const handle = await harness.ctx.agents.create({
+      sessionId: sessionId('dream-idle'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+      meta: { cwd: harness.cwd },
+    })
+    const first = handle.agent
+    await runTurn(harness.ctx, first, 'first prompt')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, String(first.session.id))
+      return status.jobs.some(job => job.kind === 'dream' && job.state === 'completed')
+    })
+    let status = await harness.memory.automationStatus(harness.cwd, String(first.session.id))
+    expect(status.jobs.filter(job => job.kind === 'dream')).toHaveLength(1)
+    expect(status.jobs.find(job => job.kind === 'dream')).toMatchObject({ trigger: 'idle' })
+
+    // Closing within the minimum interval does not enqueue a second dream.
+    await handle.dispose()
+    await new Promise(resolve => setTimeout(resolve, 30))
+    status = await harness.memory.automationStatus(harness.cwd, String(first.session.id))
+    expect(status.jobs.filter(job => job.kind === 'dream')).toHaveLength(1)
+    expect(adapter.requests.filter(request => request.purpose === 'memory-dream')).toHaveLength(1)
+
+    // After the interval elapses, closing another session triggers a close dream.
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const secondHandle = await harness.ctx.agents.create({
+      sessionId: sessionId('dream-close'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+      meta: { cwd: harness.cwd },
+    })
+    await runTurn(harness.ctx, secondHandle.agent, 'second prompt')
+    await secondHandle.dispose()
+    await waitUntil(async () => {
+      const current = await harness.memory.automationStatus(harness.cwd, String(secondHandle.agent.session.id))
+      return current.jobs.filter(job => job.kind === 'dream' && job.trigger === 'close').length === 1
+    })
+    const finalStatus = await harness.memory.automationStatus(harness.cwd, String(secondHandle.agent.session.id))
+    expect(finalStatus.jobs.filter(job => job.kind === 'dream')).toHaveLength(2)
+    await waitUntil(async () => {
+      const current = await harness.memory.automationStatus(harness.cwd, String(secondHandle.agent.session.id))
+      return current.jobs.filter(job => job.kind === 'dream').every(job => job.state === 'completed')
+    })
+    expect(adapter.requests.filter(request => request.purpose === 'memory-dream')).toHaveLength(2)
+  })
+
+  it('reflects an older stored same-workspace session from a bounded masked snapshot and rejects unavailable sessions', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('older-write', 'memory_draft_write', {
+        path: 'notes/older.md',
+        content: note('Older lesson', 'Extracted from the stored session.'),
+      }),
+      textResponse('Reflected older session.'),
+    ])
+    const harness = await setup(adapter, {
+      reflectionSteps: 1000,
+      reflectionSnapshotChars: 320,
+    })
+    const olderId = sessionId('older')
+    const header: SessionHeader = {
+      version: 4,
+      id: olderId,
+      createdAt: 1,
+      cwd: harness.cwd,
+      isSeeded: false,
+    }
+    const longText = `${'prefix '.repeat(120)}Remember password = hunter22 at the end.`
+    const events: SessionEvent[] = [
+      {
+        type: 'user/message',
+        seq: SessionSeq(0),
+        time: 1,
+        surfaceOp: 'append',
+        data: createUserMessage({ content: [{ type: 'text', text: longText }], source: { kind: 'user' } }),
+      },
+      {
+        type: 'model/selection',
+        seq: SessionSeq(1),
+        time: 2,
+        data: { provider: 'mock', model: 'mock' },
+      },
+      {
+        type: 'assistant/message',
+        seq: SessionSeq(2),
+        time: 3,
+        surfaceOp: 'append',
+        data: {
+          turn: 1,
+          step: 1,
+          message: createAssistantMessage({
+            content: [{ type: 'text', text: 'Older assistant reply.' }],
+            source: { provider: 'mock', model: 'mock' },
+          }),
+          stream: [],
+        },
+      },
+    ]
+    const readSession = vi.fn(async (id: SessionId) => {
+      if (id === olderId) {
+        return {
+          session: header,
+          inheritedEventCount: SessionLogOffset(0),
+          events,
+        }
+      }
+      throw new Error('not found')
+    })
+    harness.ctx.provide('sessionQuery', { readSession } as never)
+
+    const current = await createTop(harness)
+    const result = await runCommand(harness, current, `/memory reflect ${olderId}`)
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('queued')
+    await waitUntil(async () => {
+      const status = await harness.memory.automationStatus(harness.cwd, undefined)
+      return status.jobs.some(job => job.state === 'completed')
+    })
+    const request = adapter.requests.find(entry => entry.purpose === 'memory-reflection')
+    expect(request?.provider).toBe('mock')
+    expect(request?.model).toBe('mock')
+    const promptText = request?.messages.flatMap(message => message.role === 'user'
+      ? message.content.flatMap(block => block.type === 'text' ? [block.text] : [])
+      : []).join('\n') ?? ''
+    const snapshotBody = promptText.split('<session-snapshot>\n')[1]?.split('\n</session-snapshot>')[0] ?? ''
+    expect(snapshotBody).toContain('(earlier session content omitted)')
+    expect(snapshotBody).toContain('Older assistant reply.')
+    expect(snapshotBody).toContain('***')
+    expect(snapshotBody).not.toContain('hunter22')
+    expect(Array.from(snapshotBody).length).toBeLessThanOrEqual(320)
+    const notes = await harness.memory.list(harness.cwd)
+    expect(notes.notes).toEqual([{ path: 'notes/older.md', description: 'Older lesson' }])
+
+    // Missing, unavailable, subagent, and other-workspace sessions fail explicitly.
+    const missing = await runCommand(harness, await createTop(harness), '/memory reflect missing-session')
+    expect(missing.kind).toBe('error')
+    expect(missing.text).toContain('unavailable')
+    await expect(harness.memory.requestReflection(harness.cwd, 'missing-session')).rejects.toMatchObject({
+      code: 'MEMORY_SESSION_UNAVAILABLE',
+    })
+    await expect(harness.memory.workspaceReflect({
+      workspacePath: harness.cwd,
+      sessionId: 'missing-session',
+    }, new AbortController().signal)).rejects.toMatchObject({ code: 'memory/session-unavailable' })
+
+    const otherCwd = join(harness.root, 'other')
+    await mkdir(otherCwd)
+    const otherHeader: SessionHeader = { ...header, id: sessionId('other-workspace'), cwd: otherCwd }
+    const subagentHeader: SessionHeader = { ...header, id: sessionId('subagent'), origin: 'subagent', delegationDepth: 1 }
+    readSession.mockImplementation(async (id: SessionId) => {
+      if (id === otherHeader.id) {
+        return { session: otherHeader, inheritedEventCount: SessionLogOffset(0), events }
+      }
+      if (id === subagentHeader.id) {
+        return { session: subagentHeader, inheritedEventCount: SessionLogOffset(0), events }
+      }
+      throw new Error('not found')
+    })
+    const other = await runCommand(harness, await createTop(harness), `/memory reflect ${otherHeader.id}`)
+    expect(other.kind).toBe('error')
+    expect(other.text).toContain('another workspace')
+    const subagent = await runCommand(harness, await createTop(harness), `/memory reflect ${subagentHeader.id}`)
+    expect(subagent.kind).toBe('error')
+    expect(subagent.text).toContain('top-level')
   })
 })

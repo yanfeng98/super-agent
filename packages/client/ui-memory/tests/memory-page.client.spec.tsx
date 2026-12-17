@@ -109,6 +109,10 @@ function makeProps(overrides: Partial<MemoryPageInjected> = {}, options: {
       id: 'job-12345678', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 1, updatedAt: 1,
       attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
     })),
+    dream: vi.fn(async () => okay<MemoryJobView>({
+      id: 'job-dream-1234', kind: 'dream', state: 'queued', trigger: 'manual', createdAt: 1, updatedAt: 1,
+      attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
+    })),
     retryJob: vi.fn(async () => okay<MemoryJobView>({
       id: 'job-12345678', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 1, updatedAt: 1,
       attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
@@ -443,5 +447,90 @@ describe('MemoryPage model status, notices, and automation controls', () => {
       expect(reflect).toHaveBeenCalledWith('/repo/current', 'session-main')
     })
     expect(await screen.findByText('反思已排队，任务 job-new-。')).toBeTruthy()
+  })
+})
+
+
+describe('MemoryPage dream and older-session reflection controls', () => {
+  it('selects an older same-workspace session for reflection and triggers dream consolidation', async () => {
+    const mainId = 'session-main' as SessionId
+    const olderId = 'session-older' as SessionId
+    const list: SessionListState = {
+      ids: [mainId, olderId],
+      byId: {
+        [mainId]: {
+          id: mainId, displayTitle: 'Current session', running: false, blank: false, updatedAt: 20,
+          retainedBy: { mainView: 1 },
+        },
+        [olderId]: {
+          id: olderId, displayTitle: 'Earlier investigation', running: false, blank: false, updatedAt: 10,
+          retainedBy: {},
+        },
+      },
+      phase: 'ready',
+      projectionsBySession: {},
+    }
+    const workspaceWithOlder: WorkspaceView = {
+      ...currentWorkspace,
+      sessionIds: [mainId, olderId],
+    }
+    const reflect = vi.fn<MemoryPageInjected['reflect']>().mockResolvedValue(okay({
+      id: 'job-older-1234', kind: 'reflection', state: 'queued', trigger: 'manual', createdAt: 2, updatedAt: 2,
+      attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
+    }))
+    const dream = vi.fn<MemoryPageInjected['dream']>().mockResolvedValue(okay({
+      id: 'job-dream-5678', kind: 'dream', state: 'queued', trigger: 'manual', createdAt: 3, updatedAt: 3,
+      attempts: 0, maxAttempts: 5, modelSource: 'inherited', provider: 'mock', model: 'mock',
+    }))
+    const { props } = makeProps({ reflect, dream }, {
+      workspaces: workspaceSnapshot({ workspaces: [workspaceWithOlder] }),
+      sessions: list,
+    })
+    render(<MemoryPage {...props} />)
+    const selector = await screen.findByLabelText('反思会话') as HTMLSelectElement
+    expect(selector.value).toBe(String(mainId))
+    expect(screen.getByText('较旧会话：Earlier investigation')).toBeTruthy()
+    fireEvent.change(selector, { target: { value: String(olderId) } })
+    fireEvent.click(screen.getByRole('button', { name: '立即反思' }))
+    await waitFor(() => {
+      expect(reflect).toHaveBeenCalledWith('/repo/current', String(olderId))
+    })
+    expect(await screen.findByText('反思已排队，任务 job-olde。')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '立即整理' }))
+    await waitFor(() => {
+      expect(dream).toHaveBeenCalledWith('/repo/current', String(mainId))
+    })
+    expect(await screen.findByText('记忆整理已排队，任务 job-drea。')).toBeTruthy()
+  })
+
+  it('renders dream jobs with their kind and idle/close triggers and reports unavailable sessions', async () => {
+    const jobs: NonNullable<MemoryWorkspaceSnapshot['jobs']> = [
+      {
+        id: 'dream-idle-1234', kind: 'dream', state: 'parked', trigger: 'idle', createdAt: 2, updatedAt: 2,
+        attempts: 5, maxAttempts: 5, modelSource: 'inherited',
+        error: { code: 'MEMORY_WORKER_FAILED', message: 'dream worker failed' },
+      },
+      {
+        id: 'dream-close-5678', kind: 'dream', state: 'completed', trigger: 'close', createdAt: 1, updatedAt: 3,
+        attempts: 1, maxAttempts: 5, modelSource: 'dedicated', changedNotes: 2, resultRevision: revisionB,
+      },
+    ]
+    const reflect = vi.fn<MemoryPageInjected['reflect']>().mockResolvedValue({
+      ok: false,
+      failure: { code: 'memory/session-unavailable', message: 'session unavailable', details: { sessionId: 'older' } },
+    })
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>().mockResolvedValue(
+      okay({ ...snapshot, jobs }),
+    )
+    const { props } = makeProps({ readSnapshot, reflect })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('空闲')).toBeTruthy()
+    expect(screen.getByText('会话关闭')).toBeTruthy()
+    expect(screen.getAllByText('整理').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('失败：dream worker failed')).toBeTruthy()
+    expect(screen.getByText('已提交 2 条笔记，修订 bbbbbbbbbbbb…')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '立即反思' }))
+    expect(await screen.findByText('所选会话不可用、不是顶层工作区会话，或不属于当前工作区。')).toBeTruthy()
   })
 })

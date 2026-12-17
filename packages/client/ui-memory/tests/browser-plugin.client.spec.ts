@@ -32,6 +32,7 @@ async function bench() {
     workspaceRead: vi.fn(),
     workspaceWrite: vi.fn(),
     workspaceDelete: vi.fn(),
+    workspaceDream: vi.fn(),
   }
   ctx.provide('remote', { memory })
   ctx.provide('remote.memory', memory)

@@ -1,8 +1,8 @@
 /**
  * Workspace memory session integration: registers the `memory` tool, the
  * `/memory` command, committed-memory baseline/update projections, the write
- * nudge, and settle-time reflection and facts extraction triggers for
- * top-level sessions.
+ * nudge, and settle-time reflection, facts extraction, and idle/close dream
+ * triggers for top-level sessions.
  *
  * @module @deepseek-ai/dsh-memory-session
  */
@@ -46,6 +46,7 @@ function sessionCwd(ctx: Context, session: Session): string | undefined {
   try {
     return ctx.workingDirectory.get(session)
   } catch (error) {
+    if (session.header.cwd !== undefined) return session.header.cwd
     ctx.logger.warn(`memory session directory unavailable: ${ctx.memory.mask(errorMessage(error))}`)
     return undefined
   }
@@ -97,9 +98,14 @@ export async function apply(ctx: Context): Promise<void> {
   ctx.on('session/event', (session, event) => {
     if (!isTopLevelMemorySession(session)) return
     if (event.type === 'user/message' && event.data.source.kind === 'user') {
+      ctx.memory.cancelIdleDream(String(session.id))
       const cwd = sessionCwd(ctx, session)
       if (cwd === undefined) return
       void ctx.memory.notifyPromptAccepted({ cwd, sessionId: String(session.id) })
+      return
+    }
+    if (event.type === 'turn/start') {
+      ctx.memory.cancelIdleDream(String(session.id))
       return
     }
     if (event.type === 'compaction/end' && event.data.error === undefined) {
@@ -117,19 +123,39 @@ export async function apply(ctx: Context): Promise<void> {
     if (event.type === 'turn/end') {
       const cwd = sessionCwd(ctx, session)
       if (cwd === undefined) return
+      const sessionId = String(session.id)
       const turnId = String(event.data.turn)
       void ctx.memory.evaluateReflection({
         cwd,
-        sessionId: String(session.id),
+        sessionId,
         trigger: 'steps',
         turnId,
       })
       void ctx.memory.evaluateFacts({
         cwd,
-        sessionId: String(session.id),
+        sessionId,
         turnId,
       })
+      void ctx.memory.scheduleIdleDream({ cwd, sessionId })
     }
+  })
+  const closingSessions = new Set<string>()
+  const notifyClosed = (session: Session): void => {
+    if (!isTopLevelMemorySession(session)) return
+    ctx.memory.cancelIdleDream(String(session.id))
+    const cwd = sessionCwd(ctx, session)
+    if (cwd === undefined) return
+    void ctx.memory.notifySessionClosed({ cwd, sessionId: String(session.id) })
+  }
+  ctx.on('agent/disposed', ({ agent }) => {
+    const session = agent.session
+    if (!isTopLevelMemorySession(session)) return
+    closingSessions.add(String(session.id))
+    notifyClosed(session)
+  })
+  ctx.on('session/disposed', (session) => {
+    if (closingSessions.delete(String(session.id))) return
+    notifyClosed(session)
   })
   ctx.on('agent/pre-step', async (
     { agent, messages, step, signal },

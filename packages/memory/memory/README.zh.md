@@ -48,6 +48,8 @@ kind: "package-reference"
 | `memoryModel` | 继承 | 专用 `provider`、`model` 与可选 `reasoningEffort`；未设置时继承触发会话模型 |
 | `writeNudgeTurns` | `10` | 会话无记忆提交达到该已接受顶层用户回合数后写入提醒 |
 | `reflectionSteps` | `25` | 自动反思触发之间的已完成助手步数 |
+| `dreamIdleMs` | `1800000` | 顶层会话 settle 后自动梦境整理前的空闲毫秒数 |
+| `dreamMinIntervalMs` | `86400000` | 每个工作区两次自动梦境整理之间的最小间隔毫秒数 |
 | `reflectionSnapshotChars` | `24000` | 单次反思会话快照的字符预算 |
 | `reflectionMaxSteps` | `8` | 单次反思尝试的最大模型/工具循环步数 |
 | `reflectionMaxToolCalls` | `32` | 单次反思尝试的最大草稿工具调用数 |
@@ -83,7 +85,7 @@ kind: "package-reference"
 
 ### 面向用户的 Remote 操作
 
-`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供七个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为顶层会话排队手动反思；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
+`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供八个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为该工作区的活跃或已存储顶层会话排队手动反思；`workspaceDream` 为该工作区排队手动梦境整理；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
 
 ### 投影编译
 
@@ -170,7 +172,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **不含自动写入或召回** — 反思与事实抽取任务、草稿 worker 与校验后自动提交位于独立的 `dsh-memory-automation` 包；梦境整合与召回 sidecar 是后续消费者；本包只服务它们的仓库、配置、状态与投影操作。
+- **不含自动写入或召回** — 反思、事实抽取与梦境整理任务、草稿 worker 与校验后自动提交位于独立的 `dsh-memory-automation` 包；召回 sidecar 是后续消费者；本包只服务它们的仓库、配置、状态与投影操作。
 - **仅本地执行主机** — 记忆仓库位于本地 DSH 用户目录；远程执行主机的文件系统工具不会访问本服务。
 - **不合并历史** — 并发写入者通过锁串行化，乐观冲突会拒绝而不是合并分歧草稿。
 - **快照读取随笔记数量增长** — 列表或投影会从 Git 对象读取每条已提交笔记，不使用持久缓存。

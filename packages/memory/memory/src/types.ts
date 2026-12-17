@@ -44,7 +44,7 @@ export interface MemoryModelStatus {
 }
 
 /** Kind of durable automatic memory job. */
-export type MemoryJobKind = 'reflection' | 'facts'
+export type MemoryJobKind = 'reflection' | 'facts' | 'dream'
 
 /** Durable state of one automatic memory job. */
 export type MemoryJobState = 'queued' | 'running' | 'backoff' | 'parked' | 'completed'
@@ -52,8 +52,11 @@ export type MemoryJobState = 'queued' | 'running' | 'backoff' | 'parked' | 'comp
 /** Why an automatic reflection was requested. */
 export type MemoryReflectionTrigger = 'steps' | 'compaction' | 'manual'
 
+/** Why a dream consolidation was requested. */
+export type MemoryDreamTrigger = 'idle' | 'close' | 'manual'
+
 /** Why an automatic memory job was requested. */
-export type MemoryJobTrigger = MemoryReflectionTrigger | 'turns'
+export type MemoryJobTrigger = MemoryReflectionTrigger | 'turns' | MemoryDreamTrigger
 
 /** Structured visible failure of one memory job. */
 export interface MemoryJobError {
@@ -143,8 +146,16 @@ export interface MemoryWorkspaceSnapshot {
 export interface MemoryWorkspaceReflectRequest {
   /** Working directory whose workspace identity owns the memory repository. */
   readonly workspacePath: string
-  /** Top-level workspace session to reflect on. */
+  /** Top-level workspace session to reflect on, live or stored in this workspace. */
   readonly sessionId: string
+}
+
+/** Request to enqueue a manual dream consolidation for one workspace. */
+export interface MemoryWorkspaceDreamRequest {
+  /** Working directory whose workspace identity owns the memory repository. */
+  readonly workspacePath: string
+  /** Current top-level session used for inherited model selection and session attribution, when available. */
+  readonly sessionId?: string
 }
 
 /** Request to retry a parked or backed-off memory job. */

@@ -3,26 +3,26 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/memory/memory-automation/README.md
 /:
-  en: 2619b670e4dfd386
-  zh: b05a9b0f323b6dbd
+  en: 2f4c338ce12d8c44
+  zh: 5592cf66aaa28050
 /deepseek-ai-dsh-memory-automation:
   en: 59073cae845026ce
   zh: 41083a6739128666
 /deepseek-ai-dsh-memory-automation/summary:
-  en: 199ed7bbab0449c0
-  zh: ac6f3280e0073936
+  en: eefdcfd36b36c16d
+  zh: 2bb6f0a74e6f0080
 /deepseek-ai-dsh-memory-automation/table-of-contents:
   en: d152484eb41ac6b4
   zh: 404cc160a48559d8
 /deepseek-ai-dsh-memory-automation/use-this-package:
-  en: 62280d37878af1db
-  zh: d0a6efd8416d6f43
+  en: 2deb58bdefd4f536
+  zh: 5c99498f39764376
 /deepseek-ai-dsh-memory-automation/use-this-package/triggers-and-scheduler:
-  en: 0f8ddad0cab36799
-  zh: 5b1e84abf52a1c84
+  en: de36e6cc29a2f2ca
+  zh: 523f5b176d30f45a
 /deepseek-ai-dsh-memory-automation/use-this-package/isolated-draft-and-parent-commit:
-  en: 38dfecfb437f2105
-  zh: 9dc7159fe766c3e2
+  en: 11c3c21037faeede
+  zh: 894ff63f30f54bf4
 /deepseek-ai-dsh-memory-automation/use-this-package/backoff-parking-retry-and-notices:
   en: 708ffc4f53751d93
   zh: cca9371e69655c7a
@@ -30,11 +30,11 @@
   en: d52960137a8c3b88
   zh: 06c344ee9e771e2b
 /deepseek-ai-dsh-memory-automation/understand-the-implementation/source-map:
-  en: 0c32c94b97c163f6
-  zh: 973f7b18cd1c38fd
+  en: ee80428c1856de93
+  zh: a2259343e8c9fe6b
 /deepseek-ai-dsh-memory-automation/further-exploration:
-  en: 4270add4bba1de9f
-  zh: 3c7fc42096cb952a
+  en: 352096dd21f051d6
+  zh: eed05ab557f76cc7
 /deepseek-ai-dsh-memory-automation/model-experience:
   en: 215e7ba838619b7b
   zh: 215e7ba838619b7b
@@ -86,9 +86,21 @@
 /deepseek-ai-dsh-memory-automation/model-experience/automatic-facts-extraction-commit/kv-cache-effect:
   en: 56441808d6d383b1
   zh: 3acc850a84750a8a
+/deepseek-ai-dsh-memory-automation/model-experience/internal-dream-consolidation-worker-request:
+  en: 366520437eac67ef
+  zh: 189bc60e7cd6af06
+/deepseek-ai-dsh-memory-automation/model-experience/internal-dream-consolidation-worker-request/what-the-model-sees:
+  en: 8ab5abf7eedbdcaf
+  zh: 59cee829b03e4602
+/deepseek-ai-dsh-memory-automation/model-experience/internal-dream-consolidation-worker-request/token-effect:
+  en: b2a1852aea1a9460
+  zh: 1347aa550166d03c
+/deepseek-ai-dsh-memory-automation/model-experience/internal-dream-consolidation-worker-request/kv-cache-effect:
+  en: 1d18b21b029e443c
+  zh: 595e90ccc0ecbdbc
 /deepseek-ai-dsh-memory-automation/known-limitations-and-deferred-work:
-  en: 8d6ad931ffec84de
-  zh: f2252d8e43a90277
+  en: 48c5dfe1c4f7476b
+  zh: c56612923c3b746b
 /deepseek-ai-dsh-memory-automation/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 4545eda38a068f8d

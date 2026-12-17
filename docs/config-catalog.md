@@ -3823,6 +3823,10 @@ export interface Config {
   writeNudgeTurns?: number
   /** Completed assistant steps since the last reflection trigger before automatic reflection; defaults to 25. */
   reflectionSteps?: number
+  /** Idle milliseconds after a top-level session settles before automatic dream consolidation; defaults to 1800000. */
+  dreamIdleMs?: number
+  /** Minimum milliseconds between automatic dream consolidation runs per workspace; defaults to 86400000. */
+  dreamMinIntervalMs?: number
   /** Character budget for one bounded reflection session snapshot; defaults to 24000. */
   reflectionSnapshotChars?: number
   /** Maximum model/tool loop steps in one reflection worker run; defaults to 8. */

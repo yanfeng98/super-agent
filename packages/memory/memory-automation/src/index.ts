@@ -1,8 +1,8 @@
 /**
- * Automatic workspace memory runtime: durable reflection and settled-turn
- * facts extraction jobs, session settle triggers, isolated draft workers,
- * parent validation and auto-commit, failure backoff and parking, and model
- * inheritance with usage notices.
+ * Automatic workspace memory runtime: durable reflection, settled-turn facts
+ * extraction, and dream consolidation jobs, session settle/idle/close
+ * triggers, isolated draft workers, parent validation and auto-commit, failure
+ * backoff and parking, and model inheritance with usage notices.
  *
  * @module @deepseek-ai/dsh-memory-automation
  */
@@ -14,11 +14,12 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
 import { MemoryError } from '@deepseek-ai/dsh-memory'
 import type {
   MemoryAutomationFace,
   MemoryAutomationStatus,
+  MemoryDreamTrigger,
   MemoryIdentity,
   MemoryJobKind,
   MemoryJobTrigger,
@@ -29,6 +30,8 @@ import type {
   MemoryWriter,
   ResolvedConfig,
 } from '@deepseek-ai/dsh-memory'
+import type {} from '@deepseek-ai/dsh-session-data'
+import type {} from '@deepseek-ai/dsh-session-query'
 import { materializeDraft, scanDraft } from './draft.ts'
 import { emptyState, loadState, saveState } from './state.ts'
 import type { JobModel, PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState, WorkerLimits } from './types.ts'
@@ -38,6 +41,7 @@ declare module '@deepseek-ai/dsh-llm/types' {
   interface LlmRequestPurposeMap {
     'memory-reflection': true
     'memory-facts': true
+    'memory-dream': true
   }
 }
 
@@ -52,10 +56,15 @@ const MAX_COMPLETED_JOBS = 50
 /** Maximum characters of a stored session snapshot. */
 const MAX_SNAPSHOT_HEADER = '(earlier session content omitted)\n'
 
-const TRIGGER_PRIORITY: Record<MemoryJobTrigger, number> = {
-  turns: 0,
+const TRIGGER_PRIORITY: Record<MemoryReflectionTrigger, number> = {
   steps: 1,
   compaction: 2,
+  manual: 3,
+}
+
+const DREAM_PRIORITY: Record<MemoryDreamTrigger, number> = {
+  idle: 1,
+  close: 2,
   manual: 3,
 }
 
@@ -83,10 +92,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function isTopLevelSession(session: Pick<Session, 'header'>): boolean {
-  const { origin, delegationDepth } = session.header
+function isTopLevelHeader(header: Pick<SessionHeader, 'origin' | 'delegationDepth'>): boolean {
+  const { origin, delegationDepth } = header
   if (origin === 'subagent' || origin === 'side' || origin === 'rewind') return false
   return delegationDepth === undefined || delegationDepth === 0
+}
+
+function isTopLevelSession(session: Pick<Session, 'header'>): boolean {
+  return isTopLevelHeader(session.header)
+}
+
+function writerKindFor(kind: MemoryJobKind): MemoryWriter['kind'] {
+  if (kind === 'facts') return 'facts'
+  if (kind === 'dream') return 'dream'
+  return 'reflection'
 }
 
 function textFromContent(content: readonly { readonly type: string; readonly text?: string }[]): string {
@@ -171,6 +190,8 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
 
   private readonly runtimes = new Map<string, IdentityRuntime>()
   private readonly loading = new Map<string, Promise<IdentityRuntime>>()
+  private readonly idleDreams = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly sessionModels = new Map<string, JobModel>()
   private disposed = false
   private detach: (() => void) | undefined
 
@@ -185,6 +206,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         this.disposed = true
         this.detach?.()
         this.detach = undefined
+        for (const timer of this.idleDreams.values()) clearTimeout(timer)
+        this.idleDreams.clear()
+        this.sessionModels.clear()
         for (const runtime of this.runtimes.values()) this.shutdownRuntime(runtime)
         this.runtimes.clear()
         this.loading.clear()
@@ -296,30 +320,22 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return this.ctx.get('sessions')?.get(sessionId as Session['id'])
   }
 
-  private requireSession(sessionId: string): Session {
-    const session = this.findSession(sessionId)
-    if (session === undefined) {
-      throw new MemoryError(
-        `memory reflection session "${sessionId}" is unavailable`,
-        'MEMORY_SESSION_UNAVAILABLE',
-        { details: { sessionId } },
-      )
-    }
-    if (!isTopLevelSession(session)) {
-      throw new MemoryError(
-        `memory reflection session "${sessionId}" is not a top-level session`,
-        'MEMORY_SESSION_UNAVAILABLE',
-        { details: { sessionId } },
-      )
-    }
-    return session
+  private unavailableSession(sessionId: string, reason: string): MemoryError {
+    return new MemoryError(
+      `memory reflection session "${sessionId}" is unavailable: ${reason}`,
+      'MEMORY_SESSION_UNAVAILABLE',
+      { details: { sessionId, reason } },
+    )
   }
 
-  private async sessionStepCount(session: Session): Promise<number> {
-    const events = await session.readEvents()
+  private sessionStepCountFrom(events: readonly SessionEvent[]): number {
     let count = 0
     for (const event of events) if (event.type === 'step/end') count += 1
     return count
+  }
+
+  private async sessionStepCount(session: Session): Promise<number> {
+    return this.sessionStepCountFrom(await session.readEvents())
   }
 
   private async turnDelta(
@@ -369,8 +385,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return { turnId: resolvedTurnId, text: boundFactsText(masked, maxChars) }
   }
 
-  private async sessionSnapshot(session: Session, maxChars: number): Promise<string> {
-    const events = await session.readEvents()
+  private snapshotFromEvents(events: readonly SessionEvent[], maxChars: number): string {
     const parts: string[] = []
     for (const event of events) {
       if (event.type === 'user/message') {
@@ -389,7 +404,125 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return `${MAX_SNAPSHOT_HEADER}${joined.slice(joined.length - tailBudget)}`
   }
 
-  private async captureModel(sessionId: string | undefined, session?: Session): Promise<JobModel> {
+  private async loadStoredSession(
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<{ readonly header: SessionHeader; readonly events: readonly SessionEvent[] } | undefined> {
+    let lastError: unknown
+    const query = this.ctx.get('sessionQuery')
+    if (query !== undefined) {
+      try {
+        const snapshot = await query.readSession(sessionId as Session['id'])
+        signal.throwIfAborted()
+        return { header: snapshot.session, events: snapshot.events }
+      } catch (error) {
+        signal.throwIfAborted()
+        lastError = error
+      }
+    }
+    const dataService = this.ctx.get('sessionData')
+    if (dataService !== undefined) {
+      try {
+        const data = await dataService.open(sessionId as Session['id'], {
+          mode: 'read',
+          signal,
+        })
+        const events = await data.readEvents()
+        signal.throwIfAborted()
+        return { header: data.header, events }
+      } catch (error) {
+        signal.throwIfAborted()
+        lastError ??= error
+      }
+    }
+    if (lastError !== undefined) {
+      throw this.unavailableSession(
+        sessionId,
+        `stored session could not be read (${this.ctx.memory.mask(errorMessage(lastError))})`,
+      )
+    }
+    return undefined
+  }
+
+  private async loadReflectionTarget(input: {
+    readonly cwd: string
+    readonly sessionId: string
+    readonly signal?: AbortSignal
+  }): Promise<{
+    readonly header: SessionHeader
+    readonly events: readonly SessionEvent[]
+    readonly liveSession?: Session
+  }> {
+    const signal = input.signal ?? new AbortController().signal
+    const workspaceIdentity = await this.ctx.memory.resolveIdentity(input.cwd, signal)
+    const live = this.findSession(input.sessionId)
+    let loaded: { readonly header: SessionHeader; readonly events: readonly SessionEvent[]; readonly liveSession?: Session }
+    if (live !== undefined) {
+      signal.throwIfAborted()
+      loaded = { header: live.header, events: await live.readEvents(), liveSession: live }
+    } else {
+      const stored = await this.loadStoredSession(input.sessionId, signal)
+      if (stored === undefined) {
+        throw this.unavailableSession(input.sessionId, 'no live or stored session with this id exists')
+      }
+      loaded = stored
+    }
+    signal.throwIfAborted()
+    if (!isTopLevelHeader(loaded.header)) {
+      throw this.unavailableSession(input.sessionId, 'the session is not a top-level session')
+    }
+    const targetCwd = loaded.header.cwd
+    if (targetCwd === undefined) {
+      throw this.unavailableSession(input.sessionId, 'the session records no workspace directory')
+    }
+    let targetIdentity: MemoryIdentity
+    try {
+      targetIdentity = await this.ctx.memory.resolveIdentity(targetCwd, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      throw this.unavailableSession(
+        input.sessionId,
+        `the session workspace is unavailable (${this.ctx.memory.mask(errorMessage(error))})`,
+      )
+    }
+    if (targetIdentity.id !== workspaceIdentity.id) {
+      throw this.unavailableSession(input.sessionId, 'the session belongs to another workspace')
+    }
+    return loaded
+  }
+
+  private modelFromEvents(events: readonly SessionEvent[]): JobModel | undefined {
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const event = events[index]
+      if (event === undefined) continue
+      if (event.type === 'model/selection') {
+        return {
+          source: 'inherited',
+          provider: event.data.provider,
+          model: event.data.model,
+          ...event.data.reasoningEffort === undefined ? {} : { reasoningEffort: String(event.data.reasoningEffort) },
+        }
+      }
+      if (event.type === 'request/header') {
+        const config = event.data.header.config
+        if (config.provider !== '' && config.model !== '') {
+          return {
+            source: 'inherited',
+            provider: config.provider,
+            model: config.model,
+            ...config.reasoningEffort === undefined ? {} : { reasoningEffort: String(config.reasoningEffort) },
+          }
+        }
+      }
+    }
+    return undefined
+  }
+
+  private async captureModel(
+    sessionId: string | undefined,
+    session?: Session,
+    events?: readonly SessionEvent[],
+  ): Promise<JobModel> {
     const dedicated = this.config.memoryModel
     if (dedicated !== undefined) {
       return {
@@ -421,31 +554,10 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
             ...header.reasoningEffort === undefined ? {} : { reasoningEffort: String(header.reasoningEffort) },
           }
         }
-        const events = await target.readEvents()
-        for (let index = events.length - 1; index >= 0; index -= 1) {
-          const event = events[index]
-          if (event === undefined) continue
-          if (event.type === 'model/selection') {
-            return {
-              source: 'inherited',
-              provider: event.data.provider,
-              model: event.data.model,
-              ...event.data.reasoningEffort === undefined ? {} : { reasoningEffort: String(event.data.reasoningEffort) },
-            }
-          }
-          if (event.type === 'request/header') {
-            const config = event.data.header.config
-            if (config.provider !== '' && config.model !== '') {
-              return {
-                source: 'inherited',
-                provider: config.provider,
-                model: config.model,
-                ...config.reasoningEffort === undefined ? {} : { reasoningEffort: String(config.reasoningEffort) },
-              }
-            }
-          }
-        }
       }
+      const targetEvents = events ?? (target === undefined ? [] : await target.readEvents())
+      const fromEvents = this.modelFromEvents(targetEvents)
+      if (fromEvents !== undefined) return fromEvents
     }
     return { source: 'inherited' }
   }
@@ -486,10 +598,10 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   private buildJob(input: {
     readonly kind: MemoryJobKind
     readonly trigger: MemoryJobTrigger
-    readonly sessionId: string
+    readonly sessionId?: string
     readonly turnId?: string
     readonly model: JobModel
-    readonly snapshot: string
+    readonly snapshot?: string
     readonly requiresPrompt: boolean
     readonly now: number
   }): PersistedJob {
@@ -498,7 +610,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       kind: input.kind,
       state: 'queued',
       trigger: input.trigger,
-      sessionId: input.sessionId,
+      ...input.sessionId === undefined ? {} : { sessionId: input.sessionId },
       ...input.turnId === undefined ? {} : { turnId: input.turnId },
       createdAt: input.now,
       updatedAt: input.now,
@@ -509,7 +621,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       ...input.model.model === undefined ? {} : { model: input.model.model },
       ...input.model.reasoningEffort === undefined ? {} : { reasoningEffort: input.model.reasoningEffort },
       ...input.requiresPrompt ? { requiresPrompt: true as const } : {},
-      input: input.snapshot,
+      ...input.snapshot === undefined ? {} : { input: input.snapshot },
     }
   }
 
@@ -622,7 +734,8 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     const sameSession = runtime.state.jobs.filter(job => job.sessionId === input.sessionId)
     const queued = sameSession.find(job => job.kind === 'reflection' && job.state === 'queued')
     if (queued !== undefined) {
-      const trigger = TRIGGER_PRIORITY[input.trigger] > TRIGGER_PRIORITY[queued.trigger] ? input.trigger : queued.trigger
+      const queuedTrigger = queued.trigger as MemoryReflectionTrigger
+      const trigger = TRIGGER_PRIORITY[input.trigger] > TRIGGER_PRIORITY[queuedTrigger] ? input.trigger : queuedTrigger
       const { requiresPrompt: previousGate, ...queuedRest } = queued
       const gateClosed = input.requiresPrompt || (previousGate === true && !runtime.gateOpen)
       const updated: PersistedJob = {
@@ -674,6 +787,64 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       sessionSteps: { ...runtime.state.sessionSteps, [input.sessionId]: input.stepCount },
       jobs: [...runtime.state.jobs, job],
     })
+    await this.persist(runtime)
+    return job
+  }
+
+  private async enqueueDream(
+    runtime: IdentityRuntime,
+    input: {
+      readonly trigger: MemoryDreamTrigger
+      readonly sessionId?: string
+      readonly model: JobModel
+      readonly requiresPrompt: boolean
+      readonly now: number
+    },
+  ): Promise<PersistedJob> {
+    const existing = [...runtime.state.jobs]
+      .filter(job => job.kind === 'dream' && (job.state === 'queued' || job.state === 'running'))
+      .sort((left, right) => right.createdAt - left.createdAt)[0]
+    if (existing !== undefined) {
+      const existingDreamTrigger = existing.trigger as MemoryDreamTrigger
+      const nextTrigger: MemoryDreamTrigger = DREAM_PRIORITY[input.trigger] > DREAM_PRIORITY[existingDreamTrigger]
+        ? input.trigger
+        : existingDreamTrigger
+      const needsPrompt = input.requiresPrompt || (existing.requiresPrompt === true && !runtime.gateOpen)
+      const { requiresPrompt: _previousGate, ...rest } = existing
+      const updated: PersistedJob = {
+        ...rest,
+        trigger: nextTrigger,
+        ...input.sessionId === undefined ? {} : { sessionId: input.sessionId },
+        updatedAt: input.now,
+        ...needsPrompt ? { requiresPrompt: true as const } : {},
+        modelSource: input.model.source,
+        ...input.model.provider === undefined ? {} : { provider: input.model.provider },
+        ...input.model.model === undefined ? {} : { model: input.model.model },
+        ...input.model.reasoningEffort === undefined ? {} : { reasoningEffort: input.model.reasoningEffort },
+      }
+      runtime.state = pruneCompleted({
+        ...runtime.state,
+        jobs: runtime.state.jobs.map(job => job.id === existing.id ? updated : job),
+      })
+      await this.persist(runtime)
+      return updated
+    }
+    if (this.nextQueuedLimitReached(runtime.state)) {
+      throw new MemoryError(
+        `memory automation queue is full (limit ${this.config.maxQueuedTotal})`,
+        'MEMORY_QUEUE_FULL',
+        { details: { maxQueuedTotal: this.config.maxQueuedTotal } },
+      )
+    }
+    const job = this.buildJob({
+      kind: 'dream',
+      trigger: input.trigger,
+      ...input.sessionId === undefined ? {} : { sessionId: input.sessionId },
+      model: input.model,
+      requiresPrompt: input.requiresPrompt,
+      now: input.now,
+    })
+    runtime.state = pruneCompleted({ ...runtime.state, jobs: [...runtime.state.jobs, job] })
     await this.persist(runtime)
     return job
   }
@@ -785,9 +956,10 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
           for (const candidate of candidates) {
             if (capacity <= 0) break
             if (candidate.requiresPrompt === true && !runtime.gateOpen) continue
-            if (candidate.sessionId !== undefined) {
+            if (candidate.kind !== 'dream' && candidate.sessionId !== undefined) {
               if (busySessions.has(candidate.sessionId)) continue
               const busy = runtime.state.jobs.some(other => other.id !== candidate.id
+                && other.kind !== 'dream'
                 && other.sessionId === candidate.sessionId
                 && (other.state === 'running' || other.state === 'backoff' || claimed.some(job => job.id === other.id)))
               if (busy) continue
@@ -800,7 +972,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
               updatedAt: Date.now(),
             }
             runtime.state = this.updateJob(runtime.state, candidate.id, () => started)
-            if (candidate.sessionId !== undefined) busySessions.add(candidate.sessionId)
+            if (candidate.kind !== 'dream' && candidate.sessionId !== undefined) busySessions.add(candidate.sessionId)
             claimed.push(started)
             capacity -= 1
           }
@@ -953,6 +1125,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         kind: job.kind,
         model,
         snapshot: job.input ?? '',
+        noteCount: snapshot.notes.length,
         trigger: job.trigger,
         draftDir,
         limits: this.workerLimits(job.kind),
@@ -974,7 +1147,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       let changedNotes = 0
       if (mutations.length > 0) {
         const writer: MemoryWriter = {
-          kind: job.kind === 'facts' ? 'facts' : 'reflection',
+          kind: writerKindFor(job.kind),
           ...job.sessionId === undefined ? {} : { sessionId: job.sessionId },
           ...job.turnId === undefined ? {} : { turnId: job.turnId },
         }
@@ -1055,7 +1228,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     const lastStep = runtime.state.sessionSteps[input.sessionId] ?? 0
     if (input.trigger === 'steps' && stepCount - lastStep < this.config.reflectionSteps) return
     const model = await this.captureModel(input.sessionId, session)
-    const snapshot = await this.sessionSnapshot(session, this.config.reflectionSnapshotChars)
+    const snapshot = this.snapshotFromEvents(await session.readEvents(), this.config.reflectionSnapshotChars)
     await this.withLock(runtime, async () => {
       await this.enqueueOrCoalesce(runtime, {
         trigger: input.trigger,
@@ -1105,7 +1278,8 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   }
 
   /**
-   * Enqueue a manual reflection for one workspace session.
+   * Enqueue a manual reflection for one workspace session, live or stored in
+   * this workspace.
    * @param input - workspace directory, session identity, and optional turn.
    * @returns the created or coalesced job view.
    */
@@ -1115,10 +1289,14 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     readonly turnId?: string
   }): Promise<MemoryJobView> {
     const runtime = await this.runtimeFor(input.cwd)
-    const session = this.requireSession(input.sessionId)
-    const stepCount = await this.sessionStepCount(session)
-    const model = await this.captureModel(input.sessionId, session)
-    const snapshot = await this.sessionSnapshot(session, this.config.reflectionSnapshotChars)
+    const target = await this.loadReflectionTarget({
+      cwd: input.cwd,
+      sessionId: input.sessionId,
+      signal: new AbortController().signal,
+    })
+    const stepCount = this.sessionStepCountFrom(target.events)
+    const model = await this.captureModel(input.sessionId, target.liveSession, target.events)
+    const snapshot = this.snapshotFromEvents(target.events, this.config.reflectionSnapshotChars)
     const job = await this.withLock(runtime, async () => {
       if (!runtime.gateOpen) {
         this.clearPromptGate(runtime)
@@ -1136,6 +1314,159 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     this.scheduleBackoffTimers(runtime)
     this.kick(runtime)
     return viewOf(job)
+  }
+
+  private async evaluateAutomaticDream(
+    runtime: IdentityRuntime,
+    input: {
+      readonly cwd: string
+      readonly sessionId?: string
+      readonly trigger: Exclude<MemoryDreamTrigger, 'manual'>
+      readonly model?: JobModel
+    },
+  ): Promise<void> {
+    if (this.isDisposed() || !runtime.gateOpen) return
+    const captured = input.model
+      ?? await this.captureModel(input.sessionId, input.sessionId === undefined ? undefined : this.findSession(input.sessionId))
+    const snapshot = await this.ctx.memory.snapshot(input.cwd)
+    if (snapshot.revision === null || snapshot.notes.length === 0) return
+    await this.withLock(runtime, async () => {
+      if (this.isDisposed() || !runtime.gateOpen) return
+      const now = Date.now()
+      if (runtime.state.lastDreamAt !== undefined
+        && now - runtime.state.lastDreamAt < this.config.dreamMinIntervalMs) return
+      if (runtime.state.jobs.some(job => job.kind === 'dream'
+        && (job.state === 'queued' || job.state === 'running' || job.state === 'backoff'))) return
+      await this.enqueueDream(runtime, {
+        trigger: input.trigger,
+        ...input.sessionId === undefined ? {} : { sessionId: input.sessionId },
+        model: captured,
+        requiresPrompt: false,
+        now,
+      })
+      runtime.state = { ...runtime.state, lastDreamAt: now }
+      await this.persist(runtime)
+    })
+    this.scheduleBackoffTimers(runtime)
+    this.kick(runtime)
+  }
+
+  /**
+   * Enqueue a manual dream consolidation for one workspace. Manual requests
+   * bypass the automatic minimum interval and coalesce with active or queued
+   * dream jobs.
+   * @param input - workspace directory and optional current session identity.
+   * @returns the created or coalesced job view.
+   */
+  async dream(input: { readonly cwd: string; readonly sessionId?: string }): Promise<MemoryJobView> {
+    const runtime = await this.runtimeFor(input.cwd)
+    const live = input.sessionId === undefined ? undefined : this.findSession(input.sessionId)
+    const model = await this.captureModel(input.sessionId, live)
+    const job = await this.withLock(runtime, async () => {
+      if (!runtime.gateOpen) this.clearPromptGate(runtime)
+      const now = Date.now()
+      const enqueued = await this.enqueueDream(runtime, {
+        trigger: 'manual',
+        ...input.sessionId === undefined ? {} : { sessionId: input.sessionId },
+        model,
+        requiresPrompt: false,
+        now,
+      })
+      runtime.state = { ...runtime.state, lastDreamAt: now }
+      await this.persist(runtime)
+      return enqueued
+    })
+    this.scheduleBackoffTimers(runtime)
+    this.kick(runtime)
+    return viewOf(job)
+  }
+
+  /**
+   * Schedule the idle dream check for one top-level workspace session.
+   * @param input - workspace directory and session identity.
+   * @returns after the timer is scheduled.
+   */
+  scheduleIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    if (this.isDisposed()) return Promise.resolve()
+    const live = this.findSession(input.sessionId)
+    if (live !== undefined) {
+      void this.captureModel(input.sessionId, live).then((model) => {
+        if (this.isDisposed()) return
+        if (this.sessionModels.size >= 200 && !this.sessionModels.has(input.sessionId)) {
+          const oldest = this.sessionModels.keys().next().value
+          if (oldest !== undefined) this.sessionModels.delete(oldest)
+        }
+        this.sessionModels.set(input.sessionId, model)
+      }).catch((_captureError: unknown) => {
+        // Idle scheduling still proceeds; close-triggered runs fall back to live or dedicated capture.
+      })
+    }
+    const existing = this.idleDreams.get(input.sessionId)
+    if (existing !== undefined) clearTimeout(existing)
+    const timer = setTimeout(() => {
+      this.idleDreams.delete(input.sessionId)
+      void this.onIdleDream(input)
+    }, this.config.dreamIdleMs)
+    timer.unref()
+    this.idleDreams.set(input.sessionId, timer)
+    return Promise.resolve()
+  }
+
+  /**
+   * Cancel a pending idle dream check for one session.
+   * @param sessionId - top-level session identity.
+   */
+  cancelIdleDream(sessionId: string): void {
+    const timer = this.idleDreams.get(sessionId)
+    if (timer === undefined) return
+    clearTimeout(timer)
+    this.idleDreams.delete(sessionId)
+  }
+
+  private async onIdleDream(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    if (this.isDisposed()) return
+    try {
+      const agent = this.ctx.get('agents')?.get(input.sessionId as Session['id'])
+      if (agent !== undefined && agent.status === 'running') return
+      const session = this.findSession(input.sessionId)
+      if (session === undefined || !isTopLevelSession(session)) return
+      const runtime = await this.runtimeFor(input.cwd)
+      await this.evaluateAutomaticDream(runtime, {
+        trigger: 'idle',
+        cwd: input.cwd,
+        sessionId: input.sessionId,
+      })
+    } catch (error) {
+      if (this.isDisposed()) return
+      this.ctx.logger.warn(`memory idle dream trigger skipped: ${this.ctx.memory.mask(errorMessage(error))}`)
+    }
+  }
+
+  /**
+   * Observe that a top-level workspace session closed and evaluate a close-triggered dream.
+   * @param input - workspace directory and session identity.
+   */
+  async notifySessionClosed(input: { readonly cwd: string; readonly sessionId: string }): Promise<void> {
+    this.cancelIdleDream(input.sessionId)
+    if (this.isDisposed()) return
+    try {
+      const live = this.findSession(input.sessionId)
+      const cached = this.sessionModels.get(input.sessionId)
+      const model = live !== undefined
+        ? await this.captureModel(input.sessionId, live)
+        : cached
+      this.sessionModels.delete(input.sessionId)
+      const runtime = await this.runtimeFor(input.cwd)
+      await this.evaluateAutomaticDream(runtime, {
+        trigger: 'close',
+        cwd: input.cwd,
+        sessionId: input.sessionId,
+        ...model === undefined ? {} : { model },
+      })
+    } catch (error) {
+      if (this.isDisposed()) return
+      this.ctx.logger.warn(`memory close dream trigger skipped: ${this.ctx.memory.mask(errorMessage(error))}`)
+    }
   }
 
   /**
