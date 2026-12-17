@@ -1,0 +1,60 @@
+feature: kibitzer-cross-session-memory
+spec: docs/specs/kibitzer-cross-session-memory/spec.md
+tickets:
+  - key: memory-foundation
+    title: Workspace memory repository, tool, and baseline projection
+    worktree_name: memory-foundation
+    depends_on: []
+    acceptance:
+      - "启用插件后，按工作区身份在 DSH 用户目录惰性创建 Markdown+Git 记忆仓库，只有已提交的 HEAD 是权威记忆。"
+      - "记忆工具可 list/search/read/write/delete 已提交笔记，校验格式与路径，拒绝被识别的凭据，并发提交串行化。"
+      - "顶层新会话收到一次钉住的 system 笔记正文与外部笔记路径/描述投影，后续提交产生单条有界更新；压缩与恢复按规则重钉；空记忆不注入。"
+      - "子代理只在组合暴露时可用记忆工具且不收到投影；测试覆盖身份解析（含 worktree/非 git）、提交与冲突、投影预算与快照。"
+  - key: memory-curation-ui
+    title: Web memory page, commands, and memory context rendering
+    worktree_name: memory-curation-ui
+    depends_on: [memory-foundation]
+    acceptance:
+      - "启用后左侧栏出现“记忆”页及其主面板，仅管理当前工作区：列表、搜索、查看、编辑、删除，校验 frontmatter，乐观冲突检测，以用户身份提交。"
+      - "Web 将记忆投影/更新渲染为独立的记忆上下文块，带来源和清晰标签；所有界面文案为本地化。"
+      - "/memory status/list/search/open 无需模型回合即可工作并返回可操作的错误；完成真实渲染的 Web 验证。"
+  - key: reflection-write-nudge
+    title: Memory model, write nudge, and reflection auto-commit
+    worktree_name: reflection-write-nudge
+    depends_on: [memory-foundation, memory-curation-ui]
+    acceptance:
+      - "记忆模型配置支持专用模型或继承触发会话模型；页面与命令标明当前是专用还是继承，首次继承使用时给出一次性用户可见成本提示且不进入模型上下文，模型不可用时可见降级。"
+      - "连续 10 个用户回合没有记忆提交后会话收到写入提醒；反思按 25 步、接受的压缩或手动触发在 settle 触发，合并排队，启动后等待已接受的用户提示。"
+      - "反思在隔离草稿中由内部模型 worker 执行，父进程校验后自动提交并记录来源；冲突、校验失败、失败退避与停泊有可见状态并可重试。"
+      - "/memory reflect 与记忆页的反思触发、任务状态和重试可用，并复用同一校验提交路径。"
+  - key: facts-extraction
+    title: Facts extraction from settled turns
+    worktree_name: facts-extraction
+    depends_on: [reflection-write-nudge]
+    acceptance:
+      - "顶层已结束回合的增量入队，4 个回合去抖后一次事实抽取任务把原子持久事实合并进记忆笔记并记录来源；启动后等待已接受的用户提示才调用模型。"
+      - "事实抽取走隔离草稿、父进程校验与自动提交，应用去重、队列上限、退避停泊与凭据拒绝；子代理不触发抽取。"
+  - key: dream-consolidation
+    title: Dream consolidation and older-session reflection entry
+    worktree_name: dream-consolidation
+    depends_on: [reflection-write-nudge]
+    acceptance:
+      - "会话空闲 30 分钟、关闭或手动触发记忆整理，24 小时内至多一次；在隔离草稿中合并重复/过时笔记并审计可复用流程，父进程校验后自动提交，失败停泊可见。"
+      - "记忆页与 /memory dream 可触发整理并查看状态。"
+      - "记忆页可选择一个较旧的同工作区顶层会话做手动反思，使用受限快照；会话不可用时明确报错。"
+  - key: recall-sidecar
+    title: Read-only recall sidecar and safe reminder delivery
+    worktree_name: recall-sidecar
+    depends_on: [memory-foundation, memory-curation-ui, reflection-write-nudge]
+    acceptance:
+      - "活跃顶层会话按先脱敏再截断捕获事件；确定性词法候选排除 system、已展示、已提及和已判断路径；冷却、机器级唤醒名额与配置上限约束唤醒，无新候选不调用模型。"
+      - "记忆模型判断者只使用封闭只读工具（读/grep 工作区、翻会话、搜/读记忆、提提醒），只能为允许路径提交 ≤200 字符单行观察；观察式闸门与父进程复核拒绝命令式、密钥和伪造路径，被拒可修正一次。"
+      - "提醒是已记录的带来源用户消息，Web 以独立块显示来源路径与免责声明；只在活跃会话的工具结果边界或下一次请求前投递，不唤醒空闲会话、不打断最终回答。"
+      - "已展示账本跨恢复、分叉与压缩保留；待投递提醒在压缩或关闭时丢弃；召回失败不影响主任务并只给一次性用户提示；唤醒记录有界脱敏。"
+  - key: cross-project-recall
+    title: Cross-project read-only recall
+    worktree_name: cross-project-recall
+    depends_on: [recall-sidecar]
+    acceptance:
+      - "成功的一手 read/edit/write 触及已有记忆的其他项目身份时，最近最多 3 个项目进入只读候选池，最多占一次唤醒候选名额的一半；不向它们投影或写入。"
+      - "账本与提醒路径包含所属记忆身份以避免路径冲突；单个外部仓库不可读不阻塞当前工作区召回；测试覆盖触发检测、候选池配额与只读隔离。"
