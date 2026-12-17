@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-17-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-17-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries.md
+/agent-note-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries:
+  en: f5aabfcb3e5d711c
+  zh: 96cac595bf835c21
+/agent-note-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries/problem:
+  en: e9dc17f63e7da61f
+  zh: 805b567729cb2cee
+/agent-note-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries/decision:
+  en: bbd856e392b44570
+  zh: 503da5615f5d1688
+/agent-note-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries/alternatives-considered:
+  en: 5fe7e64436b32723
+  zh: cb5a21907cf5a85f
+/agent-note-deliver-recall-reminders-as-logged-visible-context-at-active-session-boundaries/consequences:
+  en: c883a858d1f6238c
+  zh: 23052e420f90148f
