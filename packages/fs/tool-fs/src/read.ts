@@ -31,6 +31,8 @@ export interface ReadToolCaps {
   maxBytes: number
   /** Files at or above this size stream; smaller files read whole into memory. */
   streamMinSize: number
+  /** Render each complete line as `LINE#HASH|content` for hash-anchored editing. */
+  anchors?: boolean
 }
 
 /** Validated `read` arguments after defaulting. */
@@ -96,10 +98,13 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps, selection: CallF
     name: 'read',
     guidance: {
       order: 'TOOL_READ',
-      text: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+      text: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.'
+        + (caps.anchors === true ? ' Complete lines are rendered as LINE#HASH|content; pass those exact anchors to hashline_edit. Truncated lines have no anchor.' : ''),
       retirement: 'The read tool is no longer available. Its guidance no longer applies.',
     },
-    description: 'Read a UTF-8 text file and return line-numbered content.',
+    description: caps.anchors === true
+      ? 'Read a UTF-8 text file and return line-numbered content with LINE#HASH anchors for hashline_edit.'
+      : 'Read a UTF-8 text file and return line-numbered content.',
     parameters: {
       file_path: { type: 'string', required: true, description: 'Path to read, resolved by the filesystem backend.' },
       offset: { type: 'number', description: '1-based first line to return. Defaults to 1.' },
@@ -138,6 +143,7 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps, selection: CallF
             lines: value.lines,
             totalLines: value.totalLines,
             ...truncatedByBytes ? { truncatedByBytes: true } : {},
+            ...caps.anchors === true ? { anchors: true } : {},
           }),
         }]
       },

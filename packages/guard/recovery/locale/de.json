@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tool recovery",
+    "description": "Fügt nach fehlerhaften Tool-Argumenten oder fehlgeschlagenen Bearbeitungen kurze, protokollierte Wiederherstellungshinweise hinzu."
+  }
+}

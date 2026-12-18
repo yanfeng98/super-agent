@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/guard/recovery/README.md
+/:
+  en: 89b9b134d7d3c9e3
+  zh: 640f7165010f99e5
+/deepseek-ai-dsh-tool-recovery:
+  en: 83af3d069319a26a
+  zh: 133599658c6e2ab8
+/deepseek-ai-dsh-tool-recovery/summary:
+  en: cdd85eec6c82b705
+  zh: 5969076cc779e4fa
+/deepseek-ai-dsh-tool-recovery/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-tool-recovery/use-this-package:
+  en: 1bfac572c7779f74
+  zh: ec0d591bc57ef986
+/deepseek-ai-dsh-tool-recovery/use-this-package/when-to-choose-it:
+  en: d806a36db7acf5b1
+  zh: 24de5851d729b29b
+/deepseek-ai-dsh-tool-recovery/use-this-package/what-you-get:
+  en: 82e00f80eb1e2348
+  zh: 536f5d8466102b26
+/deepseek-ai-dsh-tool-recovery/understand-the-implementation:
+  en: ab3de294d4253842
+  zh: 09866b81d2c3e333
+/deepseek-ai-dsh-tool-recovery/understand-the-implementation/design-philosophy:
+  en: 078faf2aa5677c96
+  zh: 47ab6282e177c0b6
+/deepseek-ai-dsh-tool-recovery/understand-the-implementation/source-map:
+  en: 04c7790277bf1db6
+  zh: 30618599eb4355e4
+/deepseek-ai-dsh-tool-recovery/further-exploration:
+  en: d4e941d25d504a3f
+  zh: eb16fdc97d4fe628
+/deepseek-ai-dsh-tool-recovery/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-tool-recovery/model-experience/failure-recovery-context-message:
+  en: 21b0ba366c258065
+  zh: f574355b51abaaad
+/deepseek-ai-dsh-tool-recovery/model-experience/failure-recovery-context-message/what-the-model-sees:
+  en: 877a20e8c312f96c
+  zh: eef2b30082436109
+/deepseek-ai-dsh-tool-recovery/model-experience/failure-recovery-context-message/what-the-model-sees/example-recovery-notice:
+  en: 8375efc9148cc807
+  zh: 8017fc91f184fa96
+/deepseek-ai-dsh-tool-recovery/model-experience/failure-recovery-context-message/token-effect:
+  en: 8dbc33ef23aa30a3
+  zh: 1d40ffebe1472624
+/deepseek-ai-dsh-tool-recovery/model-experience/failure-recovery-context-message/kv-cache-effect:
+  en: f5d5f97a153f7c70
+  zh: 51155536aab03002
+/deepseek-ai-dsh-tool-recovery/known-limitations-and-deferred-work:
+  en: bd39c78012a67cd7
+  zh: c3e6c39ca81d7e5f
+/deepseek-ai-dsh-tool-recovery/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

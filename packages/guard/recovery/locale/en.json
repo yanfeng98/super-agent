@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tool recovery",
+    "description": "Appends concise, logged recovery advice after malformed tool arguments or failed edits."
+  }
+}

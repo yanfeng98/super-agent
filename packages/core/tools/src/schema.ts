@@ -6,6 +6,7 @@ import { snapshotJsonValue } from '@deepseek-ai/dsh-util-values'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ToolDefinition, ToolHostMode, ToolExecution, ToolExecutionResult, ToolGuidance, ToolRunContext, ToolResult } from './contracts.ts'
 import { assertSupportedJsonSchema, isJsonSchemaRecord, isPlainJsonArray, JsonSchemaError, validateJsonSchemaValue } from './json-schema.ts'
+import { repairToolArguments } from './argument-repair.ts'
 import type { JsonSchemaNode, JsonSchemaScalar, ObjectJsonSchema } from './json-schema.ts'
 import type { ToolCallView, ToolResultView } from './presentation.ts'
 
@@ -602,9 +603,14 @@ export function defineTool<const S extends ParameterSchemaSpec, const O extends 
     ...(options.guidance !== undefined ? { guidance: options.guidance } : {}),
     ...(options.host !== undefined ? { host: options.host } : {}),
     async execute(args: unknown, exec: ToolRunContext): Promise<JsonValue> {
-      const violations = validate(args)
-      if (violations.length > 0) throw new ToolArgsError(violations)
-      return userExecute(args as InferArgs<S>, exec) as Promise<JsonValue>
+      let violations = validate(args)
+      let candidate = args
+      if (violations.length > 0) {
+        candidate = repairToolArguments(parameters, args)
+        violations = validate(candidate)
+        if (violations.length > 0) throw new ToolArgsError(violations)
+      }
+      return userExecute(candidate as InferArgs<S>, exec) as Promise<JsonValue>
     },
   }
   if (userProjectContent) {

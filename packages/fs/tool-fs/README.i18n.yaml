@@ -9,32 +9,32 @@
   en: fc8f28deebe5fa6b
   zh: 738c6ad45034da88
 /deepseek-ai-dsh-tool-fs/summary:
-  en: 173acfd5398446eb
-  zh: 7dc971cd218fc2e3
+  en: 98fe107d75fc4fb0
+  zh: 503aef6f571aef98
 /deepseek-ai-dsh-tool-fs/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-tool-fs/use-this-package:
-  en: c7da73c9e2691ea1
-  zh: 0eba82c1c3553ab9
+  en: 45ee83acf16dafad
+  zh: f726a1656bc6c157
 /deepseek-ai-dsh-tool-fs/use-this-package/minimal-composition:
   en: f0845fd087912fe4
   zh: 4cae06864c73f710
 /deepseek-ai-dsh-tool-fs/use-this-package/the-tools:
-  en: 6e12ea9c79039360
-  zh: 7230ad3bda4515d5
+  en: f57a1597f786dfb0
+  zh: 83b1965660a884ba
 /deepseek-ai-dsh-tool-fs/use-this-package/configuration:
-  en: b5d18581b190e246
-  zh: 4ebbb8927f7745fb
+  en: f14ff25330e4e9d2
+  zh: c7b5e533dbae2f63
 /deepseek-ai-dsh-tool-fs/use-this-package/policy-and-sandbox-behavior:
-  en: 9b40c5f44582fcef
-  zh: 96a4d91b76676293
+  en: 9cafabb541cf1fd7
+  zh: 496ab7049e242966
 /deepseek-ai-dsh-tool-fs/use-this-package/tool-hosts:
-  en: 035be91d27389152
-  zh: 17ec4a1d0a720c98
+  en: 315a7ea2476c7e0b
+  zh: 556ddec4c2fe6164
 /deepseek-ai-dsh-tool-fs/use-this-package/failures-and-recovery:
-  en: c11d53e4d0b9c13f
-  zh: 229b232009c42986
+  en: 5f3f78a5bf7eb847
+  zh: e235acb0f5c7eafe
 /deepseek-ai-dsh-tool-fs/understand-the-implementation:
   en: e30f7038c28e93f8
   zh: a3868dbd90367b13
@@ -42,11 +42,11 @@
   en: 1f4d7213aa3d0d60
   zh: aa6573f96c8b5220
 /deepseek-ai-dsh-tool-fs/understand-the-implementation/source-map:
-  en: 66e38f56b952e895
-  zh: 9c5cf9da08f0a5bb
+  en: b59c5debcfb5098b
+  zh: a5957675f7d00601
 /deepseek-ai-dsh-tool-fs/understand-the-implementation/per-tool-flow:
-  en: 35fbee1ef9811806
-  zh: 17c725e2b742c073
+  en: 67b68685638add87
+  zh: 01c04619ed96d718
 /deepseek-ai-dsh-tool-fs/understand-the-implementation/observation-and-concurrency:
   en: 2bd1d4eb86c2b360
   zh: 2a52540af8c85e5f
@@ -60,8 +60,8 @@
   en: cf78b9dd5596495f
   zh: bd44560f8c2435e8
 /deepseek-ai-dsh-tool-fs/model-experience/system-prompt/what-the-model-sees:
-  en: e4e76951cbb458c5
-  zh: 79b539b92660aa32
+  en: 2a755bd567b8d2f2
+  zh: 106aa23eb8b45616
 /deepseek-ai-dsh-tool-fs/model-experience/system-prompt/what-the-model-sees/read-guidance:
   en: f8961df3f3a6a671
   zh: 85c7bd418b40b089
@@ -71,6 +71,12 @@
 /deepseek-ai-dsh-tool-fs/model-experience/system-prompt/what-the-model-sees/edit-guidance:
   en: 28f07502a411303b
   zh: 437897dc99fc4360
+/deepseek-ai-dsh-tool-fs/model-experience/system-prompt/what-the-model-sees/hashline-read-guidance-suffix:
+  en: 3e6f58859d607082
+  zh: fb8e6a063f7c4b73
+/deepseek-ai-dsh-tool-fs/model-experience/system-prompt/what-the-model-sees/hashline-edit-guidance:
+  en: f71d3190455cade9
+  zh: e4cc49d68fcb3474
 /deepseek-ai-dsh-tool-fs/model-experience/system-prompt/token-effect:
   en: df8820dacc50122a
   zh: 84bc8177cc0ad16c
@@ -81,8 +87,8 @@
   en: 3039bc5e7a796b21
   zh: 6b7a9eaf69c9ea53
 /deepseek-ai-dsh-tool-fs/model-experience/tool-schemas/what-the-model-sees:
-  en: 6f2a072c474e39e7
-  zh: dbee4c2b206bf68f
+  en: 32769994ca4a5bc2
+  zh: 803157bac5053d72
 /deepseek-ai-dsh-tool-fs/model-experience/tool-schemas/token-effect:
   en: 68517f7d65ef7e9d
   zh: 544a4b81e8ea16c0
@@ -93,8 +99,8 @@
   en: ebd38733c0490428
   zh: b45101c325efe784
 /deepseek-ai-dsh-tool-fs/model-experience/read-result/what-the-model-sees:
-  en: 8f7a10746df88c03
-  zh: d4fab398b14db940
+  en: e4eccba55542b170
+  zh: 4312ba4d4924051a
 /deepseek-ai-dsh-tool-fs/model-experience/read-result/token-effect:
   en: 4269b4368622ec2f
   zh: f4df80c1fb6972f1
@@ -117,8 +123,8 @@
   en: 1b3b6cfa3605d0b4
   zh: 78e37c2aa4f76d54
 /deepseek-ai-dsh-tool-fs/model-experience/write-and-edit-results/what-the-model-sees:
-  en: 816b07ebfddab5f8
-  zh: 0e80580a5902c7ed
+  en: 0fa4db1b59146067
+  zh: e9f2653727d082af
 /deepseek-ai-dsh-tool-fs/model-experience/write-and-edit-results/token-effect:
   en: fb4d0b17a99f49cf
   zh: 17460a2a5d72f6cc
@@ -129,8 +135,8 @@
   en: 2d4f2c8605eccab3
   zh: 67f1f0218f73c6bf
 /deepseek-ai-dsh-tool-fs/model-experience/tool-errors/what-the-model-sees:
-  en: 816a5ac724377eeb
-  zh: 6833892230a1264c
+  en: 86254b189f824c01
+  zh: 864dbc3fc11699c1
 /deepseek-ai-dsh-tool-fs/model-experience/tool-errors/token-effect:
   en: 681cadd5be7b8ac1
   zh: 65e483f62fb819d9
@@ -156,8 +162,8 @@
   en: d3a98306460d7f9f
   zh: 59836b4f59b8214a
 /deepseek-ai-dsh-tool-fs/known-limitations-and-deferred-work:
-  en: 03b159d049465d51
-  zh: cd907c44f3d7bb44
+  en: 570e09d8774ab306
+  zh: 0f70100473e68232
 /deepseek-ai-dsh-tool-fs/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

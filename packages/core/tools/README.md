@@ -31,7 +31,7 @@ Mount `dsh-tools` and one root registry wherever agents call tools: `ctx.tools` 
 
 ### Register a tool
 
-`defineTool` builds a typed tool definition: a model-facing name, description, and parameter schema, a canonical output declaration, and an `execute` body that returns only the declared JSON value. Model arguments are validated before execution; invalid input becomes a normal error result.
+`defineTool` builds a typed tool definition: a model-facing name, description, and parameter schema, a canonical output declaration, and an `execute` body that returns only the declared JSON value. Model arguments are validated before execution; invalid input becomes a normal error result. Before strict validation fails, model arguments pass through conservative schema-guided repair: snake_case/camelCase key aliases, string-encoded booleans/numbers/JSON containers, and omitted optional `null` placeholders are normalized. Malformed top-level JSON text is conservatively repaired when the call batch parses it (trailing commas, comments, raw control characters in strings, code fences). Unambiguous repairs are silent and deterministic; values that remain invalid are reported by validation, and `tools/pre-execute` still cannot rewrite already-frozen arguments.
 
 Canonical values belong to execution; the Session records rendered content and optional presentation metadata instead. Replacing or redacting that content does not remove the canonical value available to a programmatic caller; a policy that must deny that access must block execution or replace the value.
 
@@ -129,6 +129,7 @@ The registry holds typed `ToolDefinition`s in scoped layers and projects them on
 - [`src/native-registry.ts`](src/native-registry.ts) — `NativeToolRegistry`, whose entries are model-callable tools.
 - [`src/pipeline.ts`](src/pipeline.ts) — Shared `prepare`, `dispatch`, and `complete` stages, their result types, and the batch entry point.
 - [`src/batch.ts`](src/batch.ts) — Concurrency, ordered results and optional Session logging.
+- [`src/argument-repair.ts`](src/argument-repair.ts) — Conservative JSON text repair and schema-guided argument normalization before typed validation.
 - [`src/events.ts`](src/events.ts) — Shared execution policy events.
 - [`src/schema.ts`](src/schema.ts) — Typed tool definitions and model-facing schema projection.
 - [`src/json-schema.ts`](src/json-schema.ts) — Supported JSON Schema validation.
@@ -186,7 +187,7 @@ Prefix-stable while visible definitions and their order are unchanged. Registrat
 
 #### What the model sees
 
-The loop retains model-emitted arguments and the registry's final content. Any thrown or denied call becomes exactly `Error: <message>`; structured user-facing failure detail is not added to that message. PTC mode renders the outer program's printed lines and return value, `(run_code completed with no output)` when both are empty, or `Error: code run failed (<kind>): <message>` followed conditionally by `Captured output:` and the captured lines. Inner dispatch events stay log-only, while a successful image-bearing sub-result is appended after the outer result as source-attributed context.
+The loop retains model-emitted arguments and the registry's final content. Repaired arguments affect execution only; the logged assistant arguments and `tool/call` arguments remain the model's emitted text, while the tool result shows the outcome of the repaired call. Any thrown or denied call becomes exactly `Error: <message>`; structured user-facing failure detail is not added to that message. PTC mode renders the outer program's printed lines and return value, `(run_code completed with no output)` when both are empty, or `Error: code run failed (<kind>): <message>` followed conditionally by `Captured output:` and the captured lines. Inner dispatch events stay log-only, while a successful image-bearing sub-result is appended after the outer result as source-attributed context.
 
 #### Token effect
 

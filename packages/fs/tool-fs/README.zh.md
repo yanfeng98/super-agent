@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-使用 `dsh-tool-fs` 可让模型带行号读取 UTF-8 文件、读取受支持的图片、创建或原子地替换文件，执行有针对性的字面量编辑，以及应用多文件补丁。结果都有上限，失败会提供稳定错误码与恢复指令。当写入和编辑必须在成功读取后执行时，请添加 `dsh-fs-observation-policy`；省略它时，变更仍是原子的，但不受此条件约束。图片读取需要持久附件存储和支持图片输入的路由模型。glob 或 grep 搜索请选择同级的发现工具包。
+使用 `dsh-tool-fs` 可让模型带行号读取 UTF-8 文件、读取受支持的图片、创建或原子地替换文件，执行有针对性的字面量或可选哈希锚定行编辑，以及应用多文件补丁。结果都有上限，失败会提供稳定错误码与恢复指令。当写入和编辑必须在成功读取后执行时，请添加 `dsh-fs-observation-policy`；省略它时，变更仍是原子的，但不受此条件约束。图片读取需要持久附件存储和支持图片输入的路由模型。glob 或 grep 搜索请选择同级的发现工具包。
 
 ## 目录
 
@@ -27,7 +27,7 @@ kind: "package-reference"
 
 相对路径使用 Session 的当前工作目录。切换目录会影响后续读取和修改，但不会改变沙箱权限根目录。成功结果返回 `fs.processPath` 提供的规范化绝对路径，根调用结果元数据保留该操作发生时的路径，用于回放和导航。
 
-在 `ctx.fs` 后端之后挂载工具，并在需要先读后写/编辑行为时挂载策略插件。模型随后获得带行号的读取、原子的写入与编辑，以及——挂载附件存储时——图像读取；每个结果都有上限，失败携带稳定错误码与恢复指令。
+在 `ctx.fs` 后端之后挂载工具，并在需要先读后写/编辑行为时挂载策略插件。模型随后获得带行号的读取、原子的写入与编辑，以及——挂载附件存储时——图像读取；每个结果都有上限，失败携带稳定错误码与恢复指令。设置 `hashlineEdit: true` 可渲染读取锚点并注册哈希锚定的 `hashline_edit` 工具。
 
 ### 最小组合
 
@@ -50,12 +50,13 @@ kind: "package-reference"
 | `write` | `file_path`、`content` | 创建或完整替换文件；有策略插件时，覆盖要求先在未变版本上执行 `read`，创建不需要 |
 | `edit` | `file_path`、`old_string`、`new_string`、`replace_all?` | 字面量替换，除非 `replace_all` 为 true 否则要求唯一匹配；有策略插件时，要求先执行 `read` 且文件未变 |
 | `apply_patch` | `input`，以及可用时的沙箱提权字段 | 新增/更新/删除/移动，整份预检后顺序执行并保留已知部分效果 |
+| `hashline_edit` | `file_path`、`edits`、`delete?`，以及可用时的沙箱提权字段 | 基于 `LINE#HASH` 引用的 `replace`/`append`/`prepend` 哈希锚定操作；过期锚点会带更新后的引用被拒绝，`delete: true` 且 `edits: []` 删除文件 |
 
-字段名使用 snake_case，与 Claude Code 和现有 harness 工具 schema 一致。`write` 和 `edit` 的路径描述要求模型先输出 `file_path`，再输出内容或替换字符串；这用于引导流式展示，不强制 JSON 成员顺序。成功返回紧凑信封——读取窗口、图像引用或 `Created file`/`Updated file` 确认——`write`/`edit` 还会派生可回放的 diff 卡片元数据供 UI 展示。
+字段名使用 snake_case，与 Claude Code 和现有 harness 工具 schema 一致。`hashlineEdit` 为 true 时，`read` 把完整行渲染为 `LINE#HASH|content`，`hashline_edit` 接受这些锚点；被截断的行只保留行号、不带锚点，避免模型复制与文件不一致的哈希。`write` 和 `edit` 的路径描述要求模型先输出 `file_path`，再输出内容或替换字符串；这用于引导流式展示，不强制 JSON 成员顺序。成功返回紧凑信封——读取窗口、图像引用或 `Created file`/`Updated file` 确认——`write`/`edit` 还会派生可回放的 diff 卡片元数据供 UI 展示。
 
 ### 配置
 
-所有键均为可选。`read`、`readImage`、`write` 和 `edit` 开关默认为 `true`；将开关设为 `false` 可省略对应工具及其指导文本。`applyPatch` 默认取解析后的 `edit` 值，因此保留 `edit` 的行也会提供 `apply_patch`；设为 `false` 可在 `edit` 旁去掉它，设为 `true` 可在没有 `edit` 时保留它。允许关闭全部五个工具。启用 `readImage` 仍需要附件存储和支持图片输入的模型。关闭 `read` 时仍会校验读取上限。
+所有键均为可选。`read`、`readImage`、`write` 和 `edit` 开关默认为 `true`；将开关设为 `false` 可省略对应工具及其指导文本。`applyPatch` 默认取解析后的 `edit` 值，因此保留 `edit` 的行也会提供 `apply_patch`；设为 `false` 可在 `edit` 旁去掉它，设为 `true` 可在没有 `edit` 时保留它。`hashlineEdit` 默认 `false` 且要求启用 `read`；启用后注册 `hashline_edit` 并把读取行切换为 `LINE#HASH|content`。允许关闭全部六个工具。启用 `readImage` 仍需要附件存储和支持图片输入的模型。关闭 `read` 时仍会校验读取上限。
 
 | 键 | 默认值 | 含义 |
 |---|---|---|
@@ -64,6 +65,7 @@ kind: "package-reference"
 | `write` | `true` | 注册 `write` 及其指导文本 |
 | `edit` | `true` | 注册 `edit` 及其指导文本 |
 | `applyPatch` | `edit` 的值 | 注册 `apply_patch` 及其提示 |
+| `hashlineEdit` | `false` | 注册 `hashline_edit` 并把 `read` 行渲染为 `LINE#HASH|content`；要求启用 `read` |
 | `readLimit` | `2000` | 一次 `read` 调用返回的默认和最大行数 |
 | `readMaxLineLength` | `2000` | 每行截断前保留的字符数 |
 | `readMaxBytes` | `51200` | 一次 `read` 调用所选行的字节上限；溢出时以「已达上限」footer 结束窗口 |
@@ -77,13 +79,15 @@ kind: "package-reference"
 
 `read` 与 `read_image` 的路径授权完全由 `ctx.fs` 负责；媒体类型声明和文件签名只决定 `read_image` 是否接受该后端返回的字节。
 
-挂载策略插件后，`write` 与 `edit` 从 `fs/*` 意图槽位取得防护，因此未读目标或陈旧观察会以 `FS_NOT_OBSERVED` 或 `FS_STALE_VERSION` 及恢复指令失败。使用施加沙箱限制的后端（`fs-sandbox`）时，`write`/`edit` 还会公开 `sandbox_permissions` 与 `justification`；被拒绝的变更返回 `[sandbox: file access denied under <mode> mode]` 标记与同轮次升级提示，获批的重试可以在该次调用中加盖严格更宽的模式。省略 `sandbox_permissions` 或重复当前调用的生效模式时，`justification` 可以省略、为空字符串或仅含空白，且不会请求审批。不同模式仍需非空理由，升权还需审批。更弱的模式是空操作：沙箱永远不会收窄一次调用，因此变更无需审批即以生效模式执行。没有模式却提供非空理由会被拒绝。这些例外不会绕过观察检查或文件系统拒绝。理由字段提示模型使用用户当前提问的语言。
+挂载策略插件后，`write`、`edit` 与 `hashline_edit` 从 `fs/*` 意图槽位取得防护，因此未读目标或陈旧观察会以 `FS_NOT_OBSERVED` 或 `FS_STALE_VERSION` 及恢复指令失败。使用施加沙箱限制的后端（`fs-sandbox`）时，`write`/`edit` 还会公开 `sandbox_permissions` 与 `justification`；被拒绝的变更返回 `[sandbox: file access denied under <mode> mode]` 标记与同轮次升级提示，获批的重试可以在该次调用中加盖严格更宽的模式。省略 `sandbox_permissions` 或重复当前调用的生效模式时，`justification` 可以省略、为空字符串或仅含空白，且不会请求审批。不同模式仍需非空理由，升权还需审批。更弱的模式是空操作：沙箱永远不会收窄一次调用，因此变更无需审批即以生效模式执行。没有模式却提供非空理由会被拒绝。这些例外不会绕过观察检查或文件系统拒绝。理由字段提示模型使用用户当前提问的语言。
 
 ### 工具执行主机
 
-`read`、`read_image`、`write`、`edit` 与 `apply_patch` 声明 `host: 'bound'`。主机样式将其中某次调用绑定到非本地执行主机时，工具通过可选的 `ctx.execHosts` 服务（`@deepseek-ai/dsh-exec-host`，本包仅以类型导入的开发依赖，安装本包不会安装它）在该执行主机上执行每个文件操作，相对路径按调用目标指定的目录解析，未指定时按该执行主机的默认目录解析；不使用 `ctx.fs` 与 Session 目录。这些操作是 `@deepseek-ai/dsh-fs-exec-host` 中的 [`ExecHostFiles`](../fs-exec-host/README.zh.md)：每个操作都在文件所在机器上运行 `LocalFileSystem` 在本地运行的同一函数，因此解析、版本令牌、原子发布、字面量编辑、CRLF 保留、二进制与 UTF-8 检查以及 `FsError` 错误码完全相同；`apply_patch` 在本进程中应用 hunk，前后分别是一次加载和一次以加载版本为防护的存储。目标键是执行主机句柄与远端 realpath 以 NUL 分隔的组合，因此仍在本进程中运行的 `fs/*` 观察与意图事件不会让一个执行主机上的观察授权另一个执行主机上的变更；结果报告远端 realpath。约束与本地路径一样随每次变更传递：变更工具把 `ctx.sandboxPolicy` 为该 Session 解析出的策略作为该次变更的 `sandboxPolicy` 传入，映射到那台机器自己的工作区根（调用目标的目录，否则是该执行主机的默认目录），由执行主机在发生任何文件效果之前用自己的路径施加。`read` 与 `read_image` 不传递策略，因为没有任何模式限制读取。与本地路径一致：挂载的 `ctx.fs` 不声明约束时不解析任何模式，没有挂载 `sandboxPolicy` 服务时同样不解析。变更工具的升权方式与本地调用相同：`sandbox_permissions` 与 `justification` 在该调用于那边运行之前经本机的 `ctx.approval` 请求审批，审批提示指明执行主机以及调用运行所在的目录，并且只有该次调用的运行携带获批的模式。执行主机上的拒绝报告与本地拒绝相同的 `[sandbox: …]` 标记与升级提示。执行主机本身的失败（不可达、连接断开）为 `FS_IO_ERROR`，取消为 `FS_ABORTED`；没有 `execHosts` 服务时，非本地调用以 `HOST_UNAVAILABLE` 失败。
+`read`、`read_image`、`write`、`edit`、`hashline_edit` 与 `apply_patch` 声明 `host: 'bound'`。主机样式将其中某次调用绑定到非本地执行主机时，工具通过可选的 `ctx.execHosts` 服务（`@deepseek-ai/dsh-exec-host`，本包仅以类型导入的开发依赖，安装本包不会安装它）在该执行主机上执行每个文件操作，相对路径按调用目标指定的目录解析，未指定时按该执行主机的默认目录解析；不使用 `ctx.fs` 与 Session 目录。这些操作是 `@deepseek-ai/dsh-fs-exec-host` 中的 [`ExecHostFiles`](../fs-exec-host/README.zh.md)：每个操作都在文件所在机器上运行 `LocalFileSystem` 在本地运行的同一函数，因此解析、版本令牌、原子发布、字面量编辑、CRLF 保留、二进制与 UTF-8 检查以及 `FsError` 错误码完全相同；`apply_patch` 在本进程中应用 hunk，前后分别是一次加载和一次以加载版本为防护的存储。目标键是执行主机句柄与远端 realpath 以 NUL 分隔的组合，因此仍在本进程中运行的 `fs/*` 观察与意图事件不会让一个执行主机上的观察授权另一个执行主机上的变更；结果报告远端 realpath。约束与本地路径一样随每次变更传递：变更工具把 `ctx.sandboxPolicy` 为该 Session 解析出的策略作为该次变更的 `sandboxPolicy` 传入，映射到那台机器自己的工作区根（调用目标的目录，否则是该执行主机的默认目录），由执行主机在发生任何文件效果之前用自己的路径施加。`read` 与 `read_image` 不传递策略，因为没有任何模式限制读取。与本地路径一致：挂载的 `ctx.fs` 不声明约束时不解析任何模式，没有挂载 `sandboxPolicy` 服务时同样不解析。变更工具的升权方式与本地调用相同：`sandbox_permissions` 与 `justification` 在该调用于那边运行之前经本机的 `ctx.approval` 请求审批，审批提示指明执行主机以及调用运行所在的目录，并且只有该次调用的运行携带获批的模式。执行主机上的拒绝报告与本地拒绝相同的 `[sandbox: …]` 标记与升级提示。执行主机本身的失败（不可达、连接断开）为 `FS_IO_ERROR`，取消为 `FS_ABORTED`；没有 `execHosts` 服务时，非本地调用以 `HOST_UNAVAILABLE` 失败。
 
 ### 失败与恢复
+
+`hashline_edit` 在写入任何内容前针对当前文件快照校验每个锚点。过期锚点抛出 `HashlineMismatchError`（`HASHLINE_MISMATCH`），消息列出每个变化行附近的当前 `LINE#HASH` 引用，并用 `>>>` 标记不匹配行；`HashlineError` 还携带 `HASHLINE_INVALID_REF`、`HASHLINE_INVALID_EDIT`、`HASHLINE_OVERLAP` 与 `HASHLINE_NO_CHANGES`。无锚点的 `append`/`prepend` 通过带防护的写入意图创建缺失文件；对缺失文件的有锚点编辑报告 `FS_NOT_FOUND`。成功写入会记录新版本、保留 CRLF 行尾并返回已应用的 diff 元数据。文件系统文本解码器在工具看到文本前会去掉 UTF-8 BOM，因此不会重新写出 BOM。
 
 `apply_patch` 的语法与预检拒绝在磁盘变更前抛错，结果为 `isError: true`。`FsError` 保留文件系统错误码；`PatchToolError extends HarnessError` 携带 `PATCH_SYNTAX` 和 `PATCH_SYMLINK_SOURCE`。进入提交后，即使失败或结果不确定也返回 `isError: false` 的值，确保已知部分效果的 diff 元数据得以保留；提交期间被取消的调用与其他工具一样收到工具注册表的中止结果，已完成的变更仍可通过 Review 查看。`phase`、`cancelled`、有序 `operations` 与 `affectedPaths` 描述提交；每条操作保留索引、种类、展示路径、补丁行号、状态、诊断与已知变更。完整 `before`/`after` 文本供渲染和 PTC 使用；Session 保存渲染文本以及 `meta.diffs` 与 `meta.stopped`。新建与 `write` 一样不保存 diff；删除与移动源仅在提供方返回有界基线时保存删除 diff，并使用 `newText: ''`，因为 `FileDiff.newText` 不可为 null。
 
@@ -117,6 +121,8 @@ kind: "package-reference"
 | [`src/apply-patch.ts`](src/apply-patch.ts)、[`apply-patch-output.ts`](src/apply-patch-output.ts) | `apply_patch` 注册、严格提交值与精简诊断 |
 | [`src/apply-patch-presentation.ts`](src/apply-patch-presentation.ts) | 纯调用预览与已知结果 diff |
 | [`src/edit.ts`](src/edit.ts) | `edit` 执行器：意图 waterfall、字面量编辑、观察 |
+| [`src/hashline.ts`](src/hashline.ts) | 哈希锚定编辑原语：行哈希、带不匹配重映射的锚点校验、排序、去重、自动纠正、CRLF 保留 |
+| [`src/hashline-edit.ts`](src/hashline-edit.ts) | `hashline_edit` 执行器：锚点校验、编辑应用、带防护写入/删除、观察、diff 元数据 |
 | [`src/patch/index.ts`](src/patch/index.ts)、[`types.ts`](src/patch/types.ts) | 内部 `executePatch` 入口与可序列化的逐操作报告 |
 | [`src/patch/plan.ts`](src/patch/plan.ts) | 解析补丁并按 Session 工作目录解析路径；保留共享规范化目标的有序操作 |
 | [`src/patch/preflight.ts`](src/patch/preflight.ts) | 模拟前序成功操作，在任何写入前收集观察、类型、文本与 hunk 失败 |
@@ -129,7 +135,7 @@ kind: "package-reference"
 
 ### 各工具流程
 
-四个工具共享同一种流程形态：用调用会话的 cwd 解析路径、运行适用的门禁、恰好执行一次提供方操作，并且只在成功后发出 `fs/observed`。`read` 与 `read_image` 为类型与大小路由付出一次 `stat`；`write` 与 `edit` 不执行 stat，因为防护来自意图槽位，提供方失败以类型化 `FsError` 结果呈现。各工具执行器位于 `src/read.ts`、`src/read-image.ts`、`src/write.ts` 与 `src/edit.ts`。
+字面量与哈希锚定工具共享同一种流程形态：用调用会话的 cwd 解析路径、运行适用的门禁、恰好执行一次提供方操作，并且只在成功后发出 `fs/observed`。`hashline_edit` 读取当前内容以校验锚点，再通过带防护的写入意图写入恢复后的文本并记录新版本。`read` 与 `read_image` 为类型与大小路由付出一次 `stat`；`write` 与 `edit` 不执行 stat，因为防护来自意图槽位，提供方失败以类型化 `FsError` 结果呈现。各工具执行器位于 `src/read.ts`、`src/read-image.ts`、`src/write.ts`、`src/edit.ts` 与 `src/hashline-edit.ts`。
 
 内部补丁执行器接收原始补丁和已解析的沙箱策略。它建立有序计划，针对模拟状态预检全部操作，再通过 `writeText`、`patchText`、`deleteFile` 或一次 `moveFile` 调用提交。被预检拒绝的操作不产生模拟效果，任何拒绝都会阻止全部写入。沙箱围栏不参与模拟：与 `write`、`edit` 一样由提供方在每次提交时判断，被拒绝的操作使补丁停止并保留之前的操作。语法报告携带解析器失败；预检报告列出被拒绝的操作；提交报告为每个操作保留 `completed`、`failed`、`unknown` 或 `skipped` 状态及已知的 LF 文本变化。未解析的路径保留补丁原始写法；已解析的路径使用提供方显示路径。编程错误使调用拒绝。
 
@@ -166,7 +172,7 @@ kind: "package-reference"
 
 #### 模型看到的内容
 
-每个使用指引段落都是该工具的 `guidance`，因此会在每个可以调用该工具的作用域中渲染，包括通过 `run_code` 暴露的 PTC 能力。直接施加于 agent 的限制，或从 descriptor 恢复的历史 subagent 过滤器，会隐藏工具及其段落。插件配置启用 edit 时，write 段落推荐 edit。write/edit 中的先读后改句子描述观察策略，并非要求调用名为 `read` 的工具。隐藏 `read` 时仍保留这些句子：策略继续保护修改操作，其他产生观察记录的操作（例如 `str_replace_editor` 的 `command: view`）也能建立同一文件观察记录。工具可见性不会禁用该前置条件。
+每个使用指引段落都是该工具的 `guidance`，因此会在每个可以调用该工具的作用域中渲染，包括通过 `run_code` 暴露的 PTC 能力。启用 `hashlineEdit` 时，read 指导会追加锚点格式说明，`hashline_edit` 也会贡献自己的指导段落。直接施加于 agent 的限制，或从 descriptor 恢复的历史 subagent 过滤器，会隐藏工具及其段落。插件配置启用 edit 时，write 段落推荐 edit。write/edit 中的先读后改句子描述观察策略，并非要求调用名为 `read` 的工具。隐藏 `read` 时仍保留这些句子：策略继续保护修改操作，其他产生观察记录的操作（例如 `str_replace_editor` 的 `command: view`）也能建立同一文件观察记录。工具可见性不会禁用该前置条件。
 
 ##### Read 指导
 
@@ -186,6 +192,18 @@ Read an existing file before overwriting it with write and prefer edit for targe
 Read a file before editing it unless you just created or edited it in this session.
 ```
 
+##### Hashline 读取指导后缀
+
+```markdown
+ Complete lines are rendered as LINE#HASH|content; pass those exact anchors to hashline_edit. Truncated lines have no anchor.
+```
+
+##### Hashline 编辑指导
+
+```markdown
+Prefer hashline_edit for targeted edits: read the file first, then reference its exact LINE#HASH anchors. Batch related edits in one call; the anchors are validated before any write.
+```
+
 #### Token 影响
 
 使用指引成本取决于 Agent 可以调用的工具和该插件的跨工具推荐；限制会移除受限工具的段。
@@ -198,7 +216,7 @@ Read a file before editing it unless you just created or edited it in this sessi
 
 #### 模型看到的内容
 
-模型会看到已生成的 [`read`、`read_image`、`write` 和 `edit` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-fs)，参数使用 snake_case。图片工具只在持久附件存储已挂载时出现；schema 本身与路由无关，严格门禁在执行时拒绝。作用域工具限制可以为某个 agent 移除任一定义。
+模型会看到已生成的 [`read`、`read_image`、`write`、`edit` 和 `hashline_edit` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-fs)，参数使用 snake_case；`hashline_edit` 只在启用 `hashlineEdit` 时出现。图片工具只在持久附件存储已挂载时出现；schema 本身与路由无关，严格门禁在执行时拒绝。作用域工具限制可以为某个 agent 移除任一定义。
 
 #### Token 影响
 
@@ -212,7 +230,7 @@ Read a file before editing it unless you just created or edited it in this sessi
 
 #### 模型看到的内容
 
-成功读取结果精确为 `<path><resolvedPath></path>`、换行、`<type>file</type>`、换行、`<content>`、形如 `<lineNumber>: <text>` 的编号行、一个空行、一条 footer 和 `</content>`。footer 精确为 `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`、`(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)` 或 `(End of file - total <total> lines)`。长行结尾精确为 `... (line truncated to <max> chars)`。读取缺失目标仍返回 `FS_NOT_FOUND`，但会为调用会话记录确认缺失；外部删除的文件被重新读取后，重试的 `write` 可以通过提供方的不替换防护安全地重新创建该文件。
+成功读取结果精确为 `<path><resolvedPath></path>`、换行、`<type>file</type>`、换行、`<content>`、形如 `<lineNumber>: <text>` 的编号行——启用 `hashlineEdit` 时为 `<lineNumber>#<hash>|<text>`，被截断的行仍为 `<lineNumber>: <text>`——一个空行、一条 footer 和 `</content>`。footer 精确为 `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`、`(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)` 或 `(End of file - total <total> lines)`。长行结尾精确为 `... (line truncated to <max> chars)`。读取缺失目标仍返回 `FS_NOT_FOUND`，但会为调用会话记录确认缺失；外部删除的文件被重新读取后，重试的 `write` 可以通过提供方的不替换防护安全地重新创建该文件。
 
 #### Token 影响
 
@@ -240,7 +258,7 @@ Read a file before editing it unless you just created or edited it in this sessi
 
 #### 模型看到的内容
 
-写入精确返回五行包络：`<path><resolvedPath></path>`、`<type>file</type>`、`<content>`、`Created file` 或 `Updated file`，以及 `</content>`。编辑精确返回 `The file <resolvedPath> has been updated successfully.`；对于 `replace_all`，精确返回 `The file <resolvedPath> has been updated. All occurrences were successfully replaced.`。完整写入或替换文本仍保留在 assistant 工具调用参数中。
+写入精确返回五行包络：`<path><resolvedPath></path>`、`<type>file</type>`、`<content>`、`Created file` 或 `Updated file`，以及 `</content>`。编辑精确返回 `The file <resolvedPath> has been updated successfully.`；对于 `replace_all`，精确返回 `The file <resolvedPath> has been updated. All occurrences were successfully replaced.`。哈希锚定编辑返回 `The file <resolvedPath> has been updated successfully.`、`The file <resolvedPath> has been created successfully.` 或 `The file <resolvedPath> has been deleted successfully.`。完整写入或替换文本仍保留在 assistant 工具调用参数中。
 
 #### Token 影响
 
@@ -254,7 +272,7 @@ Read a file before editing it unless you just created or edited it in this sessi
 
 #### 模型看到的内容
 
-失败会规范化为 `Error: <message>`。本包稳定的校验消息是带 `invalid arguments: ` 前缀的 `ToolArgsError`（`INVALID_ARGS`）消息：`file_path must be a non-empty string`、`limit must be less than or equal to <max>`、`old_string must be a non-empty string` 与 `old_string and new_string must differ`。稳定的读取消息是 `cannot read "<path>": not found`、`cannot read "<path>": not a regular file`、`offset <offset> is out of range for "<path>" (<total> lines)`、`cannot read "<path>": the <ext> extension does not declare a supported image format; read_image accepts PNG/JPEG/WebP/GIF files, including extension-less files in those formats`、`cannot read "<path>": the file content is not a supported image format; read_image accepts PNG/JPEG/WebP/GIF`、`cannot read "<path>": the bytes do not decode as a supported PNG/JPEG/WebP/GIF image; the file may be truncated or corrupt`、`cannot read "<path>" as an image: model "<model>" does not declare image input; switch to an image-capable model to read images`，以及类型不匹配的修复消息 `cannot read "<path>": the <ext> extension declares <type>, but the bytes use a different image format; rename the file to match its actual format if it is PNG/JPEG/WebP/GIF, or convert it to one of those formats`（无扩展名路径的不匹配报告 `cannot read "<path>": the file signature claims <type>, but the bytes decode as a different image format; the file may be corrupt`）。16-bit 转换失败会报告 `cannot read "<path>": the 16-bit PNG could not be converted to the normalized 8-bit sRGB form; convert it to an 8-bit PNG/JPEG/WebP and retry`。提供方和策略模板在各自包的 README 中逐字列出。模型侧错误包装把所有 `FS_NOT_OBSERVED` 来源规范化为 `cannot modify "<path>": file has not been read — read the file, then retry`；`FS_STALE_VERSION` 保留提供方原因并追加 `— re-read the file, then retry`。两者都保留结构化错误码和原始原因。该次重新读取确认缺失后，`edit` 会报告 `FS_NOT_FOUND`，而不会重复陈旧恢复指令；`write` 则使用带防护的创建。
+失败会规范化为 `Error: <message>`。本包稳定的校验消息是带 `invalid arguments: ` 前缀的 `ToolArgsError`（`INVALID_ARGS`）消息：`file_path must be a non-empty string`、`limit must be less than or equal to <max>`、`old_string must be a non-empty string`、`old_string and new_string must differ`、`edits must be a non-empty array` 与 `delete requires edits to be an empty array`。哈希锚定失败携带 `HASHLINE_MISMATCH` 及带 `>>>` 标记的当前锚点片段、`HASHLINE_INVALID_REF`、`HASHLINE_INVALID_EDIT`、`HASHLINE_OVERLAP` 或带 `No changes made to "<path>". The edits produced identical content.` 的 `HASHLINE_NO_CHANGES`。稳定的读取消息是 `cannot read "<path>": not found`、`cannot read "<path>": not a regular file`、`offset <offset> is out of range for "<path>" (<total> lines)`、`cannot read "<path>": the <ext> extension does not declare a supported image format; read_image accepts PNG/JPEG/WebP/GIF files, including extension-less files in those formats`、`cannot read "<path>": the file content is not a supported image format; read_image accepts PNG/JPEG/WebP/GIF`、`cannot read "<path>": the bytes do not decode as a supported PNG/JPEG/WebP/GIF image; the file may be truncated or corrupt`、`cannot read "<path>" as an image: model "<model>" does not declare image input; switch to an image-capable model to read images`，以及类型不匹配的修复消息 `cannot read "<path>": the <ext> extension declares <type>, but the bytes use a different image format; rename the file to match its actual format if it is PNG/JPEG/WebP/GIF, or convert it to one of those formats`（无扩展名路径的不匹配报告 `cannot read "<path>": the file signature claims <type>, but the bytes decode as a different image format; the file may be corrupt`）。16-bit 转换失败会报告 `cannot read "<path>": the 16-bit PNG could not be converted to the normalized 8-bit sRGB form; convert it to an 8-bit PNG/JPEG/WebP and retry`。提供方和策略模板在各自包的 README 中逐字列出。模型侧错误包装把所有 `FS_NOT_OBSERVED` 来源规范化为 `cannot modify "<path>": file has not been read — read the file, then retry`；`FS_STALE_VERSION` 保留提供方原因并追加 `— re-read the file, then retry`。两者都保留结构化错误码和原始原因。该次重新读取确认缺失后，`edit` 会报告 `FS_NOT_FOUND`，而不会重复陈旧恢复指令；`write` 则使用带防护的创建。
 
 #### Token 影响
 
@@ -320,7 +338,8 @@ Patch rejected before any change (1 problems):
 - **内嵌图像预览依赖 UI 组合**：工具结果卡片经由浏览器的 `tool.call.images` 槽位渲染图像，由附件呈现插件填充；未组合该插件的 UI 改为显示结果的信封文本。
 - **没有附件区域工具**：agent 在拥有文件系统路径时可以通过其他可用工具裁剪图片；没有路径的粘贴或拖入图片无法按更高分辨率重新读取。
 - **远端操作在多次运行之间不加锁**：版本防护在执行主机上紧邻发布前检查，但检查与重命名之间该执行主机上的其他写入方不会被发现；`apply_patch` 的更新或移动在加载与存储之间文件发生变化时会以 `FS_STALE_VERSION` 失败。每个操作至少一次往返，因此一个补丁每个文件需要多次往返。文本或字节超出连接消息上限的文件以 `FS_TOO_LARGE` 失败，且不展开 `~`。
-- **没有超时接口**：`read`/`write`/`edit` 不接受超时参数，也不声明超时预算；取消只通过 `exec.signal` 传递（见[提供方理由](../README.zh.md)）。
+- **没有超时接口**：`read`/`write`/`edit`/`hashline_edit` 不接受超时参数，也不声明超时预算；取消只通过 `exec.signal` 传递（见[提供方理由](../README.zh.md)）。
+- **哈希锚定编辑需显式开启且基于行**：`hashlineEdit` 默认 `false`；启用后要求 `read` 提供锚点，被截断行没有锚点，过期锚点会被拒绝而不是猜测变化行。文件系统文本解码器会去掉 UTF-8 BOM，因此编辑后不会恢复 BOM。
 
 <a id="dev-note"></a>
 ### 开发备注

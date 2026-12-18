@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-18-tool-recovery-source.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-18-tool-recovery-source.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-12-18-tool-recovery-source:
+  en: 55b823e886fd6659
+  zh: 547d8326820159ba
+/2026-12-18-tool-recovery-source/summary:
+  en: 48c56a825bf24f0b
+  zh: f2426d3ad7b5ee19
+/2026-12-18-tool-recovery-source/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-18-tool-recovery-source/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-18-tool-recovery-source/compatibility:
+  en: 581a64a101b115b7
+  zh: 0b2f9c7875697b16
+/2026-12-18-tool-recovery-source/verification:
+  en: b86e7a6c65821f4a
+  zh: 20e469bb4252826b
+/2026-12-18-tool-recovery-source/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

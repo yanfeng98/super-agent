@@ -15,6 +15,7 @@ import { applyReadTool, READ_LIMIT, STREAM_MIN_SIZE } from './read.ts'
 import { applyWriteTool } from './write.ts'
 import { applyApplyPatchTool } from './apply-patch.ts'
 import { applyEditTool } from './edit.ts'
+import { applyHashlineEditTool } from './hashline-edit.ts'
 import { applyReadImageTool } from './read-image.ts'
 import { READ_MAX_BYTES, READ_MAX_LINE_LENGTH } from './read-render.ts'
 import { FsSandboxController } from './sandbox.ts'
@@ -38,6 +39,8 @@ export interface Config {
   edit?: boolean
   /** Register `apply_patch` and its guidance. Defaults to the resolved `edit` value. */
   applyPatch?: boolean
+  /** Register `hashline_edit` and render `read` lines with `LINE#HASH|` anchors. Requires `read`. */
+  hashlineEdit?: boolean
   /** Default and maximum number of lines returned by one `read` call. */
   readLimit?: number
   /** Maximum characters returned for a single line before truncation. */
@@ -54,6 +57,7 @@ export const Config: z<Config> = z.object({
   write: z.boolean().default(true),
   edit: z.boolean().default(true),
   applyPatch: z.boolean(),
+  hashlineEdit: z.boolean().default(false),
   readLimit: z.number().default(READ_LIMIT),
   readMaxLineLength: z.number().default(READ_MAX_LINE_LENGTH),
   readMaxBytes: z.number().default(READ_MAX_BYTES),
@@ -86,6 +90,9 @@ export function apply(ctx: Context, config: Config): void {
   assertPositiveInteger('readMaxLineLength', resolved.readMaxLineLength)
   assertPositiveInteger('readMaxBytes', resolved.readMaxBytes)
   assertPositiveInteger('readStreamMinSize', resolved.readStreamMinSize)
+  if (resolved.hashlineEdit && !resolved.read) {
+    throw /* plain-error: plugin load-time config validation fails loud without a machine code. */ new Error('tool-fs: hashlineEdit requires read to be enabled')
+  }
   const selection = new CallFileSelection(ctx)
   if (resolved.read) {
     applyReadTool(ctx, {
@@ -93,6 +100,7 @@ export function apply(ctx: Context, config: Config): void {
       maxLineLength: resolved.readMaxLineLength,
       maxBytes: resolved.readMaxBytes,
       streamMinSize: resolved.readStreamMinSize,
+      ...resolved.hashlineEdit ? { anchors: true } : {},
     }, selection)
   }
   // read_image is composition-conditional: without a mounted attachment store
@@ -106,10 +114,11 @@ export function apply(ctx: Context, config: Config): void {
   // One escalation API shared by the mutating tools: advertisement gating,
   // per-call policy resolution, and denial-marker mapping, all keyed off whether
   // the mounted ctx.fs confines (ctx.fs.sandboxMode).
-  if (resolved.write || resolved.edit || resolved.applyPatch) {
+  if (resolved.write || resolved.edit || resolved.applyPatch || resolved.hashlineEdit) {
     const sandbox = new FsSandboxController(ctx, selection)
     if (resolved.write) applyWriteTool(ctx, sandbox, resolved.edit, selection)
     if (resolved.edit) applyEditTool(ctx, sandbox, selection)
     if (resolved.applyPatch) applyApplyPatchTool(ctx, sandbox, selection)
+    if (resolved.hashlineEdit) applyHashlineEditTool(ctx, sandbox, selection)
   }
 }

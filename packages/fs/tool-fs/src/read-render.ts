@@ -6,6 +6,7 @@
  */
 
 import { FsError } from '@deepseek-ai/dsh-fs'
+import { computeLineHash } from './hashline.ts'
 
 /** Default maximum characters returned for a single line (the `readMaxLineLength` config). */
 export const READ_MAX_LINE_LENGTH = 2000
@@ -53,6 +54,8 @@ export interface FileReadOutcome {
   totalLines: number
   /** Whether selected output hit the byte cap. */
   truncatedByBytes?: true
+  /** When true, lines carry `LINE#HASH|` anchors accepted by `hashline_edit`. */
+  anchors?: boolean
 }
 
 interface WindowAccumulator {
@@ -163,10 +166,17 @@ export async function buildWindow(
   return finish(acc, request, displayPath)
 }
 
+const TRUNCATED_LINE_SUFFIX = /\.\.\. \(line truncated to \d+ chars\)$/
+
+function formatReadLine(line: FileTextLine, anchors: boolean): string {
+  if (!anchors || TRUNCATED_LINE_SUFFIX.test(line.text)) return `${line.number}: ${line.text}`
+  return `${line.number}#${computeLineHash(line.number, line.text)}|${line.text}`
+}
+
 /**
  * Format a read outcome as one OpenCode-style line-numbered text block body.
  * @param displayPath - the backend-resolved path rendered in the envelope's `<path>` element.
- * @param outcome - the windowed read to render.
+ * @param outcome - the windowed read to render; `anchors` selects `LINE#HASH|content` lines.
  * @returns the model-facing envelope: numbered lines plus a continuation or end-of-file footer.
  */
 export function formatReadOutput(displayPath: string, outcome: FileReadOutcome): string {
@@ -179,8 +189,9 @@ export function formatReadOutput(displayPath: string, outcome: FileReadOutcome):
   } else {
     footer = `(End of file - total ${outcome.totalLines} lines)`
   }
+  const anchors = outcome.anchors === true
   const body = outcome.lines.length > 0
-    ? `${outcome.lines.map(line => `${line.number}: ${line.text}`).join('\n')}\n\n${footer}`
+    ? `${outcome.lines.map(line => formatReadLine(line, anchors)).join('\n')}\n\n${footer}`
     : footer
   return `<path>${displayPath}</path>
 <type>file</type>

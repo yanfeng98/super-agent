@@ -495,6 +495,10 @@
         restartCountAfter: [wait_agent, job_output, ask_user_question]
         argumentsPreviewChars: 500
 
+    # Logged corrective context after malformed tool arguments or failed edits.
+    - id: tool-recovery
+      name: '@deepseek-ai/dsh-tool-recovery'
+
     # The shared base enables the stable model-facing web_search and web_fetch
     # tools. The Web app disables this host row and composes both tools per agent
     # preset; products with a stricter network policy override tool-web. Search

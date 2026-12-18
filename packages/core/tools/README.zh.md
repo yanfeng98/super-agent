@@ -32,7 +32,7 @@ kind: "package-reference"
 <a id="register-a-tool"></a>
 ### 注册工具
 
-`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明，以及只返回所声明 JSON 值的 `execute` 主体。模型参数在执行前被校验；无效输入变成普通错误结果。
+`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明，以及只返回所声明 JSON 值的 `execute` 主体。模型参数在执行前被校验；无效输入变成普通错误结果。在严格校验失败前，模型参数会先经过保守的 schema 引导修复：规范化 snake_case/camelCase 键别名、字符串编码的布尔值／数字／JSON 容器，以及可选 `null` 占位符（直接忽略）。调用批次解析顶层畸形 JSON 文本时也会做保守修复（尾随逗号、注释、字符串内原始控制字符、代码围栏）。无歧义的修复是静默且确定性的；仍无效的值由校验报告，`tools/pre-execute` 依旧不能改写已冻结的参数。
 
 规范值属于执行过程；Session 记录渲染后的内容及可选展示元数据。替换或脱敏这些内容不会移除程序化调用方可读取的规范值；需要禁止该访问的策略必须阻止执行或替换该值。
 
@@ -130,6 +130,7 @@ ctx.tools.register(defineTool({
 - [`src/native-registry.ts`](src/native-registry.ts) — `NativeToolRegistry`，其条目是可由模型调用的工具。
 - [`src/pipeline.ts`](src/pipeline.ts) — 共享的 `prepare`、`dispatch`、`complete` 阶段、阶段结果类型与批次入口。
 - [`src/batch.ts`](src/batch.ts) — 并发调度、结果顺序与可选 Session 日志.
+- [`src/argument-repair.ts`](src/argument-repair.ts) — 类型化校验前的保守 JSON 文本修复与 schema 引导参数规范化。
 - [`src/events.ts`](src/events.ts) — 共享执行策略事件.
 - [`src/schema.ts`](src/schema.ts) — 类型化工具定义与面向模型的 schema 投影。
 - [`src/json-schema.ts`](src/json-schema.ts) — 支持的 JSON Schema 校验.
@@ -187,7 +188,7 @@ ctx.tools.register(defineTool({
 
 #### 模型看到什么
 
-循环会保留模型发出的参数与注册表的最终内容。任何抛出异常或遭到拒绝的调用，都会转换为确切的 `Error: <message>`；结构化的用户可见失败详情不会加入该消息。PTC mode 只返回外层程序打印的行与呈现后的返回值；两者都为空时返回 `(run_code completed with no output)`；失败时返回 `Error: code run failed (<kind>): <message>`，并根据是否存在已捕获内容，在其后附加 `Captured output:` 与捕获的行。内部分发事件只保留在日志中；成功且含图片的子结果会在外层结果之后作为带来源归属的上下文追加。
+循环会保留模型发出的参数与注册表的最终内容。修复后的参数只影响执行；日志中的 assistant 参数与 `tool/call` 参数仍是模型发出的文本，工具结果则反映修复后调用的结果。任何抛出异常或遭到拒绝的调用，都会转换为确切的 `Error: <message>`；结构化的用户可见失败详情不会加入该消息。PTC mode 只返回外层程序打印的行与呈现后的返回值；两者都为空时返回 `(run_code completed with no output)`；失败时返回 `Error: code run failed (<kind>): <message>`，并根据是否存在已捕获内容，在其后附加 `Captured output:` 与捕获的行。内部分发事件只保留在日志中；成功且含图片的子结果会在外层结果之后作为带来源归属的上下文追加。
 
 #### Token 影响
 

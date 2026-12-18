@@ -19,6 +19,7 @@ import type { SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import type { ToolExecutionInput, ToolExecutionMode, ToolExecutionResult, ToolRunContext } from './contracts.ts'
 import type { ScheduledToolDispatch, ToolExecutionPipeline } from './pipeline.ts'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
+import { parseToolCallArguments } from './argument-repair.ts'
 
 /** Concurrency-safe calls of one batch that run at once when the batch sets no `maxParallelToolCalls`. */
 export const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10
@@ -64,7 +65,7 @@ export async function executeToolBatch(input: ToolBatchInput, pipeline: ToolExec
       exec: {
         callId: block.id,
         name: block.name,
-        arguments: parseArguments(block.arguments),
+        arguments: parseToolCallArguments(block.arguments),
         ...agent === undefined ? {} : { agent },
         ...toolStep === undefined ? {} : { toolStep },
         signal,
@@ -92,16 +93,6 @@ export async function executeToolBatch(input: ToolBatchInput, pipeline: ToolExec
     return settlement.result(concluded)
   } catch (error: unknown) {
     throw new ToolBatchExecutionError(error, settlement.result())
-  }
-}
-
-/** Parse model arguments, preserving invalid JSON as text and mapping empty input to `{}`. */
-function parseArguments(raw: string): unknown {
-  try {
-    return raw ? JSON.parse(raw) : {}
-  } catch (_error: unknown) {
-    // Preserve malformed model input for tool-owned argument diagnostics.
-    return raw
   }
 }
 
