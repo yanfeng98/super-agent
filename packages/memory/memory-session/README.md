@@ -69,7 +69,7 @@ Expected `MemoryError` failures become actionable command error text with a next
 
 ### Projection messages
 
-At an eligible pre-step of a top-level session, the plugin reads the host-only memory pin projection and asks the memory service to compile a projection. A session with no committed memory receives no baseline. A new session with committed memory receives one baseline pinned to the identity and revision; existing pinned revisions are never silently rewritten. When `HEAD` moves, the next request receives at most one bounded update from the pinned revision to current `HEAD`, coalescing intermediate commits. A missing pinned revision or changed identity produces a fresh baseline with a reset notice, and an accepted compaction (`compaction/end` without `error`) produces a fresh baseline at current `HEAD`; a failed compaction does not. Resume and fork reuse the recorded pin while its revision exists.
+At an eligible pre-step of a top-level session, the plugin reads the host-only memory pin projection and asks the memory service to compile a projection. A session with no committed memory receives no baseline. A new session with committed memory receives one baseline pinned to the identity and revision; existing pinned revisions are never silently rewritten. When `HEAD` moves, the next request receives at most one bounded update from the pinned revision to current `HEAD`, coalescing intermediate commits. A missing pinned revision or changed identity produces a fresh baseline with a reset notice when committed memory still contains notes, and an accepted compaction (`compaction/end` without `error`) produces a fresh baseline at current `HEAD`; a failed compaction does not. Resume and fork reuse the recorded pin while its revision exists.
 
 Projection messages are placed after the claimed user input of the step and before runtime-context additions. Their source is `{ kind: 'memory', form: 'recall', phase: 'baseline' | 'update', identity, revision }`, with `fromRevision` on updates, plus `reset` and `reason` on baselines. Note names and bodies are credential-masked and cannot close the feature-owned `<memory-context>`, `<memory-update>`, or `<system-reminder>` frames. Memory failures are logged as warnings and skipped rather than failing the main task.
 
@@ -169,7 +169,8 @@ Append-only: the nudge follows the existing prefix, never rewrites earlier messa
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Automation lives beside this package** — `/memory reflect`, `/memory dream`, `/memory retry`, `/memory jobs`, the write nudge, facts extraction, idle/close dream triggers, and the read-only recall sidecar delegate or run work in `dsh-memory-automation`; this package declares the durable reminder message source.
+- **Automation lives beside this package** — `/memory reflect`, `/memory dream`, `/memory retry`, `/memory jobs`, facts extraction, idle/close dream triggers, and the read-only recall sidecar delegate or run work in `dsh-memory-automation`; this package owns the write nudge and declares the durable reminder message source.
+- **Stored older sessions need a session reader** — `/memory reflect <sessionId>` for an inactive stored top-level session requires a mounted session query or session data reader; an unavailable session returns an explicit error.
 - **No idle refresh** — committed memory changes are projected only at the next top-level pre-step; an idle session wakes for no memory message.
 - **Recall delivery is separate** — this package declares the durable reminder message source, while `dsh-memory-automation` runs the read-only judge and delivers accepted reminders at safe boundaries.
 

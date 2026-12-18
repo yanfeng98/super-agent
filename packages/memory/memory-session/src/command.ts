@@ -162,7 +162,22 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
   }
   const command = parseMemoryCommand(invocation.rawInput)
   if (command.kind === 'invalid') return { kind: 'error', text: command.text }
-  const cwd = ctx.workingDirectory.get(invocation.agent.session)
+  let cwd: string
+  try {
+    cwd = ctx.workingDirectory.get(invocation.agent.session)
+  } catch (error) {
+    const fallback = invocation.agent.session.header.cwd
+    if (fallback === undefined) {
+      return {
+        kind: 'error',
+        text: ctx.memory.mask(
+          `Memory workspace directory is unavailable: ${error instanceof Error ? error.message : String(error)}\n`
+          + 'Check that the session working directory exists and is readable, then retry.',
+        ),
+      }
+    }
+    cwd = fallback
+  }
   const sessionId = String(invocation.agent.session.id)
   try {
     switch (command.kind) {

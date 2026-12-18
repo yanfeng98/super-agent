@@ -10,7 +10,7 @@ import {
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
-  MemoryJobState, MemoryJobView, MemoryModelStatus, MemoryWorkspaceNote, MemoryWorkspaceNoteSummary,
+  MemoryJobKind, MemoryJobState, MemoryJobView, MemoryModelStatus, MemoryWorkspaceNote, MemoryWorkspaceNoteSummary,
   MemoryWorkspaceSnapshot,
 } from '@deepseek-ai/dsh-memory/client'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
@@ -84,6 +84,16 @@ function jobStateLabel(state: MemoryJobState, t: Translate): string {
     case 'completed': return t('automation.job.state.completed')
     /* v8 ignore next -- closed MemoryJobState union */
     default: return state
+  }
+}
+
+function jobKindLabel(kind: MemoryJobKind, t: Translate): string {
+  switch (kind) {
+    case 'reflection': return t('automation.job.kind.reflection')
+    case 'facts': return t('automation.job.kind.facts')
+    case 'dream': return t('automation.job.kind.dream')
+    /* v8 ignore next -- closed MemoryJobKind union */
+    default: return kind
   }
 }
 
@@ -525,8 +535,17 @@ function WorkspaceMemoryView({
                   </p>
                 )}
                 {snapshot.notice !== undefined && snapshot.notice.sessionId === currentSessionId && (
-                  <div className={css.inheritedNotice} role="status" data-memory-notice>
-                    <p>{t('notice.inheritedCost', { model: modelSelectionText(snapshot.model, t) })}</p>
+                  <div
+                    className={css.inheritedNotice}
+                    role="status"
+                    data-memory-notice
+                    data-memory-notice-kind={snapshot.notice.kind}
+                  >
+                    <p>
+                      {snapshot.notice.kind === 'inherited-cost'
+                        ? t('notice.inheritedCost', { model: modelSelectionText(snapshot.model, t) })
+                        : snapshot.notice.text}
+                    </p>
                     <Button variant="outline" size="sm" disabled={automationBusy !== null} onClick={dismissModelNotice}>
                       {t('notice.dismiss')}
                     </Button>
@@ -603,14 +622,14 @@ function WorkspaceMemoryView({
                   ? <p className={css.automationHint}>{t('automation.jobs.empty')}</p>
                   : (
                     <ul className={css.jobList} data-memory-jobs>
-                      {snapshot.jobs.slice(0, 10).map(job => (
+                      {snapshot.jobs.map(job => (
                         <li key={job.id} className={css.jobRow} data-memory-job={job.state} data-memory-job-id={job.id}>
                           <div className={css.jobHeader}>
                             <span className={css.jobState} data-memory-job-state={job.state}>
                               {jobStateLabel(job.state, t)}
                             </span>
                             <span className={css.jobMeta} data-memory-job-kind={job.kind}>
-                              {job.kind === 'dream' ? t('automation.job.kind.dream') : t('automation.job.kind.reflection')}
+                              {jobKindLabel(job.kind, t)}
                             </span>
                             <span className={css.jobMeta}>{jobTriggerLabel(job, t)}</span>
                             <span className={css.jobMeta}>{job.id.slice(0, 8)}</span>
@@ -697,7 +716,7 @@ function WorkspaceMemoryView({
                     <Button variant="outline" size="sm" onClick={retrySnapshot}>{t('retry')}</Button>
                   </div>
                 )}
-                <div className={css.list}>
+                <div className={css.list} role="region" aria-label={t('list.label')}>
                   {feedback?.kind === 'deleted' && (
                     <div className={clsx(css.feedback, css.feedbackSuccess)} role="status" data-memory-feedback="deleted">
                       <p>{t('feedback.deleted', { revision: shortRevision(feedback.revision) })}</p>

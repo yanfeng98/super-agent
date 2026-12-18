@@ -18,7 +18,7 @@ Git 检出内的工作目录解析为主检出/公共仓库根目录，因此链
 
 ## 管理 Remote 与 Web 界面
 
-服务暴露类型化的 `memory` Remote 命名空间（`workspaceSnapshot`、`workspaceRead`、`workspaceWrite`、`workspaceDelete`、`workspaceReflect`、`workspaceDream`、`workspaceRetry` 与 `workspaceAcknowledgeNotice`）供 Web 记忆页面使用。快照与读取返回已提交数据、带专用/继承来源与可用性的生效后台模型状态、持久反思、事实抽取与梦境任务视图、任意待处理一次性继承成本提示以及可见持久状态降级；写入与删除以 `user` 写入者类型并携带显式 `expectedRevision` 提交，因此移动后的 `HEAD` 会以带当前与预期修订的 `memory/conflict` 失败并保留草稿；反思（支持活跃或较旧已存储的同工作区顶层会话）、梦境与重试通过同一校验提交路径驱动自动化运行时；确认操作清除会话提示而不进入模型上下文。校验失败映射为类型化 `memory/*` Remote 失败，凭据拒绝只报告模式类别，预期失败绝不产生部分提交。Web 页面只作用于当前工作区：列出系统笔记与其他笔记、按路径与描述筛选、打开存储笔记编辑、带 frontmatter 校验与乐观冲突处理保存和删除、显示模型来源与降级状态、忽略一次性继承成本提示、选择当前或同工作区较旧顶层会话进行反思、触发梦境整理、重试停泊任务，并在没有可用工作区时显示明确空状态。Chat 通过 `conversation.chat.context` 链条把记忆基线与更新消息渲染为专用可折叠块，折叠时标签、来源身份与钉住修订仍可见，把写入提醒渲染为独立提醒卡片，并把召回提醒渲染为独立记忆提醒块，显示来源笔记路径与仅供参考免责声明；其他上下文来源保留通用行。
+服务暴露类型化的 `memory` Remote 命名空间（`workspaceSnapshot`、`workspaceRead`、`workspaceWrite`、`workspaceDelete`、`workspaceReflect`、`workspaceDream`、`workspaceRetry` 与 `workspaceAcknowledgeNotice`）供 Web 记忆页面使用。快照与读取返回已提交数据、带专用/继承来源与可用性的生效后台模型状态、持久反思、事实抽取与梦境任务视图、任意待处理一次性记忆提示以及可见持久状态降级；写入与删除以 `user` 写入者类型并携带显式 `expectedRevision` 提交，因此移动后的 `HEAD` 会以带当前与预期修订的 `memory/conflict` 失败并保留草稿；反思（支持活跃或较旧已存储的同工作区顶层会话）、梦境与重试通过同一校验提交路径驱动自动化运行时；确认操作清除会话提示而不进入模型上下文。校验失败映射为类型化 `memory/*` Remote 失败，凭据拒绝只报告模式类别，预期失败绝不产生部分提交。Web 页面只作用于当前工作区：列出系统笔记与其他笔记、按路径与描述筛选、打开存储笔记编辑、带 frontmatter 校验与乐观冲突处理保存和删除、显示模型来源与降级状态、忽略待处理的一次性记忆提示、选择当前或同工作区较旧顶层会话进行反思、触发梦境整理、重试停泊任务，并在没有可用工作区时显示明确空状态。Chat 通过 `conversation.chat.context` 链条把记忆基线与更新消息渲染为专用可折叠块，折叠时标签、来源身份与钉住修订仍可见，把写入提醒渲染为独立提醒卡片，并把召回提醒渲染为独立记忆提醒块，显示来源笔记路径与仅供参考免责声明；其他上下文来源保留通用行。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 

@@ -55,7 +55,7 @@ export const DEFAULT_BACKOFF_BASE_MS = 1_000
 export const DEFAULT_BACKOFF_MAX_MS = 300_000
 /** Default failed attempts before an automatic memory job parks for manual retry. */
 export const DEFAULT_MAX_ATTEMPTS = 5
-/** Default maximum queued reflection jobs per top-level session (one coalesced waiting slot). */
+/** Default maximum queued automatic jobs per top-level session and job kind (one coalesced waiting slot). */
 export const DEFAULT_MAX_QUEUED_PER_SESSION = 1
 /** Default maximum queued automatic memory jobs per workspace identity. */
 export const DEFAULT_MAX_QUEUED_TOTAL = 16
@@ -104,6 +104,8 @@ export const DEFAULT_RECALL_MAX_USER_TERMS = 4
 /** Default maximum tool-argument terms in one recall lexical query. */
 export const DEFAULT_RECALL_MAX_TOOL_TERMS = 2
 
+/** Largest accepted millisecond timer delay that Node timers represent without clamping. */
+export const MAX_TIMER_MS = 2_147_483_647
 /** Smallest accepted projection or update budget. */
 export const MIN_PROJECTION_BUDGET_CHARS = 128
 /** Smallest accepted note byte limit. */
@@ -169,7 +171,7 @@ export interface Config {
   backoffMaxMs?: number
   /** Failed attempts before an automatic memory job parks for manual retry; defaults to 5. */
   maxAttempts?: number
-  /** Maximum queued automatic memory jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
+  /** Maximum queued automatic memory jobs per top-level session and job kind; defaults to 1 (one coalesced waiting slot). */
   maxQueuedPerSession?: number
   /** Maximum queued automatic memory jobs per workspace identity; defaults to 16. */
   maxQueuedTotal?: number
@@ -248,8 +250,8 @@ export const Config: z<Config> = z.object({
     .default(DEFAULT_EXTERNAL_BUDGET_CHARS),
   updateBudgetChars: z.number().step(1).min(MIN_PROJECTION_BUDGET_CHARS).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_UPDATE_BUDGET_CHARS),
-  lockTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_LOCK_TIMEOUT_MS),
-  gitTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_GIT_TIMEOUT_MS),
+  lockTimeoutMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_LOCK_TIMEOUT_MS),
+  gitTimeoutMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_GIT_TIMEOUT_MS),
   memoryModel: z.object({
     provider: z.string(),
     model: z.string(),
@@ -257,23 +259,23 @@ export const Config: z<Config> = z.object({
   }),
   writeNudgeTurns: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_WRITE_NUDGE_TURNS),
   reflectionSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_STEPS),
-  dreamIdleMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_DREAM_IDLE_MS),
-  dreamMinIntervalMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_DREAM_MIN_INTERVAL_MS),
+  dreamIdleMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_DREAM_IDLE_MS),
+  dreamMinIntervalMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_DREAM_MIN_INTERVAL_MS),
   reflectionSnapshotChars: z.number().step(1).min(MIN_PROJECTION_BUDGET_CHARS).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_REFLECTION_SNAPSHOT_CHARS),
   reflectionMaxSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_MAX_STEPS),
   reflectionMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_REFLECTION_MAX_TOOL_CALLS),
-  reflectionTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_REFLECTION_TIMEOUT_MS),
+  reflectionTimeoutMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_REFLECTION_TIMEOUT_MS),
   factsDebounceTurns: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_DEBOUNCE_TURNS),
   factsSnapshotChars: z.number().step(1).min(MIN_PROJECTION_BUDGET_CHARS).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_FACTS_SNAPSHOT_CHARS),
   factsMaxSteps: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_MAX_STEPS),
   factsMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_MAX_TOOL_CALLS),
-  factsTimeoutMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_FACTS_TIMEOUT_MS),
+  factsTimeoutMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_FACTS_TIMEOUT_MS),
   workerMaxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_WORKER_MAX_TOKENS),
-  backoffBaseMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_BACKOFF_BASE_MS),
-  backoffMaxMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_BACKOFF_MAX_MS),
+  backoffBaseMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_BACKOFF_BASE_MS),
+  backoffMaxMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_BACKOFF_MAX_MS),
   maxAttempts: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_ATTEMPTS),
   maxQueuedPerSession: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_QUEUED_PER_SESSION),
   maxQueuedTotal: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_QUEUED_TOTAL),
@@ -282,12 +284,12 @@ export const Config: z<Config> = z.object({
     .default(DEFAULT_RECALL_MAX_CANDIDATES),
   recallWakesPerWindow: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_RECALL_WAKES_PER_WINDOW),
-  recallCooldownMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_COOLDOWN_MS),
+  recallCooldownMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_RECALL_COOLDOWN_MS),
   recallWakeConcurrency: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_RECALL_WAKE_CONCURRENCY),
-  recallSlotWaitMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_SLOT_WAIT_MS),
-  recallWakeDeadlineMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_WAKE_DEADLINE_MS),
-  recallWakeHardCapMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_WAKE_HARD_CAP_MS),
+  recallSlotWaitMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_RECALL_SLOT_WAIT_MS),
+  recallWakeDeadlineMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_RECALL_WAKE_DEADLINE_MS),
+  recallWakeHardCapMs: z.number().step(1).min(1).max(MAX_TIMER_MS).default(DEFAULT_RECALL_WAKE_HARD_CAP_MS),
   recallMaxToolCalls: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_RECALL_MAX_TOOL_CALLS),
   recallContextBudgetTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
@@ -304,9 +306,9 @@ export const Config: z<Config> = z.object({
   recallRetainedEvents: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_RECALL_RETAINED_EVENTS),
   recallSummaryChars: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_RECALL_SUMMARY_CHARS),
-  recallBackoffBaseMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+  recallBackoffBaseMs: z.number().step(1).min(1).max(MAX_TIMER_MS)
     .default(DEFAULT_RECALL_BACKOFF_BASE_MS),
-  recallBackoffMaxMs: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
+  recallBackoffMaxMs: z.number().step(1).min(1).max(MAX_TIMER_MS)
     .default(DEFAULT_RECALL_BACKOFF_MAX_MS),
   recallMaxUserTerms: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER)
     .default(DEFAULT_RECALL_MAX_USER_TERMS),
@@ -474,20 +476,22 @@ function unitFraction(name: string, value: number): number {
  */
 export function resolveConfig(config: Config = {}): ResolvedConfig {
   const memoryModel = resolveMemoryModel(config.memoryModel)
-  const backoffBaseMs = positiveInteger('backoffBaseMs', config.backoffBaseMs ?? DEFAULT_BACKOFF_BASE_MS, 1)
-  const backoffMaxMs = positiveInteger('backoffMaxMs', config.backoffMaxMs ?? DEFAULT_BACKOFF_MAX_MS, 1)
+  const backoffBaseMs = boundedInteger('backoffBaseMs', config.backoffBaseMs ?? DEFAULT_BACKOFF_BASE_MS, 1, MAX_TIMER_MS)
+  const backoffMaxMs = boundedInteger('backoffMaxMs', config.backoffMaxMs ?? DEFAULT_BACKOFF_MAX_MS, 1, MAX_TIMER_MS)
   if (backoffMaxMs < backoffBaseMs) {
     throw new MemoryError('memory: backoffMaxMs must be greater than or equal to backoffBaseMs', 'MEMORY_INVALID_CONFIG')
   }
-  const recallBackoffBaseMs = positiveInteger(
+  const recallBackoffBaseMs = boundedInteger(
     'recallBackoffBaseMs',
     config.recallBackoffBaseMs ?? DEFAULT_RECALL_BACKOFF_BASE_MS,
     1,
+    MAX_TIMER_MS,
   )
-  const recallBackoffMaxMs = positiveInteger(
+  const recallBackoffMaxMs = boundedInteger(
     'recallBackoffMaxMs',
     config.recallBackoffMaxMs ?? DEFAULT_RECALL_BACKOFF_MAX_MS,
     1,
+    MAX_TIMER_MS,
   )
   if (recallBackoffMaxMs < recallBackoffBaseMs) {
     throw new MemoryError(
@@ -514,16 +518,17 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
       config.updateBudgetChars ?? DEFAULT_UPDATE_BUDGET_CHARS,
       MIN_PROJECTION_BUDGET_CHARS,
     ),
-    lockTimeoutMs: positiveInteger('lockTimeoutMs', config.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS, 1),
-    gitTimeoutMs: positiveInteger('gitTimeoutMs', config.gitTimeoutMs ?? DEFAULT_GIT_TIMEOUT_MS, 1),
+    lockTimeoutMs: boundedInteger('lockTimeoutMs', config.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS, 1, MAX_TIMER_MS),
+    gitTimeoutMs: boundedInteger('gitTimeoutMs', config.gitTimeoutMs ?? DEFAULT_GIT_TIMEOUT_MS, 1, MAX_TIMER_MS),
     ...memoryModel === undefined ? {} : { memoryModel },
     writeNudgeTurns: positiveInteger('writeNudgeTurns', config.writeNudgeTurns ?? DEFAULT_WRITE_NUDGE_TURNS, 1),
     reflectionSteps: positiveInteger('reflectionSteps', config.reflectionSteps ?? DEFAULT_REFLECTION_STEPS, 1),
-    dreamIdleMs: positiveInteger('dreamIdleMs', config.dreamIdleMs ?? DEFAULT_DREAM_IDLE_MS, 1),
-    dreamMinIntervalMs: positiveInteger(
+    dreamIdleMs: boundedInteger('dreamIdleMs', config.dreamIdleMs ?? DEFAULT_DREAM_IDLE_MS, 1, MAX_TIMER_MS),
+    dreamMinIntervalMs: boundedInteger(
       'dreamMinIntervalMs',
       config.dreamMinIntervalMs ?? DEFAULT_DREAM_MIN_INTERVAL_MS,
       1,
+      MAX_TIMER_MS,
     ),
     reflectionSnapshotChars: positiveInteger(
       'reflectionSnapshotChars',
@@ -536,10 +541,11 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
       config.reflectionMaxToolCalls ?? DEFAULT_REFLECTION_MAX_TOOL_CALLS,
       1,
     ),
-    reflectionTimeoutMs: positiveInteger(
+    reflectionTimeoutMs: boundedInteger(
       'reflectionTimeoutMs',
       config.reflectionTimeoutMs ?? DEFAULT_REFLECTION_TIMEOUT_MS,
       1,
+      MAX_TIMER_MS,
     ),
     factsDebounceTurns: positiveInteger(
       'factsDebounceTurns',
@@ -557,7 +563,7 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
       config.factsMaxToolCalls ?? DEFAULT_FACTS_MAX_TOOL_CALLS,
       1,
     ),
-    factsTimeoutMs: positiveInteger('factsTimeoutMs', config.factsTimeoutMs ?? DEFAULT_FACTS_TIMEOUT_MS, 1),
+    factsTimeoutMs: boundedInteger('factsTimeoutMs', config.factsTimeoutMs ?? DEFAULT_FACTS_TIMEOUT_MS, 1, MAX_TIMER_MS),
     workerMaxTokens: positiveInteger('workerMaxTokens', config.workerMaxTokens ?? DEFAULT_WORKER_MAX_TOKENS, 1),
     backoffBaseMs,
     backoffMaxMs,
@@ -580,22 +586,24 @@ export function resolveConfig(config: Config = {}): ResolvedConfig {
       config.recallWakesPerWindow ?? DEFAULT_RECALL_WAKES_PER_WINDOW,
       1,
     ),
-    recallCooldownMs: positiveInteger('recallCooldownMs', config.recallCooldownMs ?? DEFAULT_RECALL_COOLDOWN_MS, 1),
+    recallCooldownMs: boundedInteger('recallCooldownMs', config.recallCooldownMs ?? DEFAULT_RECALL_COOLDOWN_MS, 1, MAX_TIMER_MS),
     recallWakeConcurrency: positiveInteger(
       'recallWakeConcurrency',
       config.recallWakeConcurrency ?? DEFAULT_RECALL_WAKE_CONCURRENCY,
       1,
     ),
-    recallSlotWaitMs: positiveInteger('recallSlotWaitMs', config.recallSlotWaitMs ?? DEFAULT_RECALL_SLOT_WAIT_MS, 1),
-    recallWakeDeadlineMs: positiveInteger(
+    recallSlotWaitMs: boundedInteger('recallSlotWaitMs', config.recallSlotWaitMs ?? DEFAULT_RECALL_SLOT_WAIT_MS, 1, MAX_TIMER_MS),
+    recallWakeDeadlineMs: boundedInteger(
       'recallWakeDeadlineMs',
       config.recallWakeDeadlineMs ?? DEFAULT_RECALL_WAKE_DEADLINE_MS,
       1,
+      MAX_TIMER_MS,
     ),
-    recallWakeHardCapMs: positiveInteger(
+    recallWakeHardCapMs: boundedInteger(
       'recallWakeHardCapMs',
       config.recallWakeHardCapMs ?? DEFAULT_RECALL_WAKE_HARD_CAP_MS,
       1,
+      MAX_TIMER_MS,
     ),
     recallMaxToolCalls: positiveInteger(
       'recallMaxToolCalls',

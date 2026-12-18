@@ -386,6 +386,8 @@ describe('validateRecallObservation', () => {
       'Try the cache.',
       'Go to the release page.',
       'Note that the cache is warm.',
+      'The note records the release flow. Run the release script.',
+      'The note records: run the release script.',
     ]) {
       expectRejected(raw)
     }
@@ -402,6 +404,8 @@ describe('validateRecallObservation', () => {
       "The note records that you'll retry.",
       "The note records that you've tagged.",
       "The note records that you'd prefer it.",
+      '该笔记记录你需要运行测试。',
+      '이 노트는 당신의 캐시 정책을 기록합니다.',
     ]) {
       expectRejected(raw)
     }

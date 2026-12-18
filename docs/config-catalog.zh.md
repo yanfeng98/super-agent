@@ -3858,7 +3858,7 @@ export interface Config {
   backoffMaxMs?: number
   /** Failed attempts before an automatic memory job parks for manual retry; defaults to 5. */
   maxAttempts?: number
-  /** Maximum queued automatic memory jobs per top-level session; defaults to 1 (one coalesced waiting slot). */
+  /** Maximum queued automatic memory jobs per top-level session and job kind; defaults to 1 (one coalesced waiting slot). */
   maxQueuedPerSession?: number
   /** Maximum queued automatic memory jobs per workspace identity; defaults to 16. */
   maxQueuedTotal?: number

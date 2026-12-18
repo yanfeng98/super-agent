@@ -152,7 +152,17 @@ export function registerMemoryTool(ctx: Context): void {
       if (agent === undefined) {
         throw new ToolContextUnavailableError('memory tool requires an owning agent session')
       }
-      const cwd = ctx.workingDirectory.get(agent.session)
+      let cwd: string
+      try {
+        cwd = ctx.workingDirectory.get(agent.session)
+      } catch (error) {
+        if (agent.session.header.cwd === undefined) {
+          throw new ToolContextUnavailableError(
+            `memory tool could not resolve the session working directory: ${ctx.memory.mask(error instanceof Error ? error.message : String(error))}`,
+          )
+        }
+        cwd = agent.session.header.cwd
+      }
       switch (args.operation) {
         case 'list': {
           const result = await ctx.memory.list(cwd, exec.signal)

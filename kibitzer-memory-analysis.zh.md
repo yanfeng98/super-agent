@@ -1,7 +1,7 @@
 # Kibitzer 跨会话记忆与提醒：作用、工作机制与对 DSH 的借鉴
 
 > 分析对象：<https://github.com/code-yeongyu/oh-my-openagent>（`dev` 分支，抓取快照提交 `bb2fb40fe661fb9c42f0662c69e1310c6b3ec362`；核心实现位于 `packages/memory-core/` 与 `packages/omo-senpi/src/components/memory/`，运行在 Senpi 宿主上）
-> 对照实现：本仓库工作区分支 `agent/research-kibitzer-memory-541eafb55c85`，基线提交 `e8a158df62`
+> 对照实现：本仓库工作区分支 `agent/research-kibitzer-memory-541eafb55c85`，以当时仓库主分支为基线
 > 方法：直接阅读仓库源码、记忆组件说明、配置参考与相关测试，逐条给出路径与行号；未运行 oh-my-openagent 本体。
 
 ## 结论

@@ -445,7 +445,7 @@
 
 .feedbackError {
   border-color: var(--dsw-alias-state-error-primary);
-  color: var(--dsw-alias-label-error);
+  color: var(--dsw-alias-state-error-primary);
 }
 
 .feedbackActions {
@@ -494,7 +494,7 @@
 }
 
 .deleteAction {
-  color: var(--dsw-alias-label-error);
+  color: var(--dsw-alias-state-error-primary);
 }
 
 .modalActions {
@@ -577,7 +577,7 @@
 .modelDegraded,
 .jobError,
 .automationWarning {
-  color: var(--dsw-alias-label-danger, #c53);
+  color: var(--dsw-alias-state-error-primary);
   font-size: 12px;
   line-height: 18px;
 }

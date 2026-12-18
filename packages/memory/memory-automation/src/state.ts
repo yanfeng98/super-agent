@@ -20,7 +20,10 @@ const TRIGGERS: ReadonlySet<string> = new Set<MemoryJobTrigger>(['steps', 'compa
 const MAX_JOBS = 500
 const MAX_NOTICES_PER_SESSION = 20
 const MAX_PENDING_FACTS_PER_SESSION = 4096
-const MAX_STRING = 1_000_000
+/** Maximum persisted job, delta, or notice character length accepted by the durable state reader. */
+export const MAX_PERSISTED_TEXT_CHARS = 1_000_000
+const MAX_STRING = MAX_PERSISTED_TEXT_CHARS
+const JOB_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/u
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -57,7 +60,7 @@ function parseJob(raw: unknown): PersistedJob {
   const trigger = stringField(raw, 'trigger')
   const kind = stringField(raw, 'kind')
   const modelSource = stringField(raw, 'modelSource')
-  if (id === undefined || kind === undefined || !JOB_KINDS.has(kind)) {
+  if (id === undefined || !JOB_ID_PATTERN.test(id) || kind === undefined || !JOB_KINDS.has(kind)) {
     throw new Error('automation job identity or kind is invalid')
   }
   if (state === undefined || !JOB_STATES.has(state)) throw new Error('automation job state is invalid')

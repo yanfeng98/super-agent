@@ -88,7 +88,13 @@ export class RecallWakeSlots {
         await unlink(file).catch((_unlinkError: unknown) => {
           // Another process may have released or replaced the stale lock concurrently.
         })
-        const handle = await open(file, 'wx')
+        let handle
+        try {
+          handle = await open(file, 'wx')
+        } catch (openError) {
+          if (errorCode(openError) === 'EEXIST') return false
+          throw openError
+        }
         try {
           await handle.writeFile(JSON.stringify({ token, pid: process.pid, createdAt: now }), 'utf8')
         } finally {

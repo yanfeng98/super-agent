@@ -63,7 +63,7 @@ kind: "package-reference"
 | `backoffBaseMs` | `1000` | 自动记忆任务失败后的首次重试延迟 |
 | `backoffMaxMs` | `300000` | 自动记忆任务失败后的最大重试延迟 |
 | `maxAttempts` | `5` | 任务停泊等待手动重试前的失败尝试次数 |
-| `maxQueuedPerSession` | `1` | 每个顶层会话的最大排队自动记忆任务数 |
+| `maxQueuedPerSession` | `1` | 每个顶层会话及任务类别的最大排队自动记忆任务数 |
 | `maxQueuedTotal` | `16` | 每个工作区身份的最大排队自动记忆任务数 |
 | `maxActiveWriters` | `1` | 每个工作区身份的最大并发记忆 worker 数 |
 | `recallMaxCandidates` | `2` | 单次唤醒最多提供的召回候选数（0 禁用召回唤醒） |
@@ -87,17 +87,17 @@ kind: "package-reference"
 | `recallMaxUserTerms` | `4` | 单次召回词法查询的最大用户文本词数 |
 | `recallMaxToolTerms` | `2` | 单次召回词法查询的最大工具参数词数 |
 
-无效配置在插件加载时以 `MEMORY_INVALID_CONFIG` 或 Schemastery 校验错误失败。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)是字段的穷尽式参考。
+无效配置在插件加载时以 `MEMORY_INVALID_CONFIG` 或 Schemastery 校验错误失败。定时器类字段最大接受 2,147,483,647 毫秒，即 Node 定时器范围。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-memory)是字段的穷尽式参考。
 
 ### 身份与存储
 
 会话的工作目录解析为一个身份。在 Git 检出内，身份是主检出/公共仓库根目录，因此链接的 worktree 共享主检出的仓库；在 Git 之外，它是解析符号链接后的规范化工作目录。不需要 Workspace 记录。记忆仓库目录为 `memoryRoot/<hash>`，运行时状态为 `runtimeRoot/<hash>`；两者都要到首次写入时才创建。对尚无仓库的身份执行读取或投影会得到空记忆。
 
-已提交的 `HEAD` 是唯一的权威记忆。仓库是普通 Git 仓库，文件会物化在工作树中，因此人可以查看或编辑；未提交的编辑只有提交后才生效。服务写入会在每仓库文件锁下构造 blob、临时索引、树与提交对象，然后原子更新 `HEAD` 并同步已变更的工作树路径。每次提交记录 `Memory-Writer-Kind`、可选的 `Memory-Session-Id` 与可选的 `Memory-Turn-Id` trailer。
+已提交的 `HEAD` 是唯一的权威记忆。仓库是普通 Git 仓库，文件会物化在工作树中，因此人可以查看或编辑；未提交的编辑只有提交后才生效。服务写入会在每仓库文件锁下构造 blob、临时索引、树与提交对象，然后原子更新 `HEAD` 并同步已变更的工作树路径。每次提交记录 `Memory-Writer-Kind`、可选的 `Memory-Session-Id`、可选的 `Memory-Turn-Id` 与 `Memory-Committed-At-Ms` trailer。
 
 ### 笔记、提交与失败
 
-笔记路径是规范化的仓库相对 `.md` 路径；绝对路径、路径穿越、反斜杠、控制字符、`.git` 段、符号链接以及逃逸出仓库的路径都会以 `MEMORY_INVALID_PATH` 拒绝。笔记以 YAML frontmatter 开头，必须携带非空字符串 `description`；损坏的 YAML、缺少分隔符或空白描述会以 `MEMORY_INVALID_NOTE` 失败。过大的笔记以 `MEMORY_NOTE_TOO_LARGE` 失败。`system/` 下的笔记会连同正文投影；其他笔记都是外部笔记，只投影路径与描述。
+笔记路径是规范化的仓库相对 `.md` 路径；绝对路径、路径穿越、反斜杠、控制字符、`.git` 段、指令文件名（`AGENTS.md`、`CLAUDE.md`）、符号链接以及逃逸出仓库的路径都会以 `MEMORY_INVALID_PATH` 拒绝。笔记以 YAML frontmatter 开头，必须携带非空字符串 `description`；损坏的 YAML、缺少分隔符或空白描述会以 `MEMORY_INVALID_NOTE` 失败。过大的笔记以 `MEMORY_NOTE_TOO_LARGE` 失败。`system/` 下的笔记会连同正文投影；其他笔记都是外部笔记，只投影路径与描述。
 
 已识别的凭据模式（私钥、Bearer token、带前缀密钥、JWT token、高熵裸密钥、赋值与空白混淆形式，在去除零宽字符并规范化不换行字符之后识别）在笔记路径与正文上会以 `MEMORY_CREDENTIAL_REJECTED` 拒绝；错误只报告模式类别，绝不回显匹配文本。已经存储在已提交内容中的材料，在面向模型的列表、搜索摘录、读取与投影中以 `***` 遮蔽。
 
@@ -107,11 +107,11 @@ kind: "package-reference"
 
 ### 面向用户的 Remote 操作
 
-`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供八个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为该工作区的活跃或已存储顶层会话排队手动反思；`workspaceDream` 为该工作区排队手动梦境整理；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
+`MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供八个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为该工作区的活跃或已存储顶层会话排队手动反思；`workspaceDream` 为该工作区排队手动梦境整理；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/workspace-unavailable`、`memory/invalid-path`、`memory/invalid-note`、`memory/invalid-request`、`memory/note-too-large`、`memory/credential-rejected`、`memory/note-not-found`、`memory/conflict`、`memory/lock-timeout`、`memory/automation-unavailable`、`memory/session-unavailable`、`memory/job-not-found`、`memory/job-not-retryable`、`memory/queue-full`、`memory/model-unavailable` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。
 
 ### 投影编译
 
-`compileProjection()` 将会话钉住的修订与已提交 `HEAD` 比较。没有 pin 时，如果已提交记忆包含笔记，生成初始基线；有 pin 时，`HEAD` 匹配则不返回消息，`HEAD` 移动后生成一条合并更新，列出 `system/` 笔记的净变更以及新增/更新/删除的外部条目；当钉住的修订或身份不再可用时，生成带重置提示的新基线。`forceBaseline` 在接受的压缩后请求新基线。预算超限会说明哪些笔记被截断或省略，而不是静默丢弃。`dsh-memory-session` 中的会话集成决定何时注入这些消息。
+`compileProjection()` 将会话钉住的修订与已提交 `HEAD` 比较。没有 pin 时，如果已提交记忆包含笔记，生成初始基线；有 pin 时，`HEAD` 匹配则不返回消息，`HEAD` 移动后生成一条合并更新，列出 `system/` 笔记的净变更以及新增/更新/删除的外部条目；当钉住的修订或身份不再可用且已提交记忆仍包含笔记时，生成带重置提示的新基线。`forceBaseline` 在接受的压缩后请求新基线。预算超限会说明哪些笔记被截断或省略，而不是静默丢弃。`dsh-memory-session` 中的会话集成决定何时注入这些消息。
 
 -----
 
@@ -143,6 +143,7 @@ kind: "package-reference"
 | [`src/projection.ts`](src/projection.ts) | 有界基线与更新文本渲染 |
 | [`src/error.ts`](src/error.ts) | `MemoryError` 与稳定失败代码 |
 | [`src/types.ts`](src/types.ts) | 客户端安全的 Remote 请求/结果类型与 Remote 失败详情声明 |
+| [`src/automation-contract.ts`](src/automation-contract.ts) | 挂接到服务的可选自动化接口与触发通知 |
 | [`src/client.ts`](src/client.ts) | `src/types.ts` 的客户端命名空间类型重导出 |
 
 </details>

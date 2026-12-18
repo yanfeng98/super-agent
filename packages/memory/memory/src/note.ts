@@ -35,7 +35,7 @@ export interface NoteContentCheck {
 
 function invalidPath(): never {
   throw new MemoryError(
-    'memory note path must be a repository-relative .md path without absolute prefixes, traversal, backslashes, control characters, or reserved .git segments',
+    'memory note path must be a repository-relative .md path without absolute prefixes, traversal, backslashes, control characters, reserved .git segments, or instruction-file names',
     'MEMORY_INVALID_PATH',
   )
 }
@@ -74,7 +74,8 @@ export function isValidNotePath(path: string): boolean {
   const segments = path.split('/')
   for (const segment of segments) {
     if (segment === '' || segment === '.' || segment === '..') return false
-    if (segment.toLowerCase() === '.git') return false
+    const lower = segment.toLowerCase()
+    if (lower === '.git' || lower === 'agents.md' || lower === 'claude.md') return false
     if (/[\u0000-\u001f\u007f]/u.test(segment)) return false
   }
   return true

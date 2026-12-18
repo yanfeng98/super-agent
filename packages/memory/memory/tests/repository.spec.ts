@@ -6,7 +6,7 @@ import MemoryService from '@deepseek-ai/dsh-memory'
 import type { MemoryError } from '../src/error.ts'
 import type { MemoryWriter } from '../src/repository.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTempMemory, git, note, TEST_WRITER, type TempMemory } from './helpers.ts'
+import { createTempMemory, createWorkspace, git, note, TEST_WRITER, type TempMemory } from './helpers.ts'
 
 const cleanups: TempMemory[] = []
 
@@ -202,6 +202,46 @@ describe('committed memory repository and tool operations', () => {
     expect(JSON.stringify(projection)).not.toContain(secret)
   })
 
+  it('masks a stored credential that straddles the search excerpt boundary', async () => {
+    const { memory, cwd } = await setup()
+    await memory.service.write(cwd, {
+      path: 'system/safe.md',
+      content: note('Safe', 'normal'),
+    }, TEST_WRITER, { signal: signal() })
+    const identity = await memory.service.resolveIdentity(cwd, signal())
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz012345'
+    await mkdir(join(identity.repositoryPath, 'notes'), { recursive: true })
+    await writeFile(
+      join(identity.repositoryPath, 'notes/boundary.md'),
+      note('Boundary', `body ${'x'.repeat(226)} ${secret} tail`),
+      'utf8',
+    )
+    git(identity.repositoryPath, 'add', '-A')
+    git(identity.repositoryPath, 'commit', '-q', '-m', 'external boundary secret')
+    const searched = await memory.service.search(cwd, 'body', signal())
+    expect(searched.matches).toHaveLength(1)
+    expect(JSON.stringify(searched)).not.toContain('ghp_')
+    expect(JSON.stringify(searched)).toContain('***')
+  })
+
+  it('releases the write lock when a commit signal aborts before acquisition', async () => {
+    const memory = await createTempMemory({ lockTimeoutMs: 300 })
+    cleanups.push(memory)
+    const cwd = await createWorkspace(memory.root)
+    await memory.service.resolveIdentity(cwd, signal())
+    const controller = new AbortController()
+    controller.abort(new Error('cancelled before commit'))
+    await expect(memory.service.write(cwd, {
+      path: 'notes/aborted.md',
+      content: note('Aborted', 'must not commit'),
+    }, TEST_WRITER, { signal: controller.signal })).rejects.toThrow(/cancelled before commit/u)
+    const committed = await memory.service.write(cwd, {
+      path: 'notes/after-abort.md',
+      content: note('After abort', 'commits normally'),
+    }, TEST_WRITER, { signal: signal() })
+    expect(committed.action).toBe('created')
+  })
+
   it('serializes commits and rejects optimistic revision conflicts without partial commits', async () => {
     const { memory, cwd } = await setup()
     const first = (await memory.service.write(cwd, {
@@ -268,6 +308,29 @@ describe('committed memory repository and tool operations', () => {
       expect(Number(count)).toBe(6)
       const subjects = git(identity.repositoryPath, 'log', '--format=%s').trim().split('\n')
       expect(subjects.every(subject => subject.startsWith('memory: write notes/concurrent-'))).toBe(true)
+    } finally {
+      await otherCtx.fiber.dispose()
+    }
+  })
+
+  it('refreshes the session commit lookup after another service commits for the same session', async () => {
+    const memory = await createTempMemory()
+    cleanups.push(memory)
+    const cwd = join(memory.root, 'workspace')
+    await mkdir(cwd)
+    const otherCtx = new Context()
+    await otherCtx.plugin(SubprocessLocal)
+    await otherCtx.plugin(MemoryService, { memoryRoot: memory.memoryRoot, runtimeRoot: memory.runtimeRoot })
+    const otherService = otherCtx.memory
+    try {
+      expect(await memory.service.lastCommitForSession(cwd, 'shared-session', signal())).toBeNull()
+      const written = await otherService.write(cwd, {
+        path: 'notes/shared.md',
+        content: note('Shared', 'written by the other service'),
+      }, { kind: 'tool', sessionId: 'shared-session', turnId: '2' }, { signal: signal() })
+      expect(await memory.service.lastCommitForSession(cwd, 'shared-session', signal())).toMatchObject({
+        revision: written.revision,
+      })
     } finally {
       await otherCtx.fiber.dispose()
     }

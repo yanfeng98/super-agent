@@ -80,18 +80,21 @@ function boundedNumber(value: number | undefined): number | undefined {
  * Build one bounded, credential- and workspace-redacted wake record object.
  * @param record - raw wake fields.
  * @param mask - credential-masking callback.
- * @param workspacePath - session workspace path replaced by a placeholder.
+ * @param workspacePaths - workspace, identity, memory, and runtime paths replaced by a placeholder.
  * @returns the bounded record ready for JSON serialization.
  */
 export function boundRecallWakeRecord(
   record: RecallWakeRecordInput,
   mask: (text: string) => string,
-  workspacePath?: string,
+  workspacePaths?: string | readonly string[],
 ): Record<string, unknown> {
+  const paths = (typeof workspacePaths === 'string' ? [workspacePaths] : workspacePaths ?? [])
+    .filter(path => path !== '')
+    .sort((left, right) => right.length - left.length)
   const sanitize = (text: string, max: number): string => {
     let redacted = mask(text)
-    if (workspacePath !== undefined && workspacePath !== '') {
-      redacted = redacted.split(workspacePath).join('<workspace>')
+    for (const path of paths) {
+      redacted = redacted.split(path).join('<workspace>')
     }
     return codePointSlice(redacted, max)
   }
@@ -166,17 +169,17 @@ async function trimWakeLog(file: string): Promise<void> {
  * @param runtimePath - workspace identity runtime directory.
  * @param record - raw wake fields.
  * @param mask - credential-masking callback.
- * @param workspacePath - session workspace path replaced by a placeholder.
+ * @param workspacePaths - workspace, identity, memory, and runtime paths replaced by a placeholder.
  */
 export async function appendRecallWakeRecord(
   runtimePath: string,
   record: RecallWakeRecordInput,
   mask: (text: string) => string,
-  workspacePath?: string,
+  workspacePaths?: string | readonly string[],
 ): Promise<void> {
   const file = join(runtimePath, RECALL_WAKE_RECORDS_PATH)
   await mkdir(dirname(file), { recursive: true })
-  const line = serializeRecord(boundRecallWakeRecord(record, mask, workspacePath))
+  const line = serializeRecord(boundRecallWakeRecord(record, mask, workspacePaths))
   await appendFile(file, `${line}\n`, 'utf8')
   await trimWakeLog(file)
 }

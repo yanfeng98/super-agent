@@ -105,6 +105,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-input-trigger` | no | Input trigger pipeline: '/' and '@' detection, candidate menu, pick routing to registered sources |
 | `@deepseek-ai/dsh-client-ui-jobs` | no | Session panel background-job list with on-demand streaming record panels |
 | `@deepseek-ai/dsh-client-ui-layout` | no | Shell plugin: three-column AppFrame with drag handles, ctx.layout viewing-state service (navigation + panels) |
+| `@deepseek-ai/dsh-client-ui-memory` | no | Workspace memory management page, sidebar entry, and dedicated memory context blocks |
 | `@deepseek-ai/dsh-client-ui-message-feedback` | no | The Web feedback surface: per-message Like/Dislike in the assistant-message action strip and the feedback dialog behind both ratings and /feedback, backed by the messageFeedback and sessionFeedback Host Remotes |
 | `@deepseek-ai/dsh-client-ui-model-selection` | no | Model selection over the shared model catalog, Session projection, and session.selectModel |
 | `@deepseek-ai/dsh-client-ui-open-in-app` | no | Session application submenus and native opening controls for directories and previewed files |
@@ -414,6 +415,14 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-mcp-resources` | no | Scoped MCP resource discovery and reading through shared model tools |
 | `@deepseek-ai/dsh-rea` | yes | Mounts the rea MCP server (evidence-based reverse engineering of binaries, apps and runtime behavior) from the source vendored at native/rea |
 | `@deepseek-ai/dsh-rust-anything` | yes | Mounts the rust-anything MCP server (verified, unit-by-unit ports to Rust) from the crate vendored at native/rust-anything |
+
+## memory
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-memory` | yes | Per-workspace user-private Markdown-plus-Git memory repositories, committed-HEAD note operations, and projection compilation |
+| `@deepseek-ai/dsh-memory-automation` | no | Durable automatic workspace memory jobs, isolated reflection drafts, internal model workers, and validated auto-commit |
+| `@deepseek-ai/dsh-memory-session` | no | Model-facing workspace memory tool and pinned committed-memory baseline/update projection |
 
 ## persistent
 

@@ -23,6 +23,7 @@ import {
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MockAdapter, textResponse, toolCallResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
+import { scanDraft } from '../src/draft.ts'
 
 const cleanups: { ctx: Context; root: string }[] = []
 
@@ -414,7 +415,10 @@ describe('reflection triggers, worker drafts, auto-commit, and status', () => {
 
   it('rejects out-of-scope draft paths and credentials through draft tools without changing memory', async () => {
     const adapter = new MockAdapter([
-      toolCallResponse('bad-path', 'memory_draft_write', { path: 'AGENTS.md', content: 'overwrite instructions' }),
+      toolCallResponse('bad-path', 'memory_draft_write', {
+        path: 'AGENTS.md',
+        content: note('Instructions', 'overwrite instructions'),
+      }),
       toolCallResponse('bad-secret', 'memory_draft_write', {
         path: 'notes/secret.md',
         content: note('Secret', 'token sk-live-1234567890abcdef'),
@@ -619,7 +623,7 @@ describe('durable queue startup gate and fail-closed recovery', () => {
 })
 
 describe('facts extraction from settled turns', () => {
-  it('debounces four settled top-level turns into one facts job that merges facts and records provenance', async () => {
+  it('debounces four settled top-level turns into one facts job that merges facts and records attribution trailers', async () => {
     const adapter = new MockAdapter([
       textResponse('ack 1'),
       textResponse('ack 2'),
@@ -1333,5 +1337,86 @@ describe('dream consolidation and older-session reflection', () => {
     const subagent = await runCommand(harness, await createTop(harness), `/memory reflect ${subagentHeader.id}`)
     expect(subagent.kind).toBe('error')
     expect(subagent.text).toContain('top-level')
+  })
+})
+
+describe('durable state and draft hardening', () => {
+  it('rejects unsafe durable job ids as corrupt state without deleting outside the runtime', async () => {
+    const harness = await setup(new MockAdapter([]), { reflectionSteps: 1000 })
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const now = Date.now()
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [{
+        id: '..', kind: 'reflection', state: 'queued', trigger: 'manual',
+        createdAt: now, updatedAt: now, attempts: 0, maxAttempts: 5, modelSource: 'inherited',
+      }],
+      notices: {}, sessionSteps: {}, pendingFacts: {},
+    }))
+    const status = await harness.memory.automationStatus(harness.cwd, 'session-x')
+    expect(status.degraded).toContain('malformed')
+    expect(status.jobs).toEqual([])
+    const corrupt = (await readdir(identity.runtimePath)).filter(name => name.startsWith('automation.corrupt-'))
+    expect(corrupt).toHaveLength(1)
+  })
+
+  it('bounds changed draft files without failing when the committed base has more notes than the cap', async () => {
+    const harness = await setup(new MockAdapter([]), { reflectionSteps: 1000 })
+    const draftDir = join(harness.root, 'large-draft')
+    await mkdir(join(draftDir, 'notes'), { recursive: true })
+    const base = new Map<string, string>()
+    for (let index = 0; index < 130; index += 1) {
+      const path = `notes/note-${index}.md`
+      const content = note(`Note ${index}`, `content ${index}`)
+      base.set(path, content)
+      await writeFile(join(draftDir, ...path.split('/')), content, 'utf8')
+    }
+    const scanned = await scanDraft(harness.ctx, draftDir, 32 * 1024, base)
+    expect(scanned.size).toBe(130)
+    await writeFile(join(draftDir, 'notes/note-0.md'), note('Changed', 'changed content'), 'utf8')
+    await expect(scanDraft(harness.ctx, draftDir, 32 * 1024, base)).resolves.toHaveProperty('size', 130)
+    await expect(scanDraft(harness.ctx, draftDir, 32 * 1024)).rejects.toMatchObject({
+      code: 'MEMORY_WORKER_FAILED',
+    })
+  })
+
+  it('masks recognized credentials in durable job errors and notices returned by status', async () => {
+    const harness = await setup(new MockAdapter([]), { reflectionSteps: 1000 })
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const now = Date.now()
+    const secret = 'sk-live-1234567890abcdef'
+    await mkdir(identity.runtimePath, { recursive: true })
+    await writeFile(join(identity.runtimePath, 'automation.json'), JSON.stringify({
+      version: 1,
+      jobs: [{
+        id: 'parked-secret', kind: 'reflection', state: 'parked', trigger: 'manual',
+        createdAt: now, updatedAt: now, attempts: 1, maxAttempts: 1, modelSource: 'inherited',
+        error: { code: 'MEMORY_WORKER_FAILED', message: `provider failed with ${secret}` },
+      }],
+      notices: {
+        'session-x': [{
+          id: 'notice-secret', kind: 'recall-config', text: `configure ${secret}`,
+          createdAt: now, acknowledged: false,
+        }],
+      },
+      sessionSteps: {}, pendingFacts: {},
+    }))
+    const status = await harness.memory.automationStatus(harness.cwd, 'session-x')
+    expect(JSON.stringify(status)).not.toContain(secret)
+    expect(status.jobs[0]?.error?.message).toContain('***')
+    expect(status.notice?.text).toContain('***')
+  })
+
+  it('rejects manual dream requests for a subagent session', async () => {
+    const harness = await setup(new MockAdapter([]), { reflectionSteps: 1000 })
+    const parent = await createTop(harness)
+    const child = (await harness.ctx.agents.create({
+      sessionId: sessionId('child'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+      meta: { cwd: harness.cwd, parentSession: parent.session.id, origin: 'subagent', delegationDepth: 1 },
+    })).agent
+    await expect(harness.memory.requestDream(harness.cwd, String(child.session.id)))
+      .rejects.toMatchObject({ code: 'MEMORY_SESSION_UNAVAILABLE' })
   })
 })

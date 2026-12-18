@@ -57,10 +57,12 @@ async function writeNudgeFor(
   ctx: Context,
   agent: Agent,
   claimed: readonly UserMessage[],
+  turn: number,
   signal: AbortSignal,
 ): Promise<UserMessage | undefined> {
   if (ctx.tools.get(MEMORY_TOOL_NAME, agent) === undefined) return undefined
-  const cwd = ctx.workingDirectory.get(agent.session)
+  const cwd = sessionCwd(ctx, agent.session)
+  if (cwd === undefined) return undefined
   const events = await agent.session.readEvents()
   let lastNudgeSeq = -1
   for (const event of events) {
@@ -70,16 +72,25 @@ async function writeNudgeFor(
   }
   const commit = await ctx.memory.lastCommitForSession(cwd, String(agent.session.id), signal)
   signal.throwIfAborted()
-  let turns = 0
+  const countedTurns = new Set<string>()
+  let eventTurn = 'unknown'
+  let currentTurnStartedAt: number | undefined
   for (const event of events) {
+    if (event.type === 'turn/start') {
+      eventTurn = String(event.data.turn)
+      if (eventTurn === String(turn)) currentTurnStartedAt = event.time
+      continue
+    }
     if (event.type !== 'user/message' || event.data.source.kind !== 'user') continue
     if (event.seq <= lastNudgeSeq) continue
     if (commit !== null && event.time <= commit.committedAt) continue
-    turns += 1
+    countedTurns.add(eventTurn)
   }
-  for (const message of claimed) {
-    if (message.source.kind === 'user') turns += 1
+  if (claimed.some(message => message.source.kind === 'user')
+    && (commit === null || currentTurnStartedAt === undefined || currentTurnStartedAt > commit.committedAt)) {
+    countedTurns.add(String(turn))
   }
+  const turns = countedTurns.size
   if (turns < ctx.memory.config.writeNudgeTurns) return undefined
   const identity = await ctx.memory.resolveIdentity(cwd, signal)
   return memoryNudgeMessage({ identity: identity.id, turns })
@@ -141,12 +152,16 @@ export async function apply(ctx: Context): Promise<void> {
     }
   })
   const closingSessions = new Set<string>()
+  const notifiedClosed = new Set<string>()
   const notifyClosed = (session: Session): void => {
     if (!isTopLevelMemorySession(session)) return
-    ctx.memory.cancelIdleDream(String(session.id))
+    const sessionId = String(session.id)
+    if (notifiedClosed.has(sessionId)) return
+    notifiedClosed.add(sessionId)
+    ctx.memory.cancelIdleDream(sessionId)
     const cwd = sessionCwd(ctx, session)
     if (cwd === undefined) return
-    void ctx.memory.notifySessionClosed({ cwd, sessionId: String(session.id) })
+    void ctx.memory.notifySessionClosed({ cwd, sessionId })
   }
   ctx.on('agent/disposed', ({ agent }) => {
     const session = agent.session
@@ -159,14 +174,15 @@ export async function apply(ctx: Context): Promise<void> {
     notifyClosed(session)
   })
   ctx.on('agent/pre-step', async (
-    { agent, messages, step, signal },
+    { agent, messages, step, turn, signal },
     next,
   ): Promise<PreStepDecision> => {
     const decision = await next()
     if (decision.kind === 'reject') return decision
     if (step === 1 && decision.messages.length === 0) return decision
     if (!isTopLevelMemorySession(agent.session)) return decision
-    const cwd = ctx.workingDirectory.get(agent.session)
+    const cwd = sessionCwd(ctx, agent.session)
+    if (cwd === undefined) return decision
     const additions: UserMessage[] = []
     try {
       const state = projection.stateOf(agent.session)
@@ -182,7 +198,7 @@ export async function apply(ctx: Context): Promise<void> {
       ctx.logger.warn(`memory projection skipped: ${ctx.memory.mask(errorMessage(error))}`)
     }
     try {
-      const nudge = await writeNudgeFor(ctx, agent, messages, signal)
+      const nudge = await writeNudgeFor(ctx, agent, messages, turn, signal)
       if (nudge !== undefined) additions.push(nudge)
     } catch (error) {
       if (signal.aborted) signal.throwIfAborted()
@@ -190,10 +206,11 @@ export async function apply(ctx: Context): Promise<void> {
     }
     signal.throwIfAborted()
     if (additions.length === 0) return decision
-    const lastClaimedIndex = decision.messages.findLastIndex(candidate => messages.includes(candidate))
+    let insertAfter = decision.messages.findLastIndex(candidate => messages.includes(candidate))
+    if (insertAfter < 0) insertAfter = decision.messages.findLastIndex(message => message.source.kind === 'user')
     return {
       ...decision,
-      messages: decision.messages.toSpliced(lastClaimedIndex + 1, 0, ...additions),
+      messages: decision.messages.toSpliced(insertAfter + 1, 0, ...additions),
     }
   })
 }

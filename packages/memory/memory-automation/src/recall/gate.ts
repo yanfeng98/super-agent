@@ -23,6 +23,8 @@ const IMPERATIVE_OPENING = new RegExp([
   'add|remove|update|stop|start|follow|read|ignore|prefer|consider|confirm|ask|tell|try|go|note\\s+that)\\b',
 ].join(''), 'i')
 const SECOND_PERSON = /\b(?:you|your|yours|yourself|you['’]re|you['’]ll|you['’]ve|you['’]d)\b/i
+const CJK_SECOND_PERSON = /(?:你|您|你们|您的|你的)|(?:너|당신|네가|귀하)/u
+const SENTENCE_BREAK = /(?<=[.!?。！？:：])\s*/u
 const RELEVANCE_COMMENTARY = new RegExp([
   '\\b(?:is|are|seems?|appears?)\\s+(?:relevant|irrelevant|worth|useful|applicable)\\b',
   '\\bworth\\s+(?:reminding|mentioning|sharing|noting)\\b',
@@ -50,10 +52,15 @@ export function validateRecallObservation(
   }
   if (options.mask(trimmed) !== trimmed) return { ok: false, reason: 'observation contains a credential' }
   if (CONTROL_CHAR.test(trimmed)) return { ok: false, reason: 'observation contains control characters' }
-  if (IMPERATIVE_OPENING.test(trimmed)) return { ok: false, reason: 'observation must be declarative' }
-  if (SECOND_PERSON.test(trimmed)) return { ok: false, reason: 'observation must not address the user' }
+  for (const sentence of trimmed.split(SENTENCE_BREAK).filter(part => part.trim() !== '')) {
+    const part = sentence.trim()
+    if (IMPERATIVE_OPENING.test(part)) return { ok: false, reason: 'observation must be declarative' }
+    if (CHINESE_IMPERATIVE_OPENING.test(part)) return { ok: false, reason: 'observation must be declarative' }
+    if (KOREAN_REQUEST_ENDING.test(part)) return { ok: false, reason: 'observation must be declarative' }
+  }
+  if (SECOND_PERSON.test(trimmed) || CJK_SECOND_PERSON.test(trimmed)) {
+    return { ok: false, reason: 'observation must not address the user' }
+  }
   if (RELEVANCE_COMMENTARY.test(trimmed)) return { ok: false, reason: 'observation must not comment on relevance' }
-  if (KOREAN_REQUEST_ENDING.test(trimmed)) return { ok: false, reason: 'observation must be declarative' }
-  if (CHINESE_IMPERATIVE_OPENING.test(trimmed)) return { ok: false, reason: 'observation must be declarative' }
   return { ok: true, text: trimmed }
 }

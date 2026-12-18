@@ -438,6 +438,8 @@ export class RecallRuntime {
     const sidecar = this.sidecars.get(String(session.id))
     if (sidecar === undefined) return
     sidecar.pendingReminders = []
+    // Only committed reminders belong to the shown ledger; dropped pending ones must be recallable again.
+    sidecar.localShown = new Set(recallShownKeys(this.ledgerState(sidecar)))
     const inFlight = sidecar.inFlight
     if (inFlight !== undefined) {
       inFlight.abortKind = 'compaction'
@@ -643,9 +645,13 @@ export class RecallRuntime {
       if (sidecar.inFlight === inFlight) sidecar.inFlight = undefined
       if (!sidecar.closed && !this.disposed && sidecar.pendingEvaluation) {
         sidecar.pendingEvaluation = false
-        void this.enqueue(sidecar, () => {
-          this.evaluateWake(sidecar)
-        })
+        // A wake finishing after the session became idle must not start another judge call;
+        // its pending candidates wait for the next active arrival.
+        if (this.isActive(sidecar.session)) {
+          void this.enqueue(sidecar, () => {
+            this.evaluateWake(sidecar)
+          })
+        }
       }
     })
   }
@@ -780,11 +786,15 @@ export class RecallRuntime {
     }
     const shownPaths = shownLabels.slice(0, 50)
     const rejectedPaths = rejectedLabels.slice(0, 50)
+    const boundedChosen = chosen.map(candidate => ({
+      ...candidate,
+      description: codePointSlice(candidate.description, 400),
+    }))
     const envelope: RecallJudgeEnvelope = kind === 'wake'
       ? {
         kind,
         events: sidecar.stream.eventsSince(sidecar.judgeCursor),
-        candidates: chosen,
+        candidates: boundedChosen,
         shownPaths,
         rejectedPaths: [],
         taskSummary: sidecar.taskSummary,
@@ -794,7 +804,7 @@ export class RecallRuntime {
         kind,
         summary: sidecar.stream.summary(),
         events: sidecar.stream.recent(),
-        candidates: chosen,
+        candidates: boundedChosen,
         shownPaths,
         rejectedPaths,
         taskSummary: sidecar.taskSummary,
@@ -814,7 +824,18 @@ export class RecallRuntime {
       | 'toolCalls' | 'elapsedMs' | 'waitMs' | 'usage' | 'paths' | 'candidateCount'>,
   ): Promise<void> {
     try {
-      await appendRecallWakeRecord(identity.runtimePath, input, value => this.maskText(value), sidecar.cwd)
+      const workspacePaths = [
+        sidecar.cwd,
+        identity.id,
+        identity.repositoryPath,
+        identity.runtimePath,
+        ...[...sidecar.touchedProjects.values()].flatMap(touched => [
+          touched.identity.id,
+          touched.identity.repositoryPath,
+          touched.identity.runtimePath,
+        ]),
+      ]
+      await appendRecallWakeRecord(identity.runtimePath, input, value => this.maskText(value), workspacePaths)
     } catch (error) {
       this.warn(`wake record could not be appended: ${errorMessage(error)}`)
     }
@@ -837,6 +858,7 @@ export class RecallRuntime {
     let model: RecallJudgeModel | undefined
     let usage: RecallWakeUsage = {}
     let toolCalls = 0
+    const metrics: { toolCalls: number; usage: RecallWakeUsage } = { toolCalls: 0, usage: {} }
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined
     const paths = chosen.map(candidate => candidate.path)
     const record = async (
@@ -924,7 +946,14 @@ export class RecallRuntime {
         kind = 'reseed'
         messages = []
       } else kind = 'wake'
-      const { envelope, cursor } = this.buildEnvelope(sidecar, chosen, kind, identity.id)
+      let built = this.buildEnvelope(sidecar, chosen, kind, identity.id)
+      if (kind !== 'reseed' && messages.length > 0
+        && this.estimateTokens(messages) + Math.ceil(JSON.stringify(built.envelope).length / 4) >= contextThreshold) {
+        kind = 'reseed'
+        messages = []
+        built = this.buildEnvelope(sidecar, chosen, kind, identity.id)
+      }
+      const { envelope, cursor } = built
 
       const blockedKeys = this.shownKeySet(sidecar)
       for (const reminder of sidecar.pendingReminders) blockedKeys.add(reminder.key)
@@ -935,28 +964,25 @@ export class RecallRuntime {
           .map(touched => touched.identity.id)
           .filter(id => id !== identity.id),
       ]
-      let result
-      try {
-        result = await runRecallJudge({
-          ctx: this.ctx,
-          cwd: sidecar.cwd,
-          session: sidecar.session,
-          identity: identity.id,
-          allowedIdentityIds,
-          model,
-          envelope,
-          messages,
-          maxReminders: this.config.recallMaxCandidates,
-          maxToolCalls: this.config.recallMaxToolCalls,
-          maxTokens: this.config.workerMaxTokens,
-          signal,
-          mask: value => this.maskText(value),
-          isSystemPath: this.options.isSystemPath,
-          blockedKeys,
-        })
-      } catch (error) {
-        throw error
-      }
+      const result = await runRecallJudge({
+        ctx: this.ctx,
+        cwd: sidecar.cwd,
+        session: sidecar.session,
+        identity: identity.id,
+        allowedIdentityIds,
+        model,
+        envelope,
+        messages,
+        maxReminders: this.config.recallMaxCandidates,
+        maxToolCalls: this.config.recallMaxToolCalls,
+        maxTokens: this.config.workerMaxTokens,
+        signal,
+        mask: value => this.maskText(value),
+        isSystemPath: this.options.isSystemPath,
+        blockedKeys,
+        metrics,
+      })
+      signal.throwIfAborted()
       usage = result.usage
       toolCalls = result.toolCalls
       sidecar.failureStreak = 0
@@ -1027,13 +1053,22 @@ export class RecallRuntime {
         const abortReason = signal.reason as RecallAbortReason | undefined
         const kind = inFlight.abortKind ?? abortReason?.kind ?? 'closed'
         if (kind === 'compaction') {
-          await record('cancelled', 'accepted compaction replaced the observed transcript')
+          await record('cancelled', 'accepted compaction replaced the observed transcript', {
+            usage: metrics.usage,
+            toolCalls: metrics.toolCalls,
+          })
         } else if (kind === 'closed') {
-          await record('closed', 'session closed during recall wake')
+          await record('closed', 'session closed during recall wake', {
+            usage: metrics.usage,
+            toolCalls: metrics.toolCalls,
+          })
         } else {
           sidecar.failureStreak += 1
           await this.handleDiagnosticFailure(sidecar, `recall wake timed out after ${this.config.recallWakeDeadlineMs}ms`)
-          await record('timeout', `wake deadline exceeded (${this.config.recallWakeDeadlineMs}ms)`, { usage, toolCalls })
+          await record('timeout', `wake deadline exceeded (${this.config.recallWakeDeadlineMs}ms)`, {
+            usage: metrics.usage,
+            toolCalls: metrics.toolCalls,
+          })
           this.scheduleBackoff(sidecar)
         }
         return
@@ -1041,14 +1076,17 @@ export class RecallRuntime {
       if (error instanceof RecallJudgeError && error.classification === 'config') {
         await this.issueNotice(sidecar, 'recall-config',
           `Memory recall is unavailable: ${error.message} Update the memory model configuration or provider; recall recovers on the next prompt.`)
-        await record('model_unavailable', error.message, { usage, toolCalls })
+        await record('model_unavailable', error.message, {
+          usage: metrics.usage,
+          toolCalls: metrics.toolCalls,
+        })
         this.scheduleBackoff(sidecar)
         return
       }
       sidecar.failureStreak += 1
       const reason = codePointSlice(this.maskText(errorMessage(error)), 300)
       await this.handleDiagnosticFailure(sidecar, reason)
-      await record('error', reason, { usage, toolCalls })
+      await record('error', reason, { usage: metrics.usage, toolCalls: metrics.toolCalls })
       this.scheduleBackoff(sidecar)
     } finally {
       if (timeoutTimer !== undefined) clearTimeout(timeoutTimer)

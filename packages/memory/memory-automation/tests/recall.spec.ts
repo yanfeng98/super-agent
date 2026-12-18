@@ -619,6 +619,7 @@ describe('recall sidecar candidate gating and delivery', () => {
     const harness = await setup({
       main: [textResponse('first'), textResponse('second')],
       judge: [
+        toolCallResponse('j0', 'read', { file_path: 'src/secret.txt' }),
         toolCallResponse('j1', 'read', { file_path: 'src/app.ts' }),
         toolCallResponse('j2', 'read', { file_path: '../outside.txt' }),
         toolCallResponse('j3', 'read', { file_path: 'link.txt' }),
@@ -636,6 +637,8 @@ describe('recall sidecar candidate gating and delivery', () => {
     await writeFile(outside, 'OUTSIDE_SECRET\n')
     await mkdir(join(harness.cwd, 'src'))
     await writeFile(join(harness.cwd, 'src', 'app.ts'), 'const SECRET_MARKER = "publish";\n')
+    const workspaceSecret = 'sk-live-1234567890abcdef'
+    await writeFile(join(harness.cwd, 'src', 'secret.txt'), `token ${workspaceSecret}\n`)
     await writeFile(join(harness.cwd, '.gitignore'), 'ignored.txt\n')
     await writeFile(join(harness.cwd, 'ignored.txt'), 'SECRET_MARKER ignored\n')
     await symlink(outside, join(harness.cwd, 'link.txt'))
@@ -659,6 +662,8 @@ describe('recall sidecar candidate gating and delivery', () => {
     expect(judgeText).toContain('must not traverse outside the workspace')
     expect(judgeText).toContain('resolves outside the workspace')
     expect(judgeText).not.toContain('OUTSIDE_SECRET')
+    expect(judgeText).not.toContain(workspaceSecret)
+    expect(judgeText).toContain('token ***')
     expect(judgeText).toContain('notes/second.md')
     expect(judgeText).not.toContain('ignored.txt')
     expect(judgeText).not.toContain('Workspace memory reference')
@@ -686,6 +691,31 @@ describe('recall sidecar candidate gating and delivery', () => {
     expect(records[0]?.['toolCalls']).toBe(1)
     expect(harness.adapter.judgeRequests).toHaveLength(2)
     expect(await memoryReminders(agent)).toEqual([])
+  })
+
+  it('allows a nudge submission after the read-only tool-call budget is exhausted', async () => {
+    const harness = await setup({
+      main: [textResponse('first'), textResponse('second')],
+      config: { recallMaxToolCalls: 1 },
+      judge: [
+        toolCallResponse('j1', 'read', { file_path: 'README.txt' }),
+        toolCallResponse('j2', 'nudge', {
+          path: 'notes/deploy.md',
+          observation: 'The deploy note records that releases run the smoke test first.',
+        }),
+        textResponse('done'),
+      ],
+    })
+    await writeFile(join(harness.cwd, 'README.txt'), 'publish release note\n')
+    await SEED_DEPLOY(harness)
+    const identity = await harness.memory.resolveIdentity(harness.cwd)
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'publish release')
+    const records = await waitForWakeRecords(identity, 1)
+    expect(records[0]?.['status']).toBe('delivered')
+    expect(records[0]?.['toolCalls']).toBe(2)
+    await runTurn(harness.ctx, agent, 'continue')
+    expect(await memoryReminders(agent)).toHaveLength(1)
   })
 
   it('records slot busy without a model call and retries pending candidates on the next hook', async () => {

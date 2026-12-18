@@ -4,8 +4,8 @@ These captures come from the real Web application built from the repository and 
 
 ## Before / After sidebar
 
-- **Before revision:** baseline `10b80818eb` (the merged workspace-memory foundation, before this ticket's UI package). Captured from a fresh temporary `DSH_HOME` with the shipped Web composition and only the boot animation disabled for a stable frame; the sidebar has no Memory entry (`before-sidebar.png`).
-- **After revision:** this ticket's commit with the three optional rows `memory`, `memory-session`, and `ui-memory` enabled by `apps/web/tests/memory.overlay.yml`. The same fresh Web state now shows the **Memory** sidebar entry between **IM bots** and **Projects** (`after-sidebar.png`).
+- **Before:** the merged workspace-memory foundation slice, before this slice's UI package. Captured from a fresh temporary `DSH_HOME` with the shipped Web composition and only the boot animation disabled for a stable frame; the sidebar has no Memory entry (`before-sidebar.png`).
+- **After:** the memory-curation-ui slice with the optional rows then in scope (`memory`, `memory-session`, and `ui-memory`) enabled by `apps/web/tests/memory.overlay.yml`. The same fresh Web state now shows the **Memory** sidebar entry between **IM bots** and **Projects** (`after-sidebar.png`).
 
 ## After memory page
 

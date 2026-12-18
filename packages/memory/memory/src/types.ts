@@ -279,7 +279,11 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     /** The matching memory job is not in a retryable state. */
     'memory/job-not-retryable': { readonly state: string }
     /** The bounded automatic memory queue is full. */
-    'memory/queue-full': { readonly maxQueuedTotal: number }
+    'memory/queue-full': {
+      readonly scope: 'session' | 'workspace'
+      readonly maxQueuedTotal: number
+      readonly maxQueuedPerSession?: number
+    }
     /** No usable provider/model is available for background memory work. */
     'memory/model-unavailable': {
       readonly source: string

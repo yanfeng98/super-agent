@@ -128,15 +128,19 @@ export async function materializeDraft(draftDir: string, notes: readonly MemoryN
  * @param ctx - plugin context carrying the memory service.
  * @param draftDir - isolated draft directory.
  * @param maxNoteBytes - configured note byte limit.
+ * @param base - unchanged committed notes at the draft base revision; when supplied, only
+ *   added, changed, or deleted notes count against the bounded changed-file limit.
  * @returns map from validated note path to draft text.
  */
 export async function scanDraft(
   ctx: Context,
   draftDir: string,
   maxNoteBytes: number,
+  base?: ReadonlyMap<string, string>,
 ): Promise<Map<string, string>> {
   const root = resolve(draftDir)
   const files = new Map<string, string>()
+  let changedFiles = 0
   const walk = async (dir: string): Promise<void> => {
     const entries = await readdir(dir, { withFileTypes: true })
     for (const entry of entries) {
@@ -153,17 +157,32 @@ export async function scanDraft(
       }
       const rel = relative(root, full).split(sep).join('/')
       const path = ctx.memory.validateNotePath(rel)
-      if (files.size >= MAX_DRAFT_FILES) {
-        throw new MemoryError('memory draft contains too many note files', 'MEMORY_WORKER_FAILED')
-      }
       const info = await lstat(full)
       if (info.size > maxNoteBytes) {
         throw new MemoryError(`memory note exceeds the configured ${maxNoteBytes}-byte limit`, 'MEMORY_NOTE_TOO_LARGE')
       }
-      files.set(path, await readFile(full, 'utf8'))
+      const content = await readFile(full, 'utf8')
+      if (base === undefined || base.get(path) !== content) {
+        if (changedFiles >= MAX_DRAFT_FILES) {
+          throw new MemoryError('memory draft contains too many changed note files', 'MEMORY_WORKER_FAILED')
+        }
+        changedFiles += 1
+      }
+      files.set(path, content)
     }
   }
   await walk(root)
+  if (base !== undefined) {
+    let removedFiles = 0
+    for (const path of base.keys()) {
+      if (!files.has(path)) {
+        removedFiles += 1
+        if (changedFiles + removedFiles > MAX_DRAFT_FILES) {
+          throw new MemoryError('memory draft contains too many changed note files', 'MEMORY_WORKER_FAILED')
+        }
+      }
+    }
+  }
   return files
 }
 
@@ -174,6 +193,7 @@ export async function scanDraft(
  * @param maxNoteBytes - configured note byte limit.
  * @param name - tool name.
  * @param args - parsed JSON arguments object.
+ * @param base - committed notes at the draft base revision, used to bound only changed draft files.
  * @returns the tool's canonical JSON result payload.
  */
 export async function executeDraftTool(
@@ -182,6 +202,7 @@ export async function executeDraftTool(
   maxNoteBytes: number,
   name: string,
   args: Record<string, unknown>,
+  base?: ReadonlyMap<string, string>,
 ): Promise<unknown> {
   const validate = (path: unknown): string => {
     if (typeof path !== 'string' || path === '') throw new MemoryError('memory note path must be a non-empty string', 'MEMORY_INVALID_PATH')
@@ -189,7 +210,7 @@ export async function executeDraftTool(
   }
   switch (name) {
     case DRAFT_TOOL_NAMES.list: {
-      const files = await scanDraft(ctx, draftDir, maxNoteBytes)
+      const files = await scanDraft(ctx, draftDir, maxNoteBytes, base)
       return {
         notes: [...files.entries()].map(([path, content]) => ({
           path: ctx.memory.mask(path),

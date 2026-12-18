@@ -69,7 +69,7 @@ kind: "package-reference"
 
 ### 投影消息
 
-在顶层会话的合格 pre-step 中，插件读取仅 Host 的记忆 pin 投影，并让记忆服务编译投影。没有已提交记忆的会话不会收到基线。有新提交记忆的新会话收到一次钉住身份与修订的基线；已有钉住修订绝不会被静默改写。`HEAD` 移动后，下一次请求最多收到一条从钉住修订到当前 `HEAD` 的有界更新，中间多次提交会合并。钉住修订缺失或身份变化会生成带重置提示的新基线，接受的压缩（不带 `error` 的 `compaction/end`）会在当前 `HEAD` 生成新基线；失败的压缩不会。恢复与分叉在其修订仍存在时复用记录的 pin。
+在顶层会话的合格 pre-step 中，插件读取仅 Host 的记忆 pin 投影，并让记忆服务编译投影。没有已提交记忆的会话不会收到基线。有新提交记忆的新会话收到一次钉住身份与修订的基线；已有钉住修订绝不会被静默改写。`HEAD` 移动后，下一次请求最多收到一条从钉住修订到当前 `HEAD` 的有界更新，中间多次提交会合并。钉住修订缺失或身份变化会在已提交记忆仍包含笔记时生成带重置提示的新基线，接受的压缩（不带 `error` 的 `compaction/end`）会在当前 `HEAD` 生成新基线；失败的压缩不会。恢复与分叉在其修订仍存在时复用记录的 pin。
 
 投影消息位于该步骤已认领的用户输入之后、运行时上下文追加之前。其来源为 `{ kind: 'memory', form: 'recall', phase: 'baseline' | 'update', identity, revision }`，更新还带 `fromRevision`，基线还带 `reset` 与 `reason`。笔记名称与正文经过凭据遮蔽，不能关闭功能自有的 `<memory-context>`、`<memory-update>` 或 `<system-reminder>` 框架。记忆失败会记录警告并跳过，不会令主任务失败。
 
@@ -169,7 +169,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **自动化位于本包旁**——`/memory reflect`、`/memory dream`、`/memory retry`、`/memory jobs`、写入提醒、事实抽取、空闲/关闭梦境触发与只读召回旁路由 `dsh-memory-automation` 委托或运行；本包声明持久提醒消息来源。
+- **自动化位于本包旁**——`/memory reflect`、`/memory dream`、`/memory retry`、`/memory jobs`、事实抽取、空闲/关闭梦境触发与只读召回旁路由 `dsh-memory-automation` 委托或运行；写入提醒由本包拥有，本包还声明持久提醒消息来源。
 - **已存储较旧会话需要会话读取器**——为非活跃已存储顶层会话执行 `/memory reflect <sessionId>` 需要挂载会话查询或会话数据读取器；会话不可用时会返回明确错误。
 - **不进行空闲刷新** — 已提交记忆变化只会在下一个顶层 pre-step 投影；空闲会话不会因记忆消息而被唤醒。
 - **召回投递独立实现** — 本包声明持久提醒消息来源，`dsh-memory-automation` 运行只读判断者并在安全边界投递已接受提醒。

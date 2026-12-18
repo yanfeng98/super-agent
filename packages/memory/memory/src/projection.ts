@@ -83,12 +83,6 @@ function truncateChars(value: string, max: number): string {
   return output
 }
 
-/**
- * Escape feature-owned frame delimiters and credential material in untrusted
- * note text.
- * @param value - untrusted note body, path, or description.
- * @returns safe text that cannot close a feature-owned tag.
- */
 const FRAME_TAGS = [
   'system-reminder',
   'memory-context',

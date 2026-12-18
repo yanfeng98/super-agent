@@ -275,7 +275,11 @@ function remoteMemoryError(
       }, { cause: error })
     case 'MEMORY_QUEUE_FULL':
       return new RemoteError('memory/queue-full', message, {
+        scope: error.details?.['scope'] === 'session' ? 'session' : 'workspace',
         maxQueuedTotal: typeof error.details?.['maxQueuedTotal'] === 'number' ? error.details['maxQueuedTotal'] : 0,
+        ...typeof error.details?.['maxQueuedPerSession'] === 'number'
+          ? { maxQueuedPerSession: error.details['maxQueuedPerSession'] }
+          : {},
       }, { cause: error })
     case 'MEMORY_MODEL_UNAVAILABLE':
       return new RemoteError('memory/model-unavailable', message, {
@@ -327,7 +331,10 @@ export class MemoryService extends TypertRemoteService {
   private readonly repository: MemoryRepository
   private readonly identities = new Map<string, Promise<MemoryIdentity>>()
   private readonly knownIdentities = new Map<string, MemoryIdentity>()
-  private readonly sessionCommits = new Map<string, Promise<MemorySessionCommit | null>>()
+  private readonly sessionCommits = new Map<string, {
+    readonly head: string | null
+    readonly commit: Promise<MemorySessionCommit | null>
+  }>()
   private automation: MemoryAutomationFace | undefined
 
   /**
@@ -701,14 +708,15 @@ export class MemoryService extends TypertRemoteService {
   ): Promise<MemorySessionCommit | null> {
     const effective = this.signalOf(signal)
     const identity = await this.resolveIdentity(cwd, effective)
+    const head = await this.repository.headRevision(identity, effective)
     const key = `${identity.id}\0${sessionId}`
     const cached = this.sessionCommits.get(key)
-    if (cached !== undefined) return cached
+    if (cached !== undefined && cached.head === head) return cached.commit
     const pending = this.repository.lastSessionCommit(identity, sessionId, effective).catch((error: unknown) => {
-      this.sessionCommits.delete(key)
+      if (this.sessionCommits.get(key)?.commit === pending) this.sessionCommits.delete(key)
       throw error
     })
-    this.sessionCommits.set(key, pending)
+    this.sessionCommits.set(key, { head, commit: pending })
     return pending
   }
 
@@ -802,10 +810,11 @@ export class MemoryService extends TypertRemoteService {
     for (const note of snapshot.notes) {
       const haystack = `${note.path}\n${note.description}\n${note.body}`.toLowerCase()
       if (!terms.every(term => haystack.includes(term))) continue
+      const maskedBody = maskCredentials(note.body)
       matches.push({
         path: pathOf(note),
         description: descriptionOf(note),
-        excerpt: maskCredentials(excerpt(note.body, terms)),
+        excerpt: maskCredentials(excerpt(maskedBody, terms)),
       })
     }
     return { revision: snapshot.revision, matches }
@@ -918,10 +927,13 @@ export class MemoryService extends TypertRemoteService {
       signal: effective,
     })
     if (writer.sessionId !== undefined) {
-      this.sessionCommits.set(`${identity.id}\0${writer.sessionId}`, Promise.resolve({
-        revision: result.revision,
-        committedAt: result.committedAt,
-      }))
+      this.sessionCommits.set(`${identity.id}\0${writer.sessionId}`, {
+        head: result.revision,
+        commit: Promise.resolve({
+          revision: result.revision,
+          committedAt: result.committedAt,
+        }),
+      })
     }
     return result
   }

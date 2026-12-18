@@ -400,7 +400,38 @@ describe('MemoryPage model status, notices, and automation controls', () => {
     const { props } = makeProps({ readSnapshot })
     render(<MemoryPage {...props} />)
     expect(await screen.findByText('运行中')).toBeTruthy()
+    expect(screen.getByText('事实抽取')).toBeTruthy()
     expect(screen.getByText('已结束回合')).toBeTruthy()
+  })
+
+  it('shows recall configuration and gate notice text instead of inherited-cost copy', async () => {
+    const withNotice: MemoryWorkspaceSnapshot = {
+      ...snapshot,
+      notice: {
+        id: 'notice-recall', sessionId: 'session-main', kind: 'recall-config',
+        text: 'Memory recall is unavailable: configure a working provider.', createdAt: 1,
+      },
+    }
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>().mockResolvedValue(okay(withNotice))
+    const { props } = makeProps({ readSnapshot })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('Memory recall is unavailable: configure a working provider.')).toBeTruthy()
+    expect(screen.queryByText(/后台记忆任务正在使用继承的会话模型/u)).toBeNull()
+    expect(screen.getByText('忽略')).toBeTruthy()
+  })
+
+  it('lists older parked jobs beyond ten rows so they stay retryable', async () => {
+    const jobs: MemoryJobView[] = Array.from({ length: 11 }, (_, index) => ({
+      id: `job-${index}`, kind: 'reflection', state: index === 10 ? 'parked' : 'completed', trigger: 'manual',
+      createdAt: index, updatedAt: index, attempts: 1, maxAttempts: 5, modelSource: 'inherited',
+      ...index === 10 ? { error: { code: 'MEMORY_CONFLICT', message: 'old parked job' } } : {},
+    }))
+    const readSnapshot = vi.fn<MemoryPageInjected['readSnapshot']>()
+      .mockResolvedValue(okay({ ...snapshot, jobs }))
+    const { props } = makeProps({ readSnapshot })
+    render(<MemoryPage {...props} />)
+    expect(await screen.findByText('失败：old parked job')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: '重试' })).toHaveLength(1)
   })
 
   it('triggers reflection, renders job states, retries parked jobs, and maps failures', async () => {

@@ -681,6 +681,7 @@ export class MemoryRepository {
   }
 
   private async acquireWriteLock(identity: MemoryIdentity, signal: AbortSignal): Promise<() => Promise<void>> {
+    signal.throwIfAborted()
     await this.ensureRuntime(identity)
     const lockFile = join(identity.runtimePath, 'write.lock')
     let release: (() => Promise<void>) | undefined
@@ -707,7 +708,12 @@ export class MemoryRepository {
       }
       throw new MemoryError('memory write lock could not be acquired', 'MEMORY_LOCK_TIMEOUT', { cause: error })
     }
-    signal.throwIfAborted()
+    try {
+      signal.throwIfAborted()
+    } catch (error) {
+      await release()
+      throw error
+    }
     return release
   }
 

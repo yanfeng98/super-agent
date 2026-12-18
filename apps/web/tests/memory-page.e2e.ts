@@ -102,8 +102,9 @@ describe('web e2e: workspace memory curation and context rendering', () => {
       ],
       notices: {
         [String(agent.session.id)]: [{
-          id: 'notice-inherited-1', kind: 'inherited-cost',
-          text: 'Background memory work is using the inherited session model.', createdAt: now - 1500, acknowledged: false,
+          id: 'notice-recall-1', kind: 'recall-config',
+          text: 'Memory recall is unavailable: Provider "replay" is unavailable; configure or enable a provider plugin for it. Update the memory model configuration or provider; recall recovers on the next prompt.',
+          createdAt: now - 1500, acknowledged: false,
         }],
       },
       sessionSteps: {},
@@ -217,16 +218,19 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     expect(await memoryPage.getByText(identity.id, { exact: false }).count()).toBe(0)
     expect(tripwire.pageErrors).toEqual([])
 
-    // Model status, inherited-cost notice, and durable reflection job controls render from the memory Remote.
+    // Model status, recall notice, and durable reflection job controls render from the memory Remote.
     await memoryPage.locator('[data-memory-model]').waitFor({ timeout: 10_000 })
     expect(await memoryPage.locator('[data-memory-model]').getAttribute('data-memory-model-source')).toBe('inherited')
     expect(await memoryPage.locator('[data-memory-model-cost]').count()).toBe(1)
     await memoryPage.locator('[data-memory-notice]').waitFor({ timeout: 10_000 })
-    expect(await memoryPage.locator('[data-memory-notice]').innerText()).toContain('may add model usage')
+    expect(await memoryPage.locator('[data-memory-notice]').getAttribute('data-memory-notice-kind')).toBe('recall-config')
+    expect(await memoryPage.locator('[data-memory-notice]').innerText()).toContain('Memory recall is unavailable: Provider "replay" is unavailable')
     expect(await memoryPage.locator('[data-memory-job="parked"]').count()).toBe(2)
     expect(await memoryPage.locator('[data-memory-job="completed"]').count()).toBe(3)
     expect(await memoryPage.locator('[data-memory-job="parked"]').first().innerText()).toContain('Provider "replay" is unavailable')
     expect(await memoryPage.locator('[data-memory-job-id="completed-facts-job"]').innerText()).toContain('Settled turns')
+    expect(await memoryPage.locator('[data-memory-job-id="completed-facts-job"] [data-memory-job-kind="facts"]').innerText()).toBe('Facts')
+    expect(await memoryPage.locator('[data-memory-job-id="completed-reflect-job"] [data-memory-job-kind="reflection"]').innerText()).toBe('Reflection')
     expect(await memoryPage.locator('[data-memory-job-kind="dream"]').count()).toBe(2)
     await memoryPage.locator('[data-memory-model]').waitFor({ timeout: 10_000 })
     const targetSelect = memoryPage.getByLabel('Reflection session')

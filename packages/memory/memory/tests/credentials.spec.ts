@@ -43,4 +43,14 @@ describe('credential screening', () => {
     expect(credentialCategories(prose)).toEqual([])
     expect(maskCredentials(prose)).toBe(prose)
   })
+
+  it('maps matches after non-BMP characters to the correct original offsets', () => {
+    const before = '😀🚀 note: '
+    const secret = 'sk-live-1234567890abcdef'
+    const after = ' trailing prose'
+    expect(maskCredentials(`${before}${secret}${after}`)).toBe(`${before}***${after}`)
+
+    const spaced = 'api_key = abcdef1234'
+    expect(maskCredentials(`😀 ${spaced} tail`)).toBe('😀 *** tail')
+  })
 })

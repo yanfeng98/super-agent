@@ -9,7 +9,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-llm'
@@ -35,7 +35,7 @@ import type {} from '@deepseek-ai/dsh-session-data'
 import type {} from '@deepseek-ai/dsh-session-query'
 import { materializeDraft, scanDraft } from './draft.ts'
 import { RecallRuntime } from './recall/runtime.ts'
-import { emptyState, loadState, saveState } from './state.ts'
+import { MAX_PERSISTED_TEXT_CHARS, emptyState, loadState, saveState } from './state.ts'
 import type { JobModel, PersistedFactsDelta, PersistedJob, PersistedNotice, PersistedState, WorkerLimits } from './types.ts'
 import { runMemoryWorker } from './worker.ts'
 
@@ -76,7 +76,7 @@ interface IdentityRuntime {
   readonly cwd: string
   readonly identity: MemoryIdentity
   state: PersistedState
-  health?: string
+  health?: string | undefined
   gateOpen: boolean
   lock: Promise<void>
   pumping: boolean
@@ -121,9 +121,10 @@ function textFromContent(content: readonly { readonly type: string; readonly tex
 
 /** Bound one facts delta or combined snapshot while keeping its most recent content. */
 function boundFactsText(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text
-  if (maxChars <= MAX_SNAPSHOT_HEADER.length) return text.slice(text.length - maxChars)
-  const tailBudget = Math.max(0, maxChars - MAX_SNAPSHOT_HEADER.length)
+  const bound = Math.min(maxChars, MAX_PERSISTED_TEXT_CHARS)
+  if (text.length <= bound) return text
+  if (bound <= MAX_SNAPSHOT_HEADER.length) return text.slice(text.length - bound)
+  const tailBudget = Math.max(0, bound - MAX_SNAPSHOT_HEADER.length)
   return `${MAX_SNAPSHOT_HEADER}${text.slice(text.length - tailBudget)}`
 }
 
@@ -137,20 +138,20 @@ function deterministicJitter(seed: string): number {
 }
 
 function pruneCompleted(state: PersistedState): PersistedState {
-  const completed = state.jobs.filter(job => job.state === 'completed')
-  if (completed.length <= MAX_COMPLETED_JOBS) return state
+  const terminal = state.jobs.filter(job => job.state === 'completed' || job.state === 'parked')
+  if (terminal.length <= MAX_COMPLETED_JOBS) return state
   const keep = new Set(
-    [...completed].sort((left, right) => right.updatedAt - left.updatedAt)
+    [...terminal].sort((left, right) => right.updatedAt - left.updatedAt)
       .slice(0, MAX_COMPLETED_JOBS)
       .map(job => job.id),
   )
   return {
     ...state,
-    jobs: state.jobs.filter(job => job.state !== 'completed' || keep.has(job.id)),
+    jobs: state.jobs.filter(job => (job.state !== 'completed' && job.state !== 'parked') || keep.has(job.id)),
   }
 }
 
-function viewOf(job: PersistedJob): MemoryJobView {
+function viewOf(job: PersistedJob, mask?: (text: string) => string): MemoryJobView {
   return {
     id: job.id,
     kind: job.kind,
@@ -166,19 +167,24 @@ function viewOf(job: PersistedJob): MemoryJobView {
     ...job.baseRevision === undefined ? {} : { baseRevision: job.baseRevision },
     ...job.resultRevision === undefined ? {} : { resultRevision: job.resultRevision },
     ...job.changedNotes === undefined ? {} : { changedNotes: job.changedNotes },
-    ...job.error === undefined ? {} : { error: job.error },
+    ...job.error === undefined ? {} : {
+      error: {
+        code: job.error.code,
+        message: mask === undefined ? job.error.message : mask(job.error.message),
+      },
+    },
     modelSource: job.modelSource,
     ...job.provider === undefined ? {} : { provider: job.provider },
     ...job.model === undefined ? {} : { model: job.model },
   }
 }
 
-function noticeViewOf(notice: PersistedNotice, sessionId: string): MemoryNoticeView {
+function noticeViewOf(notice: PersistedNotice, sessionId: string, mask?: (text: string) => string): MemoryNoticeView {
   return {
     id: notice.id,
     sessionId,
     kind: notice.kind,
-    text: notice.text,
+    text: mask === undefined ? notice.text : mask(notice.text),
     createdAt: notice.createdAt,
   }
 }
@@ -254,6 +260,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   private async persist(runtime: IdentityRuntime): Promise<void> {
     try {
       await saveState(runtime.identity.runtimePath, runtime.state)
+      if (runtime.health?.startsWith('Memory automation state could not be saved:') === true) {
+        runtime.health = undefined
+      }
     } catch (error) {
       runtime.health = `Memory automation state could not be saved: ${this.ctx.memory.mask(errorMessage(error))}`
       this.ctx.logger.warn(runtime.health)
@@ -413,9 +422,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       }
     }
     const joined = this.ctx.memory.mask(parts.join('\n\n')).trim()
-    if (joined.length <= maxChars) return joined
-    const tailBudget = Math.max(0, maxChars - MAX_SNAPSHOT_HEADER.length)
-    return `${MAX_SNAPSHOT_HEADER}${joined.slice(joined.length - tailBudget)}`
+    return boundFactsText(joined, maxChars)
   }
 
   private async loadStoredSession(
@@ -643,13 +650,13 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return { ...state, jobs: state.jobs.map(job => job.id === id ? update(job) : job) }
   }
 
-  private queuedPerSessionReached(state: PersistedState, sessionId: string): boolean {
-    return state.jobs.filter(job => job.sessionId === sessionId && job.state === 'queued').length
+  private queuedPerSessionReached(state: PersistedState, sessionId: string, kind: MemoryJobKind): boolean {
+    return state.jobs.filter(job => job.sessionId === sessionId && job.kind === kind && job.state === 'queued').length
       >= this.config.maxQueuedPerSession
   }
 
   private buildFactsSnapshot(deltas: readonly PersistedFactsDelta[]): string {
-    const text = deltas.map(delta => `Turn ${delta.turnId}:\n${delta.text}`).join('\n\n')
+    const text = this.ctx.memory.mask(deltas.map(delta => `Turn ${delta.turnId}:\n${delta.text}`).join('\n\n'))
     return boundFactsText(text, this.config.factsSnapshotChars)
   }
 
@@ -687,7 +694,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       })
       return updated
     }
-    if (this.queuedPerSessionReached(runtime.state, sessionId)) return undefined
+    if (this.queuedPerSessionReached(runtime.state, sessionId, 'facts')) return undefined
     if (this.nextQueuedLimitReached(runtime.state)) return undefined
     const job = this.buildJob({
       kind: 'facts',
@@ -715,7 +722,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       .map(([sessionId]) => sessionId)
     for (const sessionId of ready) {
       const session = this.findSession(sessionId)
-      if (session === undefined || !isTopLevelSession(session)) continue
+      if (session !== undefined && !isTopLevelSession(session)) continue
       let model: JobModel
       try {
         model = await this.captureModel(sessionId, session)
@@ -723,6 +730,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         this.ctx.logger.warn(`memory facts model capture skipped: ${this.ctx.memory.mask(errorMessage(error))}`)
         continue
       }
+      if (model.provider === undefined || model.model === undefined) continue
       if (this.isDisposed()) return
       await this.withLock(runtime, async () => {
         if (this.isDisposed()) return
@@ -772,18 +780,30 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       await this.persist(runtime)
       return updated
     }
-    if (this.queuedPerSessionReached(runtime.state, input.sessionId)) {
+    if (this.queuedPerSessionReached(runtime.state, input.sessionId, 'reflection')) {
       throw new MemoryError(
         `memory automation per-session queue is full (limit ${this.config.maxQueuedPerSession})`,
         'MEMORY_QUEUE_FULL',
-        { details: { maxQueuedPerSession: this.config.maxQueuedPerSession } },
+        {
+          details: {
+            scope: 'session',
+            maxQueuedPerSession: this.config.maxQueuedPerSession,
+            maxQueuedTotal: this.config.maxQueuedTotal,
+          },
+        },
       )
     }
     if (this.nextQueuedLimitReached(runtime.state)) {
       throw new MemoryError(
         `memory automation queue is full (limit ${this.config.maxQueuedTotal})`,
         'MEMORY_QUEUE_FULL',
-        { details: { maxQueuedTotal: this.config.maxQueuedTotal } },
+        {
+          details: {
+            scope: 'workspace',
+            maxQueuedTotal: this.config.maxQueuedTotal,
+            maxQueuedPerSession: this.config.maxQueuedPerSession,
+          },
+        },
       )
     }
     const job = this.buildJob({
@@ -819,6 +839,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       .filter(job => job.kind === 'dream' && (job.state === 'queued' || job.state === 'running'))
       .sort((left, right) => right.createdAt - left.createdAt)[0]
     if (existing !== undefined) {
+      if (existing.state === 'running') return existing
       const existingDreamTrigger = existing.trigger as MemoryDreamTrigger
       const nextTrigger: MemoryDreamTrigger = DREAM_PRIORITY[input.trigger] > DREAM_PRIORITY[existingDreamTrigger]
         ? input.trigger
@@ -847,7 +868,13 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       throw new MemoryError(
         `memory automation queue is full (limit ${this.config.maxQueuedTotal})`,
         'MEMORY_QUEUE_FULL',
-        { details: { maxQueuedTotal: this.config.maxQueuedTotal } },
+        {
+          details: {
+            scope: 'workspace',
+            maxQueuedTotal: this.config.maxQueuedTotal,
+            maxQueuedPerSession: this.config.maxQueuedPerSession,
+          },
+        },
       )
     }
     const job = this.buildJob({
@@ -873,10 +900,11 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
   async status(cwd: string, sessionId: string | undefined, signal: AbortSignal): Promise<MemoryAutomationStatus> {
     const runtime = await this.runtimeFor(cwd, signal)
     const model = await this.resolveModelStatus(sessionId, signal)
+    const mask = (text: string): string => this.ctx.memory.mask(text)
     const state = await this.withLock(runtime, () => {
       const jobs = [...runtime.state.jobs]
         .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt)
-        .map(viewOf)
+        .map(job => viewOf(job, mask))
       const notices = sessionId === undefined ? [] : runtime.state.notices[sessionId] ?? []
       const pending = [...notices].reverse().find(notice => !notice.acknowledged)
       return {
@@ -888,7 +916,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     return {
       model,
       jobs: state.jobs,
-      ...state.pending === undefined || sessionId === undefined ? {} : { notice: noticeViewOf(state.pending, sessionId) },
+      ...state.pending === undefined || sessionId === undefined
+        ? {}
+        : { notice: noticeViewOf(state.pending, sessionId, mask) },
       ...state.health === undefined ? {} : { degraded: state.health },
     }
   }
@@ -942,16 +972,21 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
 
   private async onBackoffTimer(runtime: IdentityRuntime, jobId: string): Promise<void> {
     if (this.isDisposed()) return
-    await this.withLock(runtime, async () => {
+    const reschedule = await this.withLock(runtime, async () => {
       const job = runtime.state.jobs.find(candidate => candidate.id === jobId)
-      if (job === undefined || job.state !== 'backoff' || job.requiresPrompt === true) return
-      if ((job.nextAttemptAt ?? 0) > Date.now()) return
+      if (job === undefined || job.state !== 'backoff' || job.requiresPrompt === true) return false
+      if ((job.nextAttemptAt ?? 0) > Date.now()) return true
       runtime.state = this.updateJob(runtime.state, jobId, (current) => {
         const { nextAttemptAt: _dropped, ...rest } = current
         return { ...rest, state: 'queued', updatedAt: Date.now() }
       })
       await this.persist(runtime)
+      return false
     })
+    if (reschedule) {
+      this.scheduleBackoffTimers(runtime)
+      return
+    }
     this.kick(runtime)
   }
 
@@ -1121,8 +1156,14 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     }, timeoutMs)
     timer.unref()
     const signal = AbortSignal.any([controller.signal, timeoutController.signal])
-    const draftDir = join(runtime.identity.runtimePath, 'drafts', job.id)
+    const draftRoot = join(runtime.identity.runtimePath, 'drafts')
+    const draftDir = join(draftRoot, job.id)
+    const draftRelative = relative(draftRoot, draftDir)
+    const safeDraft = draftRelative !== '' && !draftRelative.startsWith('..') && !isAbsolute(draftRelative)
     try {
+      if (!safeDraft) {
+        throw new MemoryError('memory job id is not a safe draft directory name', 'MEMORY_WORKER_FAILED')
+      }
       if (job.provider === undefined || job.model === undefined) {
         throw new MemoryError(
           job.modelSource === 'inherited'
@@ -1159,6 +1200,7 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       await this.issueInheritedNotice(runtime, job)
       const snapshot = await this.ctx.memory.snapshot(runtime.cwd, signal)
       const baseRevision = snapshot.revision
+      const baseFiles = new Map(snapshot.notes.map(note => [note.path, note.raw]))
       await materializeDraft(draftDir, snapshot.notes)
       const model: JobModel = {
         source: job.modelSource,
@@ -1169,16 +1211,16 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       await runMemoryWorker(this.ctx, {
         kind: job.kind,
         model,
-        snapshot: job.input ?? '',
+        snapshot: this.ctx.memory.mask(job.input ?? ''),
         noteCount: snapshot.notes.length,
         trigger: job.trigger,
         draftDir,
+        baseNotes: baseFiles,
         limits: this.workerLimits(job.kind),
         signal,
       })
       signal.throwIfAborted()
-      const draftFiles = await scanDraft(this.ctx, draftDir, this.config.maxNoteBytes)
-      const baseFiles = new Map(snapshot.notes.map(note => [note.path, note.raw]))
+      const draftFiles = await scanDraft(this.ctx, draftDir, this.config.maxNoteBytes, baseFiles)
       const mutations: Array<{ kind: 'write'; path: string; content: string } | { kind: 'delete'; path: string }> = []
       for (const [path, content] of draftFiles) {
         const base = baseFiles.get(path)
@@ -1226,9 +1268,11 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     } finally {
       clearTimeout(timer)
       runtime.running.delete(job.id)
-      await rm(draftDir, { recursive: true, force: true }).catch((_cleanupError: unknown) => {
-        // The draft is isolated runtime state; a leftover directory is never authoritative.
-      })
+      if (safeDraft) {
+        await rm(draftDir, { recursive: true, force: true }).catch((_cleanupError: unknown) => {
+          // The draft is isolated runtime state; a leftover directory is never authoritative.
+        })
+      }
       if (!this.isDisposed()) {
         try {
           await this.flushReadyFacts(runtime)
@@ -1357,8 +1401,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       })
     })
     this.scheduleBackoffTimers(runtime)
+    await this.flushReadyFacts(runtime)
     this.kick(runtime)
-    return viewOf(job)
+    return viewOf(job, text => this.ctx.memory.mask(text))
   }
 
   private async evaluateAutomaticDream(
@@ -1405,7 +1450,15 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
    */
   async dream(input: { readonly cwd: string; readonly sessionId?: string }): Promise<MemoryJobView> {
     const runtime = await this.runtimeFor(input.cwd)
-    const live = input.sessionId === undefined ? undefined : this.findSession(input.sessionId)
+    let live: Session | undefined
+    if (input.sessionId !== undefined) {
+      const target = await this.loadReflectionTarget({
+        cwd: input.cwd,
+        sessionId: input.sessionId,
+        signal: new AbortController().signal,
+      })
+      live = target.liveSession
+    }
     const model = await this.captureModel(input.sessionId, live)
     const job = await this.withLock(runtime, async () => {
       if (!runtime.gateOpen) this.clearPromptGate(runtime)
@@ -1422,8 +1475,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       return enqueued
     })
     this.scheduleBackoffTimers(runtime)
+    await this.flushReadyFacts(runtime)
     this.kick(runtime)
-    return viewOf(job)
+    return viewOf(job, text => this.ctx.memory.mask(text))
   }
 
   /**
@@ -1472,7 +1526,11 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     if (this.isDisposed()) return
     try {
       const agent = this.ctx.get('agents')?.get(input.sessionId as Session['id'])
-      if (agent !== undefined && agent.status === 'running') return
+      if (agent !== undefined && agent.status === 'running') {
+        // The session became active again while the idle timer was firing; recheck later.
+        await this.scheduleIdleDream(input)
+        return
+      }
       const session = this.findSession(input.sessionId)
       if (session === undefined || !isTopLevelSession(session)) return
       const runtime = await this.runtimeFor(input.cwd)
@@ -1548,7 +1606,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       }
       if (job.sessionId !== undefined) {
         const recaptured = await this.captureModel(job.sessionId)
-        if (recaptured.provider !== undefined && recaptured.model !== undefined) model = recaptured
+        const routed = recaptured.provider !== undefined && recaptured.model !== undefined
+        const dedicatedRemoved = recaptured.source === 'inherited' && model.source === 'dedicated'
+        if (routed || dedicatedRemoved) model = recaptured
       }
       if (!runtime.gateOpen) this.clearPromptGate(runtime)
       const timer = job.nextAttemptAt === undefined ? undefined : runtime.timers.get(job.id)
@@ -1560,6 +1620,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
         error: _previousError,
         nextAttemptAt: _previousAttemptAt,
         requiresPrompt: _previousGate,
+        provider: _previousProvider,
+        model: _previousModel,
+        reasoningEffort: _previousEffort,
         ...jobRest
       } = job
       const retried: PersistedJob = {
@@ -1577,8 +1640,9 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
       return retried
     })
     this.scheduleBackoffTimers(runtime)
+    await this.flushReadyFacts(runtime)
     this.kick(runtime)
-    return viewOf(selected)
+    return viewOf(selected, text => this.ctx.memory.mask(text))
   }
 }
 

@@ -45,6 +45,10 @@ const RECALL_GREP_MAX_BYTES = 64 * 1024 * 1024
 const RECALL_GREP_MAX_MATCHES = 50
 /** Maximum characters of one matched grep line. */
 const RECALL_GREP_MAX_LINE_CHARS = 300
+/** Maximum characters of one line tested by a judge grep pattern. */
+const RECALL_GREP_MAX_SEARCH_LINE_CHARS = 4_000
+/** Maximum characters accepted in one judge grep regular expression. */
+const RECALL_GREP_MAX_PATTERN_CHARS = 500
 /** Maximum duration of one judge workspace grep in milliseconds. */
 const RECALL_GREP_TIMEOUT_MS = 10_000
 /** Page size of judge session-entry pagination. */
@@ -225,6 +229,11 @@ export interface RecallJudgeInput {
   readonly isSystemPath: (path: string) => boolean
   /** Identity-qualified keys already shown or pending delivery. */
   readonly blockedKeys: ReadonlySet<string>
+  /** Optional live counters updated during the wake so failed attempts retain partial metrics. */
+  readonly metrics?: {
+    toolCalls: number
+    usage: RecallWakeUsage
+  }
 }
 
 /** One reminder accepted by the judge loop, pending parent revalidation. */
@@ -365,6 +374,7 @@ interface WorkspaceTools {
   readonly ctx: Context
   readonly cwd: string
   readonly signal: AbortSignal
+  readonly mask: (text: string) => string
 }
 
 function requireRelativePath(raw: unknown, label: string, allowRoot: boolean): string {
@@ -434,10 +444,10 @@ async function judgeRead(tools: WorkspaceTools, args: Record<string, unknown>): 
   const maxBytes = Math.min(info.size ?? RECALL_READ_MAX_BYTES, RECALL_READ_MAX_BYTES)
   const bytes = await fs.readByteRange(target, { offset: 0, length: maxBytes }, tools.signal)
   if (bytes.includes(0)) throw new Error(`binary file cannot be read as text: ${relativePath}`)
-  const decoded = Buffer.from(bytes).toString('utf8')
+  const decoded = tools.mask(Buffer.from(bytes).toString('utf8'))
   const selected = truncateLines(decoded, offset, limit)
   return {
-    path: relativePath,
+    path: tools.mask(relativePath),
     content: selected.content,
     truncated: selected.truncated || (info.size ?? 0) > RECALL_READ_MAX_BYTES,
   }
@@ -528,6 +538,7 @@ interface GrepAccumulator {
 
 async function judgeGrep(tools: WorkspaceTools, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (typeof args['pattern'] !== 'string' || args['pattern'] === '') throw new Error('pattern must be a non-empty string')
+  if (args['pattern'].length > RECALL_GREP_MAX_PATTERN_CHARS) throw new Error('pattern is too long')
   let expression: RegExp
   try {
     expression = new RegExp(args['pattern'], 'iu')
@@ -552,6 +563,7 @@ async function judgeGrep(tools: WorkspaceTools, args: Record<string, unknown>): 
   const ignoreRules = await loadGitIgnoreRules(fs, tools)
 
   const checkStopped = (): boolean => {
+    if (state.stopped !== undefined) return true
     if (tools.signal.aborted) { state.stopped = 'aborted'; return true }
     if (Date.now() - startAt >= RECALL_GREP_TIMEOUT_MS) { state.stopped = 'timeout'; return true }
     if (state.matches.length >= RECALL_GREP_MAX_MATCHES) { state.stopped = 'max_matches'; return true }
@@ -585,7 +597,10 @@ async function judgeGrep(tools: WorkspaceTools, args: Record<string, unknown>): 
     for (let index = 0; index < lines.length; index += 1) {
       if (checkStopped()) return
       const line = lines[index] ?? ''
-      if (!expression.test(line)) continue
+      const candidate = line.length > RECALL_GREP_MAX_SEARCH_LINE_CHARS
+        ? line.slice(0, RECALL_GREP_MAX_SEARCH_LINE_CHARS)
+        : line
+      if (!expression.test(candidate)) continue
       state.matches.push({
         path: displayPath,
         line: index + 1,
@@ -760,7 +775,12 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
         : 'dedicated memory model configuration is incomplete for memory recall',
     )
   }
-  const workspaceTools: WorkspaceTools = { ctx: input.ctx, cwd: input.cwd, signal: input.signal }
+  const workspaceTools: WorkspaceTools = {
+    ctx: input.ctx,
+    cwd: input.cwd,
+    signal: input.signal,
+    mask: input.mask,
+  }
   const messages: RequestMessage[] = [...input.messages, {
     role: 'user',
     content: [{ type: 'text', text: renderEnvelope(input, input.mask) }],
@@ -774,6 +794,7 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
   const acceptedPaths = new Set<string>()
   const reminders: RecallJudgeReminder[] = []
   let toolCalls = 0
+  let readToolCalls = 0
   let usage: RecallWakeUsage = {}
   const nudgeState = { rejections: 0, locked: false, rejected: false }
   let status: RecallJudgeStatus = 'completed'
@@ -816,7 +837,10 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
     try {
       for await (const chunk of llm.stream(options)) {
         input.signal.throwIfAborted()
-        if (chunk.type === 'usage') usage = sumUsage(usage, usageFromBlocks(chunk.usage))
+        if (chunk.type === 'usage') {
+          usage = sumUsage(usage, usageFromBlocks(chunk.usage))
+          if (input.metrics !== undefined) input.metrics.usage = usage
+        }
         assembler.push(chunk)
       }
     } catch (error) {
@@ -863,7 +887,8 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
         }))
         continue
       }
-      if (toolCalls >= input.maxToolCalls) {
+      const isNudgeCall = call.name === RECALL_JUDGE_TOOL_NAMES.nudge
+      if (!isNudgeCall && readToolCalls >= input.maxToolCalls) {
         messages.push(createToolResultMessage({
           callId: call.id,
           content: [{ type: 'text', text: JSON.stringify({ error: { code: 'RECALL_TOOL_BUDGET', message: 'tool call budget exhausted' } }) }],
@@ -876,6 +901,8 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
         continue
       }
       toolCalls += 1
+      if (!isNudgeCall) readToolCalls += 1
+      if (input.metrics !== undefined) input.metrics.toolCalls = toolCalls
       let resultValue: unknown
       let isError = false
       try {

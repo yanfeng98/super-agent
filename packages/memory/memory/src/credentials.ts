@@ -97,9 +97,9 @@ interface CredentialSpan {
 
 interface NormalizedText {
   readonly text: string
-  /** Original UTF-16 start offset of each normalized code point. */
+  /** Original UTF-16 start offset indexed by normalized UTF-16 offset. */
   readonly starts: readonly number[]
-  /** Original UTF-16 exclusive end offset of each normalized code point. */
+  /** Original UTF-16 exclusive end offset indexed by normalized UTF-16 offset. */
   readonly ends: readonly number[]
 }
 
@@ -137,9 +137,14 @@ function normalize(original: string, removeSpaces: boolean): NormalizedText {
       const space = isNonBreakingSpace(codePoint)
       const remove = (space || codePoint === 0x20 || codePoint === 0x09) && removeSpaces
       if (!remove) {
-        text += space ? ' ' : original.slice(index, index + width)
-        starts.push(index)
-        ends.push(index + width)
+        const piece = space ? ' ' : original.slice(index, index + width)
+        text += piece
+        // Regex match indexes are UTF-16 offsets, so map every emitted code unit
+        // (both units of a surrogate pair) back to the original code-point range.
+        for (let unit = 0; unit < piece.length; unit += 1) {
+          starts.push(index)
+          ends.push(index + width)
+        }
       }
     }
     index += width

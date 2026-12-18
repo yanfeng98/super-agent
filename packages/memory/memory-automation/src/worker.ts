@@ -96,6 +96,8 @@ export interface MemoryWorkerInput {
   readonly trigger: MemoryJobTrigger
   /** Isolated draft directory. */
   readonly draftDir: string
+  /** Committed notes at the draft base revision, used to bound only changed draft files. */
+  readonly baseNotes?: ReadonlyMap<string, string>
   /** Configured worker bounds. */
   readonly limits: WorkerLimits
   /** Attempt cancellation. */
@@ -275,6 +277,7 @@ export async function runMemoryWorker(ctx: Context, input: MemoryWorkerInput): P
           input.limits.maxNoteBytes,
           call.name,
           args,
+          input.baseNotes,
         )
         resultText = JSON.stringify(result)
       } catch (error) {
