@@ -57,6 +57,17 @@ it('assembles every role from fixed sections around the team sections, whatever 
   expect(composePrompt(config, 'worker')).not.toContain(mainAdmissionPolicy)
 })
 
+it('lets a person ask for a push through the repository\'s configured remote and SSH configuration', () => {
+  const main = composePrompt(defaultPrompts(), 'orchestrator'), worker = composePrompt(defaultPrompts(), 'worker')
+  for (const prompt of [main, worker]) {
+    expect(prompt).not.toMatch(/no remote account|do not push|never push/i)
+    expect(prompt).toContain("using the repository's configured remote and the operator's local SSH configuration")
+  }
+  expect(main).toContain("Push only on the person's explicit ask")
+  expect(main).toContain('run git push in the repository checkout')
+  expect(worker).toContain('Push only when the person explicitly asks')
+})
+
 it('reads a prompt file whatever its line ends and blank lines, and names a missing or empty one', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prompt-file-'))
   // promptFile resolves paths relative to prompts/; use a relative path to reach the temp dir.

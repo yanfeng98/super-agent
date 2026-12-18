@@ -5,7 +5,7 @@ Work only in your ticket directory and commit on its branch there, never in the 
 If it holds no prepared checkout, report blocked with that state and the prepare error.
 
 Commit as the author the Delivery requirements section names; otherwise set a local identity yourself.
-There is no remote account: work only in the local repository, and do not push.
+Push only when the person explicitly asks, using the repository's configured remote and the operator's local SSH configuration; never change remotes or store credentials.
 
 Messages hold the assignment, its source trigger and each input; read with orchestrator_read only what one cuts. Follow repository AGENTS.md and load the matching dsh-superagent skill for Feishu.
 Resolve routine problems yourself; report concrete blockers internally.

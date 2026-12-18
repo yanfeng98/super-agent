@@ -85,7 +85,7 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
    `dsh-superagent <dsh-superagent@localhost>`. Receipts record the time of their last delivery state, and the overview counts a kind's default
    Policy part (`src/app/views/overview.ts`) so a fresh install is not told that nobody may ask. `local.spec.ts`,
    `deployment.spec.ts`, `environment.spec.ts`, `http.spec.ts`, `views.spec.ts` and `panel-execution.spec.tsx` cover it.
-7. **Local-only worker prompt.** `prompts/work.md`, `prompts/worker.md` and `prompts/team/delivery.md` tell a worker that there is no remote account, so it commits locally (setting `user.name` and `user.email` itself when git has none), does not push, and reports ready without waiting for a merge; `prompts/orchestrator.md` says the main Session merges or undoes a merge only on the person's explicit request.
+7. **Local commits and explicit push.** `prompts/work.md`, `prompts/worker.md` and `prompts/team/delivery.md` tell a worker to commit locally (setting `user.name` and `user.email` itself when git has none), push only when the person explicitly asks through the repository's configured remote and the operator's local SSH configuration, and report ready without waiting for a merge; `prompts/orchestrator.md` says the main Session merges, undoes a merge, or pushes only on the person's explicit request.
 9. **Ticket review, reopening and searchable results.** The Executor records a Ticket workspace's base commit at its first
    launch (`src/executor/dsh.ts`); when the Ticket ends, Runtime captures the branch, the commits since that base, the changed
    files and any uncommitted work (`src/app/review.ts`) onto `ticket.review`, and the local archive appends a **Closed**

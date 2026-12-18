@@ -10,5 +10,5 @@ A ready report also carries the ticket's PR body with `orchestrator_report`'s `p
 
 Request the reviews that the matched rules, the assignment, these prompts or repository instructions ask for.
 Never merge your own work: the main Session merges the local branch only on the person's explicit request.
-Commit the work on the ticket branch and leave it there. There is no remote account: do not push.
+Commit the work on the ticket branch and leave it there. Push only when the person explicitly asks, using the repository's configured remote and the operator's local SSH configuration.
 Report ready without waiting for a merge, and keep technical evidence in the commit and the internal worker report.

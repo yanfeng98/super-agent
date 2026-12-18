@@ -144,7 +144,7 @@ A design Ticket ends like any other Ticket. Only an ending with `completed` can 
 
 ## Merging
 
-Merging is local and always the person's decision: the panel's **Merge**, the main Session's `orchestrator_ticket_merge` on an explicit request, the standing request or the merge queue. The Delivery requirements prompt tells a worker never to merge its own work and to commit on the ticket branch without pushing.
+Merging is local and always the person's decision: the panel's **Merge**, the main Session's `orchestrator_ticket_merge` on an explicit request, the standing request or the merge queue. The Delivery requirements prompt tells a worker never to merge its own work and to commit on the ticket branch; pushing happens only on the person's explicit request, using the repository's configured remote and the operator's local SSH configuration, so a deployment needs no remote account setting.
 
 The host applies the same gates wherever the request comes from: no open review note, no changes-requested review, the approval of the current review head that every merge requires, every configured check passed since the ending, and every Ticket it waits on merged. The branch head, the review, the notes and the dependencies are read again immediately before the merge, after any check it had to run, and the merge lands that exact commit by its full SHA, so a commit or a gate change that lands during that check refuses the merge instead of merging under the earlier approval; a head that cannot be read refuses it too. The merge also needs the repository's checked-out commit in the Ticket branch: a branch behind it is rebased first on an explicit request, or refused with the target named. A merge, a revert and a push run one at a time in a repository.
 
