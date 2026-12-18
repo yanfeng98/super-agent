@@ -326,6 +326,7 @@ export class MemoryService extends TypertRemoteService {
   private readonly git: GitRunner
   private readonly repository: MemoryRepository
   private readonly identities = new Map<string, Promise<MemoryIdentity>>()
+  private readonly knownIdentities = new Map<string, MemoryIdentity>()
   private readonly sessionCommits = new Map<string, Promise<MemorySessionCommit | null>>()
   private automation: MemoryAutomationFace | undefined
 
@@ -365,12 +366,40 @@ export class MemoryService extends TypertRemoteService {
     const key = resolve(cwd)
     const cached = this.identities.get(key)
     if (cached !== undefined) return cached
-    const pending = this.repository.resolveIdentity(cwd, this.signalOf(signal)).catch((error: unknown) => {
+    const pending = this.repository.resolveIdentity(cwd, this.signalOf(signal)).then((identity) => {
+      this.knownIdentities.set(identity.id, identity)
+      return identity
+    }).catch((error: unknown) => {
       this.identities.delete(key)
       throw error
     })
     this.identities.set(key, pending)
     return pending
+  }
+
+  /**
+   * Resolve the memory identity of another project that contains a successfully
+   * touched local file path, without creating its memory repository. Only an
+   * identity whose repository already exists is returned.
+   * @param filePath - touched local file or directory path.
+   * @param signal - optional cancellation.
+   * @returns the containing project identity with an existing repository, or null.
+   */
+  async resolveTouchedProject(filePath: string, signal?: AbortSignal): Promise<MemoryIdentity | null> {
+    const identity = await this.repository.resolveTouchedIdentity(filePath, this.signalOf(signal))
+    if (identity !== null) this.knownIdentities.set(identity.id, identity)
+    return identity
+  }
+
+  private requireKnownIdentity(identityId: string): MemoryIdentity {
+    const identity = this.knownIdentities.get(identityId)
+    if (identity === undefined) {
+      throw new MemoryError(
+        `memory: workspace identity ${JSON.stringify(identityId)} is not known`,
+        'MEMORY_IDENTITY_UNAVAILABLE',
+      )
+    }
+    return identity
   }
 
   /**
@@ -706,6 +735,19 @@ export class MemoryService extends TypertRemoteService {
   }
 
   /**
+   * Read the committed snapshot at `HEAD` for a previously resolved known
+   * identity without creating or writing anything. Used for read-only
+   * cross-project recall.
+   * @param identityId - known workspace memory identity id.
+   * @param signal - optional cancellation.
+   * @returns the committed revision and valid notes.
+   */
+  async snapshotByIdentity(identityId: string, signal?: AbortSignal): Promise<MemorySnapshot> {
+    const identity = this.requireKnownIdentity(identityId)
+    return this.repository.snapshot(identity, this.signalOf(signal))
+  }
+
+  /**
    * List committed memory notes with credential-masked paths and descriptions.
    * @param cwd - session working directory.
    * @param signal - optional cancellation.
@@ -728,11 +770,34 @@ export class MemoryService extends TypertRemoteService {
    * @returns matching note summaries with masked excerpts.
    */
   async search(cwd: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult> {
+    const terms = this.searchTerms(query)
+    const snapshot = await this.snapshot(cwd, signal)
+    return this.searchSnapshot(snapshot, terms)
+  }
+
+  /**
+   * Search committed notes of a previously resolved known identity without
+   * creating or writing anything. Used by read-only cross-project recall.
+   * @param identityId - known workspace memory identity id.
+   * @param query - non-empty search query.
+   * @param signal - optional cancellation.
+   * @returns matching note summaries with masked excerpts.
+   */
+  async searchByIdentity(identityId: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult> {
+    const terms = this.searchTerms(query)
+    const identity = this.requireKnownIdentity(identityId)
+    const snapshot = await this.repository.snapshot(identity, this.signalOf(signal))
+    return this.searchSnapshot(snapshot, terms)
+  }
+
+  private searchTerms(query: string): string[] {
     if (typeof query !== 'string' || query.trim() === '') {
       throw new MemoryError('memory search query must be a non-empty string', 'MEMORY_INVALID_REQUEST')
     }
-    const terms = query.trim().toLowerCase().split(/\s+/u).filter(term => term !== '')
-    const snapshot = await this.snapshot(cwd, signal)
+    return query.trim().toLowerCase().split(/\s+/u).filter(term => term !== '')
+  }
+
+  private searchSnapshot(snapshot: MemorySnapshot, terms: readonly string[]): MemorySearchResult {
     const matches: MemorySearchMatch[] = []
     for (const note of snapshot.notes) {
       const haystack = `${note.path}\n${note.description}\n${note.body}`.toLowerCase()
@@ -775,6 +840,31 @@ export class MemoryService extends TypertRemoteService {
    */
   async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult> {
     const found = await this.readStored(cwd, path, signal)
+    if (found === null) {
+      throw new MemoryError('memory note was not found at committed HEAD', 'MEMORY_NOTE_NOT_FOUND')
+    }
+    return {
+      revision: found.revision,
+      path: maskCredentials(found.note.path),
+      description: maskCredentials(found.note.description),
+      content: maskCredentials(found.note.raw),
+    }
+  }
+
+  /**
+   * Read one committed note of a previously resolved known identity with
+   * recognized credential material masked. Read-only and never writes or
+   * creates the repository; used by cross-project recall.
+   * @param identityId - known workspace memory identity id.
+   * @param path - repository-relative note path inside that identity.
+   * @param signal - optional cancellation.
+   * @returns the masked note and its committed revision.
+   */
+  async readByIdentity(identityId: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult> {
+    screenNotePath(path)
+    assertValidNotePath(path)
+    const identity = this.requireKnownIdentity(identityId)
+    const found = await this.repository.readNote(identity, path, this.signalOf(signal))
     if (found === null) {
       throw new MemoryError('memory note was not found at committed HEAD', 'MEMORY_NOTE_NOT_FOUND')
     }

@@ -1,11 +1,13 @@
 /**
  * Read-only recall sidecar runtime: bounded session-event capture, lexical
- * candidate gating, wake leases and cooldown, internal model judgement, gate
+ * candidate gating for the current workspace and up to three recently touched
+ * read-only projects, wake leases and cooldown, internal model judgement, gate
  * revalidation, safe delivery, and bounded local wake records.
  *
  * @module @deepseek-ai/dsh-memory-automation/recall/runtime
  */
 
+import { isAbsolute, relative, resolve as resolvePath } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -13,7 +15,7 @@ import type { RequestMessage, UserMessage } from '@deepseek-ai/dsh-llm'
 import type { MemoryIdentity, ResolvedConfig } from '@deepseek-ai/dsh-memory'
 import type { MemoryReminderSource } from '@deepseek-ai/dsh-memory-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { PostToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
+import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-compaction'
@@ -38,10 +40,18 @@ import {
 import type { MemoryRecallLedgerState } from './ledger.ts'
 import { appendRecallWakeRecord } from './records.ts'
 import type { RecallWakeRecordInput, RecallWakeStatus, RecallWakeUsage } from './records.ts'
+import { formatRecallNotePath, splitRecallLedgerKey } from './paths.ts'
+import type { RecallNoteRef } from './paths.ts'
 import { renderRecallReminder } from './render.ts'
 import { decideRecallWake } from './policy.ts'
 import { RecallWakeSlots } from './slots.ts'
 import type { RecallWakeLease } from './slots.ts'
+
+/** Maximum recently touched other projects contributing read-only recall candidates. */
+const MAX_TOUCHED_PROJECTS = 3
+
+/** Model-facing tool names whose successful calls can touch another project. */
+const FIRST_PARTY_FILE_TOOLS: ReadonlySet<string> = new Set(['read', 'edit', 'write'])
 
 /** One accepted reminder waiting for a safe delivery boundary. */
 interface PendingReminder {
@@ -57,6 +67,11 @@ type RecallAbortKind = 'timeout' | 'closed' | 'compaction'
 
 interface RecallAbortReason {
   readonly kind: RecallAbortKind
+}
+
+interface TouchedProject {
+  readonly identity: MemoryIdentity
+  readonly seq: number
 }
 
 interface InFlightWake {
@@ -75,7 +90,9 @@ interface RecallSidecar {
   readonly stream: RecallEventStream
   readonly candidates: Map<string, RecallCandidate>
   readonly judged: Set<string>
-  readonly rejected: Map<string, string>
+  readonly rejected: Map<string, RecallNoteRef>
+  readonly touchedProjects: Map<string, TouchedProject>
+  touchSeq: number
   pendingReminders: PendingReminder[]
   judgeMessages: RequestMessage[]
   judgeCursor: number
@@ -217,8 +234,8 @@ export class RecallRuntime {
     this.disposers.push(this.ctx.on('agent/pre-step', async ({ agent, messages, step }, next) => {
       return this.onPreStep(agent, messages, step, next)
     }))
-    this.disposers.push(this.ctx.on('tools/post-execute', async (exec, _result, next) => {
-      return this.onPostToolExecute(exec, next)
+    this.disposers.push(this.ctx.on('tools/post-execute', async (exec, result, next) => {
+      return this.onPostToolExecute(exec, result, next)
     }))
   }
 
@@ -247,6 +264,10 @@ export class RecallRuntime {
 
   private isClosed(sidecar: RecallSidecar): boolean {
     return sidecar.closed
+  }
+
+  private isStopped(sidecar: RecallSidecar): boolean {
+    return sidecar.closed || this.disposed
   }
 
   private warn(message: string): void {
@@ -309,6 +330,8 @@ export class RecallRuntime {
       candidates: new Map(),
       judged: new Set(),
       rejected: new Map(),
+      touchedProjects: new Map(),
+      touchSeq: 0,
       pendingReminders: [],
       judgeMessages: [],
       judgeCursor: -1,
@@ -332,6 +355,7 @@ export class RecallRuntime {
     sidecar.closed = true
     sidecar.pendingReminders = []
     sidecar.candidates.clear()
+    sidecar.touchedProjects.clear()
     sidecar.failureStreak = 0
     if (sidecar.backoffTimer !== undefined) {
       clearTimeout(sidecar.backoffTimer)
@@ -372,11 +396,11 @@ export class RecallRuntime {
       if (cwd === undefined) return
       const sidecar = this.ensureSidecar(session, cwd)
       const text = textFromContent(event.data.content)
-      sidecar.stream.push(event.seq, 'user', text, value => this.maskText(value))
+      const pushed = sidecar.stream.push(event.seq, 'user', text, value => this.maskText(value))
       sidecar.lastUserPrompt = codePointSlice(this.maskText(text), this.config.recallUserPromptChars)
       sidecar.taskSummary = codePointSlice(sidecar.lastUserPrompt, 1_000)
       void this.enqueue(sidecar, async () => {
-        await this.onArrival(sidecar, 'prompt')
+        await this.onArrival(sidecar, { kind: 'prompt', userText: pushed.text })
       })
       return
     }
@@ -392,9 +416,10 @@ export class RecallRuntime {
       if (cwd === undefined) return
       const sidecar = this.ensureSidecar(session, cwd)
       const text = `${event.data.name} ${event.data.arguments}`
-      sidecar.stream.push(event.seq, 'tool_call', text, value => this.maskText(value))
+      const pushed = sidecar.stream.push(event.seq, 'tool_call', text, value => this.maskText(value))
+      const userText = sidecar.lastUserPrompt
       void this.enqueue(sidecar, async () => {
-        await this.onArrival(sidecar, 'tool-call')
+        await this.onArrival(sidecar, { kind: 'tool-call', userText, toolText: pushed.text })
       })
       return
     }
@@ -420,9 +445,70 @@ export class RecallRuntime {
     }
   }
 
-  private async onArrival(sidecar: RecallSidecar, kind: 'prompt' | 'tool-call'): Promise<void> {
+  private async onArrival(
+    sidecar: RecallSidecar,
+    input: { readonly kind: 'prompt' | 'tool-call'; readonly userText: string; readonly toolText?: string },
+  ): Promise<void> {
     if (sidecar.closed) return
     if (sidecar.inFlight !== undefined) sidecar.pendingEvaluation = true
+    await this.collectCandidates(sidecar, input)
+  }
+
+  private pathInsideRoot(root: string, path: string): boolean {
+    const rel = relative(resolvePath(root), resolvePath(path))
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  }
+
+  private async recordTouchedProject(sidecar: RecallSidecar, touchedPath: string): Promise<boolean> {
+    if (this.isStopped(sidecar)) return false
+    let currentIdentity = sidecar.identity
+    try {
+      currentIdentity = currentIdentity ?? await this.ctx.memory.resolveIdentity(sidecar.cwd)
+      sidecar.identity = currentIdentity
+      if (this.pathInsideRoot(currentIdentity.id, touchedPath)
+        || this.pathInsideRoot(sidecar.cwd, touchedPath)) return false
+      const identity = await this.ctx.memory.resolveTouchedProject(touchedPath)
+      if (identity === null || identity.id === currentIdentity.id || this.isStopped(sidecar)) return false
+      this.noteTouchedProject(sidecar, identity)
+      return true
+    } catch (error) {
+      this.warn(`touched project detection skipped: ${errorMessage(error)}`)
+      return false
+    }
+  }
+
+  private noteTouchedProject(sidecar: RecallSidecar, identity: MemoryIdentity): void {
+    sidecar.touchSeq += 1
+    sidecar.touchedProjects.delete(identity.id)
+    sidecar.touchedProjects.set(identity.id, { identity, seq: sidecar.touchSeq })
+    while (sidecar.touchedProjects.size > MAX_TOUCHED_PROJECTS) {
+      const oldest = sidecar.touchedProjects.keys().next().value
+      if (oldest === undefined) break
+      sidecar.touchedProjects.delete(oldest)
+      const prefix = `${oldest}\0`
+      for (const key of [...sidecar.candidates.keys()]) {
+        if (key.startsWith(prefix)) sidecar.candidates.delete(key)
+      }
+    }
+  }
+
+  private recentTouchedProjects(sidecar: RecallSidecar): TouchedProject[] {
+    return [...sidecar.touchedProjects.values()].reverse().slice(0, MAX_TOUCHED_PROJECTS)
+  }
+
+  private maskedNotes(notes: readonly { readonly path: string; readonly description: string; readonly body: string }[]) {
+    return notes.map(note => ({
+      path: this.maskText(note.path),
+      description: this.maskText(note.description),
+      body: this.maskText(note.body),
+    }))
+  }
+
+  private async collectCandidates(
+    sidecar: RecallSidecar,
+    input: { readonly kind: 'prompt' | 'tool-call'; readonly userText: string; readonly toolText?: string },
+  ): Promise<void> {
+    if (this.isStopped(sidecar)) return
     const cwd = sidecar.cwd
     let snapshot
     try {
@@ -434,19 +520,10 @@ export class RecallRuntime {
     }
     if (this.isClosed(sidecar)) return
     sidecar.identity = snapshot.identity
-    const maskedNotes = snapshot.notes.map(note => ({
-      path: this.maskText(note.path),
-      description: this.maskText(note.description),
-      body: this.maskText(note.body),
-    }))
     const plan = planRecallQuery({
-      ...kind === 'prompt' ? { userText: sidecar.lastUserPrompt } : {},
-      ...kind === 'tool-call'
-        ? {
-          userText: sidecar.lastUserPrompt,
-          toolText: sidecar.stream.recent().findLast(event => event.kind === 'tool_call')?.text ?? '',
-        }
-        : {},
+      ...input.kind === 'prompt'
+        ? { userText: input.userText }
+        : { userText: input.userText, toolText: input.toolText ?? '' },
     }, {
       maxUserTerms: this.config.recallMaxUserTerms,
       maxToolTerms: this.config.recallMaxToolTerms,
@@ -454,30 +531,60 @@ export class RecallRuntime {
     const shown = this.shownKeySet(sidecar)
     const excludeKeys = new Set<string>([...shown, ...sidecar.judged])
     for (const reminder of sidecar.pendingReminders) excludeKeys.add(reminder.key)
-    const ranked = rankRecallCandidates({
-      notes: maskedNotes,
-      plan,
-      identity: snapshot.identity.id,
-      excludeKeys,
-      transcriptText: sidecar.stream.transcriptText(),
-      isSystemPath: this.options.isSystemPath,
-    })
-    for (const candidate of ranked) {
-      const key = recallLedgerKey(snapshot.identity.id, candidate.path)
-      if (excludeKeys.has(key)) continue
-      sidecar.candidates.set(key, candidate)
+    const transcriptText = sidecar.stream.transcriptText()
+    const addCandidates = (
+      identityId: string,
+      notes: readonly { readonly path: string; readonly description: string; readonly body: string }[],
+    ): void => {
+      const ranked = rankRecallCandidates({
+        notes: this.maskedNotes(notes),
+        plan,
+        identity: identityId,
+        excludeKeys,
+        transcriptText,
+        isSystemPath: this.options.isSystemPath,
+      })
+      for (const candidate of ranked) {
+        const key = recallLedgerKey(identityId, candidate.path)
+        if (excludeKeys.has(key)) continue
+        sidecar.candidates.set(key, candidate)
+      }
+    }
+    addCandidates(snapshot.identity.id, snapshot.notes)
+    for (const touched of this.recentTouchedProjects(sidecar)) {
+      if (this.isStopped(sidecar)) return
+      if (!sidecar.touchedProjects.has(touched.identity.id)) continue
+      let externalSnapshot
+      try {
+        externalSnapshot = await this.ctx.memory.snapshotByIdentity(touched.identity.id)
+      } catch (error) {
+        // One unreadable external repository must not block current-workspace recall.
+        this.warn(`touched project candidate retrieval skipped: ${errorMessage(error)}`)
+        continue
+      }
+      if (this.isStopped(sidecar)) return
+      if (!sidecar.touchedProjects.has(touched.identity.id)) continue
+      addCandidates(touched.identity.id, externalSnapshot.notes)
     }
     this.evaluateWake(sidecar)
   }
 
-  private sortedCandidates(sidecar: RecallSidecar, identity: string): Array<{ key: string; path: string; candidate: RecallCandidate }> {
-    const entries: Array<{ key: string; path: string; candidate: RecallCandidate }> = []
-    for (const [key, candidate] of sidecar.candidates) entries.push({ key, path: candidate.path, candidate })
+  private sortedCandidates(sidecar: RecallSidecar, identity: string): Array<{
+    key: string
+    path: string
+    external: boolean
+    candidate: RecallCandidate
+  }> {
+    const entries: Array<{ key: string; candidate: RecallCandidate }> = []
+    for (const [key, candidate] of sidecar.candidates) entries.push({ key, candidate })
     entries.sort((left, right) => right.candidate.score - left.candidate.score
-      || left.candidate.path.localeCompare(right.candidate.path))
+      || left.candidate.path.localeCompare(right.candidate.path)
+      || left.candidate.identity.localeCompare(right.candidate.identity))
     return entries.map(entry => ({
-      ...entry,
-      key: entry.key.startsWith(`${identity}\0`) ? entry.key : recallLedgerKey(identity, entry.path),
+      key: entry.key,
+      path: entry.candidate.path,
+      external: entry.candidate.identity !== identity,
+      candidate: entry.candidate,
     }))
   }
 
@@ -504,7 +611,7 @@ export class RecallRuntime {
     const pendingKeys = new Set(sidecar.pendingReminders.map(reminder => reminder.key))
     const decision = decideRecallWake({
       now,
-      candidates: candidates.map(entry => ({ key: entry.key, path: entry.path })),
+      candidates: candidates.map(entry => ({ key: entry.key, path: entry.path, external: entry.external })),
       judged: sidecar.judged,
       shown,
       pendingReminderKeys: pendingKeys,
@@ -513,6 +620,7 @@ export class RecallRuntime {
       cooldownMs: this.config.recallCooldownMs,
       wakesPerWindow: this.config.recallWakesPerWindow,
       maxCandidates: this.config.recallMaxCandidates,
+      maxExternalCandidates: Math.floor(this.config.recallMaxCandidates / 2),
     })
     if (decision.kind !== 'wake') return
     const chosen = decision.candidates.map((item) => {
@@ -644,13 +752,34 @@ export class RecallRuntime {
     sidecar: RecallSidecar,
     chosen: readonly RecallCandidate[],
     kind: 'seed' | 'wake' | 'reseed',
+    currentIdentity: string,
   ): { envelope: RecallJudgeEnvelope; cursor: number } {
     const cursor = sidecar.stream.cursor()
-    const shownPaths = [...new Set(
-      [...this.ledgerState(sidecar).entries.map(entry => entry.path),
-        ...[...sidecar.localShown].map(key => key.slice(key.indexOf('\0') + 1))],
-    )].slice(0, 50)
-    const rejectedPaths = [...sidecar.rejected.values()].slice(0, 50)
+    const shownLabels: string[] = []
+    const seenShown = new Set<string>()
+    const addShown = (ref: RecallNoteRef): void => {
+      const label = formatRecallNotePath(ref, currentIdentity)
+      if (seenShown.has(label)) return
+      seenShown.add(label)
+      shownLabels.push(label)
+    }
+    for (const entry of this.ledgerState(sidecar).entries) {
+      addShown({ identity: entry.identity, path: entry.path })
+    }
+    for (const key of sidecar.localShown) {
+      const ref = splitRecallLedgerKey(key)
+      if (ref !== null) addShown(ref)
+    }
+    const rejectedLabels: string[] = []
+    const seenRejected = new Set<string>()
+    for (const ref of sidecar.rejected.values()) {
+      const label = formatRecallNotePath(ref, currentIdentity)
+      if (seenRejected.has(label)) continue
+      seenRejected.add(label)
+      rejectedLabels.push(label)
+    }
+    const shownPaths = shownLabels.slice(0, 50)
+    const rejectedPaths = rejectedLabels.slice(0, 50)
     const envelope: RecallJudgeEnvelope = kind === 'wake'
       ? {
         kind,
@@ -795,11 +924,17 @@ export class RecallRuntime {
         kind = 'reseed'
         messages = []
       } else kind = 'wake'
-      const { envelope, cursor } = this.buildEnvelope(sidecar, chosen, kind)
+      const { envelope, cursor } = this.buildEnvelope(sidecar, chosen, kind, identity.id)
 
       const blockedKeys = this.shownKeySet(sidecar)
       for (const reminder of sidecar.pendingReminders) blockedKeys.add(reminder.key)
 
+      const allowedIdentityIds = [
+        identity.id,
+        ...this.recentTouchedProjects(sidecar)
+          .map(touched => touched.identity.id)
+          .filter(id => id !== identity.id),
+      ]
       let result
       try {
         result = await runRecallJudge({
@@ -807,6 +942,7 @@ export class RecallRuntime {
           cwd: sidecar.cwd,
           session: sidecar.session,
           identity: identity.id,
+          allowedIdentityIds,
           model,
           envelope,
           messages,
@@ -817,7 +953,6 @@ export class RecallRuntime {
           mask: value => this.maskText(value),
           isSystemPath: this.options.isSystemPath,
           blockedKeys,
-          ledgerKey: path => recallLedgerKey(identity.id, path),
         })
       } catch (error) {
         throw error
@@ -837,16 +972,16 @@ export class RecallRuntime {
       const currentShown = this.shownKeySet(sidecar)
       for (const reminder of result.reminders) {
         const gate = validateRecallObservation(reminder.observation, { mask: value => this.maskText(value) })
-        const key = recallLedgerKey(identity.id, reminder.path)
+        const key = recallLedgerKey(reminder.identity, reminder.path)
         if (!gate.ok) continue
-        if (!result.allowedPaths.includes(reminder.path)) continue
+        if (!result.allowedPaths.some(ref => ref.identity === reminder.identity && ref.path === reminder.path)) continue
         if (this.options.isSystemPath(reminder.path)) continue
         if (currentShown.has(key) || acceptedInWake.has(key)) continue
         if (sidecar.pendingReminders.length + accepted.length >= this.config.recallMaxCandidates) break
         acceptedInWake.add(key)
         currentShown.add(key)
         accepted.push({
-          identity: identity.id,
+          identity: reminder.identity,
           path: reminder.path,
           key,
           observation: gate.text,
@@ -857,12 +992,12 @@ export class RecallRuntime {
         sidecar.pendingReminders.push(...accepted)
         for (const reminder of accepted) sidecar.localShown.add(reminder.key)
       }
-      for (const key of chosen.map(candidate => recallLedgerKey(identity.id, candidate.path))) {
+      for (const candidate of chosen) {
+        const key = recallLedgerKey(candidate.identity, candidate.path)
         sidecar.judged.add(key)
         sidecar.candidates.delete(key)
         if (!acceptedInWake.has(key)) {
-          const candidate = chosen.find(entry => entry.path === key.slice(identity.id.length + 1))
-          sidecar.rejected.set(key, candidate?.path ?? key.slice(identity.id.length + 1))
+          sidecar.rejected.set(key, { identity: candidate.identity, path: candidate.path })
         }
       }
       if (accepted.length > 0) {
@@ -946,8 +1081,12 @@ export class RecallRuntime {
         identity: reminder.identity,
         path: reminder.path,
       }
+      const displayPath = formatRecallNotePath(
+        { identity: reminder.identity, path: reminder.path },
+        sidecar.identity?.id ?? reminder.identity,
+      )
       messages.push(createUserMessage({
-        content: [{ type: 'text', text: renderRecallReminder({ path: reminder.path, observation: reminder.observation }) }],
+        content: [{ type: 'text', text: renderRecallReminder({ path: displayPath, observation: reminder.observation }) }],
         source,
       }))
     }
@@ -980,13 +1119,52 @@ export class RecallRuntime {
     }
   }
 
+  private touchedPathFrom(exec: ToolExecution, result: Readonly<ToolExecutionResult>, cwd: string): string | undefined {
+    const value = result.value
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      const path = (value as Record<string, unknown>)['path']
+      if (typeof path === 'string' && path !== '') return path
+    }
+    const args = exec.arguments
+    if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
+      const filePath = (args as Record<string, unknown>)['file_path']
+      if (typeof filePath === 'string' && filePath.trim() !== '') return resolvePath(cwd, filePath)
+    }
+    return undefined
+  }
+
+  private observeSuccessfulFileTool(exec: ToolExecution, result: Readonly<ToolExecutionResult>): void {
+    if (!FIRST_PARTY_FILE_TOOLS.has(exec.name)) return
+    if (exec.host !== undefined) return
+    if (exec.agent === undefined) return
+    const session = exec.agent.session
+    if (!isTopLevelSession(session)) return
+    const cwd = this.cwdOf(session)
+    if (cwd === undefined) return
+    const touchedPath = this.touchedPathFrom(exec, result, cwd)
+    if (touchedPath === undefined) return
+    const sidecar = this.ensureSidecar(session, cwd)
+    const userText = sidecar.lastUserPrompt
+    const toolText = codePointSlice(
+      this.maskText(`${exec.name} ${JSON.stringify(exec.arguments ?? null)}`),
+      this.config.recallToolArgsChars,
+    )
+    void this.enqueue(sidecar, async () => {
+      if (!await this.recordTouchedProject(sidecar, touchedPath)) return
+      await this.collectCandidates(sidecar, { kind: 'tool-call', userText, toolText })
+    })
+  }
+
   private async onPostToolExecute(
     exec: ToolExecution,
+    result: Readonly<ToolExecutionResult>,
     next: () => Promise<PostToolDecision>,
   ): Promise<PostToolDecision> {
     const downstream = await next()
-    if (this.disposed || exec.agent === undefined || exec.parent !== undefined) return downstream
+    if (this.disposed || exec.agent === undefined) return downstream
     if (!isTopLevelSession(exec.agent.session)) return downstream
+    if (!result.isError && downstream.kind === 'accept') this.observeSuccessfulFileTool(exec, result)
+    if (exec.parent !== undefined) return downstream
     const sidecar = this.sidecars.get(String(exec.agent.session.id))
     if (sidecar === undefined || sidecar.closed || sidecar.pendingReminders.length === 0) return downstream
     try {

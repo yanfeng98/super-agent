@@ -6,7 +6,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, realpath, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, realpath, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { lock } from 'proper-lockfile'
 import { maskCredentials } from './credentials.ts'
@@ -115,6 +115,37 @@ const WRITER_KINDS = new Set<string>(['tool', 'web', 'command', 'user', 'reflect
 /** Hash one canonical identity string to a stable filesystem directory name. */
 function identityDirectoryName(identityId: string): string {
   return createHash('sha256').update(identityId).digest('hex').slice(0, 32)
+}
+
+async function canonicalizeTouchedPath(path: string): Promise<string> {
+  const absolute = resolve(path)
+  try {
+    return await realpath(absolute)
+  } catch (error) {
+    const code = errorCode(error)
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error
+    const parent = dirname(absolute)
+    if (parent === absolute) throw error
+    return join(await canonicalizeTouchedPath(parent), basename(absolute))
+  }
+}
+
+async function nearestExistingDirectory(path: string): Promise<string> {
+  try {
+    const info = await stat(path)
+    if (info.isDirectory()) return path
+  } catch (error) {
+    const code = errorCode(error)
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error
+  }
+  const parent = dirname(path)
+  if (parent === path) return path
+  return nearestExistingDirectory(parent)
+}
+
+function isNotGitRepository(result: GitResult): boolean {
+  return result.exitCode === 128
+    && (/not a git repository/i.test(result.stderr) || /must be run in a work tree/i.test(result.stderr))
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -245,6 +276,55 @@ export class MemoryRepository {
    */
   resolveIdentity(cwd: string, signal: AbortSignal): Promise<MemoryIdentity> {
     return resolveWorkspaceIdentity(cwd, this.memoryRoot, this.runtimeRoot, this.git, signal)
+  }
+
+  /**
+   * Resolve the memory identity of the existing workspace project that contains
+   * a touched file path, without creating any repository. Inside Git the
+   * identity is the main checkout/common root shared by linked worktrees; outside
+   * Git it is the nearest canonical ancestor directory that already has a
+   * memory repository.
+   * @param filePath - touched local file or directory path.
+   * @param signal - caller cancellation.
+   * @returns the containing project identity with an existing memory repository, or null when none exists.
+   * @throws {@link MemoryError} `MEMORY_GIT_FAILED` when path inspection or Git discovery fails.
+   */
+  async resolveTouchedIdentity(filePath: string, signal: AbortSignal): Promise<MemoryIdentity | null> {
+    const canonical = await canonicalizeTouchedPath(filePath)
+    const probeDir = await nearestExistingDirectory(canonical)
+    const discovered = await this.git.run(['rev-parse', '--show-toplevel', '--git-common-dir'], {
+      cwd: probeDir,
+      signal,
+    })
+    if (discovered.exitCode === 0) {
+      const [topLine, commonLine] = discovered.stdout.trimEnd().split('\n')
+      if (topLine === undefined || commonLine === undefined) {
+        throw new MemoryError('memory: git repository discovery returned incomplete output', 'MEMORY_GIT_FAILED')
+      }
+      const worktreeRoot = await realpath(topLine)
+      const commonDir = await realpath(resolve(probeDir, commonLine))
+      const identityId = basename(commonDir) === '.git' ? dirname(commonDir) : worktreeRoot
+      const identity = this.identityFor(identityId)
+      return await this.repositoryExists(identity) ? identity : null
+    }
+    if (!isNotGitRepository(discovered)) throw gitFailure('git rev-parse', discovered)
+    let current = probeDir
+    for (;;) {
+      const identity = this.identityFor(current)
+      if (await this.repositoryExists(identity)) return identity
+      const parent = dirname(current)
+      if (parent === current) return null
+      current = parent
+    }
+  }
+
+  private identityFor(identityId: string): MemoryIdentity {
+    const directory = identityDirectoryName(identityId)
+    return {
+      id: identityId,
+      repositoryPath: join(this.memoryRoot, directory),
+      runtimePath: join(this.runtimeRoot, directory),
+    }
   }
 
   private async repositoryExists(identity: MemoryIdentity): Promise<boolean> {

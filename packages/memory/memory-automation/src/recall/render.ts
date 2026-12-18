@@ -1,8 +1,9 @@
 /**
  * Fixed reminder frame for a stored memory note. The frame marks the note as
  * background reference rather than user approval and XML-escapes the source
- * path attribute and observation body so embedded markup cannot close the
- * reminder tag.
+ * path label (repository-relative for the current workspace or an
+ * identity-qualified `@project/...` label for another project) and observation
+ * body so embedded markup cannot close the reminder tag.
  *
  * @module @deepseek-ai/dsh-memory-automation/recall/render
  */

@@ -2,15 +2,17 @@
  * Deterministic lexical recall query planning and note candidate ranking.
  * Query text is tokenized into lowercased ASCII words, non-ASCII letter/digit
  * runs, and overlapping CJK bigrams, filtered for stopwords and command
- * names, and capped per slot. Candidate ranking excludes system, already
- * judged/shown/pending, and transcript-mentioned notes, then scores matches
- * deterministically.
+ * names, and capped per slot. Candidate ranking carries the owning memory
+ * identity and excludes system, already judged/shown/pending, and
+ * transcript-mentioned notes, then scores matches deterministically.
  *
  * @module @deepseek-ai/dsh-memory-automation/recall/candidates
  */
 
 /** One ranked recall note candidate. */
 export interface RecallCandidate {
+  /** Memory identity that owns the note. */
+  readonly identity: string
   readonly path: string
   readonly description: string
   readonly score: number
@@ -164,7 +166,7 @@ export function rankRecallCandidates(input: {
       if (pathAndDescription.includes(term)) score += 1
     }
     if (score === 0) continue
-    candidates.push({ path: note.path, description: note.description, score })
+    candidates.push({ identity: input.identity, path: note.path, description: note.description, score })
   }
   candidates.sort((left, right) => {
     if (left.score !== right.score) return right.score - left.score

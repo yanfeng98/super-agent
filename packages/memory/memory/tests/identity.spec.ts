@@ -1,4 +1,4 @@
-import { access, lstat, mkdir, realpath, symlink } from 'node:fs/promises'
+import { access, lstat, mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTempMemory, git, note, TEST_WRITER, type TempMemory } from './helpers.ts'
@@ -92,6 +92,51 @@ describe('workspace memory identity resolution', () => {
     const second = await memory.service.resolveIdentity(join(memory.root, 'clone-b'), signal)
     expect(first.id).not.toBe(second.id)
     expect(first.repositoryPath).not.toBe(second.repositoryPath)
+  })
+
+  it('resolves touched files only for containing projects with an existing memory repository', async () => {
+    const memory = await createTempMemory()
+    cleanups.push(memory)
+    const signal = new AbortController().signal
+    const repo = join(memory.root, 'repo')
+    await mkdir(join(repo, 'src', 'nested'), { recursive: true })
+    git(repo, 'init', '-q')
+    const file = join(repo, 'src', 'nested', 'app.ts')
+    await writeFile(file, 'export const value = 1\n')
+    const repoIdentity = await memory.service.resolveIdentity(repo, signal)
+
+    expect(await memory.service.resolveTouchedProject(file, signal)).toBeNull()
+    await expect(lstat(repoIdentity.repositoryPath)).rejects.toMatchObject({ code: 'ENOENT' })
+
+    await memory.service.write(repo, {
+      path: 'notes/guide.md',
+      content: note('Guide', 'Repo guidance.'),
+    }, TEST_WRITER, { signal })
+    const touched = await memory.service.resolveTouchedProject(file, signal)
+    expect(touched).toMatchObject({ id: repoIdentity.id, repositoryPath: repoIdentity.repositoryPath })
+    expect((await memory.service.snapshotByIdentity(touched!.id, signal)).notes.map(entry => entry.path))
+      .toEqual(['notes/guide.md'])
+    expect((await memory.service.readByIdentity(touched!.id, 'notes/guide.md', signal)).content)
+      .toContain('Repo guidance.')
+
+    const plain = join(memory.root, 'plain')
+    await mkdir(join(plain, 'src'), { recursive: true })
+    const plainFile = join(plain, 'src', 'entry.ts')
+    await writeFile(plainFile, 'export {}\n')
+    expect(await memory.service.resolveTouchedProject(plainFile, signal)).toBeNull()
+    await memory.service.write(plain, {
+      path: 'notes/plain.md',
+      content: note('Plain', 'Plain guidance.'),
+    }, TEST_WRITER, { signal })
+    const plainIdentity = await memory.service.resolveIdentity(plain, signal)
+    expect((await memory.service.resolveTouchedProject(plainFile, signal))?.id).toBe(plainIdentity.id)
+
+    await expect(memory.service.snapshotByIdentity('/unknown/identity', signal))
+      .rejects.toMatchObject({ code: 'MEMORY_IDENTITY_UNAVAILABLE', name: 'MemoryError' })
+    await expect(memory.service.readByIdentity('/unknown/identity', 'notes/guide.md', signal))
+      .rejects.toMatchObject({ code: 'MEMORY_IDENTITY_UNAVAILABLE', name: 'MemoryError' })
+    await expect(memory.service.searchByIdentity('/unknown/identity', 'guide', signal))
+      .rejects.toMatchObject({ code: 'MEMORY_IDENTITY_UNAVAILABLE', name: 'MemoryError' })
   })
 
   it('reports an unavailable working directory as an identity error', async () => {

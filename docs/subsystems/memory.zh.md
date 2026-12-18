@@ -14,7 +14,7 @@ Git 检出内的工作目录解析为主检出/公共仓库根目录，因此链
 
 ## 投影与工具消费
 
-记忆服务从已提交笔记与钉住修订编译有界基线与更新投影。会话集成注册仅 Host 的 `memoryContext` 投影，只在顶层会话的 pre-step 注入基线或更新消息与按节奏触发的写入提醒，并通过工具注册表暴露 `memory` 工具。组合提供命令注册表时，它还注册 `/memory` 的 `status`、`list`、`search`、`open`、`reflect`、`dream`、`retry` 与 `jobs` 子命令，无需模型回合即可作答，并返回可操作的用法、模型、任务或仓库错误。会话集成把已接受的顶层用户提示与 settle 边界报告给记忆服务；独立自动化运行时消费这些通知，在隔离草稿中由内部模型 worker 执行反思、已结束回合事实抽取与梦境整理，并通过同一服务提交父进程校验后的变更。梦境整理在配置的空闲延迟、顶层会话关闭时自动触发，手动触发也可按需执行；自动触发在每个最小间隔内至多一次；同工作区较旧的已存储顶层会话可用于手动反思，并使用有界遮蔽快照。自动化运行时还为每个活跃顶层会话运行一个只读召回旁路：它捕获有界脱敏事件窗口，从已提交笔记生成确定性词法候选，只在存在新候选且满足冷却与租约限制时唤醒封闭工具判断者，由父进程复核陈述性提醒，并在活跃会话的安全边界投递已记录的带来源提醒消息。它消费同一服务，但不改变服务对身份、校验、提交与投影编译的所有权。
+记忆服务从已提交笔记与钉住修订编译有界基线与更新投影。会话集成注册仅 Host 的 `memoryContext` 投影，只在顶层会话的 pre-step 注入基线或更新消息与按节奏触发的写入提醒，并通过工具注册表暴露 `memory` 工具。组合提供命令注册表时，它还注册 `/memory` 的 `status`、`list`、`search`、`open`、`reflect`、`dream`、`retry` 与 `jobs` 子命令，无需模型回合即可作答，并返回可操作的用法、模型、任务或仓库错误。会话集成把已接受的顶层用户提示与 settle 边界报告给记忆服务；独立自动化运行时消费这些通知，在隔离草稿中由内部模型 worker 执行反思、已结束回合事实抽取与梦境整理，并通过同一服务提交父进程校验后的变更。梦境整理在配置的空闲延迟、顶层会话关闭时自动触发，手动触发也可按需执行；自动触发在每个最小间隔内至多一次；同工作区较旧的已存储顶层会话可用于手动反思，并使用有界遮蔽快照。自动化运行时还为每个活跃顶层会话运行一个只读召回旁路：它捕获有界脱敏事件窗口，从已提交笔记生成确定性词法候选，只在存在新候选且满足冷却与租约限制时唤醒封闭工具判断者，由父进程复核陈述性提醒，并在活跃会话的安全边界投递已记录的带来源提醒消息。成功的一手 `read`、`edit` 与 `write` 调用若触及另一个已有记忆仓库的项目身份，会让该项目成为只读召回来源，最近最多三个已触及项目可用且最多占一次唤醒候选名额的一半；外部 `system/` 笔记不投影，已触及仓库绝不写入，外部路径使用带身份限定的标签，单个外部仓库不可读时会被跳过而不阻塞当前工作区召回。它消费同一服务，但不改变服务对身份、校验、提交与投影编译的所有权。
 
 ## 管理 Remote 与 Web 界面
 
@@ -42,6 +42,16 @@ Workspace memory service. It registers no prompt, tool, or model behavior; the m
  * @returns the canonical identity, repository path, and runtime path.
  */
 resolveIdentity(cwd: string, signal?: AbortSignal): Promise<MemoryIdentity>
+
+/**
+ * Resolve the memory identity of another project that contains a successfully
+ * touched local file path, without creating its memory repository. Only an
+ * identity whose repository already exists is returned.
+ * @param filePath - touched local file or directory path.
+ * @param signal - optional cancellation.
+ * @returns the containing project identity with an existing repository, or null.
+ */
+async resolveTouchedProject(filePath: string, signal?: AbortSignal): Promise<MemoryIdentity | null>
 
 /**
  * Mask recognized credential material in text before model-bound rendering.
@@ -192,6 +202,16 @@ async lastCommitForSession( cwd: string, sessionId: string, signal?: AbortSignal
 async snapshot(cwd: string, signal?: AbortSignal): Promise<MemorySnapshot>
 
 /**
+ * Read the committed snapshot at `HEAD` for a previously resolved known
+ * identity without creating or writing anything. Used for read-only
+ * cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param signal - optional cancellation.
+ * @returns the committed revision and valid notes.
+ */
+async snapshotByIdentity(identityId: string, signal?: AbortSignal): Promise<MemorySnapshot>
+
+/**
  * List committed memory notes with credential-masked paths and descriptions.
  * @param cwd - session working directory.
  * @param signal - optional cancellation.
@@ -208,6 +228,16 @@ async list(cwd: string, signal?: AbortSignal): Promise<MemoryListResult>
  * @returns matching note summaries with masked excerpts.
  */
 async search(cwd: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>
+
+/**
+ * Search committed notes of a previously resolved known identity without
+ * creating or writing anything. Used by read-only cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param query - non-empty search query.
+ * @param signal - optional cancellation.
+ * @returns matching note summaries with masked excerpts.
+ */
+async searchByIdentity(identityId: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>
 
 /**
  * Read one committed note's stored text without masking for a user-facing
@@ -227,6 +257,17 @@ async readStored( cwd: string, path: string, signal?: AbortSignal, ): Promise<{ 
  * @returns the masked note and its committed revision.
  */
 async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>
+
+/**
+ * Read one committed note of a previously resolved known identity with
+ * recognized credential material masked. Read-only and never writes or
+ * creates the repository; used by cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param path - repository-relative note path inside that identity.
+ * @param signal - optional cancellation.
+ * @returns the masked note and its committed revision.
+ */
+async readByIdentity(identityId: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>
 
 /**
  * Commit one or more validated note changes atomically under the repository

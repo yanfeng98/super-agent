@@ -75,6 +75,8 @@ worker 在不调用工具的情况下结束后，父进程会失败关闭地扫�
 
 只有存在全新的未判断候选、`recallMaxCandidates`（默认 2，0 禁用）非零且投递冷却仍有额度时才会调用模型：`recallCooldownMs`（10 分钟）窗口内最多 `recallWakesPerWindow`（2）次已投递唤醒，计入已接受待投递提醒；静默唤醒不消耗额度，冷却期间的候选保持待处理直到下一个 hook。一次唤醒在 `recallSlotWaitMs`（15 秒）内获取机器级每身份 `recallWakeConcurrency`（2）个租约名额之一，受 `recallWakeDeadlineMs`（90 秒）与自准入起算的 `recallWakeHardCapMs`（300 秒）限制，并强制最多 `recallMaxToolCalls`（8）次只读工具调用。判断者以专用记忆模型或活跃会话模型发起新的内部 LLM 调用（使用 `workerMaxTokens`），在估算上下文达到 `recallContextBudgetTokens`（48000）的 `recallReseedFraction`（0.6）时改用新的 `reseed` 信封，携带已拒绝与已展示路径、任务摘要与最后游标；此前使用 `seed` 或增量 `wake` 信封。其封闭工具集为 `read`、`grep`、`session_entries`、`memory_search`、`memory_read` 与 `nudge`。工作区读取与 grep 受会话文件系统真实路径约束，拒绝路径穿越与符号链接逃逸，参考根 `.gitignore` 规则，并在文件数、字节数、匹配数、行长度与时间上限内停止；会话翻页排除记忆管理消息；记忆搜索与读取只看已提交 `HEAD` 并隐藏 `system/`。
 
+成功的一手 `read`、`edit` 与 `write` 工具调用若触及本地另一个已拥有记忆仓库的项目身份，会把该项目记为当前会话最近触及的项目。最近最多三个已触及项目通过记忆服务的已知身份从已提交 `HEAD` 提供只读候选；每次唤醒在当前工作区候选之后，最多把这些外部项目放入 `recallMaxCandidates` 名额的一半，且单个外部仓库不可读时会被跳过，不阻塞当前工作区召回。外部项目的 `system/` 笔记绝不投影，当前会话的工具与自动写入者也绝不写入已触及仓库。外部笔记标签使用 `@project/<编码身份>/<路径>`，账本键与提醒来源携带所属记忆身份，因此不同项目中的相同路径不会冲突；判断者的 `memory_search` 与 `memory_read` 只接受已知身份与已提交笔记路径，遮蔽凭据并隐藏 `system/`。
+
 一次 `nudge` 指定来自本次唤醒候选或 `memory_search` 结果的路径，以及一条不超过 200 字符的单行陈述性观察。闸门拒绝凭据、祈使或第二人称措辞、相关性评论、非法路径以及不在允许集合内的路径；第一次拒绝返回错误并允许修正重试一次，第二次拒绝结束本次唤醒。父进程在接受提醒前会再次独立校验路径成员关系、账本状态、长度、观察风格与密钥模式，立即把来源路径标记为已展示，并在活跃会话的下一个工具结果边界或下一次模型请求前把提醒作为已记录的带来源用户消息（`source: { kind: 'memory', form: 'recall', phase: 'reminder', identity, path }`）投递。它绝不创建额外助手回合、不唤醒空闲会话、不打断流式最终回答；空闲或最终回答期间的已接受提醒会保持待投递。
 
 仅 Host 的 `memoryRecallLedger` 会话投影把已提交提醒消息折叠为带身份限定的已展示账本与投递时间，因此压缩、恢复与分叉后已展示路径仍被抑制。已接受的压缩会丢弃待投递提醒，同时保留旁路观察上下文与账本；关闭会话或释放运行时则会中止在途判断、释放租约并清空待投递提醒。provider、模型或配置不可用时每个会话只产生一条持久的 `recall-config` 提示并附修复指引；连续三次诊断性失败每个会话只产生一条 `recall-gate` 提示。召回与继承成本提示保存在自动化状态中，绝不进入模型上下文。结束的唤醒会在 `runtimePath/recall/wakes.ndjson` 追加有界、凭据与工作区路径均已遮蔽的 JSON 记录，包含状态、原因、模型、游标范围、工具调用数、耗时、等待时间、用量与路径，并把日志裁剪到有界大小。
@@ -98,7 +100,7 @@ worker 在不调用工具的情况下结束后，父进程会失败关闭地扫�
 | [`src/worker.ts`](src/worker.ts) | 内部反思与事实抽取模型循环、系统提示与有界工具分发 |
 | [`src/recall/runtime.ts`](src/recall/runtime.ts) | 每会话召回旁路、事件捕获、候选调度、唤醒切片、投递、提示与生命周期清理 |
 | [`src/recall/judge.ts`](src/recall/judge.ts) | 封闭只读召回判断循环、工作区/会话/记忆工具与有界信封 |
-| [`src/recall/{events,candidates,gate,policy,render,ledger,records,slots}.ts`](src/recall) | 有界事件流、词法候选、观察闸门、唤醒策略、固定框架、已展示账本投影、唤醒记录与唤醒名额 |
+| [`src/recall/{events,candidates,gate,policy,render,ledger,records,slots,paths}.ts`](src/recall) | 有界事件流、词法候选、观察闸门、唤醒策略、固定框架、已展示账本投影、唤醒记录、唤醒名额与带身份限定的笔记路径标签 |
 | [`src/types.ts`](src/types.ts) | 持久任务、提示、状态、模型与 worker 限制类型 |
 
 </details>

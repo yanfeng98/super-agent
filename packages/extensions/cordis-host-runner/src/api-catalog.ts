@@ -3517,6 +3517,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the canonical identity, repository path, and runtime path.',
       },
       {
+        signature: 'async resolveTouchedProject(filePath: string, signal?: AbortSignal): Promise<MemoryIdentity | null>',
+        description: 'Resolve the memory identity of another project that contains a successfully touched local file path, without creating its memory repository. Only an identity whose repository already exists is returned.',
+        parameters: [{ name: 'filePath', description: 'touched local file or directory path.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the containing project identity with an existing repository, or null.',
+      },
+      {
         signature: 'mask(text: string): string',
         description: 'Mask recognized credential material in text before model-bound rendering.',
         parameters: [{ name: 'text', description: 'text to mask.' }],
@@ -3624,6 +3630,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the committed revision and valid notes.',
       },
       {
+        signature: 'async snapshotByIdentity(identityId: string, signal?: AbortSignal): Promise<MemorySnapshot>',
+        description: 'Read the committed snapshot at `HEAD` for a previously resolved known identity without creating or writing anything. Used for read-only cross-project recall.',
+        parameters: [{ name: 'identityId', description: 'known workspace memory identity id.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the committed revision and valid notes.',
+      },
+      {
         signature: 'async list(cwd: string, signal?: AbortSignal): Promise<MemoryListResult>',
         description: 'List committed memory notes with credential-masked paths and descriptions.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'signal', description: 'optional cancellation.' }],
@@ -3636,6 +3648,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'matching note summaries with masked excerpts.',
       },
       {
+        signature: 'async searchByIdentity(identityId: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>',
+        description: 'Search committed notes of a previously resolved known identity without creating or writing anything. Used by read-only cross-project recall.',
+        parameters: [{ name: 'identityId', description: 'known workspace memory identity id.' }, { name: 'query', description: 'non-empty search query.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'matching note summaries with masked excerpts.',
+      },
+      {
         signature: 'async readStored( cwd: string, path: string, signal?: AbortSignal, ): Promise<{ readonly revision: string; readonly note: MemoryNote } | null>',
         description: 'Read one committed note\'s stored text without masking for a user-facing editor. Model-bound callers must use MemoryService.read.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'signal', description: 'optional cancellation.' }],
@@ -3645,6 +3663,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         signature: 'async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>',
         description: 'Read one committed memory note with recognized credential material masked.',
         parameters: [{ name: 'cwd', description: 'session working directory.' }, { name: 'path', description: 'repository-relative note path.' }, { name: 'signal', description: 'optional cancellation.' }],
+        returns: 'the masked note and its committed revision.',
+      },
+      {
+        signature: 'async readByIdentity(identityId: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>',
+        description: 'Read one committed note of a previously resolved known identity with recognized credential material masked. Read-only and never writes or creates the repository; used by cross-project recall.',
+        parameters: [{ name: 'identityId', description: 'known workspace memory identity id.' }, { name: 'path', description: 'repository-relative note path inside that identity.' }, { name: 'signal', description: 'optional cancellation.' }],
         returns: 'the masked note and its committed revision.',
       },
       {

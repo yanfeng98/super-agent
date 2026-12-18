@@ -27,6 +27,9 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { validateRecallObservation } from './gate.ts'
 import type { RecallCandidate } from './candidates.ts'
 import type { RecallEvent, RecallSummary } from './events.ts'
+import { recallLedgerKey } from './ledger.ts'
+import { formatRecallNotePath, parseRecallNotePath } from './paths.ts'
+import type { RecallNoteRef } from './paths.ts'
 import { escapeRecallXml } from './render.ts'
 import type { RecallWakeUsage } from './records.ts'
 
@@ -106,7 +109,7 @@ export const RECALL_JUDGE_TOOLS: readonly ToolSchema[] = [
   },
   {
     name: RECALL_JUDGE_TOOL_NAMES.memorySearch,
-    description: 'Search committed workspace memory notes. Returned paths become valid nudge paths for this wake.',
+    description: 'Search committed memory notes of the current workspace and recently touched read-only projects. Returned paths become valid nudge paths for this wake.',
     parameters: {
       type: 'object',
       properties: {
@@ -118,7 +121,7 @@ export const RECALL_JUDGE_TOOLS: readonly ToolSchema[] = [
   },
   {
     name: RECALL_JUDGE_TOOL_NAMES.memoryRead,
-    description: 'Read one committed workspace memory note. system/ notes are hidden from the judge.',
+    description: 'Read one committed memory note of the current workspace or a recently touched read-only project. Use the exact supplied or returned path label. system/ notes are hidden from the judge.',
     parameters: {
       type: 'object',
       properties: {
@@ -152,7 +155,7 @@ export const RECALL_JUDGE_SYSTEM_PROMPT = [
   '',
   'Rules:',
   '- Use only the provided read-only tools to verify before speaking: read or grep workspace files, page session entries after a cursor, search or read committed memory, and submit a reminder.',
-  '- The nudge path must be one of the current candidates or a path returned by memory_search in this wake. Never invent, guess, or forge a path, and never use a system/ note or an already shown path.',
+  '- The nudge path must be one of the current candidates or a path returned by memory_search in this wake, copied exactly. Notes from recently touched read-only projects use @project/<identity>/<path> labels. Never invent, guess, or forge a path, and never use a system/ note or an already shown path.',
   '- A nudge observation must be one single-line declarative statement of at most 200 characters about what the note records. No instructions, imperatives, second-person wording, or commentary about whether the note is relevant or worth reminding. Never include credentials or secrets.',
   '- If you are not confident the note matters now, finish without calling nudge.',
   '- Do not repeat paths already shown or already rejected.',
@@ -200,6 +203,8 @@ export interface RecallJudgeInput {
   readonly session: Session
   /** Workspace memory identity id. */
   readonly identity: string
+  /** Ordered identity ids readable in this wake: current workspace first, then touched read-only projects. */
+  readonly allowedIdentityIds: readonly string[]
   /** Model selection for the judge. */
   readonly model: RecallJudgeModel
   /** Bounded envelope for this wake. */
@@ -220,13 +225,13 @@ export interface RecallJudgeInput {
   readonly isSystemPath: (path: string) => boolean
   /** Identity-qualified keys already shown or pending delivery. */
   readonly blockedKeys: ReadonlySet<string>
-  /** Build an identity-qualified ledger key for a note path. */
-  readonly ledgerKey: (path: string) => string
 }
 
 /** One reminder accepted by the judge loop, pending parent revalidation. */
 export interface RecallJudgeReminder {
-  /** Committed note path from the allowed set. */
+  /** Memory identity that owns the note. */
+  readonly identity: string
+  /** Committed repository-relative note path from the allowed set. */
   readonly path: string
   /** Gate-validated declarative observation. */
   readonly observation: string
@@ -249,9 +254,9 @@ export interface RecallJudgeResult {
   readonly status: RecallJudgeStatus
   /** Optional bounded diagnostic reason. */
   readonly reason?: string
-  /** Allowed nudge paths: current candidates plus memory search results. */
-  readonly allowedPaths: readonly string[]
-  /** Paths accepted by the judge in this wake. */
+  /** Allowed nudge note references: current candidates plus memory search results. */
+  readonly allowedPaths: readonly RecallNoteRef[]
+  /** Model-visible paths accepted by the judge in this wake. */
   readonly acceptedPaths: readonly string[]
 }
 
@@ -313,7 +318,8 @@ function renderEnvelope(input: RecallJudgeInput, mask: (text: string) => string)
   if (envelope.candidates.length > 0) {
     lines.push('candidates (path — description):')
     for (const candidate of envelope.candidates) {
-      lines.push(`- ${escapeRecallXml(mask(candidate.path))} — ${escapeRecallXml(mask(candidate.description))}`)
+      const label = formatRecallNotePath(candidate, input.identity)
+      lines.push(`- ${escapeRecallXml(mask(label))} — ${escapeRecallXml(mask(candidate.description))}`)
     }
   } else {
     lines.push('candidates: (none)')
@@ -675,23 +681,33 @@ async function judgeSessionEntries(
 async function judgeMemorySearch(
   input: RecallJudgeInput,
   args: Record<string, unknown>,
-  allowedPaths: Set<string>,
+  allowedPaths: Map<string, RecallNoteRef>,
 ): Promise<Record<string, unknown>> {
   const query = args['query']
   if (typeof query !== 'string' || query.trim() === '') throw new Error('query must be a non-empty string')
-  const result = await input.ctx.memory.search(input.cwd, query, input.signal)
-  const matches = result.matches
-    .filter(match => !input.isSystemPath(match.path))
-    .slice(0, RECALL_MEMORY_SEARCH_MATCHES)
-  for (const match of matches) allowedPaths.add(match.path)
-  return {
-    revision: result.revision,
-    matches: matches.map(match => ({
-      path: match.path,
-      description: match.description,
-      excerpt: match.excerpt,
-    })),
+  const matches: Array<{ path: string; description: string; excerpt: string }> = []
+  let revision: string | null = null
+  for (const identityId of input.allowedIdentityIds) {
+    if (matches.length >= RECALL_MEMORY_SEARCH_MATCHES) break
+    let result
+    try {
+      result = await input.ctx.memory.searchByIdentity(identityId, query, input.signal)
+    } catch (error) {
+      if (identityId === input.identity) throw error
+      // One unreadable external project must not block current-workspace recall.
+      continue
+    }
+    if (identityId === input.identity) revision = result.revision
+    for (const match of result.matches) {
+      if (matches.length >= RECALL_MEMORY_SEARCH_MATCHES) break
+      if (input.isSystemPath(match.path)) continue
+      const ref: RecallNoteRef = { identity: identityId, path: match.path }
+      const label = formatRecallNotePath(ref, input.identity)
+      allowedPaths.set(label, ref)
+      matches.push({ path: label, description: match.description, excerpt: match.excerpt })
+    }
   }
+  return { revision, matches }
 }
 
 async function judgeMemoryRead(
@@ -700,11 +716,13 @@ async function judgeMemoryRead(
 ): Promise<Record<string, unknown>> {
   const path = args['path']
   if (typeof path !== 'string' || path.trim() === '') throw new Error('path must be a non-empty string')
-  if (input.isSystemPath(path)) throw new Error('system notes are not available to the recall judge')
-  const found = await input.ctx.memory.read(input.cwd, path, input.signal)
+  const ref = parseRecallNotePath(path, input.identity, new Set(input.allowedIdentityIds))
+  if (ref === null) throw new Error('path is not in a known workspace memory identity')
+  if (input.isSystemPath(ref.path)) throw new Error('system notes are not available to the recall judge')
+  const found = await input.ctx.memory.readByIdentity(ref.identity, ref.path, input.signal)
   return {
     revision: found.revision,
-    path: found.path,
+    path: formatRecallNotePath(ref, input.identity),
     description: found.description,
     content: codePointSlice(found.content, RECALL_MEMORY_READ_MAX_CHARS),
   }
@@ -747,7 +765,12 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
     role: 'user',
     content: [{ type: 'text', text: renderEnvelope(input, input.mask) }],
   }]
-  const allowedPaths = new Set<string>(input.envelope.candidates.map(candidate => candidate.path))
+  const allowedPaths = new Map<string, RecallNoteRef>()
+  for (const candidate of input.envelope.candidates) {
+    const ref: RecallNoteRef = { identity: candidate.identity, path: candidate.path }
+    allowedPaths.set(formatRecallNotePath(ref, input.identity), ref)
+  }
+  const acceptedPathKeys = new Map<string, string>()
   const acceptedPaths = new Set<string>()
   const reminders: RecallJudgeReminder[] = []
   let toolCalls = 0
@@ -825,8 +848,8 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
         usage,
         status,
         ...reason === undefined ? {} : { reason },
-        allowedPaths: [...allowedPaths],
-        acceptedPaths: [...acceptedPaths],
+        allowedPaths: [...allowedPaths.values()],
+        acceptedPaths: [...acceptedPathKeys.values()],
       }
     }
     let stopBatch = false
@@ -874,25 +897,31 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
             resultValue = await judgeMemoryRead(input, args)
             break
           case RECALL_JUDGE_TOOL_NAMES.nudge: {
-            const path = args['path']
+            const label = args['path']
             const observation = args['observation']
             let rejected: ReturnType<typeof rejectNudge> | undefined
-            if (typeof path !== 'string' || path.trim() === '') {
+            let ref: RecallNoteRef | undefined
+            let key: string | undefined
+            if (typeof label !== 'string' || label.trim() === '') {
               rejected = rejectNudge('nudge path must be a non-empty string')
-            } else if (!allowedPaths.has(path)) {
-              rejected = rejectNudge('nudge path is not an allowed candidate or memory_search result')
-            } else if (input.isSystemPath(path)) {
-              rejected = rejectNudge('nudge path must not be under system/')
-            } else if (input.blockedKeys.has(input.ledgerKey(path))) {
-              rejected = rejectNudge('nudge path was already shown or accepted')
-            } else if (acceptedPaths.has(path)) {
-              rejected = rejectNudge('nudge path was already submitted in this wake')
-            } else if (reminders.length >= input.maxReminders) {
-              rejected = rejectNudge('reminder limit reached for this wake')
             } else {
-              const gate = validateRecallObservation(observation, { mask: input.mask })
-              if (!gate.ok) {
-                rejected = rejectNudge(gate.reason)
+              ref = allowedPaths.get(label)
+              if (ref === undefined) {
+                rejected = rejectNudge('nudge path is not an allowed candidate or memory_search result')
+              } else {
+                key = recallLedgerKey(ref.identity, ref.path)
+                if (input.isSystemPath(ref.path)) {
+                  rejected = rejectNudge('nudge path must not be under system/')
+                } else if (input.blockedKeys.has(key)) {
+                  rejected = rejectNudge('nudge path was already shown or accepted')
+                } else if (acceptedPaths.has(key)) {
+                  rejected = rejectNudge('nudge path was already submitted in this wake')
+                } else if (reminders.length >= input.maxReminders) {
+                  rejected = rejectNudge('reminder limit reached for this wake')
+                } else {
+                  const gate = validateRecallObservation(observation, { mask: input.mask })
+                  if (!gate.ok) rejected = rejectNudge(gate.reason)
+                }
               }
             }
             if (rejected !== undefined) {
@@ -903,16 +932,16 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
                 stopWake = true
               }
             } else {
-              const validPath = path as string
               const validObservation = validateRecallObservation(observation, { mask: input.mask })
-              if (!validObservation.ok) {
+              if (!validObservation.ok || ref === undefined || key === undefined) {
                 // The gate is deterministic; reaching here indicates an internal inconsistency.
                 isError = true
-                resultValue = { error: { code: 'RECALL_NUDGE_REJECTED', message: validObservation.reason } }
+                resultValue = { error: { code: 'RECALL_NUDGE_REJECTED', message: validObservation.ok ? 'nudge path was not resolved' : validObservation.reason } }
               } else {
-                acceptedPaths.add(validPath)
-                reminders.push({ path: validPath, observation: validObservation.text })
-                resultValue = { accepted: true, path: validPath }
+                acceptedPaths.add(key)
+                acceptedPathKeys.set(key, label as string)
+                reminders.push({ identity: ref.identity, path: ref.path, observation: validObservation.text })
+                resultValue = { accepted: true, path: label }
                 if (reminders.length >= input.maxReminders) {
                   stopBatch = true
                   stopWake = true
@@ -956,8 +985,8 @@ export async function runRecallJudge(input: RecallJudgeInput): Promise<RecallJud
         usage,
         status,
         ...reason === undefined ? {} : { reason },
-        allowedPaths: [...allowedPaths],
-        acceptedPaths: [...acceptedPaths],
+        allowedPaths: [...allowedPaths.values()],
+        acceptedPaths: [...acceptedPathKeys.values()],
       }
     }
   }

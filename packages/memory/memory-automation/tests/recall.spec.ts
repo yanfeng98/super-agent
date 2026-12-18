@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { CompactionId } from '@deepseek-ai/dsh-compaction'
@@ -94,6 +94,61 @@ class RecallAdapter extends LlmAdapter {
   }
 }
 
+function registerTestFileTools(ctx: Context, cwd: string): void {
+  const resolvePath = (args: { readonly file_path: string }): string => resolve(cwd, args.file_path)
+  ctx.tools.register(defineTool({
+    name: 'read',
+    description: 'Test first-party file read.',
+    parameters: { file_path: { type: 'string', required: true } },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: { path: { type: 'string', required: true } } },
+      render: (_args, value) => [{ type: 'text', text: value.path }],
+    },
+    async execute(args) {
+      const path = resolvePath(args)
+      const info = await stat(path)
+      if (!info.isFile()) throw new Error('not a file')
+      return { path }
+    },
+  }))
+  ctx.tools.register(defineTool({
+    name: 'edit',
+    description: 'Test first-party file edit.',
+    parameters: {
+      file_path: { type: 'string', required: true },
+      old_string: { type: 'string', required: true },
+      new_string: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: { path: { type: 'string', required: true } } },
+      render: (_args, value) => [{ type: 'text', text: value.path }],
+    },
+    async execute(args) {
+      const path = resolvePath(args)
+      const info = await stat(path)
+      if (!info.isFile()) throw new Error('not a file')
+      return { path }
+    },
+  }))
+  ctx.tools.register(defineTool({
+    name: 'write',
+    description: 'Test first-party file write.',
+    parameters: {
+      file_path: { type: 'string', required: true },
+      content: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: { path: { type: 'string', required: true } } },
+      render: (_args, value) => [{ type: 'text', text: value.path }],
+    },
+    async execute(args) {
+      const path = resolvePath(args)
+      await writeFile(path, args.content, 'utf8')
+      return { path }
+    },
+  }))
+}
+
 interface Harness {
   readonly ctx: Context
   readonly root: string
@@ -138,6 +193,7 @@ async function setup(options: {
   }))
   await ctx.plugin(MemoryAutomation)
   await ctx.plugin(MemorySession)
+  registerTestFileTools(ctx, cwd)
   return {
     ctx,
     root,
@@ -916,6 +972,309 @@ describe('recall archive and configuration contracts', () => {
         runtimeRoot: join(root, 'runtime'),
         ...config,
       })).rejects.toThrow(new RegExp(field, 'u'))
+    }
+  })
+})
+
+
+describe('cross-project read-only recall', () => {
+  async function externalProject(harness: Harness, name: string, notes: Array<{ path: string; content: string }>) {
+    const dir = join(harness.root, name)
+    await mkdir(join(dir, 'src'), { recursive: true })
+    const file = join(dir, 'src', 'app.ts')
+    await writeFile(file, 'export const value = 1\n')
+    for (const entry of notes) {
+      await harness.memory.write(dir, entry, { kind: 'user' })
+    }
+    const identity = await harness.memory.resolveIdentity(dir)
+    return { dir, file, identity }
+  }
+
+  function qualifiedPath(identityId: string, path: string): string {
+    return `@project/${encodeURIComponent(identityId)}/${path}`
+  }
+
+  async function currentIdentity(harness: Harness) {
+    return harness.memory.resolveIdentity(harness.cwd)
+  }
+
+  it('mentions external notes only after a successful first-party read, edit, or write touches their project', async () => {
+    const harness = await setup({
+      main: [],
+      judge: [textResponse('silent'), textResponse('silent'), textResponse('silent')],
+    })
+    const projectA = await externalProject(harness, 'project-a', [
+      { path: 'notes/guide.md', content: note('alphaterm guide', 'alphaterm') },
+    ])
+    const projectB = await externalProject(harness, 'project-b', [
+      { path: 'notes/guide.md', content: note('betaterm guide', 'betaterm') },
+    ])
+    const projectC = await externalProject(harness, 'project-c', [
+      { path: 'notes/guide.md', content: note('gammaterm guide', 'gammaterm') },
+    ])
+    harness.adapter.pushMain(
+      toolCallResponse('missing-read', 'read', { file_path: join(projectA.dir, 'missing.ts') }),
+      textResponse('missing handled'),
+      textResponse('no wake'),
+      toolCallResponse('call-read', 'read', { file_path: projectA.file }),
+      toolCallResponse('call-edit', 'edit', {
+        file_path: projectB.file,
+        old_string: '1',
+        new_string: '2',
+      }),
+      toolCallResponse('call-write', 'write', {
+        file_path: join(projectC.dir, 'src', 'new.ts'),
+        content: 'export const next = 2\n',
+      }),
+      textResponse('touched'),
+      textResponse('a done'),
+      textResponse('b done'),
+      textResponse('c done'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'inspect missing')
+    await runTurn(harness.ctx, agent, 'alphaterm')
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(harness.adapter.judgeRequests).toHaveLength(0)
+    await runTurn(harness.ctx, agent, 'inspect project files')
+    await runTurn(harness.ctx, agent, 'alphaterm')
+    await waitForWakeRecords(await currentIdentity(harness), 1)
+    expect(harness.adapter.judgeRequests).toHaveLength(1)
+    expect(allRequestText(harness.adapter.judgeRequests[0]!))
+      .toContain(qualifiedPath(projectA.identity.id, 'notes/guide.md'))
+    await runTurn(harness.ctx, agent, 'betaterm')
+    await waitForWakeRecords(await currentIdentity(harness), 2)
+    expect(harness.adapter.judgeRequests).toHaveLength(2)
+    expect(allRequestText(harness.adapter.judgeRequests[1]!))
+      .toContain(qualifiedPath(projectB.identity.id, 'notes/guide.md'))
+    await runTurn(harness.ctx, agent, 'gammaterm')
+    await waitForWakeRecords(await currentIdentity(harness), 3)
+    expect(harness.adapter.judgeRequests).toHaveLength(3)
+    expect(allRequestText(harness.adapter.judgeRequests[2]!))
+      .toContain(qualifiedPath(projectC.identity.id, 'notes/guide.md'))
+  })
+
+  it('collects a newly touched external project candidate in the same turn from the captured query', async () => {
+    const harness = await setup({ main: [], judge: [] })
+    const external = await externalProject(harness, 'external', [
+      { path: 'notes/guide.md', content: note('kangarooterm guide', 'kangarooterm details') },
+    ])
+    const label = qualifiedPath(external.identity.id, 'notes/guide.md')
+    harness.adapter.pushMain(
+      toolCallResponse('read-external', 'read', { file_path: external.file }),
+      textResponse('done'),
+      textResponse('next done'),
+    )
+    harness.adapter.pushJudge(
+      toolCallResponse('nudge', 'nudge', {
+        path: label,
+        observation: 'The external guide records the kangarooterm convention.',
+      }),
+      textResponse('done'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'kangarooterm')
+    await waitForWakeRecords(await currentIdentity(harness), 1)
+    expect(harness.adapter.judgeRequests).toHaveLength(2)
+    expect(allRequestText(harness.adapter.judgeRequests[0]!)).toContain(label)
+    await runTurn(harness.ctx, agent, 'next')
+    const reminders = await memoryReminders(agent)
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0]?.source).toEqual({
+      kind: 'memory',
+      form: 'recall',
+      phase: 'reminder',
+      identity: external.identity.id,
+      path: 'notes/guide.md',
+    })
+    expect(reminders[0]?.text).toContain(`source="[[${label}]]"`)
+  })
+
+  it('keeps only the three most recently touched projects eligible and ignores non-first-party or failed calls', async () => {
+    const harness = await setup({
+      main: [],
+      judge: [textResponse('silent')],
+    })
+    const projects = []
+    for (const [name, term] of [
+      ['project-a', 'alphaterm'],
+      ['project-b', 'betaterm'],
+      ['project-c', 'gammaterm'],
+      ['project-d', 'deltaterm'],
+    ] as const) {
+      projects.push(await externalProject(harness, name, [
+        { path: 'notes/guide.md', content: note(`${term} guide`, `${term} details`) },
+      ]))
+    }
+    harness.ctx.tools.register(defineTool({
+      name: 'not_first_party',
+      description: 'A non first-party tool that reports an external path.',
+      parameters: { file_path: { type: 'string', required: true } },
+      output: {
+        schema: { type: 'object', additionalProperties: false, properties: { path: { type: 'string', required: true } } },
+        render: (_args, value) => [{ type: 'text', text: value.path }],
+      },
+      async execute(args) {
+        return { path: args.file_path }
+      },
+    }))
+    harness.adapter.pushMain(
+      toolCallResponse('touch-a', 'read', { file_path: projects[0]!.file }),
+      toolCallResponse('touch-b', 'read', { file_path: projects[1]!.file }),
+      toolCallResponse('touch-c', 'read', { file_path: projects[2]!.file }),
+      toolCallResponse('touch-d', 'read', { file_path: projects[3]!.file }),
+      toolCallResponse('other-tool', 'not_first_party', { file_path: projects[0]!.file }),
+      textResponse('touched'),
+      textResponse('alpha no'),
+      textResponse('alpha still no'),
+      textResponse('delta done'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'touch files')
+    await runTurn(harness.ctx, agent, 'alphaterm')
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(harness.adapter.judgeRequests).toHaveLength(0)
+    await runTurn(harness.ctx, agent, 'deltaterm')
+    await waitForWakeRecords(await currentIdentity(harness), 1)
+    expect(harness.adapter.judgeRequests).toHaveLength(1)
+    expect(allRequestText(harness.adapter.judgeRequests[0]!))
+      .toContain(qualifiedPath(projects[3]!.identity.id, 'notes/guide.md'))
+  })
+
+  it('reserves at most half a wake candidate allowance for external projects', async () => {
+    const harness = await setup({
+      main: [],
+      judge: [textResponse('silent')],
+      config: { recallMaxCandidates: 4 },
+    })
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/current.md',
+      content: note('sharedterm current', 'sharedterm current details'),
+    }, { kind: 'user' })
+    const external = await externalProject(harness, 'external', [
+      { path: 'notes/ext1.md', content: note('sharedterm ext one', 'sharedterm') },
+      { path: 'notes/ext2.md', content: note('sharedterm ext two', 'sharedterm') },
+      { path: 'notes/ext3.md', content: note('sharedterm ext three', 'sharedterm') },
+    ])
+    harness.adapter.pushMain(
+      toolCallResponse('touch-real', 'read', { file_path: external.file }),
+      textResponse('done'),
+      textResponse('shared done'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'inspect files')
+    await runTurn(harness.ctx, agent, 'sharedterm details')
+    await waitForWakeRecords(await currentIdentity(harness), 1)
+    expect(harness.adapter.judgeRequests).toHaveLength(1)
+    const text = allRequestText(harness.adapter.judgeRequests[0]!)
+    expect(text).toContain('notes/current.md')
+    expect(text).toContain(qualifiedPath(external.identity.id, 'notes/ext1.md'))
+    expect(text).toContain(qualifiedPath(external.identity.id, 'notes/ext2.md'))
+    expect(text).not.toContain('notes/ext3.md')
+  })
+
+  it('qualifies ledger and reminder paths by identity and keeps cross-project reads read-only', async () => {
+    const harness = await setup({
+      main: [],
+      judge: [],
+    })
+    await harness.memory.write(harness.cwd, {
+      path: 'system/current.md',
+      content: note('Current rules', 'CURRENT_SYSTEM_RULE'),
+    }, { kind: 'user' })
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/deploy.md',
+      content: note('alphaflow deploy', 'alphaflow current deploy flow'),
+    }, { kind: 'user' })
+    const external = await externalProject(harness, 'external', [
+      { path: 'system/hidden.md', content: note('alphaflow hidden', 'EXTERNAL_SYSTEM_MARKER') },
+      { path: 'notes/deploy.md', content: note('alphaflow external', 'EXTERNAL_BODY_MARKER externalflow') },
+    ])
+    const externalLabel = qualifiedPath(external.identity.id, 'notes/deploy.md')
+    const externalRevision = (await harness.memory.snapshot(external.dir)).revision
+    harness.adapter.pushMain(
+      toolCallResponse('touch-real', 'read', { file_path: external.file }),
+      textResponse('touched'),
+      textResponse('first result'),
+      textResponse('second result'),
+    )
+    harness.adapter.pushJudge(
+      toolCallResponse('search', 'memory_search', { query: 'externalflow' }),
+      toolCallResponse('read', 'memory_read', { path: externalLabel }),
+      toolCallResponse('unknown', 'memory_read', { path: '@project/%2Funknown%2Fproject/notes/deploy.md' }),
+      toolCallResponse('nudge-current', 'nudge', {
+        path: 'notes/deploy.md',
+        observation: 'The current deploy note records the local alphaflow release rule.',
+      }),
+      toolCallResponse('nudge-external', 'nudge', {
+        path: externalLabel,
+        observation: 'The external deploy note records the externalflow release rule.',
+      }),
+      textResponse('done'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'look at file')
+    await runTurn(harness.ctx, agent, 'alphaflow deploy')
+    await waitForWakeRecords(await currentIdentity(harness), 1)
+    expect(harness.adapter.judgeRequests.length).toBeGreaterThanOrEqual(5)
+    const judgeText = allRequestText(harness.adapter.judgeRequests[harness.adapter.judgeRequests.length - 1]!)
+    expect(judgeText).toContain(externalLabel)
+    expect(judgeText).toContain('EXTERNAL_BODY_MARKER')
+    expect(judgeText).toContain('not in a known workspace memory identity')
+    expect(judgeText).not.toContain('EXTERNAL_SYSTEM_MARKER')
+    await runTurn(harness.ctx, agent, 'next request')
+    const reminders = await memoryReminders(agent)
+    expect(reminders).toHaveLength(2)
+    const currentId = (await currentIdentity(harness)).id
+    expect(reminders.map(reminder => ({
+      identity: reminder.source.identity,
+      path: reminder.source.path,
+    }))).toEqual([
+      { identity: currentId, path: 'notes/deploy.md' },
+      { identity: external.identity.id, path: 'notes/deploy.md' },
+    ])
+    expect(reminders[0]?.text).toContain('<recalled-memory source="[[notes/deploy.md]]">')
+    expect(reminders[1]?.text).toContain(`<recalled-memory source="[[${externalLabel}]]">`)
+    const mainText = harness.adapter.mainRequests.map(allRequestText).join('\n')
+    expect(mainText).toContain('CURRENT_SYSTEM_RULE')
+    expect(mainText).not.toContain('EXTERNAL_BODY_MARKER')
+    expect(mainText).not.toContain('EXTERNAL_SYSTEM_MARKER')
+    expect((await harness.memory.snapshot(external.dir)).revision).toBe(externalRevision)
+  })
+
+  it('continues current-workspace recall when one touched external repository is unreadable', async () => {
+    const harness = await setup({
+      main: [],
+      judge: [textResponse('silent')],
+    })
+    await harness.memory.write(harness.cwd, {
+      path: 'notes/current.md',
+      content: note('surviveterm current', 'surviveterm current details'),
+    }, { kind: 'user' })
+    const external = await externalProject(harness, 'external', [
+      { path: 'notes/external.md', content: note('surviveterm external', 'surviveterm external details') },
+    ])
+    harness.adapter.pushMain(
+      toolCallResponse('touch-real', 'read', { file_path: external.file }),
+      textResponse('done'),
+      textResponse('main survived'),
+    )
+    const agent = await createTop(harness)
+    await runTurn(harness.ctx, agent, 'inspect files')
+    const gitDir = join(external.identity.repositoryPath, '.git')
+    await chmod(gitDir, 0o000)
+    try {
+      await runTurn(harness.ctx, agent, 'surviveterm details')
+      await waitForWakeRecords(await currentIdentity(harness), 1)
+      expect(harness.adapter.judgeRequests).toHaveLength(1)
+      const judgeText = allRequestText(harness.adapter.judgeRequests[0]!)
+      expect(judgeText).toContain('notes/current.md')
+      expect(judgeText).not.toContain(qualifiedPath(external.identity.id, 'notes/external.md'))
+      const log = await agent.session.readEvents()
+      expect(log.some(event => event.type === 'assistant/message'
+        && messageText(event.data.message.content).includes('main survived'))).toBe(true)
+    } finally {
+      await chmod(gitDir, 0o755)
     }
   })
 })

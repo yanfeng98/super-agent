@@ -103,6 +103,8 @@ kind: "package-reference"
 
 `commit()` 以可选 `expectedRevision` 原子接受已校验的写入与删除。不匹配会在应用任何修改前以携带 `currentRevision` 与 `expectedRevision` 的 `MEMORY_CONFLICT` 失败，因此失败请求不会留下部分提交。跨进程锁串行化并发写入者；锁等待耗尽以 `MEMORY_LOCK_TIMEOUT` 失败。
 
+服务还暴露供跨项目召回使用的只读身份作用域操作。`resolveTouchedProject()` 把被触及的本地文件路径映射到包含它的项目身份，但仅当该身份已有记忆仓库时返回：Git 内使用 worktree 共享的主检出/公共根目录，Git 外使用向上最近的已有仓库规范化父目录，且绝不创建仓库。`snapshotByIdentity()`、`searchByIdentity()` 与 `readByIdentity()` 以相同的笔记路径校验与凭据遮蔽读取此前解析过的已知身份的已提交 `HEAD`，绝不初始化或写入仓库；未知身份 id 以 `MEMORY_IDENTITY_UNAVAILABLE` 失败。
+
 ### 面向用户的 Remote 操作
 
 `MemoryService` 继承 Typert Remote 服务，并为 Web 记忆页面及 CLI 命令对等能力提供八个 `memory/*` 端点。`workspaceSnapshot` 读取已提交的身份路径、`HEAD` 修订、不包含正文的笔记摘要、带专用/继承来源与可用性的生效后台模型状态、持久自动化任务、任意待处理一次性会话提示以及可见的持久状态降级；`workspaceRead` 返回供编辑器使用的单条笔记完整存储文本；`workspaceWrite` 与 `workspaceDelete` 以 `user` 写入者类型提交用户编辑与删除，并要求编辑器传入 `expectedRevision`；`workspaceReflect` 为该工作区的活跃或已存储顶层会话排队手动反思；`workspaceDream` 为该工作区排队手动梦境整理；`workspaceRetry` 重试停泊或退避中的任务；`workspaceAcknowledgeNotice` 清除待处理的一次性提示。`HEAD` 已移动时以携带当前与预期修订的 `memory/conflict` 失败；校验失败映射为类型化 `memory/*` 失败（`memory/invalid-note`、`memory/invalid-path`、`memory/credential-rejected`、`memory/note-too-large`、`memory/note-not-found`、`memory/workspace-unavailable`、`memory/lock-timeout`、`memory/invalid-request` 或 `memory/failed`）。凭据失败只包含模式类别，错误消息经过凭据遮蔽，失败请求绝不产生部分提交。客户端安全的请求、结果与失败详情类型位于 [`src/types.ts`](src/types.ts)，并通过 `./client` 入口重导出。

@@ -14,7 +14,7 @@ A valid note is a repository-relative `.md` path with YAML frontmatter carrying 
 
 ## Projection and tool consumption
 
-The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `dream`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection, settled-turn facts extraction, and dream consolidation in isolated drafts through internal model workers, and commits parent-validated changes through the same service. Dream consolidation runs after the configured idle delay, on top-level session close, or manually at most once per minimum interval for automatic triggers; stored older top-level sessions of the same workspace are available for manual reflection with bounded masked snapshots. The automation runtime also runs one read-only recall sidecar per active top-level session: it captures a bounded redacted event window, generates deterministic lexical candidates from committed notes, wakes a closed-tool judge only for fresh candidates within cooldown and lease bounds, revalidates the declarative reminder in the parent, and delivers a logged sourced reminder message at a safe active boundary. It consumes the same service without changing the service's ownership of identity, validation, commits, and projection compilation.
+The memory service compiles bounded baseline and update projections from committed notes and the pinned revision. The session integration registers the host-only `memoryContext` projection, injects baseline or update messages and the cadence-based write nudge at pre-step for top-level sessions only, and exposes the `memory` tool through the tool registry. When a command registry is composed, it also registers `/memory` with `status`, `list`, `search`, `open`, `reflect`, `dream`, `retry`, and `jobs` subcommands that answer without a model round trip and return actionable usage, model, job, and repository errors. The session integration reports accepted top-level user prompts and settle boundaries to the memory service; the separate automation runtime consumes them, runs reflection, settled-turn facts extraction, and dream consolidation in isolated drafts through internal model workers, and commits parent-validated changes through the same service. Dream consolidation runs after the configured idle delay, on top-level session close, or manually at most once per minimum interval for automatic triggers; stored older top-level sessions of the same workspace are available for manual reflection with bounded masked snapshots. The automation runtime also runs one read-only recall sidecar per active top-level session: it captures a bounded redacted event window, generates deterministic lexical candidates from committed notes, wakes a closed-tool judge only for fresh candidates within cooldown and lease bounds, revalidates the declarative reminder in the parent, and delivers a logged sourced reminder message at a safe active boundary. Successful first-party `read`, `edit`, and `write` calls touching another project identity with an existing memory repository make that project eligible as a read-only recall source up to the three most recent touched projects and at most half of a wake's candidate allowance; external system notes are not projected and touched repositories are never written, external paths use identity-qualified labels, and an unreadable external repository is skipped without blocking current-workspace recall. It consumes the same service without changing the service's ownership of identity, validation, commits, and projection compilation.
 
 ## Management Remote and Web surface
 
@@ -42,6 +42,16 @@ Workspace memory service. It registers no prompt, tool, or model behavior; the m
  * @returns the canonical identity, repository path, and runtime path.
  */
 resolveIdentity(cwd: string, signal?: AbortSignal): Promise<MemoryIdentity>
+
+/**
+ * Resolve the memory identity of another project that contains a successfully
+ * touched local file path, without creating its memory repository. Only an
+ * identity whose repository already exists is returned.
+ * @param filePath - touched local file or directory path.
+ * @param signal - optional cancellation.
+ * @returns the containing project identity with an existing repository, or null.
+ */
+async resolveTouchedProject(filePath: string, signal?: AbortSignal): Promise<MemoryIdentity | null>
 
 /**
  * Mask recognized credential material in text before model-bound rendering.
@@ -192,6 +202,16 @@ async lastCommitForSession( cwd: string, sessionId: string, signal?: AbortSignal
 async snapshot(cwd: string, signal?: AbortSignal): Promise<MemorySnapshot>
 
 /**
+ * Read the committed snapshot at `HEAD` for a previously resolved known
+ * identity without creating or writing anything. Used for read-only
+ * cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param signal - optional cancellation.
+ * @returns the committed revision and valid notes.
+ */
+async snapshotByIdentity(identityId: string, signal?: AbortSignal): Promise<MemorySnapshot>
+
+/**
  * List committed memory notes with credential-masked paths and descriptions.
  * @param cwd - session working directory.
  * @param signal - optional cancellation.
@@ -208,6 +228,16 @@ async list(cwd: string, signal?: AbortSignal): Promise<MemoryListResult>
  * @returns matching note summaries with masked excerpts.
  */
 async search(cwd: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>
+
+/**
+ * Search committed notes of a previously resolved known identity without
+ * creating or writing anything. Used by read-only cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param query - non-empty search query.
+ * @param signal - optional cancellation.
+ * @returns matching note summaries with masked excerpts.
+ */
+async searchByIdentity(identityId: string, query: string, signal?: AbortSignal): Promise<MemorySearchResult>
 
 /**
  * Read one committed note's stored text without masking for a user-facing
@@ -227,6 +257,17 @@ async readStored( cwd: string, path: string, signal?: AbortSignal, ): Promise<{ 
  * @returns the masked note and its committed revision.
  */
 async read(cwd: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>
+
+/**
+ * Read one committed note of a previously resolved known identity with
+ * recognized credential material masked. Read-only and never writes or
+ * creates the repository; used by cross-project recall.
+ * @param identityId - known workspace memory identity id.
+ * @param path - repository-relative note path inside that identity.
+ * @param signal - optional cancellation.
+ * @returns the masked note and its committed revision.
+ */
+async readByIdentity(identityId: string, path: string, signal?: AbortSignal): Promise<MemoryReadResult>
 
 /**
  * Commit one or more validated note changes atomically under the repository

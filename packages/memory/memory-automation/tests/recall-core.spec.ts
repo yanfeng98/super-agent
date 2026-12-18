@@ -5,6 +5,12 @@ import {
   RECALL_OBSERVATION_MAX_CHARS,
   validateRecallObservation,
 } from '../src/recall/gate.ts'
+import { formatRecallNotePath, parseRecallNotePath, splitRecallLedgerKey } from '../src/recall/paths.ts'
+import {
+  memoryRecallLedgerProjectionDefinition,
+  recallLedgerKey,
+  recallShownKeys,
+} from '../src/recall/ledger.ts'
 import { decideRecallWake } from '../src/recall/policy.ts'
 import type { RecallPolicyCandidate, RecallWakePolicyInput } from '../src/recall/policy.ts'
 import {
@@ -222,8 +228,8 @@ describe('recall query plan and candidate ranking', () => {
       isSystemPath: path => path.startsWith('system/'),
     })
     expect(candidates).toEqual([
-      { path: 'notes/cache.md', description: 'Cache policy', score: 2 },
-      { path: 'notes/case.md', description: 'CACHE', score: 2 },
+      { identity: 'workspace-a', path: 'notes/cache.md', description: 'Cache policy', score: 2 },
+      { identity: 'workspace-a', path: 'notes/case.md', description: 'CACHE', score: 2 },
     ])
   })
 
@@ -245,11 +251,11 @@ describe('recall query plan and candidate ranking', () => {
       isSystemPath: () => false,
     })
     expect(candidates).toEqual([
-      { path: 'notes/gamma.md', description: 'Alpha guide', score: 6 },
-      { path: 'b.md', description: 'Unrelated', score: 2 },
-      { path: 'a.md', description: 'Unrelated', score: 1 },
-      { path: 'c.md', description: 'Unrelated', score: 1 },
-      { path: 'z.md', description: 'Unrelated', score: 1 },
+      { identity: 'workspace-a', path: 'notes/gamma.md', description: 'Alpha guide', score: 6 },
+      { identity: 'workspace-a', path: 'b.md', description: 'Unrelated', score: 2 },
+      { identity: 'workspace-a', path: 'a.md', description: 'Unrelated', score: 1 },
+      { identity: 'workspace-a', path: 'c.md', description: 'Unrelated', score: 1 },
+      { identity: 'workspace-a', path: 'z.md', description: 'Unrelated', score: 1 },
     ])
   })
 
@@ -477,6 +483,58 @@ describe('renderRecallReminder', () => {
   })
 })
 
+describe('identity-qualified recall paths', () => {
+  it('keeps current-workspace paths relative and encodes other identities unambiguously', () => {
+    expect(formatRecallNotePath({ identity: '/repo/a', path: 'notes/deploy.md' }, '/repo/a'))
+      .toBe('notes/deploy.md')
+    const external = formatRecallNotePath({ identity: '/repo/b', path: 'notes/deploy.md' }, '/repo/a')
+    expect(external).toBe('@project/%2Frepo%2Fb/notes/deploy.md')
+    expect(formatRecallNotePath({ identity: '/repo/a', path: '@project/x.md' }, '/repo/a'))
+      .toBe('@project/%2Frepo%2Fa/@project/x.md')
+    const allowed = new Set(['/repo/a', '/repo/b'])
+    expect(parseRecallNotePath('notes/deploy.md', '/repo/a', allowed))
+      .toEqual({ identity: '/repo/a', path: 'notes/deploy.md' })
+    expect(parseRecallNotePath(external, '/repo/a', allowed))
+      .toEqual({ identity: '/repo/b', path: 'notes/deploy.md' })
+    expect(parseRecallNotePath('@project/%2Frepo%2Fb/../escape.md', '/repo/a', allowed))
+      .toEqual({ identity: '/repo/b', path: '../escape.md' })
+    expect(parseRecallNotePath('@project/%2Frepo%2Fc/notes/deploy.md', '/repo/a', allowed)).toBeNull()
+    expect(parseRecallNotePath('@project/%ZZ/notes/deploy.md', '/repo/a', allowed)).toBeNull()
+    expect(parseRecallNotePath('', '/repo/a', allowed)).toBeNull()
+    expect(splitRecallLedgerKey(formatRecallNotePath({ identity: '/repo/b', path: 'x.md' }, '/repo/a')))
+      .toBeNull()
+    expect(splitRecallLedgerKey('/repo/b\0notes/x.md')).toEqual({ identity: '/repo/b', path: 'notes/x.md' })
+  })
+})
+
+describe('memoryRecallLedger projection', () => {
+  it('records identity-qualified keys so equal note paths from different projects stay distinct', () => {
+    let state = memoryRecallLedgerProjectionDefinition.init()
+    const apply = (identity: string, path: string, seq: number): void => {
+      state = memoryRecallLedgerProjectionDefinition.apply(state, {
+        type: 'user/message',
+        seq,
+        time: 1000 + seq,
+        data: {
+          source: { kind: 'memory', form: 'recall', phase: 'reminder', identity, path },
+        },
+      } as Parameters<typeof memoryRecallLedgerProjectionDefinition.apply>[1])
+    }
+    apply('/repo/a', 'notes/deploy.md', 1)
+    apply('/repo/b', 'notes/deploy.md', 2)
+    apply('/repo/a', 'notes/deploy.md', 3)
+    expect(state.entries.map(entry => entry.key)).toEqual([
+      recallLedgerKey('/repo/a', 'notes/deploy.md'),
+      recallLedgerKey('/repo/b', 'notes/deploy.md'),
+      recallLedgerKey('/repo/a', 'notes/deploy.md'),
+    ])
+    expect(recallShownKeys(state)).toEqual(new Set([
+      recallLedgerKey('/repo/a', 'notes/deploy.md'),
+      recallLedgerKey('/repo/b', 'notes/deploy.md'),
+    ]))
+  })
+})
+
 describe('decideRecallWake', () => {
   const first: RecallPolicyCandidate = { key: 'k1', path: 'notes/a.md' }
   const second: RecallPolicyCandidate = { key: 'k2', path: 'notes/b.md' }
@@ -581,6 +639,33 @@ describe('decideRecallWake', () => {
     })
     expect(decideRecallWake(policyInput({ candidates: all, maxCandidates: 0 }))).toEqual({ kind: 'none' })
     expect(decideRecallWake(policyInput({ candidates: all, maxCandidates: -1 }))).toEqual({ kind: 'none' })
+  })
+
+  it('caps external candidates at half the wake allowance and keeps current-workspace candidates first', () => {
+    const current: RecallPolicyCandidate = { key: 'a\0notes/a.md', path: 'notes/a.md' }
+    const currentTwo: RecallPolicyCandidate = { key: 'a\0notes/b.md', path: 'notes/b.md' }
+    const externalOne: RecallPolicyCandidate = { key: 'b\0notes/a.md', path: 'notes/a.md', external: true }
+    const externalTwo: RecallPolicyCandidate = { key: 'c\0notes/a.md', path: 'notes/a.md', external: true }
+    expect(decideRecallWake(policyInput({
+      candidates: [externalOne, current, externalTwo],
+      maxCandidates: 2,
+      maxExternalCandidates: 1,
+    }))).toEqual({ kind: 'wake', candidates: [current, externalOne] })
+    expect(decideRecallWake(policyInput({
+      candidates: [current, currentTwo, externalOne],
+      maxCandidates: 2,
+      maxExternalCandidates: 1,
+    }))).toEqual({ kind: 'wake', candidates: [current, currentTwo] })
+    expect(decideRecallWake(policyInput({
+      candidates: [current, externalOne, externalTwo],
+      maxCandidates: 5,
+      maxExternalCandidates: 2,
+    }))).toEqual({ kind: 'wake', candidates: [current, externalOne, externalTwo] })
+    expect(decideRecallWake(policyInput({
+      candidates: [externalOne],
+      maxCandidates: 1,
+      maxExternalCandidates: 0,
+    }))).toEqual({ kind: 'none' })
   })
 
   it('does not consume empty or silent wakes because the decision is pure', () => {

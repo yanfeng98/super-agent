@@ -3,7 +3,8 @@
  * before cooldown, so candidates with no fresh keys return `none` even during
  * cooldown; fresh candidates defer while consumed wake entries inside the
  * cooldown window reach `wakesPerWindow`, and otherwise wake up to
- * `maxCandidates` of them.
+ * `maxCandidates` of them. External touched-project candidates are capped by
+ * `maxExternalCandidates`, with the current workspace filling first.
  *
  * @module @deepseek-ai/dsh-memory-automation/recall/policy
  */
@@ -12,6 +13,8 @@
 export interface RecallPolicyCandidate {
   readonly key: string
   readonly path: string
+  /** Whether the candidate belongs to another touched read-only project identity. */
+  readonly external?: boolean
 }
 
 /** Outcome of the recall wake policy. */
@@ -32,6 +35,8 @@ export interface RecallWakePolicyInput {
   readonly cooldownMs: number
   readonly wakesPerWindow: number
   readonly maxCandidates: number
+  /** Maximum candidates from external identities in one wake. */
+  readonly maxExternalCandidates?: number
 }
 
 /**
@@ -62,5 +67,15 @@ export function decideRecallWake(input: RecallWakePolicyInput): RecallWakeDecisi
     if (input.now - time < input.cooldownMs) recentWakeCount += 1
   }
   if (recentWakeCount >= input.wakesPerWindow) return { kind: 'defer', fresh }
-  return { kind: 'wake', candidates: fresh.slice(0, input.maxCandidates) }
+  const internalFresh = fresh.filter(candidate => candidate.external !== true)
+  const externalFresh = fresh.filter(candidate => candidate.external === true)
+  const internalSelected = internalFresh.slice(0, input.maxCandidates)
+  const remaining = Math.max(0, input.maxCandidates - internalSelected.length)
+  const externalCap = input.maxExternalCandidates === undefined
+    ? remaining
+    : Math.max(0, Math.min(remaining, Math.floor(input.maxExternalCandidates)))
+  const externalSelected = externalFresh.slice(0, externalCap)
+  const selected = [...internalSelected, ...externalSelected]
+  if (selected.length === 0) return { kind: 'none' }
+  return { kind: 'wake', candidates: selected }
 }
