@@ -41,7 +41,7 @@ function text(result: ToolExecutionResult): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-async function setup(config: ToolFs.Config = { hashlineEdit: true }): Promise<void> {
+async function setup(config: ToolFs.Config = {}): Promise<void> {
   dir = await mkdtemp(join(tmpdir(), 'dsh-hashline-'))
   ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
@@ -75,7 +75,7 @@ describe('hashline read anchors', () => {
 
   it('leaves a truncated line unanchored so an invalid hash cannot be copied', async () => {
     await fiber.dispose()
-    await setup({ hashlineEdit: true, readMaxLineLength: 4 })
+    await setup({ readMaxLineLength: 4 })
     await writeFile(join(dir, 'long.txt'), 'abcdefgh')
     const result = await call('read', { file_path: 'long.txt' })
     expect(result.isError).toBe(false)
@@ -83,8 +83,9 @@ describe('hashline read anchors', () => {
     expect(text(result)).not.toContain('1#')
   })
 
-  it('requires read when hashlineEdit is enabled', async () => {
+  it('requires read while hashlineEdit enables by default or explicitly', async () => {
     await fiber.dispose()
+    await expect(ctx.plugin(ToolFs, { read: false })).rejects.toThrow(/hashlineEdit requires read/)
     await expect(ctx.plugin(ToolFs, { read: false, hashlineEdit: true })).rejects.toThrow(/hashlineEdit requires read/)
     fiber = await ctx.plugin(ToolFs)
   })
@@ -92,6 +93,16 @@ describe('hashline read anchors', () => {
   it('registers hashline_edit with its own guidance alongside the selected tools', async () => {
     expect(ctx.tools.getAll().map(tool => tool.name).sort()).toEqual(['apply_patch', 'edit', 'hashline_edit', 'read', 'write'])
     expect(ctx.tools.get('hashline_edit')?.guidance?.order).toBe('TOOL_HASH_LINE_EDIT')
+  })
+
+  it('omits hashline_edit and read anchors when hashlineEdit is false', async () => {
+    await fiber.dispose()
+    await setup({ hashlineEdit: false })
+    await writeFile(join(dir, 'a.txt'), 'hello\nworld')
+    const result = await call('read', { file_path: 'a.txt' })
+    expect(result.isError).toBe(false)
+    expect(text(result)).toContain('1: hello\n2: world')
+    expect(ctx.tools.get('hashline_edit')).toBeUndefined()
   })
 })
 

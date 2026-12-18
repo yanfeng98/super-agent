@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: d533994a6e5efd8b
-  zh: db461ea4cd8c5d38
+  en: 28af0ec1a6b34c32
+  zh: cfd60904a6a4821a
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -185,15 +185,18 @@
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs/edit:
   en: 5b6a252adde51af6
   zh: 7aa172a5d8b9cbd2
+/tool-schema-catalog/deepseek-ai-dsh-tool-fs/hashline-edit:
+  en: dbf7c3a49d3a736a
+  zh: 67bd93c3cfdfac43
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs/read:
-  en: 94bfc5b03c63baef
-  zh: 339338a0e74696c3
+  en: e1ce82c74dda1709
+  zh: ba4ce62976956240
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs/read-image:
   en: f6f7a1140066ce04
   zh: d528e01a0939795a
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs/write:
-  en: b0154f5e630f44ed
-  zh: fbb5098adedd7435
+  en: 83778c5c7be9bf8a
+  zh: cf910beb10980e50
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs-search:
   en: 703fea005ce84c50
   zh: 703fea005ce84c50

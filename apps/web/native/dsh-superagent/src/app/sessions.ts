@@ -69,7 +69,7 @@ const STUDIO_TOOLS: readonly string[] = [GAME_STUDIO_DELEGATE, GAME_STUDIO_ARTIF
  * changes the profile, schedules work or starts goals outside the worker slots, the pause and a person's hold, starts or
  * messages other Sessions, or edits documents.
  */
-const WORK_TOOLS = ['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash', 'pwsh', 'job_output', 'job_list', 'job_kill', 'web_search',
+const WORK_TOOLS = ['read', 'write', 'edit', 'hashline_edit', 'read_image', 'glob', 'grep', 'bash', 'pwsh', 'job_output', 'job_list', 'job_kill', 'web_search',
   'web_fetch', 'skill', 'todo_write', 'subagent', ...STUDIO_TOOLS, 'list_subagent_models', 'send_message', 'list_agents', 'interrupt_agent']
 /**
  * The DSH tools a design session reads with. It writes no file and runs no shell or git: its documents come from

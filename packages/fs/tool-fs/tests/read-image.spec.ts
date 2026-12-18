@@ -35,6 +35,7 @@ import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { buildHost, callIn, mountExecHost } from './exec-host-daemon.ts'
 import { CallFileSelection } from '../src/exec-host.ts'
+import { formatHashLine } from '../src/hashline.ts'
 import {
   applyReadImageTool,
   formatImageReadOutput,
@@ -624,7 +625,7 @@ describe('argument and service preconditions', () => {
     expect(nonImage.error?.info).toEqual({ name: 'ImageInputError', code: 'IMAGE_UNSUPPORTED_FORMAT' })
   })
 
-  it.each([{}, { toolFs: { read: false, write: false, edit: false } }] satisfies SetupOptions[])
+  it.each([{}, { toolFs: { read: false, write: false, edit: false, hashlineEdit: false } }] satisfies SetupOptions[])
   ('refuses when no attachment service is mounted: %j', async (config) => {
     await writeFile(join(dir, 'red.png'), PNG_1X1)
     const ctx = await setup({ ...config, attachments: false })
@@ -932,7 +933,7 @@ describe('image admission failures', () => {
 
 describe('registration surface', () => {
   it('registers only read_image without text guidance', async () => {
-    const ctx = await setup({ toolFs: { read: false, write: false, edit: false } })
+    const ctx = await setup({ toolFs: { read: false, write: false, edit: false, hashlineEdit: false } })
     try {
       expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['read_image'])
       expect(ctx.tools.get('read_image')?.host).toBe('bound')
@@ -948,7 +949,7 @@ describe('registration surface', () => {
 
   it('omits read_image while an attachment store is mounted when readImage is false', async () => {
     const ctx = await setup({ toolFs: { readImage: false } })
-    expect(ctx.tools.getAll().map(tool => tool.name).sort()).toEqual(['apply_patch', 'edit', 'read', 'write'])
+    expect(ctx.tools.getAll().map(tool => tool.name).sort()).toEqual(['apply_patch', 'edit', 'hashline_edit', 'read', 'write'])
     expect(ctx.tools.get('read_image')).toBeUndefined()
     expect((await readImage(ctx, { file_path: 'red.png' }, agentOn('vision-model'))).isError).toBe(true)
   })
@@ -964,7 +965,7 @@ describe('registration surface', () => {
       await ctx.plugin(NativeToolRegistry)
       await ctx.plugin(LocalFileSystem, { cwd: dir })
       const attachment = await ctx.plugin(LocalAttachmentStore, { dshHome: home })
-      const plugin = await ctx.plugin(ToolFs, { read: false, write: false, edit: false })
+      const plugin = await ctx.plugin(ToolFs, { read: false, write: false, edit: false, hashlineEdit: false })
       const names = () => ctx.tools.getAll().map(tool => tool.name).sort()
       expect(names()).toEqual(['read_image'])
       await attachment.dispose()
@@ -991,16 +992,16 @@ describe('registration surface', () => {
     const attachmentsFiber = await ctx.plugin(LocalAttachmentStore, { dshHome: home })
     const toolFsFiber = await ctx.plugin(ToolFs)
     const names = () => ctx.tools.getAll().map(schema => schema.name).sort()
-    expect(names()).toEqual(['apply_patch', 'edit', 'read', 'read_image', 'write'])
+    expect(names()).toEqual(['apply_patch', 'edit', 'hashline_edit', 'read', 'read_image', 'write'])
 
     // Disposing only the attachment store tears down the scoped inject fiber:
     // read_image withdraws while the unconditional tools stay registered.
     await attachmentsFiber.dispose()
-    expect(names()).toEqual(['apply_patch', 'edit', 'read', 'write'])
+    expect(names()).toEqual(['apply_patch', 'edit', 'hashline_edit', 'read', 'write'])
 
     // Remounting the store restores the conditional registration.
     const remounted = await ctx.plugin(LocalAttachmentStore, { dshHome: home })
-    expect(names()).toEqual(['apply_patch', 'edit', 'read', 'read_image', 'write'])
+    expect(names()).toEqual(['apply_patch', 'edit', 'hashline_edit', 'read', 'read_image', 'write'])
 
     // Disposing the whole plugin withdraws every tool, read_image included.
     await toolFsFiber.dispose()
@@ -1034,7 +1035,7 @@ describe('read keeps its text-only contract', () => {
 
     const txt = await call(ctx, 'read', { file_path: 'note.txt' }, agentOn('text-model'))
     expect(txt.isError).toBe(false)
-    expect(text(txt)).toContain('1: hello')
+    expect(text(txt)).toContain(formatHashLine(1, 'hello'))
     expect(text(txt)).toContain('<type>file</type>')
   })
 })

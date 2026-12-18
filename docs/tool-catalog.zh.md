@@ -38,7 +38,7 @@
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。 |
 | `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。 |
 | `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`、`ctx.fs` | `tool/call`、`fs/observed after view presence/absence, edit absence, or successful mutation`、`tool/result` | - | 基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。 |
-| `@deepseek-ai/dsh-tool-fs` | `apply_patch`、`edit`、`read`、`read_image`、`write` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.systemPrompt`、`ctx.attachments (image-tool registration)`、`ctx.llm + an image-capable route (image-tool execution)` | `tool/call`、`fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`、`fs/observed after read presence/absence or successful file operation`、`durable attachment (read_image)`、`tool/result` | - | 先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。`hashline_edit` 只在 `hashlineEdit: true`（默认 false）时注册，该设置同时把读取输出切换为 LINE#HASH 锚点，因此上方默认启动结果不包含它。 |
+| `@deepseek-ai/dsh-tool-fs` | `apply_patch`、`edit`、`hashline_edit`、`read`、`read_image`、`write` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.systemPrompt`、`ctx.attachments (image-tool registration)`、`ctx.llm + an image-capable route (image-tool execution)` | `tool/call`、`fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`、`fs/observed after read presence/absence or successful file operation`、`durable attachment (read_image)`、`tool/result` | - | 先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。`hashline_edit` 默认注册（`hashlineEdit` 默认为 true），并把读取输出切换为 LINE#HASH 锚点；设置 `hashlineEdit: false` 可省略该工具并恢复普通的带行号读取。 |
 | `@deepseek-ai/dsh-tool-fs-search` | `glob`、`grep` | `ctx.workingDirectory`、`ctx.tools`、`ctx.subprocess`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。 |
 | `@deepseek-ai/dsh-tool-exec-host` | `change_host`、`list_host` | `ctx.tools`、`ctx.execHosts`、`ctx.sessionProjections`、`ctx.systemPrompt`、`ctx.workingDirectory`、`a calling Agent (change_host)` | `tool/call`、`workspace-root/change`、`tool/result` | - | 在 `switch` 风格下，`allowHostSwitch: true` 注册 `list_host` 和 `change_host`，本目录启用了该设置。该标志关闭时，`switch` 风格的插件不注册这两个工具，但 Host 插件仍可通过 `ctx.toolExecHosts` 选择主机。`parameter` 和 `prefix` 风格不注册这两个工具，而是为支持执行主机的工具增加主机参数或带前缀的副本。 |
 | `@deepseek-ai/dsh-tool-terminal` | `terminal_close`、`terminal_list`、`terminal_open`、`terminal_read`、`terminal_send`、`terminal_signal` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`ctx.systemPrompt`、`ctx.jobs at call time for run_in_background` | `tool/call`、`tool/result` | - | 这 6 个终端工具需要选择启用，用于补充一次性 bash／文件系统工具。`terminal_send(run_in_background: true)` 会注册到 `ctx.jobs`；schema 不包含 TUI、具名按键序列、BEL、调整尺寸、自动启动和跨 agent 共享。 |
@@ -1529,9 +1529,104 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 
 来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
+### `hashline_edit`
+
+使用 `read` 输出中的 LINE#HASH 行锚点编辑 UTF-8 文本文件。
+
+工作流程：
+1. 读取目标文件或范围并复制准确的 LINE#HASH 锚点。
+2. 每个文件用一次调用提交所有相关操作，放在 `edits` 中。
+3. 再次编辑同一文件前先重新读取。
+4. 锚点只使用 LINE#HASH 形式，绝不包含末尾的 `"|content"`。
+
+操作：
+- 只有 `pos` 的 `replace` 替换该行。
+- 带 `pos` 和 `end` 的 `replace` 替换包含两端的范围；范围不得重叠。
+- `append` 插入到 `pos` 之后（省略 `pos` 时插入文件末尾）。
+- `prepend` 插入到 `pos` 之前（省略 `pos` 时插入文件开头）。
+- `lines` 是字符串或字符串数组；`replace` 时 `null` 或 `[]` 删除该范围。
+- `delete=true` 删除文件，并要求 `edits=[]`。
+
+规则：
+- 单次调用中的所有操作都引用原始文件快照；工具自底向上应用这些操作，因此不要为之前的编辑调整行号。
+- 替换行只包含被替换范围内的内容；`pos` 之前或 `end` 之后的行保持不变。
+- 原样复制锚点，绝不猜测哈希。如果不匹配错误反复出现，复制错误中给出的更新后锚点，而不是盲目重读。
+- 优先使用小型、有针对性的操作，并保持格式、缩进和尾随逗号不变。
+- 不带锚点的 `append`/`prepend` 会创建缺失文件。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "file_path": {
+      "type": "string",
+      "description": "Path to edit, resolved by the filesystem backend."
+    },
+    "edits": {
+      "type": "array",
+      "description": "Array of hash-anchored edit operations (empty only when delete=true).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "type": "string",
+            "description": "Operation mode: replace lines, insert after an anchor (append), or insert before an anchor (prepend).",
+            "enum": [
+              "replace",
+              "append",
+              "prepend"
+            ]
+          },
+          "pos": {
+            "type": "string",
+            "description": "Primary anchor in LINE#HASH format; optional for unanchored append/prepend."
+          },
+          "end": {
+            "type": "string",
+            "description": "Optional range end anchor in LINE#HASH format for multi-line replace."
+          },
+          "lines": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replacement or inserted lines; null or [] deletes the replaced range."
+          }
+        },
+        "required": [
+          "op",
+          "lines"
+        ]
+      }
+    },
+    "delete": {
+      "type": "boolean",
+      "description": "Delete the file instead of editing; requires edits=[]."
+    }
+  },
+  "required": [
+    "file_path",
+    "edits"
+  ]
+}
+```
+
+来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+
 ### `read`
 
-读取 UTF-8 文本文件，并返回带行号的内容。
+读取 UTF-8 文本文件，并返回带行号的内容以及供 `hashline_edit` 使用的 LINE#HASH 锚点。
 
 ```json
 {
@@ -1605,7 +1700,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 
 来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
-先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。`hashline_edit` 只在 `hashlineEdit: true`（默认 false）时注册，该设置同时把读取输出切换为 LINE#HASH 锚点，因此上方默认启动结果不包含它。
+先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。`hashline_edit` 默认注册（`hashlineEdit` 默认为 true），并把读取输出切换为 LINE#HASH 锚点；设置 `hashlineEdit: false` 可省略该工具并恢复普通的带行号读取。
 
 <a id="deepseek-aidsh-tool-fs-search"></a>
 

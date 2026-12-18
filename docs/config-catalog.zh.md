@@ -6261,7 +6261,7 @@ export interface Config {
   edit?: boolean
   /** Register `apply_patch` and its guidance. Defaults to the resolved `edit` value. */
   applyPatch?: boolean
-  /** Register `hashline_edit` and render `read` lines with `LINE#HASH|` anchors. Requires `read`. */
+  /** Register `hashline_edit` and render `read` lines with `LINE#HASH|` anchors. Defaults to true. Requires `read`. */
   hashlineEdit?: boolean
   /** Default and maximum number of lines returned by one `read` call. */
   readLimit?: number

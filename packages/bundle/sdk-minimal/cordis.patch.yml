@@ -51,6 +51,7 @@
         readImage: true
         write: false
         edit: false
+        hashlineEdit: false
 
     - id: working-directory
       name: '@deepseek-ai/dsh-working-directory'

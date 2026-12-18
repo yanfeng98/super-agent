@@ -188,6 +188,87 @@
       }
     },
     {
+      "name": "hashline_edit",
+      "description": "Edit a UTF-8 text file using LINE#HASH line anchors from read output.\n\nWORKFLOW:\n1. Read the target file or range and copy exact LINE#HASH anchors.\n2. Submit one call per file with all related operations in edits.\n3. Re-read the file before another edit call on the same file.\n4. Use anchors as LINE#HASH only; never include trailing \"|content\".\n\nOPERATIONS:\n- replace with pos only replaces one line at pos.\n- replace with pos and end replaces the inclusive range pos..end; ranges must not overlap.\n- append inserts after pos (or at EOF when pos is omitted).\n- prepend inserts before pos (or at BOF when pos is omitted).\n- lines is a string or string[]; null or [] with replace deletes the range.\n- delete=true deletes the file and requires edits=[].\n\nRULES:\n- All operations in one call reference the ORIGINAL file snapshot; the tool applies them bottom-up, so never adjust line numbers for earlier edits.\n- Replacement lines contain only the content inside the consumed range; lines before pos or after end survive unchanged.\n- Copy anchors exactly; never guess hashes. If a mismatch error repeats, copy the updated anchors it shows instead of re-reading blindly.\n- Prefer small targeted operations and keep formatting, indentation, and trailing commas unchanged.\n- append/prepend without anchors create a missing file.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Path to edit, resolved by the filesystem backend."
+          },
+          "edits": {
+            "type": "array",
+            "description": "Array of hash-anchored edit operations (empty only when delete=true).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "description": "Operation mode: replace lines, insert after an anchor (append), or insert before an anchor (prepend).",
+                  "enum": [
+                    "replace",
+                    "append",
+                    "prepend"
+                  ]
+                },
+                "pos": {
+                  "type": "string",
+                  "description": "Primary anchor in LINE#HASH format; optional for unanchored append/prepend."
+                },
+                "end": {
+                  "type": "string",
+                  "description": "Optional range end anchor in LINE#HASH format for multi-line replace."
+                },
+                "lines": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Replacement or inserted lines; null or [] deletes the replaced range."
+                }
+              },
+              "required": [
+                "op",
+                "lines"
+              ]
+            }
+          },
+          "delete": {
+            "type": "boolean",
+            "description": "Delete the file instead of editing; requires edits=[]."
+          },
+          "sandbox_permissions": {
+            "type": "string",
+            "description": "The narrowest wider sandbox mode for a one-shot retry of the exact operation the sandbox just denied; the retry asks the user for approval.",
+            "enum": [
+              "workspace-write",
+              "danger-full-access"
+            ]
+          },
+          "justification": {
+            "type": "string",
+            "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request."
+          }
+        },
+        "required": [
+          "file_path",
+          "edits"
+        ]
+      }
+    },
+    {
       "name": "job_kill",
       "description": "Request cancellation of a running background job.",
       "parameters": {
@@ -291,7 +372,7 @@
     },
     {
       "name": "read",
-      "description": "Read a UTF-8 text file and return line-numbered content.",
+      "description": "Read a UTF-8 text file and return line-numbered content with LINE#HASH anchors for hashline_edit.",
       "parameters": {
         "type": "object",
         "properties": {

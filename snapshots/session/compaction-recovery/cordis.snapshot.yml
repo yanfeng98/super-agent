@@ -32,3 +32,4 @@
 - id: tool-fs
   config:
     applyPatch: false
+    hashlineEdit: false

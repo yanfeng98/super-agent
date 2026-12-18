@@ -28,6 +28,7 @@ import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import * as FsPolicy from '@deepseek-ai/dsh-fs-observation-policy'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { formatHashLine } from '../src/hashline.ts'
 
 const testToolSignal = new AbortController().signal
 
@@ -82,7 +83,7 @@ describe('guarded deployment (with dsh-fs-observation-policy)', () => {
   describe('write → disk', () => {
     it('without read, creates and edits a new file while protecting unobserved existing files', async () => {
       await fiber.dispose()
-      fiber = await ctx.plugin(ToolFs, { read: false })
+      fiber = await ctx.plugin(ToolFs, { read: false, hashlineEdit: false })
       await writeFile(join(dir, 'existing.txt'), 'original')
       expect((await call('write', { file_path: 'new.txt', content: 'created' })).isError).toBe(false)
       expect((await call('edit', { file_path: 'new.txt', old_string: 'created', new_string: 'edited' })).isError).toBe(false)
@@ -146,11 +147,11 @@ describe('guarded deployment (with dsh-fs-observation-policy)', () => {
   })
 
   describe('read', () => {
-    it('returns line-numbered content', async () => {
+    it('returns anchored line-numbered content', async () => {
       await writeFile(join(dir, 'a.txt'), 'alpha\nbeta')
       const result = await call('read', { file_path: 'a.txt' })
-      expect(text(result)).toContain('1: alpha')
-      expect(text(result)).toContain('2: beta')
+      expect(text(result)).toContain(formatHashLine(1, 'alpha'))
+      expect(text(result)).toContain(formatHashLine(2, 'beta'))
       expect(text(result)).toContain('(End of file - total 2 lines)')
     })
 
@@ -164,8 +165,8 @@ describe('guarded deployment (with dsh-fs-observation-policy)', () => {
     it('paginates a multi-line file with offset/limit', async () => {
       await writeFile(join(dir, 'a.txt'), 'one\ntwo\nthree\nfour')
       const result = await call('read', { file_path: 'a.txt', offset: 2, limit: 2 })
-      expect(text(result)).toContain('2: two')
-      expect(text(result)).toContain('3: three')
+      expect(text(result)).toContain(formatHashLine(2, 'two'))
+      expect(text(result)).toContain(formatHashLine(3, 'three'))
       expect(text(result)).toContain('(Showing lines 2-3 of 4. Use offset=4 to continue.)')
     })
   })
@@ -359,7 +360,7 @@ describe('bare provider (no dsh-fs-observation-policy)', () => {
     await writeFile(join(dir, 'a.txt'), 'alpha\nbeta')
     const result = await call('read', { file_path: 'a.txt' })
     expect(result.isError).toBe(false)
-    expect(text(result)).toContain('1: alpha')
+    expect(text(result)).toContain(formatHashLine(1, 'alpha'))
   })
 
   it('reports a host metadata fault as a typed filesystem failure', async () => {

@@ -1,5 +1,5 @@
 /**
- * Model-facing read, read_image, write, edit, and apply_patch tools over `ctx.fs`. This package owns schemas, validation,
+ * Model-facing read, read_image, write, edit, hashline_edit, and apply_patch tools over `ctx.fs`. This package owns schemas, validation,
  * read windows, formatting, and observation events, never a concrete provider. An optional
  * event policy supplies mutation guards; without one the tools use unconditional provider calls.
  * A call bound to a non-local execution host uses that host's files through the optional
@@ -39,7 +39,7 @@ export interface Config {
   edit?: boolean
   /** Register `apply_patch` and its guidance. Defaults to the resolved `edit` value. */
   applyPatch?: boolean
-  /** Register `hashline_edit` and render `read` lines with `LINE#HASH|` anchors. Requires `read`. */
+  /** Register `hashline_edit` and render `read` lines with `LINE#HASH|` anchors. Defaults to true. Requires `read`. */
   hashlineEdit?: boolean
   /** Default and maximum number of lines returned by one `read` call. */
   readLimit?: number
@@ -57,7 +57,7 @@ export const Config: z<Config> = z.object({
   write: z.boolean().default(true),
   edit: z.boolean().default(true),
   applyPatch: z.boolean(),
-  hashlineEdit: z.boolean().default(false),
+  hashlineEdit: z.boolean().default(true),
   readLimit: z.number().default(READ_LIMIT),
   readMaxLineLength: z.number().default(READ_MAX_LINE_LENGTH),
   readMaxBytes: z.number().default(READ_MAX_BYTES),

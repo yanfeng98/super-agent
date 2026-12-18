@@ -60,7 +60,7 @@ describe('headless-agent keyless smoke', () => {
     })
     expect(String(result?.['output'])).toContain('CLI_TOOL_ROUND_TRIP')
     expect(persistedHeader).toMatchObject({ type: 'session' })
-    expect(persistedToolNames).toEqual(expect.arrayContaining(['read', 'write', 'edit', 'web_fetch']))
+    expect(persistedToolNames).toEqual(expect.arrayContaining(['read', 'write', 'edit', 'hashline_edit', 'web_fetch']))
     // Neither DeepSeek search provider has a key in this composition, so the model request does not offer search.
     expect(persistedToolNames).not.toContain('web_search')
     expect(persistedToolNames).not.toContain('str_replace_editor')

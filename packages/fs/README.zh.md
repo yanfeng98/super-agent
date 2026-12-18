@@ -32,7 +32,7 @@ kind: "package-group"
 | [`fs-sandbox/`](fs-sandbox/README.zh.md) | 沙箱强制后端：按每次调用的沙箱模式约束全部变更，读取直接通过 | 注册到 `ctx.fs` |
 | [`fs-exec-host/`](fs-exec-host/README.zh.md) | 执行主机后端：通过 `ctx.execHosts` 在已注册的执行主机上运行 `ctx.fs` 操作 | 注册到 `ctx.fs` |
 | [`fs-observation-policy/`](fs-observation-policy/README.zh.md) | 编辑前读取策略：记录观测到的存在或缺失，并通过 `fs/*` 事件防护变更 | `fs/*` 监听器 |
-| [`tool-fs/`](tool-fs/README.zh.md) | 面向模型的 `read`、`read_image`、`write`、`edit`、`apply_patch` 与可选 `hashline_edit` 工具及其执行器 | 注册到 `ctx.tools` |
+| [`tool-fs/`](tool-fs/README.zh.md) | 面向模型的 `read`、`read_image`、`write`、`edit`、`apply_patch` 与 `hashline_edit` 工具及其执行器 | 注册到 `ctx.tools` |
 | [`tool-fs-search/`](tool-fs-search/README.zh.md) | 由打包 ripgrep 二进制支持的面向模型 `glob` 与 `grep` 发现工具 | 注册到 `ctx.tools` |
 | [`tool-str-replace-editor/`](tool-str-replace-editor/README.zh.md) | 独立的 `str_replace_editor` 工具：基于 `ctx.fs` 的 `view`、`create`、`str_replace` 与 `insert` | 注册到 `ctx.tools` |
 

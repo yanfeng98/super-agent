@@ -4497,6 +4497,37 @@ describe('dynamic nested workspace context injection', () => {
     }
   })
 
+  it('projects nested instructions after a successful hashline_edit touches a descendant path', async () => {
+    const root = join(await tempRepo(), 'virtual-repo')
+    const home = join(await tempRepo(), 'virtual-home')
+    const ctx = new Context()
+    provideWorkingDirectoryFixture(ctx)
+    try {
+      await ctx.plugin(RecordingFileSystem)
+      const fs = ctx.fs as RecordingFileSystem
+      fs.entries.set(join(root, '.git'), { type: 'directory' })
+      fs.entries.set(join(root, 'pkg/AGENTS.md'), { type: 'file', content: 'nested package rule' })
+      pinHarnessHome(home)
+      await mountAgentInstructionsPlugin(ctx, { maxBytes: 65536 })
+      const agent = await stubAgent(root)
+
+      ctx.emit('tools/result', stubToolExecution({
+        signal: testToolSignal,
+        callId: brandString<ToolCallId>('hashline-nested'),
+        name: 'hashline_edit',
+        arguments: { file_path: join('pkg', 'deep', 'file.txt'), edits: [{ op: 'append', lines: 'x' }] },
+        agent,
+      }), { content: [], isError: false, value: null })
+
+      expect(blocksText((await syncedAgentInstructions(ctx, agent)).content)).toContain('nested package rule')
+    } finally {
+      vi.unstubAllEnvs()
+      await ctx.fiber.dispose()
+      await rm(dirname(root), { recursive: true, force: true })
+      await rm(dirname(home), { recursive: true, force: true })
+    }
+  })
+
   it('finishes a committed file-result projection after the tool signal ends', async () => {
     const root = await tempRepo()
     const home = await tempRepo()

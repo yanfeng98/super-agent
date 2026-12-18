@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-使用 `dsh-tool-fs` 可让模型带行号读取 UTF-8 文件、读取受支持的图片、创建或原子地替换文件，执行有针对性的字面量或可选哈希锚定行编辑，以及应用多文件补丁。结果都有上限，失败会提供稳定错误码与恢复指令。当写入和编辑必须在成功读取后执行时，请添加 `dsh-fs-observation-policy`；省略它时，变更仍是原子的，但不受此条件约束。图片读取需要持久附件存储和支持图片输入的路由模型。glob 或 grep 搜索请选择同级的发现工具包。
+使用 `dsh-tool-fs` 可让模型带行号读取 UTF-8 文件、读取受支持的图片、创建或原子地替换文件，执行有针对性的字面量或哈希锚定行编辑，以及应用多文件补丁。结果都有上限，失败会提供稳定错误码与恢复指令。当写入和编辑必须在成功读取后执行时，请添加 `dsh-fs-observation-policy`；省略它时，变更仍是原子的，但不受此条件约束。图片读取需要持久附件存储和支持图片输入的路由模型。glob 或 grep 搜索请选择同级的发现工具包。
 
 ## 目录
 
@@ -27,7 +27,7 @@ kind: "package-reference"
 
 相对路径使用 Session 的当前工作目录。切换目录会影响后续读取和修改，但不会改变沙箱权限根目录。成功结果返回 `fs.processPath` 提供的规范化绝对路径，根调用结果元数据保留该操作发生时的路径，用于回放和导航。
 
-在 `ctx.fs` 后端之后挂载工具，并在需要先读后写/编辑行为时挂载策略插件。模型随后获得带行号的读取、原子的写入与编辑，以及——挂载附件存储时——图像读取；每个结果都有上限，失败携带稳定错误码与恢复指令。设置 `hashlineEdit: true` 可渲染读取锚点并注册哈希锚定的 `hashline_edit` 工具。
+在 `ctx.fs` 后端之后挂载工具，并在需要先读后写/编辑行为时挂载策略插件。模型随后获得带行号的读取、原子的写入与编辑，以及——挂载附件存储时——图像读取；每个结果都有上限，失败携带稳定错误码与恢复指令。哈希锚定编辑默认开启：`read` 渲染锚点并注册 `hashline_edit`；设为 `hashlineEdit: false` 可省略它并恢复普通的带行号读取。
 
 ### 最小组合
 
@@ -52,11 +52,11 @@ kind: "package-reference"
 | `apply_patch` | `input`，以及可用时的沙箱提权字段 | 新增/更新/删除/移动，整份预检后顺序执行并保留已知部分效果 |
 | `hashline_edit` | `file_path`、`edits`、`delete?`，以及可用时的沙箱提权字段 | 基于 `LINE#HASH` 引用的 `replace`/`append`/`prepend` 哈希锚定操作；过期锚点会带更新后的引用被拒绝，`delete: true` 且 `edits: []` 删除文件 |
 
-字段名使用 snake_case，与 Claude Code 和现有 harness 工具 schema 一致。`hashlineEdit` 为 true 时，`read` 把完整行渲染为 `LINE#HASH|content`，`hashline_edit` 接受这些锚点；被截断的行只保留行号、不带锚点，避免模型复制与文件不一致的哈希。`write` 和 `edit` 的路径描述要求模型先输出 `file_path`，再输出内容或替换字符串；这用于引导流式展示，不强制 JSON 成员顺序。成功返回紧凑信封——读取窗口、图像引用或 `Created file`/`Updated file` 确认——`write`/`edit` 还会派生可回放的 diff 卡片元数据供 UI 展示。
+字段名使用 snake_case，与 Claude Code 和现有 harness 工具 schema 一致。启用 `hashlineEdit`（默认）时，`read` 把完整行渲染为 `LINE#HASH|content`，`hashline_edit` 接受这些锚点；被截断的行只保留行号、不带锚点，避免模型复制与文件不一致的哈希。`write` 和 `edit` 的路径描述要求模型先输出 `file_path`，再输出内容或替换字符串；这用于引导流式展示，不强制 JSON 成员顺序。成功返回紧凑信封——读取窗口、图像引用或 `Created file`/`Updated file` 确认——`write`/`edit` 还会派生可回放的 diff 卡片元数据供 UI 展示。
 
 ### 配置
 
-所有键均为可选。`read`、`readImage`、`write` 和 `edit` 开关默认为 `true`；将开关设为 `false` 可省略对应工具及其指导文本。`applyPatch` 默认取解析后的 `edit` 值，因此保留 `edit` 的行也会提供 `apply_patch`；设为 `false` 可在 `edit` 旁去掉它，设为 `true` 可在没有 `edit` 时保留它。`hashlineEdit` 默认 `false` 且要求启用 `read`；启用后注册 `hashline_edit` 并把读取行切换为 `LINE#HASH|content`。允许关闭全部六个工具。启用 `readImage` 仍需要附件存储和支持图片输入的模型。关闭 `read` 时仍会校验读取上限。
+所有键均为可选。`read`、`readImage`、`write`、`edit` 和 `hashlineEdit` 开关默认为 `true`；将开关设为 `false` 可省略对应工具及其指导文本。`applyPatch` 默认取解析后的 `edit` 值，因此保留 `edit` 的行也会提供 `apply_patch`；设为 `false` 可在 `edit` 旁去掉它，设为 `true` 可在没有 `edit` 时保留它。`hashlineEdit` 要求启用 `read`；关闭 `read` 时也必须设置 `hashlineEdit: false`。启用 `hashlineEdit` 会注册 `hashline_edit` 并把读取行切换为 `LINE#HASH|content`；关闭它则省略 `hashline_edit` 并恢复普通的带行号读取。允许关闭全部六个工具。启用 `readImage` 仍需要附件存储和支持图片输入的模型。关闭 `read` 时仍会校验读取上限。
 
 | 键 | 默认值 | 含义 |
 |---|---|---|
@@ -65,7 +65,7 @@ kind: "package-reference"
 | `write` | `true` | 注册 `write` 及其指导文本 |
 | `edit` | `true` | 注册 `edit` 及其指导文本 |
 | `applyPatch` | `edit` 的值 | 注册 `apply_patch` 及其提示 |
-| `hashlineEdit` | `false` | 注册 `hashline_edit` 并把 `read` 行渲染为 `LINE#HASH|content`；要求启用 `read` |
+| `hashlineEdit` | `true` | 注册 `hashline_edit` 并把 `read` 行渲染为 `LINE#HASH|content`；要求启用 `read` |
 | `readLimit` | `2000` | 一次 `read` 调用返回的默认和最大行数 |
 | `readMaxLineLength` | `2000` | 每行截断前保留的字符数 |
 | `readMaxBytes` | `51200` | 一次 `read` 调用所选行的字节上限；溢出时以「已达上限」footer 结束窗口 |
@@ -216,7 +216,7 @@ Prefer hashline_edit for targeted edits: read the file first, then reference its
 
 #### 模型看到的内容
 
-模型会看到已生成的 [`read`、`read_image`、`write`、`edit` 和 `hashline_edit` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-fs)，参数使用 snake_case；`hashline_edit` 只在启用 `hashlineEdit` 时出现。图片工具只在持久附件存储已挂载时出现；schema 本身与路由无关，严格门禁在执行时拒绝。作用域工具限制可以为某个 agent 移除任一定义。
+模型会看到已生成的 [`read`、`read_image`、`write`、`edit` 和 `hashline_edit` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-fs)，参数使用 snake_case；`hashline_edit` 默认出现，设置 `hashlineEdit: false` 时省略。图片工具只在持久附件存储已挂载时出现；schema 本身与路由无关，严格门禁在执行时拒绝。作用域工具限制可以为某个 agent 移除任一定义。
 
 #### Token 影响
 
@@ -230,7 +230,7 @@ Prefer hashline_edit for targeted edits: read the file first, then reference its
 
 #### 模型看到的内容
 
-成功读取结果精确为 `<path><resolvedPath></path>`、换行、`<type>file</type>`、换行、`<content>`、形如 `<lineNumber>: <text>` 的编号行——启用 `hashlineEdit` 时为 `<lineNumber>#<hash>|<text>`，被截断的行仍为 `<lineNumber>: <text>`——一个空行、一条 footer 和 `</content>`。footer 精确为 `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`、`(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)` 或 `(End of file - total <total> lines)`。长行结尾精确为 `... (line truncated to <max> chars)`。读取缺失目标仍返回 `FS_NOT_FOUND`，但会为调用会话记录确认缺失；外部删除的文件被重新读取后，重试的 `write` 可以通过提供方的不替换防护安全地重新创建该文件。
+成功读取结果精确为 `<path><resolvedPath></path>`、换行、`<type>file</type>`、换行、`<content>`、形如 `<lineNumber>: <text>` 的编号行——启用 `hashlineEdit`（默认）时为 `<lineNumber>#<hash>|<text>`，被截断的行仍为 `<lineNumber>: <text>`——一个空行、一条 footer 和 `</content>`。footer 精确为 `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`、`(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)` 或 `(End of file - total <total> lines)`。长行结尾精确为 `... (line truncated to <max> chars)`。读取缺失目标仍返回 `FS_NOT_FOUND`，但会为调用会话记录确认缺失；外部删除的文件被重新读取后，重试的 `write` 可以通过提供方的不替换防护安全地重新创建该文件。
 
 #### Token 影响
 
@@ -339,7 +339,7 @@ Patch rejected before any change (1 problems):
 - **没有附件区域工具**：agent 在拥有文件系统路径时可以通过其他可用工具裁剪图片；没有路径的粘贴或拖入图片无法按更高分辨率重新读取。
 - **远端操作在多次运行之间不加锁**：版本防护在执行主机上紧邻发布前检查，但检查与重命名之间该执行主机上的其他写入方不会被发现；`apply_patch` 的更新或移动在加载与存储之间文件发生变化时会以 `FS_STALE_VERSION` 失败。每个操作至少一次往返，因此一个补丁每个文件需要多次往返。文本或字节超出连接消息上限的文件以 `FS_TOO_LARGE` 失败，且不展开 `~`。
 - **没有超时接口**：`read`/`write`/`edit`/`hashline_edit` 不接受超时参数，也不声明超时预算；取消只通过 `exec.signal` 传递（见[提供方理由](../README.zh.md)）。
-- **哈希锚定编辑需显式开启且基于行**：`hashlineEdit` 默认 `false`；启用后要求 `read` 提供锚点，被截断行没有锚点，过期锚点会被拒绝而不是猜测变化行。文件系统文本解码器会去掉 UTF-8 BOM，因此编辑后不会恢复 BOM。
+- **哈希锚定编辑默认开启且基于行**：`hashlineEdit` 默认 `true`；关闭后恢复普通的带行号读取并省略 `hashline_edit`。启用后要求 `read` 提供锚点，被截断行没有锚点，过期锚点会被拒绝而不是猜测变化行。文件系统文本解码器会去掉 UTF-8 BOM，因此编辑后不会恢复 BOM。
 
 <a id="dev-note"></a>
 ### 开发备注

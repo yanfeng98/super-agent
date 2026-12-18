@@ -481,6 +481,7 @@ const EXPECTED_TOOLS = [
   'create_goal',
   'edit',
   'get_goal',
+  'hashline_edit',
   'job_kill',
   'job_list',
   'job_output',

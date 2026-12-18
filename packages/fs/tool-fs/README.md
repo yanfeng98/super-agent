@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-tool-fs` to let a model read UTF-8 files with line numbers, read supported images, create or atomically replace files, apply targeted literal or opt-in hash-anchored line edits, and apply multi-file patches. Results are capped, and failures provide stable error codes and recovery instructions. Add `dsh-fs-observation-policy` when writes and edits must follow a successful read; without it, mutations remain atomic but are unconditional. Image reads require durable attachment storage and an image-capable routed model. Choose the sibling discovery package for glob or grep searches.
+Use `dsh-tool-fs` to let a model read UTF-8 files with line numbers, read supported images, create or atomically replace files, apply targeted literal or hash-anchored line edits, and apply multi-file patches. Results are capped, and failures provide stable error codes and recovery instructions. Add `dsh-fs-observation-policy` when writes and edits must follow a successful read; without it, mutations remain atomic but are unconditional. Image reads require durable attachment storage and an image-capable routed model. Choose the sibling discovery package for glob or grep searches.
 
 ## Table of Contents
 
@@ -27,7 +27,7 @@ Use `dsh-tool-fs` to let a model read UTF-8 files with line numbers, read suppor
 
 Relative paths use the Session's current working directory. A directory change affects subsequent reads and mutations without changing sandbox permission roots. Successful results return the canonical absolute path from `fs.processPath`, and root result metadata retains that operation-time path for replay and navigation.
 
-Mount the tools after a `ctx.fs` backend and, for read-before-write/edit behavior, the policy plugin. The model then gets line-numbered reads, atomic writes and edits, and — with an attachment store mounted — image reads; every result is capped, and failures carry stable codes with recovery instructions. Set `hashlineEdit: true` to render read anchors and register the hash-anchored `hashline_edit` tool.
+Mount the tools after a `ctx.fs` backend and, for read-before-write/edit behavior, the policy plugin. The model then gets line-numbered reads, atomic writes and edits, and — with an attachment store mounted — image reads; every result is capped, and failures carry stable codes with recovery instructions. Hash-anchored editing is enabled by default: `read` renders anchors and `hashline_edit` is registered; set `hashlineEdit: false` to omit it and return plain line-numbered reads.
 
 ### Minimal composition
 
@@ -52,11 +52,11 @@ The policy plugin is optional: without it the tools run against the bare provide
 | `apply_patch` | `input`, sandbox escalation fields when available | Add/update/delete/move with whole-patch admission and known partial effects |
 | `hashline_edit` | `file_path`, `edits`, `delete?`, sandbox escalation fields when available | Hash-anchored `replace`/`append`/`prepend` operations against `LINE#HASH` references; stale anchors are rejected with updated references, and `delete: true` with `edits: []` removes the file |
 
-Field names are snake_case to match Claude Code and existing harness tool schemas. When `hashlineEdit` is true, `read` renders complete lines as `LINE#HASH|content` and `hashline_edit` accepts those anchors; truncated lines stay numbered without an anchor so the model cannot copy a hash that would not match the file. The `write` and `edit` path descriptions ask the model to emit `file_path` before the content or replacement strings; this guides streaming presentation but does not enforce JSON member order. Successes return compact envelopes — a read window, an image reference, or a `Created file`/`Updated file` confirmation — and `write`/`edit` derive replayable diff-card metadata for UI presentation.
+Field names are snake_case to match Claude Code and existing harness tool schemas. When `hashlineEdit` is enabled (the default), `read` renders complete lines as `LINE#HASH|content` and `hashline_edit` accepts those anchors; truncated lines stay numbered without an anchor so the model cannot copy a hash that would not match the file. The `write` and `edit` path descriptions ask the model to emit `file_path` before the content or replacement strings; this guides streaming presentation but does not enforce JSON member order. Successes return compact envelopes — a read window, an image reference, or a `Created file`/`Updated file` confirmation — and `write`/`edit` derive replayable diff-card metadata for UI presentation.
 
 ### Configuration
 
-All keys are optional. The `read`, `readImage`, `write`, and `edit` switches default to `true`; set a switch to `false` to omit that tool and its guidance. `applyPatch` defaults to the resolved `edit` value, so a row that keeps `edit` also offers `apply_patch`; set `applyPatch: false` to drop it beside `edit`, or `applyPatch: true` to keep it without `edit`. `hashlineEdit` defaults to `false` and requires `read`; enabling it registers `hashline_edit` and switches read lines to `LINE#HASH|content`. All six tools may be disabled. Enabling `readImage` still requires an attachment store and an image-capable model. Read caps remain validated when `read` is disabled.
+All keys are optional. The `read`, `readImage`, `write`, `edit`, and `hashlineEdit` switches default to `true`; set a switch to `false` to omit that tool and its guidance. `applyPatch` defaults to the resolved `edit` value, so a row that keeps `edit` also offers `apply_patch`; set `applyPatch: false` to drop it beside `edit`, or `applyPatch: true` to keep it without `edit`. `hashlineEdit` requires `read`; disabling `read` also requires `hashlineEdit: false`. Enabling `hashlineEdit` registers `hashline_edit` and switches read lines to `LINE#HASH|content`; disabling it omits `hashline_edit` and restores plain line-numbered reads. All six tools may be disabled. Enabling `readImage` still requires an attachment store and an image-capable model. Read caps remain validated when `read` is disabled.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -65,7 +65,7 @@ All keys are optional. The `read`, `readImage`, `write`, and `edit` switches def
 | `write` | `true` | Register `write` and its guidance |
 | `edit` | `true` | Register `edit` and its guidance |
 | `applyPatch` | value of `edit` | Register `apply_patch` and its guidance |
-| `hashlineEdit` | `false` | Register `hashline_edit` and render `read` lines as `LINE#HASH|content`; requires `read` |
+| `hashlineEdit` | `true` | Register `hashline_edit` and render `read` lines as `LINE#HASH|content`; requires `read` |
 | `readLimit` | `2000` | Default and maximum lines returned by one `read` call |
 | `readMaxLineLength` | `2000` | Characters kept per line before truncation |
 | `readMaxBytes` | `51200` | Byte cap on one `read` call's selected lines; overflow ends the window with a capped footer |
@@ -216,7 +216,7 @@ Prefix-stable while the registered tools, plugin scope, restrictions, and guidan
 
 #### What the model sees
 
-The model sees the generated [`read`, `read_image`, `write`, `edit`, and `hashline_edit` schemas](../../../docs/tool-catalog.md#deepseek-aidsh-tool-fs), with snake_case arguments; `hashline_edit` appears only when `hashlineEdit` is enabled. The image tool appears only while a durable attachment store is mounted; its schema is route-independent, and the strict gate refuses at execution. Scoped tool restrictions can remove any definition for one agent.
+The model sees the generated [`read`, `read_image`, `write`, `edit`, and `hashline_edit` schemas](../../../docs/tool-catalog.md#deepseek-aidsh-tool-fs), with snake_case arguments; `hashline_edit` appears by default and is omitted when `hashlineEdit` is `false`. The image tool appears only while a durable attachment store is mounted; its schema is route-independent, and the strict gate refuses at execution. Scoped tool restrictions can remove any definition for one agent.
 
 #### Token effect
 
@@ -230,7 +230,7 @@ Prefix-stable while the visible tool definitions and order are unchanged. Regist
 
 #### What the model sees
 
-A successful read is exactly `<path><resolvedPath></path>`, newline, `<type>file</type>`, newline, `<content>`, numbered lines as `<lineNumber>: <text>` — or `<lineNumber>#<hash>|<text>` when `hashlineEdit` is enabled, with truncated lines staying `<lineNumber>: <text>` — a blank line, one footer, and `</content>`. The footer is exactly `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`, `(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)`, or `(End of file - total <total> lines)`. A long line ends exactly `... (line truncated to <max> chars)`. A missing read still returns `FS_NOT_FOUND`, but it records confirmed absence for the calling session; after an externally deleted file is re-read, a retried `write` can safely recreate it through the provider's no-replace guard.
+A successful read is exactly `<path><resolvedPath></path>`, newline, `<type>file</type>`, newline, `<content>`, numbered lines as `<lineNumber>: <text>` — or `<lineNumber>#<hash>|<text>` when `hashlineEdit` is enabled (the default), with truncated lines staying `<lineNumber>: <text>` — a blank line, one footer, and `</content>`. The footer is exactly `(Output capped. Showing lines <start>-<end>. Use offset=<next> to continue.)`, `(Showing lines <start>-<end> of <total>. Use offset=<next> to continue.)`, or `(End of file - total <total> lines)`. A long line ends exactly `... (line truncated to <max> chars)`. A missing read still returns `FS_NOT_FOUND`, but it records confirmed absence for the calling session; after an externally deleted file is re-read, a retried `write` can safely recreate it through the provider's no-replace guard.
 
 #### Token effect
 
@@ -339,7 +339,7 @@ These limits define when the tool suite is a poor fit or needs special operation
 - **No attachment-region tool** — an agent may crop an image through another available tool when it has a filesystem path; a pasted or dragged image without a path cannot be re-read at higher resolution.
 - **Remote operations hold no lock across runs** — a version guard is checked on the exec host immediately before publication, but another writer on that exec host between the check and the rename is not detected, and an `apply_patch` update or move can fail `FS_STALE_VERSION` when its file changes between the load and the store. Each operation is at least one round trip, so a patch costs several per file. A file whose text or bytes do not fit the connection's message limit fails `FS_TOO_LARGE`, and `~` is not expanded.
 - **No timeout surface** — `read`/`write`/`edit`/`hashline_edit` take no timeout argument and declare no timeout budget; cancellation rides `exec.signal` only ([provider rationale](../README.md)).
-- **Hash-anchored editing is opt-in and line-based** — `hashlineEdit` defaults to `false`; enabled, it requires `read` for anchors, leaves truncated lines unanchored, and rejects stale anchors rather than guessing changed lines. The filesystem text decoder strips a UTF-8 BOM, so a BOM is not restored after editing.
+- **Hash-anchored editing is default-on and line-based** — `hashlineEdit` defaults to `true`; disabled, it restores plain line-numbered reads and omits `hashline_edit`. Enabled, it requires `read` for anchors, leaves truncated lines unanchored, and rejects stale anchors rather than guessing changed lines. The filesystem text decoder strips a UTF-8 BOM, so a BOM is not restored after editing.
 
 <a id="dev-note"></a>
 ### Dev Note

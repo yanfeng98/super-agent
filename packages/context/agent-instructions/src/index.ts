@@ -174,7 +174,7 @@ function sameContextPayload(left: UserMessage, right: UserMessage): boolean {
     && isDeepStrictEqual(left.source, right.source)
 }
 
-const FILE_TOUCH_TOOL_NAMES = new Set(['read', 'write', 'edit'])
+const FILE_TOUCH_TOOL_NAMES = new Set(['read', 'write', 'edit', 'hashline_edit'])
 
 /** The file a successful file-tool call touched, in the execution host `exec.host` names. */
 function filePathFromExecution(exec: ToolExecution): string | undefined {

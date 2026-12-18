@@ -8,13 +8,15 @@ Verify your work by running the code or tests. Keep answers brief and factual.
 
 Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
-Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file. Complete lines are rendered as LINE#HASH|content; pass those exact anchors to hashline_edit. Truncated lines have no anchor.
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
 Read a file before editing it unless you just created or edited it in this session.
 
 Prefer apply_patch over separate edit calls for changes across files or separated regions. Give every hunk enough surrounding context lines to match one place in the current file. The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed.
+
+Prefer hashline_edit for targeted edits: read the file first, then reference its exact LINE#HASH anchors. Batch related edits in one call; the anchors are validated before any write.
 
 Use the glob tool — not shell find — to discover files by path pattern.
 
@@ -124,6 +126,28 @@ interface ToolArgsMap {
     /** One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported. */
     include?: string;
   } & Record<string, JsonValue>;
+  /** Edit a UTF-8 text file using LINE#HASH line anchors from read output. WORKFLOW: 1. Read the target file or range and copy exact LINE#HASH anchors. 2. Submit one call per file with all related operations in edits. 3. Re-read the file before another edit call on the same file. 4. Use anchors as LINE#HASH only; never include trailing "|content". OPERATIONS: - replace with pos only replaces one line at pos. - replace with pos and end replaces the inclusive range pos..end; ranges must not overlap. - append inserts after pos (or at EOF when pos is omitted). - prepend inserts before pos (or at BOF when pos is omitted). - lines is a string or string[]; null or [] with replace deletes the range. - delete=true deletes the file and requires edits=[]. RULES: - All operations in one call reference the ORIGINAL file snapshot; the tool applies them bottom-up, so never adjust line numbers for earlier edits. - Replacement lines contain only the content inside the consumed range; lines before pos or after end survive unchanged. - Copy anchors exactly; never guess hashes. If a mismatch error repeats, copy the updated anchors it shows instead of re-reading blindly. - Prefer small targeted operations and keep formatting, indentation, and trailing commas unchanged. - append/prepend without anchors create a missing file. */
+  hashline_edit: {
+    /** Path to edit, resolved by the filesystem backend. */
+    file_path: string;
+    /** Array of hash-anchored edit operations (empty only when delete=true). */
+    edits: ({
+      /** Operation mode: replace lines, insert after an anchor (append), or insert before an anchor (prepend). */
+      op: "replace" | "append" | "prepend";
+      /** Primary anchor in LINE#HASH format; optional for unanchored append/prepend. */
+      pos?: string;
+      /** Optional range end anchor in LINE#HASH format for multi-line replace. */
+      end?: string;
+      /** Replacement or inserted lines; null or [] deletes the replaced range. */
+      lines: string | string[] | null;
+    })[];
+    /** Delete the file instead of editing; requires edits=[]. */
+    delete?: boolean;
+    /** The narrowest wider sandbox mode for a one-shot retry of the exact operation the sandbox just denied; the retry asks the user for approval. */
+    sandbox_permissions?: "workspace-write" | "danger-full-access";
+    /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
+    justification?: string;
+  } & Record<string, JsonValue>;
   /** Request cancellation of a running background job. */
   job_kill: {
     /** Job id returned by the tool that started the background work. */
@@ -144,7 +168,7 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation. */
   list_agents: Record<string, JsonValue>;
-  /** Read a UTF-8 text file and return line-numbered content. */
+  /** Read a UTF-8 text file and return line-numbered content with LINE#HASH anchors for hashline_edit. */
   read: {
     /** Path to read, resolved by the filesystem backend. */
     file_path: string;
@@ -387,6 +411,15 @@ interface ToolOutputMap {
     }[];
     /** Ripgrep's diagnostics for what it could not search, present only when part of the search failed; the matches are everything ripgrep found in the paths it could search. Empty when ripgrep printed no diagnostics. */
     incomplete?: string;
+  };
+  hashline_edit: {
+    /** Canonical absolute path in the filesystem execution world. */
+    path: string;
+    operation: "create" | "update" | "delete";
+    before: string | null;
+    after: string;
+    noopEdits: number;
+    deduplicatedEdits: number;
   };
   job_kill: {
     outcome: "cancellation-requested" | "already-finished";

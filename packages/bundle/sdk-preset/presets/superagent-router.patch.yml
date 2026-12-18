@@ -49,6 +49,7 @@
             config:
               write: false
               edit: false
+              hashlineEdit: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
             config:
