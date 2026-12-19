@@ -35,9 +35,9 @@ function relayView(source: ContextInjectionRowProps['source']): { origin: string
  * The expanded body follows the producer-declared form; an absent or unknown
  * form renders the opaque body.
  *
- * A relay that carries a plain display text shows that text with a small source
- * badge instead of the JSON the model reads; the raw payload stays available in
- * a collapsed details block.
+ * A relay that carries a plain display text shows that text with a source badge
+ * naming its origin instead of the JSON the model reads; the raw payload stays
+ * available in a collapsed details block.
  * @param props - Durable content, its projected producer role/name and form, and the locale seat.
  * @returns A collapsed context row with a bounded, form-specific body.
  */
@@ -48,11 +48,14 @@ export function ContextInjectionRow({ content, source, producer, form, t }: Cont
   // the opaque body, and the marker must say what the row actually shows.
   const { rendered, summary, body } = contextBody(form, { content, source, t })
   const relay = relayView(source)
-  if (relay !== undefined && relay.origin === 'feishu') {
+  if (relay !== undefined) {
     return (
       <div className={css.relayRoot} data-context-origin={relay.origin}>
         <div className={css.relayRow}>
-          <span className={css.relayOrigin} data-context-origin-badge>{t('message.origin.feishu')}</span>
+          <span className={css.relayOrigin} data-context-origin-badge>
+            {relay.origin === 'feishu' ? t('message.origin.feishu')
+              : relay.origin === 'local' ? t('message.origin.local') : relay.origin}
+          </span>
           <span className={css.relayText} data-context-relay-text>{relay.summary}</span>
         </div>
         <details className={css.relayDetails}>

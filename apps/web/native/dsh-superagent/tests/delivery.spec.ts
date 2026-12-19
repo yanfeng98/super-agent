@@ -60,6 +60,12 @@ it('bounds a relay display text committed to the source, keeping a worker\'s lon
   expect(boundDisplay('x'.repeat(1_200)).endsWith('…')).toBe(true)
   expect(boundDisplay('x'.repeat(1_000))).toBe('x'.repeat(1_000))
   expect(boundDisplay('short')).toBe('short')
+  // The worker question schema counts Unicode code points, so a legal astral-character question can exceed 1,000 UTF-16
+  // units; the display keeps every code point whole and cuts an oversized text between code points.
+  const astral = '🚀'.repeat(1_000)
+  expect(astral.length).toBe(2_000)
+  expect(boundDisplay(astral)).toBe(astral)
+  expect(boundDisplay('🚀'.repeat(1_001))).toBe(`${'🚀'.repeat(999)}…`)
 })
 
 it('records relay display provenance in the source while the model still reads the full text', async () => {
@@ -68,6 +74,13 @@ it('records relay display provenance in the source while the model still reads t
   const message = f.steer.mock.calls[0]![0]
   expect(message.source).toEqual({ kind: 'dsh-superagent', form: 'relay', origin: 'feishu', summary: '都合并且push了吗' })
   expect(message.content).toEqual([{ type: 'text', text: '{"event_id":"event"}' }])
+})
+
+it('keeps a full 1,000-code-point worker question in the durable relay source', async () => {
+  const f = fixture()
+  const question = '🚀'.repeat(1_000)
+  await f.send('astral', 'steer', { origin: 'feishu', summary: question })
+  expect(f.steer.mock.calls[0]![0].source).toEqual({ kind: 'dsh-superagent', form: 'relay', origin: 'feishu', summary: question })
 })
 
 it.each(['pending', 'consumed', 'live'] as const)('recognizes legacy plugin identity in %s input without rewriting it', async location => {

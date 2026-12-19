@@ -21,14 +21,17 @@ export interface RelayDisplay {
   readonly origin: string
   readonly summary: string
 }
-/**
- * Bound for a relay's display text: the trigger text cap producers relay, and the 1,000-character worker question limit, so
- * a question the chat shows is complete.
+/** Bound for a relay's display text: the trigger text cap producers relay, and the 1,000-code-point worker question limit
+ * (the tool schema's string length counts Unicode code points), so a question the chat shows is complete.
  */
 const DISPLAY_MAX_CHARS = 1_000
-/** Ellipsizes a relay's display text to the bound committed to the durable log. */
-export const boundDisplay = (text: string): string =>
-  text.length <= DISPLAY_MAX_CHARS ? text : `${text.slice(0, DISPLAY_MAX_CHARS - 1)}…`
+/** Ellipsizes a relay's display text to the bound committed to the durable log, counting Unicode code points so a valid
+ * astral character (emoji or rare ideograph) is neither truncated early nor split into an unpaired surrogate. */
+export const boundDisplay = (text: string): string => {
+  if (text.length <= DISPLAY_MAX_CHARS) return text
+  const points = Array.from(text)
+  return points.length <= DISPLAY_MAX_CHARS ? text : `${points.slice(0, DISPLAY_MAX_CHARS - 1).join('')}…`
+}
 
 type Seen = { ids: Set<string>; loaded?: Promise<void> }
 /** The id of the message delivered under `requestId`, the same on every retry. */

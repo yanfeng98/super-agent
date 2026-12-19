@@ -603,9 +603,10 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     to `Sessions.relay` (src/app/tools/executor.ts): the Web chat shows the question as a message with the Ticket's source
     instead of an opaque folded context row, even when the same question was also posted to the Ticket's IM chat, while
     the model still reads the `worker_attention` JSON and the panel keeps the archive copy. The display bound in
-    `src/app/delivery.ts` rises to 1,000 characters, the worker question limit, so a long question is not truncated in the chat.
-    The Web client labels the `local` and `feishu` relay origins (`packages/client/ui-chat/src/client/locale.ts`,
-    `MessageItem.tsx`), which also names candidate cards from those Sources. A re-sync must keep this.
+    `src/app/delivery.ts` uses 1,000 Unicode code points, matching the worker question limit, so a long question is not
+    truncated in the chat. The Web client shows a relay's display text with its origin badge for every origin and labels
+    `local` and `feishu` (`packages/client/ui-chat/src/client/locale.ts`, `MessageItem.tsx`, `ContextInjectionRow.tsx`),
+    which also names candidate cards from those Sources. A re-sync must keep this.
 
 48. **Read-only repository clone for a design session.** `orchestrator_design_clone` (`src/app/design-repos.ts`, wired through
     `src/app/tools/executor.ts` and `src/app/runtime.ts`) lets a design session read a repository the request links,
