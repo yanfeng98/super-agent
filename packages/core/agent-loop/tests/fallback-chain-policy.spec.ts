@@ -754,6 +754,34 @@ describe('fallback destination preparation and manual override', () => {
     expect(agent.session.snapshotEvents().find(event => event.type === 'model/fallback-switch')).toBeUndefined()
   })
 
+  it('lets a manual selection made during a retry wait win at the recovery boundary', async () => {
+    const adapter = new PolicyAdapter([
+      partialFailure('discarded failed draft', 'RATE_LIMIT', 'busy'),
+      textResponse('must not be reached'),
+    ], normalPolicy({ maxRetries: 1 }))
+    const { ctx } = await boot(chainSpec([
+      { provider: 'alpha', model: 'first' },
+      { provider: 'beta', model: 'second' },
+    ], 2), adapter)
+    const agent = await createAgent(ctx, 'manual-during-retry')
+    ctx.on('agent/request-error', async (_payload, next) => {
+      const decision = await next()
+      agent.model.select({ provider: 'alpha', model: 'manual' })
+      return decision
+    }, { prepend: true })
+    send(agent, 'do it')
+    await agent.whenIdle()
+
+    expect(adapter.requests.map(request => `${request.provider}/${request.model}`)).toEqual(['alpha/first'])
+    const events = agent.session.snapshotEvents()
+    expect(events.filter(event => event.type === 'model/fallback-switch')).toHaveLength(0)
+    expect(events.find(event => event.type === 'turn/end')).toMatchObject({
+      data: { reason: { kind: 'error', error: { code: 'RATE_LIMIT' } } },
+    })
+    expect(agent.model.current()).toEqual({ provider: 'alpha', model: 'manual' })
+    expect(JSON.stringify(agent.session.deriveMessages())).not.toContain('discarded failed draft')
+  })
+
   it('clears the active fallback entry when an ordinary model is selected mid-turn', async () => {
     const adapter = new PolicyAdapter([
       toolCallResponse('call-1', 'switch_model', {}),

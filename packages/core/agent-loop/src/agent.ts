@@ -584,7 +584,7 @@ export class ReactLoopAgent implements Agent {
     }
     while (true) {
       rejectInactiveSwitch()
-      const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal)
+      const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal, pendingSwitch !== undefined)
       rejectInactiveSwitch()
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
         ...assembleContextFor(this, signal), modelSelection: selection,
@@ -716,7 +716,14 @@ export class ReactLoopAgent implements Agent {
             () => Promise.resolve<RequestErrorAction>(undefined),
           )
           signal.throwIfAborted()
-          if (action?.kind === 'retry') continue
+          if (action?.kind === 'retry') {
+            // A manual selection made while the provider waited is a recovery
+            // boundary: let it win instead of retrying the stale chain entry.
+            if (chainState !== undefined && !this.chainStillActive(chainState)) {
+              throw LlmError.fromFailure(finish.failure)
+            }
+            continue
+          }
           if (chainActive
             && this.chainStillActive(chainState)
             && isAvailabilityFailureCode(finish.failure.code)) {
@@ -807,12 +814,17 @@ export class ReactLoopAgent implements Agent {
     }
   }
 
-  /** Resolve request config for the step's selection and bind its adapter before admitting model-visible input. */
+  /**
+   * Resolve request config for the step's selection and bind its adapter before admitting model-visible input.
+   * @param requireAdapter - reject a middleware-only route because a fallback
+   *   switch must not commit to a destination that cannot serve the request.
+   */
   private async prepareRequest(
     turn: number,
     step: number,
     selection: Readonly<ModelSelection>,
     signal: AbortSignal,
+    requireAdapter = false,
   ): Promise<{ config: LlmCallConfig; preparedCall?: PreparedLlmCall }> {
     const { session } = this
 
@@ -843,7 +855,7 @@ export class ReactLoopAgent implements Agent {
       config = preparedCall.config
     } catch (error: unknown) {
       // Middleware may serve an unregistered route; terminal dispatch still requires an adapter.
-      if (!(error instanceof LlmError) || error.code !== 'NO_ADAPTER') throw error
+      if (!(error instanceof LlmError) || error.code !== 'NO_ADAPTER' || requireAdapter) throw error
       config = proposedConfig
     }
     signal.throwIfAborted()

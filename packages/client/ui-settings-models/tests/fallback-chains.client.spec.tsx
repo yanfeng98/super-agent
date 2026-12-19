@@ -301,6 +301,61 @@ describe('FallbackChainsSection', () => {
     }])
   })
 
+  it('clears a reasoning effort the destination model does not offer', async () => {
+    const catalog: ModelCatalog = {
+      ...CATALOG,
+      groups: CATALOG.groups.map(group => group.id === 'openai'
+        ? { ...group, models: [...group.models, { id: 'gpt-5-mini', name: 'GPT-5 Mini' }] }
+        : group),
+    }
+    const { write } = mount({ chains: [PRIMARY], catalog })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit fallback chain Primary' }))
+    const second = entryGroup(2)
+    expect(within(second).getByLabelText<HTMLSelectElement>(en.chainReasoningEffort).value).toBe('high')
+    fireEvent.change(within(second).getByLabelText(en.chainModel), { target: { value: 'gpt-5-mini' } })
+    expect(within(second).getByLabelText<HTMLSelectElement>(en.chainReasoningEffort).value).toBe('')
+    fireEvent.click(applyButton())
+    await waitFor(() => { expect(write).toHaveBeenCalledTimes(1) })
+    const [, ops] = write.mock.calls[0]!
+    expect((ops[0] as Extract<SettingsPathOpView, { op: 'set' }>).value).toEqual([{
+      ...PRIMARY,
+      entries: [
+        { provider: 'deepseek-official', model: 'deepseek-chat' },
+        { provider: 'openai', model: 'gpt-5-mini' },
+      ],
+    }])
+  })
+
+  it('keeps an open editor on its chain when the list shifts', async () => {
+    const backup: FallbackChainSpec = {
+      id: 'backup',
+      name: 'Backup',
+      entries: [
+        { provider: 'deepseek-official', model: 'deepseek-chat' },
+        { provider: 'openai', model: 'gpt-5' },
+      ],
+    }
+    const { write, rerender } = mount({ chains: [PRIMARY, backup] })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit fallback chain Backup' }))
+    rerender({ namespace: makeNamespace([backup], 4) })
+    expect(screen.getByLabelText<HTMLInputElement>(en.chainIdentifier).value).toBe('backup')
+    fireEvent.change(screen.getByLabelText(en.chainName), { target: { value: 'Renamed backup' } })
+    fireEvent.click(applyButton())
+    await waitFor(() => { expect(write).toHaveBeenCalledTimes(1) })
+    expect((write.mock.calls[0]![1][0] as Extract<SettingsPathOpView, { op: 'set' }>).value).toEqual([{
+      ...backup,
+      name: 'Renamed backup',
+    }])
+  })
+
+  it('closes an open editor when its chain is deleted', () => {
+    const { write, rerender } = mount({ chains: [PRIMARY] })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit fallback chain Primary' }))
+    rerender({ namespace: makeNamespace([], 4) })
+    expect(screen.queryByLabelText(en.chainIdentifier)).toBeNull()
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it('renames a chain while keeping its stable identifier', async () => {
     const { write } = mount({ chains: [PRIMARY] })
     fireEvent.click(screen.getByRole('button', { name: 'Edit fallback chain Primary' }))

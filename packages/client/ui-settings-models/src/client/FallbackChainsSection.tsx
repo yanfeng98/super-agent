@@ -8,7 +8,7 @@
  * stable identifier stays fixed after creation.
  */
 
-import { useCallback, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SettingsNamespaceView } from '@deepseek-ai/dsh-api-remotes/client'
@@ -344,10 +344,10 @@ export function FallbackChainEditor(props: FallbackChainEditorProps): ReactNode 
       return
     }
     const current = draft.entries[index]?.reasoningEffort ?? ''
-    const remaining = effortChoices(catalog, provider, model, current)
+    const supported = effortChoices(catalog, provider, model, '').some(choice => choice.id === current)
     patchEntry(index, {
       model,
-      reasoningEffort: remaining.some(choice => choice.id === current) ? current : '',
+      reasoningEffort: supported ? current : '',
     })
   }, [catalog, draft.entries, patchEntry])
 
@@ -722,7 +722,7 @@ export interface FallbackChainsSectionProps {
 
 type EditorTarget =
   | { readonly kind: 'create'; readonly token: number }
-  | { readonly kind: 'edit'; readonly token: number; readonly index: number; readonly initial: FallbackChainSpec }
+  | { readonly kind: 'edit'; readonly token: number; readonly chainId: string; readonly initial: FallbackChainSpec }
 
 interface DeleteTarget {
   readonly index: number
@@ -751,9 +751,9 @@ export function FallbackChainsSection(props: FallbackChainsSectionProps): ReactN
     setEditor({ kind: 'create', token: ++token.current })
   }, [])
 
-  const openEdit = useCallback((index: number, chain: FallbackChainSpec): void => {
+  const openEdit = useCallback((chain: FallbackChainSpec): void => {
     setSavedName(undefined)
-    setEditor({ kind: 'edit', token: ++token.current, index, initial: chain })
+    setEditor({ kind: 'edit', token: ++token.current, chainId: chain.id, initial: chain })
   }, [])
 
   const closeEditor = useCallback((changed: boolean, name?: string): void => {
@@ -792,8 +792,12 @@ export function FallbackChainsSection(props: FallbackChainsSectionProps): ReactN
     }).finally(() => { setDeleting(false) })
   }, [chains, deleteTarget, deleting, operations, reload, t])
 
-  const editingIndex = editor?.kind === 'edit' ? editor.index : undefined
+  const foundEditingIndex = editor?.kind === 'edit' ? chains.findIndex(chain => chain.id === editor.chainId) : -1
+  const editingIndex = foundEditingIndex >= 0 ? foundEditingIndex : undefined
   const editingInitial = editor?.kind === 'edit' ? editor.initial : undefined
+  useEffect(() => {
+    if (editor?.kind === 'edit' && editingIndex === undefined) setEditor(undefined)
+  }, [editor, editingIndex])
 
   return (
     <section className={styles['chainSection']} aria-labelledby={`${uid}-title`}>
@@ -813,7 +817,7 @@ export function FallbackChainsSection(props: FallbackChainsSectionProps): ReactN
         : (
           <ul className={styles['rows']}>
             {chains.map((chain, index) => {
-              const open = editor?.kind === 'edit' && editor.index === index && editor.initial.id === chain.id
+              const open = editor?.kind === 'edit' && editor.chainId === chain.id
               return (
                 <li key={`${chain.id}-${index}`} className={`${styles['rowCard']} ${open ? styles['rowCardOpen'] : ''}`}>
                   <div className={styles['rowHead']}>
@@ -827,7 +831,7 @@ export function FallbackChainsSection(props: FallbackChainsSectionProps): ReactN
                         className={styles['secondaryButton']}
                         aria-label={chainCopy(t('editFallbackChain'), chain.name)}
                         disabled={editor !== undefined}
-                        onClick={() => { openEdit(index, chain) }}
+                        onClick={() => { openEdit(chain) }}
                       >
                         {t('edit')}
                       </button>

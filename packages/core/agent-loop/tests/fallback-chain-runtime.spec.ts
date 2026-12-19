@@ -329,11 +329,9 @@ describe('agent loop fallback-chain runtime', () => {
     await agent.whenIdle()
     expect(adapter.requests).toHaveLength(1)
     const events = agent.session.snapshotEvents()
-    expect(events.filter(event => event.type === 'model/fallback-switch')).toHaveLength(1)
-    expect(events.filter(event => event.type === 'model/fallback-switch')[0]?.data).toMatchObject({
-      from: { index: 0 },
-      to: { index: 1, selection: { provider: 'missing', model: 'second' } },
-    })
+    expect(events.filter(event => event.type === 'model/fallback-switch')).toHaveLength(0)
+    expect(events.filter(event => event.type === 'user/message'
+      && event.data.source.kind === 'model-fallback')).toHaveLength(0)
     expect(events.find(event => event.type === 'turn/end')).toMatchObject({
       data: { reason: { kind: 'error', error: { code: 'NO_ADAPTER' } } },
     })
