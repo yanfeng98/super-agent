@@ -14,6 +14,7 @@ import type {
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsDescribeFace } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
 
 /** Row id of the pi-ai adapter, whose `providers` dict holds the pi-ai routes that the page adds and edits. */
@@ -153,6 +154,8 @@ export interface ModelsSettingsState {
   rows: readonly ProviderRow[]
   /** Namespace views by ns, for the editor's schema/layers/secrets. */
   namespaces: ReadonlyMap<string, SettingsNamespaceView>
+  /** Shared Host model catalog for model and reasoning-effort choices; null when its read failed. */
+  catalog: ModelCatalog | null
 }
 
 /**
@@ -228,7 +231,7 @@ function apiKeyEnvOf(
 export class ModelsSettingsStore {
   /** The snapshot the section renders from (uSES-safe store). */
   readonly store: SnapshotStore<ModelsSettingsState> = createSnapshotStore<ModelsSettingsState>({
-    status: 'idle', error: null, credentialError: null, writable: false, rows: [], namespaces: new Map(),
+    status: 'idle', error: null, credentialError: null, writable: false, rows: [], namespaces: new Map(), catalog: null,
   })
 
   /** Latest load wins; an older response never overwrites a newer one. */
@@ -272,11 +275,12 @@ export class ModelsSettingsStore {
   /** Publish one joined answer; stale answers leave the current refresh in charge. */
   private async read(generation: number): Promise<void> {
     this.store.update((s) => { s.status = 'loading'; s.error = null })
-    const [registered, declared, , flows] = await Promise.all([
+    const [registered, declared, , flows, catalogResponse] = await Promise.all([
       this.ctx.remote.llm.listProviders(),
       this.ctx.remote.llm.listConfigurableProviders(),
       this.describeFace.ensure(),
       this.ctx.remote.authorization.list(),
+      this.ctx.remote.models.catalog(),
     ])
     if (generation !== this.generation) return
     if (!registered.ok) { this.failLoad(registered.error.message); return }
@@ -295,6 +299,7 @@ export class ModelsSettingsStore {
     // Sign-in is an enrichment: a composition mounting no authorization seam
     // still lists every provider, and its cards simply offer no sign-in.
     const signInFlows: readonly AuthorizationFlowView[] = flows.ok ? flows.value : []
+    const catalog: ModelCatalog | null = catalogResponse.ok ? catalogResponse.value : null
     const rows: ProviderRow[] = providers.map((entry) => {
       const namespace = namespaces.get(entry.settingsNs)
       const configured = namespace !== undefined
@@ -312,11 +317,10 @@ export class ModelsSettingsStore {
         credential: undefined,
       }
     })
-    if (rows.some(row => row.entry.provider === 'deepseek-account')) {
-      const catalog = await this.ctx.remote.models.catalog()
-      for (const row of rows) {
-        if (row.entry.provider === 'deepseek-account') row.accountAvailable = catalog.ok
-          && catalog.value.groups.some(group => group.id === 'deepseek-account' && group.models.length > 0)
+    for (const row of rows) {
+      if (row.entry.provider === 'deepseek-account') {
+        row.accountAvailable = catalog !== null
+          && catalog.groups.some(group => group.id === 'deepseek-account' && group.models.length > 0)
       }
     }
     const refs = [...new Set(rows.filter(row => row.entry.provider !== 'deepseek-account').flatMap(row =>
@@ -359,6 +363,7 @@ export class ModelsSettingsStore {
         }
       })
       s.namespaces = namespaces
+      s.catalog = catalog
     })
   }
 

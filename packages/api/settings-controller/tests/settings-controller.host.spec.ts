@@ -30,7 +30,7 @@ describe('settings Remote', () => {
     expect(models.typertRemote.namespace).toBe('models')
     expect(remoteMethods(models).map(method => method.method).sort()).toEqual(['catalog', 'initializeDefaultModel'])
     expect(await models.catalog()).toEqual({
-      default: ctx.agentDefaultModel.currentSelection(), groups: [], failures: [], routableProviders: [],
+      default: ctx.agentDefaultModel.currentSelection(), groups: [], failures: [], routableProviders: [], chains: [],
     })
   })
 

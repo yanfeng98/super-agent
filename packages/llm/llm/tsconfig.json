@@ -40,6 +40,9 @@
     },
     {
       "path": "../../util/error"
+    },
+    {
+      "path": "../../settings/settings"
     }
   ]
 }

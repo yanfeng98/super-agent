@@ -16,7 +16,7 @@ A form namespace is the local id of a uniquely addressed entry in the active pro
 
 ## Model catalog
 
-`ModelCatalog` is the Host-generation model directory returned by `models/catalog`: it carries the deployment default, routable provider ids, successful provider groups, and isolated provider failures. It is not derived from one Session and remains separate from Session projections.
+`ModelCatalog` is the Host-generation model directory returned by `models/catalog`: it carries the deployment default, routable provider ids, successful provider groups, isolated provider failures, and the configured fallback chains from the LLM runtime's shared chain catalog. It is not derived from one Session and remains separate from Session projections.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 

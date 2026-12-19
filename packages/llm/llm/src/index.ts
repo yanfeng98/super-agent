@@ -7,6 +7,9 @@
  */
 
 import { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-settings'
+import type { Volatile } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { deepFreeze } from '@deepseek-ai/dsh-util-values'
 import type {
@@ -32,6 +35,10 @@ import { resolveRetryPolicy } from './retry-policy.ts'
 import type { ResolvedRetryPolicy } from './retry-policy.ts'
 import type { ProviderRequestId } from './brand.ts'
 import { callConfigEquals } from './call-config.ts'
+import {
+  formatFallbackChainIssues, resolveFallbackChains, validateFallbackChains,
+} from './fallback-chain.ts'
+import type { FallbackChain, FallbackChainSpec } from './fallback-chain.ts'
 import type { ConfigureCall, LlmCallConfig, LlmCallConfigAdapterDefaults } from './call-config.ts'
 import { HarnessError } from './error.ts'
 import type { BuiltinLlmFailureCode } from './error.ts'
@@ -53,6 +60,7 @@ export {
   createSystemMessage, createToolResultMessage, createUserMessage, freezeMessage,
 } from './message.ts'
 export * from './retry-policy.ts'
+export * from './fallback-chain.ts'
 export { BlockAssembler } from './assembler.ts'
 export { callConfigEquals, isAgentLoopRequest, markAgentLoopRequest } from './call-config.ts'
 export type { ConfigureCall, LlmCallConfig, LlmCallConfigAdapterDefaults, LlmCallControls } from './call-config.ts'
@@ -78,6 +86,18 @@ declare module '@deepseek-ai/cordis' {
     'llm/stream'(this: LlmRuntime, options: GenerateOptions, next: () => AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk>
 
   }
+}
+
+/** Configuration of the LLM runtime. */
+export interface Config {
+  /** Named ordered fallback chains exposed to runtime and model selectors. */
+  fallbackChains: Volatile<readonly FallbackChainSpec[]>
+}
+
+/** Raw options accepted by the LLM runtime. */
+export type Options = {
+  /** Named ordered fallback chains exposed to runtime and model selectors. */
+  fallbackChains?: readonly FallbackChainSpec[]
 }
 
 /** Structured provider facts and cause accepted by {@link LlmError}. */
@@ -334,6 +354,20 @@ export interface DirectoryRegistrationHandle {
  * API, interceptable via the `llm/stream` waterfall.
  */
 export class LlmRuntime extends TypertRemoteService {
+  /** Runtime configuration schema; fallback chains are live-editable settings. */
+  static Config = z.object({
+    fallbackChains: z.array(z.object({
+      id: z.string().required(),
+      name: z.string().required(),
+      entries: z.array(z.object({
+        provider: z.string().required(),
+        model: z.string().required(),
+        reasoningEffort: z.string(),
+      })).required(),
+      retryLimit: z.number(),
+    })).default([]).volatile(),
+  })
+
   private adapters = new Map<string, AdapterRegistration>()
   private directory = new Map<string, LlmConfigurableProvider>()
   private discoveries = new Map<
@@ -341,8 +375,45 @@ export class LlmRuntime extends TypertRemoteService {
     (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>
   >()
 
-  constructor(ctx: Context) {
+  private readonly config: Config
+
+  /**
+   * @param ctx - owning plugin context.
+   * @param config - validated live runtime configuration; omission uses the schema defaults.
+   */
+  constructor(ctx: Context, config: Config = LlmRuntime.Config()) {
     super(ctx, 'llm')
+    this.config = config
+    const initial = validateFallbackChains(config.fallbackChains.get())
+    if (initial.length > 0) throw new Error(`llm: ${formatFallbackChainIssues(initial)}`)
+    ctx.inject(['settings'], (child) => {
+      child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))
+    })
+    ctx.on('internal/config', (fiber, next) => {
+      const raw: unknown = next()
+      if (fiber !== ctx.fiber) return raw
+      const candidate = LlmRuntime.Config(raw as Parameters<typeof LlmRuntime.Config>[0])
+      const issues = validateFallbackChains(candidate.fallbackChains.get())
+      if (issues.length > 0) throw new Error(`llm: ${formatFallbackChainIssues(issues)}`)
+      return raw
+    })
+  }
+
+  /**
+   * List configured fallback chains in order from the shared chain catalog.
+   * @returns detached validated chains reflecting the latest stored settings.
+   */
+  listFallbackChains(): FallbackChain[] {
+    return resolveFallbackChains(this.config.fallbackChains.get())
+  }
+
+  /**
+   * Resolve one configured fallback chain by its stable identifier.
+   * @param id - chain identifier to look up.
+   * @returns a detached chain, or undefined when no chain has that identifier.
+   */
+  getFallbackChain(id: string): FallbackChain | undefined {
+    return this.listFallbackChains().find(chain => String(chain.id) === id)
   }
 
   /** Notify topology observers without letting one broken listener veto the commit. */

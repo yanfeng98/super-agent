@@ -68,6 +68,7 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
     routableProviders: groups.map(group => group.id),
     groups,
     failures: catalog.flatMap(item => item.kind === 'failure' ? [item.failure] : []),
+    chains: ctx.llm.listFallbackChains(),
   }
 }
 

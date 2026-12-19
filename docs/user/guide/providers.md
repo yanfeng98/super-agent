@@ -48,6 +48,12 @@ To change a provider’s model order, edit it in **Settings → Models** and dra
 
 If a saved default names a provider that was deleted, the composer displays **Select model** and blocks input until another model is selected.
 
+## Configure fallback chains
+
+Below the provider rows, **Fallback chains** lets you define named, ordered chains of models. Choose **Add fallback chain**, enter a stable **Identifier** and a display **Name**, then add at least two distinct provider/model entries. Each entry selects a provider and model from the shared model catalog and an optional **Reasoning effort**; use **Move entry up** and **Move entry down** to change order, or **Delete entry** to remove one. An optional **Retry limit** sets the number of retries per entry before switching to the next, leaving the provider retry policy in effect when blank.
+
+**Apply** refuses a blank or duplicate identifier or name, fewer than two distinct entries, a blank provider or model, a duplicate provider/model pair, or a retry limit that is not a non-negative whole number, marking each field and moving focus to the first error. Renaming a saved chain keeps its identifier so existing selections keep resolving. **Cancel** discards the draft, and a read-only settings document opens the card with its controls disabled. A save that conflicts with another edit stays open and reports the conflict. Deleting a chain asks for confirmation first. A saved edit takes effect at the next new turn.
+
 ## Advanced configuration
 
 The generated [plugin configuration catalog](../../config-catalog.md) lists every supported field and default for every plugin; [`dsh-llm-pi-ai`](../../config-catalog.md#deepseek-aidsh-llm-pi-ai) is the provider section this page configures. The [`dsh-llm-pi-ai`](../../../packages/llm/llm-pi-ai/README.md) and [`dsh-llm-deepseek`](../../../packages/llm/llm-deepseek/README.md) references own direct `cordis.patch.yml` configuration, catalog resolution, reasoning controls, credentials, and adapter errors.

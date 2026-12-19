@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-api-settings-controller/types
  */
 
-import type { LlmModelBadge } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChain, LlmModelBadge } from '@deepseek-ai/dsh-llm/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -186,4 +186,6 @@ export interface ModelCatalog {
   readonly routableProviders: readonly string[]
   readonly groups: readonly ModelProviderGroup[]
   readonly failures: readonly ModelCatalogFailure[]
+  /** Configured fallback chains, listed separately from provider model groups. */
+  readonly chains: readonly FallbackChain[]
 }

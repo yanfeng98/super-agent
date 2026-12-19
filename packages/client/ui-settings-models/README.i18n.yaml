@@ -9,8 +9,8 @@
   en: 0db6fa836e1ff511
   zh: 0e2968763e1fb7a5
 /deepseek-ai-dsh-client-ui-settings-models/summary:
-  en: 2334332daebb6f56
-  zh: 8c92c9769a912d4a
+  en: 6bf0f8d92a920459
+  zh: 8db9253d98b44dd2
 /deepseek-ai-dsh-client-ui-settings-models/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -26,6 +26,9 @@
 /deepseek-ai-dsh-client-ui-settings-models/use-this-package/adding-and-deleting-providers:
   en: c5f9d20f0e469951
   zh: 2d25b6d0ad1fd925
+/deepseek-ai-dsh-client-ui-settings-models/use-this-package/fallback-chains:
+  en: 0c544eaa03a21ae0
+  zh: a42b2b8e39dd1c7a
 /deepseek-ai-dsh-client-ui-settings-models/use-this-package/first-run-dialogs:
   en: 589397a35f82244e
   zh: 342fbceee2c173a2

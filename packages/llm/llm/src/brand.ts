@@ -74,3 +74,15 @@ export type ReasoningEffortId = Branded<'ReasoningEffortId'>
 export function ReasoningEffortId(id: string): ReasoningEffortId {
   return brandString<ReasoningEffortId>(id)
 }
+
+/** Stable identity of one named fallback chain across settings and Session selections. */
+export type FallbackChainId = Branded<'FallbackChainId'>
+
+/**
+ * Brand a fallback chain identifier.
+ * @param id - the chain's non-empty identifier.
+ * @returns the same string with the fallback-chain-id brand.
+ */
+export function FallbackChainId(id: string): FallbackChainId {
+  return brandString<FallbackChainId>(id)
+}

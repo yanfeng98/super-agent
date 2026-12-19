@@ -4,7 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { LlmAdapter, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
-  GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
+  FallbackChainSpec, GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import { ModelController } from '../src/models.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
@@ -58,10 +58,22 @@ const REASONING: LlmModelReasoningInfo = {
 async function boot(options: {
   readonly settings?: object
   readonly credentials?: object
+  readonly fallbackChains?: readonly FallbackChainSpec[]
 } = {}) {
   const ctx = new Context()
   let selection: ModelCatalogSelection = { provider: 'deepseek-official', model: 'deepseek-chat' }
-  await ctx.plugin(LlmRuntime)
+  await ctx.plugin(LlmRuntime, options.fallbackChains === undefined ? undefined : {
+    fallbackChains: options.fallbackChains.map(chain => ({
+      id: chain.id,
+      name: chain.name,
+      entries: chain.entries.map(entry => ({
+        provider: entry.provider,
+        model: entry.model,
+        ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
+      })),
+      ...chain.retryLimit === undefined ? {} : { retryLimit: chain.retryLimit },
+    })),
+  })
   ctx.provide('agentDefaultModel', {
     currentSelection: () => selection,
     saveSelection: (next: ModelCatalogSelection) => { selection = next; return Promise.resolve() },
@@ -122,7 +134,31 @@ describe('models catalog', () => {
             message: 'adapter returned invalid or duplicate model metadata for provider "duplicate"',
           },
         ],
+        chains: [],
       })
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('lists configured fallback chains separately from provider groups', async () => {
+    const { ctx, models } = await boot({ fallbackChains: [{
+      id: 'primary', name: 'Primary', retryLimit: 2,
+      entries: [
+        { provider: 'deepseek-official', model: 'deepseek-chat' },
+        { provider: 'openai', model: 'gpt-5', reasoningEffort: 'high' },
+      ],
+    }] })
+    try {
+      const catalog = await models.catalog()
+      expect(catalog.groups).toEqual([])
+      expect(catalog.chains).toEqual([{
+        id: 'primary',
+        name: 'Primary',
+        retryLimit: 2,
+        entries: [
+          { provider: 'deepseek-official', model: 'deepseek-chat' },
+          { provider: 'openai', model: 'gpt-5', reasoningEffort: 'high' },
+        ],
+      }])
     } finally { await ctx.fiber.dispose() }
   })
 

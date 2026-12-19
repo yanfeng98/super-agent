@@ -20,6 +20,9 @@
 /configure-models/select-a-model:
   en: e92ca9bb46f87505
   zh: f392a3c5ad1fea89
+/configure-models/configure-fallback-chains:
+  en: c9428f378e85c15a
+  zh: feaf42c126c16735
 /configure-models/advanced-configuration:
   en: d6d74f900e47a217
   zh: aed85ced11090d05

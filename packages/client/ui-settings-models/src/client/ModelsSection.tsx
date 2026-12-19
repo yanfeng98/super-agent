@@ -31,6 +31,7 @@ import type { LlmNativeAuth, SettingsNamespaceView } from '@deepseek-ai/dsh-api-
 // Type-only: pulls this package's SlotMap merge (the two Models child slots).
 import type {} from './slot-contract.ts'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
+import { FallbackChainsSection } from './FallbackChainsSection.tsx'
 import { deriveKeyRef, PI_AI_ADAPTER_NS, PI_AI_PROFILE_PATH, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
 import type { ModelsOperations } from './operations.ts'
@@ -335,6 +336,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   const [savedTarget, setSavedTarget] = useState<ProviderIdentity | undefined>(undefined)
   const [dismissedSetup, setDismissedSetup] = useState<ReadonlySet<string>>(() => new Set())
 
+  const reloadModels = useCallback((): Promise<void> => controller.load(), [controller])
+
   const announceSaved = useCallback((target: ProviderIdentity): void => {
     // Announced only once the refreshed directory is in the snapshot the
     // notice reads its name from: an apply can rename the route, and the
@@ -425,6 +428,9 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
     const namespace = state.namespaces.get(row.entry.settingsNs)
     return namespace === undefined || row.configured ? [] : [{ row, namespace }]
   })
+  // Fallback chains live in the LLM runtime's namespace; the section renders
+  // only while that namespace is mounted, like the add-provider mode.
+  const llmNamespace = state.namespaces.get('llm')
   // Hand-declared routes live in the pi-ai namespace, which is also the only
   // one whose schema names the protocols one may speak; without it mounted
   // there is nothing to declare and the mode is not offered.
@@ -796,6 +802,19 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
           </div>
         )}
       </div>
+      {llmNamespace === undefined
+        ? null
+        : (
+          <FallbackChainsSection
+            namespace={llmNamespace}
+            catalog={state.catalog}
+            schema={schema}
+            operations={operations}
+            readOnly={!state.writable}
+            t={t}
+            reload={reloadModels}
+          />
+        )}
       {renderSlot('settings.models.footer', {})}
       <Modal
         open={deleteTarget !== undefined}

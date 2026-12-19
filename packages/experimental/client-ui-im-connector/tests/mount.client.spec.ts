@@ -47,7 +47,7 @@ async function fixture(options: { failChoices?: boolean } = {}) {
   } as never)
   ctx.provide('remote.models', {
     catalog: async () => options.failChoices === true ? failure : {
-      ok: true, value: { default: { provider: 'p', model: 'm' }, routableProviders: ['p'], failures: [],
+      ok: true, value: { default: { provider: 'p', model: 'm' }, routableProviders: ['p'], failures: [], chains: [],
         groups: [{ id: 'p', name: 'Provider', models: [{ id: 'm', name: 'Model', description: 'x' }] }] },
     },
     initializeDefaultModel: async () => ({ ok: true, value: undefined }),

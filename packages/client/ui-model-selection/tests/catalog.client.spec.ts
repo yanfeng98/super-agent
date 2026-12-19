@@ -8,6 +8,7 @@ const catalog = (model: string): ModelCatalog => ({
   routableProviders: ['fixture'],
   groups: [{ id: 'fixture', name: 'Fixture', models: [{ id: model, name: model }] }],
   failures: [],
+  chains: [],
 })
 
 function directory(models: () => Promise<unknown>): ModelCatalogDirectory {

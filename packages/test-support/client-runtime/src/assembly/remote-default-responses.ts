@@ -28,6 +28,7 @@ export const remoteDefaultResponses: RemoteTable = {
       routableProviders: [],
       groups: [],
       failures: [],
+      chains: [],
     }),
     // ui-agent-preset hero chip and header label on first mount.
     'agentPresets/list': ok({ presets: [] }),

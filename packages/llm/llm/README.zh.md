@@ -27,7 +27,7 @@ kind: "package-reference"
 
 `listModels` 描述目录驱动界面提供的模型。核心解析与流式调用仍可接受未列出的 ID。GUI 的模型选择与提交要求模型出现在目录中，`isModelInCatalog(provider, model)` 判断这一点；供 GUI 使用的适配器必须实现 `listModels`，公布其可用模型。基类实现返回空列表，因此不向 GUI 提供模型。条目可选的 `badge` 包含选择器文字（单一文字，或以小写语言 id 为键且包含 `en` 的译文）和 `neutral`、`info`、`success` 或 `warning` 语调；`resolveModelInfo` 不返回它，模型请求也不携带它。 提供方在公布的目录变化时发出 `llm/models-updated(provider)`；客户端重新加载完整目录，省略的角标也随之清除。
 
-任何调用模型提供方的组合——agent loop（智能体循环）、会话标题生成器、压缩（compaction）摘要器——都会通过本服务流式发起请求。与至少一个提供方适配器一起挂载它；服务本身没有任何配置，也不包含提供方协议代码。
+任何调用模型提供方的组合——agent loop（智能体循环）、会话标题生成器、压缩（compaction）摘要器——都会通过本服务流式发起请求。与至少一个提供方适配器一起挂载它；服务在配置中声明有名称的模型回退链，不包含提供方协议代码。
 
 使用 `import type` 从 `@deepseek-ai/dsh-llm/types` 或包根入口导入消息、工具调用、提供方请求、尝试和推理强度标识符类型。通过 `@deepseek-ai/dsh-brand` 的 `brandString<IdentifierType>(value)` 为字符串添加品牌；此操作保留原字符串，不执行校验。
 
@@ -84,12 +84,19 @@ const configure = (maxTokens: number): ConfigureCall =>
   (controls, model) => outputLimit(maxTokens)(leastReasoning(controls, model), model)
 ```
 
+### 回退链
+
+服务配置中的 `fallbackChains` 是有名称的模型条目有序集合：每个条目指定提供方、模型和可选的推理强度，每条链还可设置可选的每项重试上限 `retryLimit`。已存储的回退链在加载和每次设置写入时校验：标识符与名称必须非空且唯一；每条链至少需要两个不同的提供方/模型条目；同一链内不得重复提供方/模型组合；设置 `retryLimit` 时必须为非负整数。无效配置会导致激活失败或拒绝写入，并给出 `validateFallbackChains` 的字段诊断。链的显示名称改变时，稳定的标识符保持不变。
+
+`listFallbackChains()` 按配置顺序返回共享目录中分离的已解析回退链，其中标识符与推理强度带品牌类型；`getFallbackChain(id)` 按稳定标识符解析单条链。`@deepseek-ai/dsh-llm/fallback-chain` 子路径导出生产方与配置界面使用的配置类型、校验、问题格式化与解析函数。`fallbackChains` 字段为 volatile，因此已存储的编辑无需重挂载服务即可更新目录；`models/catalog` 返回的模型目录会把同一组回退链与提供方模型分组分开列出。
+
 ### 你可以做什么
 
 - **提取内容文本**——从 `@deepseek-ai/dsh-llm/message` 导入的 `extractTextContent(content, options?)` 按顺序仅拼接 `text` 块，保留空白与空文本块，忽略所有其他块类型且不生成占位符。可选的 `options.separator` 默认为 `''`。`options.trim` 则会去除每个文本块的首尾空白，并忽略去除后为空的块，使其不产生分隔符。它接受只读内容，没有文本块时返回 `''`。
 - **流式发起一次模型调用**——`ctx.llm.stream(options)` 为任何已注册提供方与模型产出原始分片（token 级增量）；消费方用 `BlockAssembler` 组装。
 - **注册提供方适配器**——一个适配器拥有一个或多个提供方路由，其注册会捕获该路由的重试策略；重复注册同一路由会以 `DUPLICATE_ADAPTER` 失败。
 - **通过配置暴露并激活提供方**——适配器声明可配置提供方路由与 settings namespace，配置界面因此可以激活休眠提供方并编辑连接信息，无需重启。`LlmConfigurableProvider.error` 报告供修复的配置诊断；未受影响的模型仍可提供服务。条目还可携带 `defaultBaseURL`，即配置未设置端点时适配器使用的端点；以及 `nativeAuth`，即配置未指定凭据引用时适配器认证读取的环境变量与 OAuth 登录；`baseURLEnv` 列出配置端点所用的环境变量。配置界面直接从目录读取这些字段，无需调用适配器。
+- **读取回退链**——`ctx.llm.listFallbackChains()` 与 `ctx.llm.getFallbackChain(id)` 从服务的实时 `fallbackChains` 配置中提供已校验的有名称回退链；`@deepseek-ai/dsh-llm/fallback-chain` 中的 `validateFallbackChains` 与 `resolveFallbackChains` 负责校验并解析已存储的值。
 - **发现与解析模型**——列出适配器公布的模型、询问端点它提供哪些模型（候选携带可选的 `inputModalities`；缺省表示未知），并解析某个精确模型的上下文窗口、输出默认值、推理（reasoning）强度、输入模态与系统提示词更新模式：当模型把任意位置最新的 `system` 消息读作有效系统提示词时，`LlmResolvedModelInfo.systemPromptUpdate` 为 `'in-history'`；只读取开头 system 消息时该字段缺失；`normalizeModelInfo` 以 `INVALID_MODEL_INFO` 拒绝任何其他值。
 - **校验调用配置**——显式或配置的推理强度会在任何提供方 I/O 之前对照精确模型校验；请求省略输出上限时，会填入适配器配置的输出上限。
 - **不展开即读取内嵌 Assistant 流**——`assistantStreamFirstTokenTime`（首 token）、`assistantStreamHasVisibleContent`（任一可见内容）与 `assistantStreamHasVisibleText`（任一可见文本）通过可提前退出的扫描直接从紧凑记录得出结果；`lastAssistantStreamChunk` 反向扫描到某一类型的最后一个原始 chunk，`assistantStreamChunks` 与 `joinAssistantStreamText` 扫描整个流，`assembleAssistantStream` 向 `BlockAssembler` 每个 run 喂一段拼接 delta，blocks／usage／replayState 与逐成员展开相同。`runFirstTokenTime` 与 `runFirstVisibleTime` 对单个打包 run 做提前退出扫描，`isTokenDelta`、`isVisibleChunk` 与 `chunkHasVisibleText` 定义单个 chunk 的 token 与可见性规则。`expandAssistantStream` 仍是持久边界读取记录的校验路径；它不被记忆化，因为保留的展开在事件生命周期内约花费紧凑流的十倍内存。
@@ -123,6 +130,7 @@ const configure = (maxTokens: number): ConfigureCall =>
 | [`src/assistant-stream.ts`](src/assistant-stream.ts) | 带时间信息的紧凑 Assistant 流累积、严格校验、精确展开与记录级读取器 |
 | [`src/call-config.ts`](src/call-config.ts) | 调用配置校验、适配器默认值填入与请求冻结 |
 | [`src/retry-policy.ts`](src/retry-policy.ts) | 提供方自有重试策略解析（normal 与 always 模式） |
+| [`src/fallback-chain.ts`](src/fallback-chain.ts) | 有名称回退链的配置校验、解析与目录类型 |
 | [`src/error.ts`](src/error.ts) | `HarnessError`/`LlmError` 分类体系与提供方无关失败 code |
 | [`src/content.ts`](src/content.ts) | 生成文件和图片的句柄文本，并转换请求历史 |
 | [`src/adapter-failure.ts`](src/adapter-failure.ts) | 把失败归一化为终止 finish 分片 |

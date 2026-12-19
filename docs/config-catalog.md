@@ -3058,6 +3058,45 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-linear -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm -->
+<a id="deepseek-aidsh-llm"></a>
+
+## `@deepseek-ai/dsh-llm`
+
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/llm/llm/src/index.ts`](../packages/llm/llm/src/index.ts)
+
+```ts config-catalog
+/** Configuration of the LLM runtime. */
+export interface Config {
+  /** Named ordered fallback chains exposed to runtime and model selectors. */
+  fallbackChains: Volatile<readonly FallbackChainSpec[]>
+}
+
+/** One configured fallback chain before validation and resolution. */
+export interface FallbackChainSpec {
+  /** Stable chain identifier; a rename keeps it unchanged. */
+  id: string
+  /** Display name shown in settings and selectors. */
+  name: string
+  /** Ordered entries, first choice first. */
+  entries: readonly FallbackChainEntrySpec[]
+  /** Optional per-entry retry limit before switching to the next entry. */
+  retryLimit?: number | undefined
+}
+
+/** One configured fallback entry before validation and resolution. */
+export interface FallbackChainEntrySpec {
+  /** Registered provider route. */
+  provider: string
+  /** Provider-owned model id. */
+  model: string
+  /** Optional adapter-owned reasoning effort; omission uses the destination default. */
+  reasoningEffort?: string | undefined
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-deepseek-account -->
 <a id="deepseek-aidsh-llm-deepseek-account"></a>
 
@@ -7264,7 +7303,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-im-connector-lark` | `imConnector` · `http` | [`packages/experimental/im-connector-lark/src/index.ts`](../packages/experimental/im-connector-lark/src/index.ts) |
 | `@deepseek-ai/dsh-im-connector-qq` | `imConnector` · `http` | [`packages/experimental/im-connector-qq/src/index.ts`](../packages/experimental/im-connector-qq/src/index.ts) |
 | `@deepseek-ai/dsh-im-telegram-store` | `credentials` · `storageDomain` | [`packages/experimental/im-telegram-store/src/index.ts`](../packages/experimental/im-telegram-store/src/index.ts) |
-| `@deepseek-ai/dsh-llm` | — | [`packages/llm/llm/src/index.ts`](../packages/llm/llm/src/index.ts) |
 | `@deepseek-ai/dsh-lsp` | — | [`packages/lsp/lsp/src/index.ts`](../packages/lsp/lsp/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-account` | `mcpManager` · `connectorAccounts` | [`packages/mcp/mcp-account/src/index.ts`](../packages/mcp/mcp-account/src/index.ts) |
 | `@deepseek-ai/dsh-mcp-resources` | `tools` | [`packages/mcp/mcp-resources/src/index.ts`](../packages/mcp/mcp-resources/src/index.ts) |

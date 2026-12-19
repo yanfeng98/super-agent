@@ -1060,6 +1060,19 @@ The abstract `llm` service: an adapter registry plus a streaming model-call API,
 
 ```ts cordis-catalog
 /**
+ * List configured fallback chains in order from the shared chain catalog.
+ * @returns detached validated chains reflecting the latest stored settings.
+ */
+listFallbackChains(): FallbackChain[]
+
+/**
+ * Resolve one configured fallback chain by its stable identifier.
+ * @param id - chain identifier to look up.
+ * @returns a detached chain, or undefined when no chain has that identifier.
+ */
+getFallbackChain(id: string): FallbackChain | undefined
+
+/**
  * Register an adapter for the given provider routes. Throws `LlmError` with code
  * `DUPLICATE_ADAPTER` if any provider already has an adapter (all-or-nothing).
  * Disposed with the fiber.

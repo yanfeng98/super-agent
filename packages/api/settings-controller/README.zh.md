@@ -29,7 +29,7 @@ kind: "package-reference"
 
 `authorization.list()` 返回每个已注册登录流程，以及它写入的凭据 key、可用方法与当前是否有尝试在运行。`authorization.begin(key, method)` 启动一次尝试并返回它已达到的状态；`authorization.state(key)` 重新读取该状态，重新加载后的页面据此接回它离开时的那次尝试，因为每个 key 同时只允许一次尝试是 authorization seam 自身的规则。`authorization.answer(key, promptId, value)` 回答该尝试正在等待的问题，`authorization.cancel(key)` 撤回它。不再等待中的 prompt id 会被拒绝，而不是被迟到地回答。
 
-`models.catalog()` 返回可用的提供方和模型、默认选择、推理强度以及各提供方的独立失败。`models.initializeDefaultModel()` 在账号登录后、其他提供方均未配置 API key 时，将第一个可用账号模型保存为默认模型，已保存的默认模型若是账号目录仍列出的模型，则连同其推理强度一并保留；凭据检查使用已配置的引用，不依赖模型是否可用。提供方没有可用模型时，初始化以 `models/provider-models-unavailable` 拒绝；缺少 settings 或凭据服务时，以 `models/provider-credentials-unavailable` 拒绝。
+`models.catalog()` 返回可用的提供方和模型、默认选择、推理强度、各提供方的独立失败，以及来自共享链目录的已配置回退链。`models.initializeDefaultModel()` 在账号登录后、其他提供方均未配置 API key 时，将第一个可用账号模型保存为默认模型，已保存的默认模型若是账号目录仍列出的模型，则连同其推理强度一并保留；凭据检查使用已配置的引用，不依赖模型是否可用。提供方没有可用模型时，初始化以 `models/provider-models-unavailable` 拒绝；缺少 settings 或凭据服务时，以 `models/provider-credentials-unavailable` 拒绝。
 
 `settings.describe()` 返回部署信息，以及在 `redactSecrets: true` 下读取的所有 namespace。`settings.update`、`settings.replace` 与 `settings.mutate` 暴露 settings 服务的三种写入操作，并返回该 namespace 的新脱敏视图；陈旧写入使用 `settings-conflict`，其他提供方拒绝使用 `settings-rejected`。
 

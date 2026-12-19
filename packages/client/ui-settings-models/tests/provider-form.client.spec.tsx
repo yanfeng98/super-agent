@@ -161,7 +161,16 @@ function ctxWith(face: object): PageContext {
   const existing = contexts.get(face)
   if (existing !== undefined) return existing
   const ctx = Object.assign(new Context(), { remote: { ...face,
-    models: { initializeDefaultModel: async () => ({ ok: true, value: undefined }) },
+    models: {
+      initializeDefaultModel: async () => ({ ok: true, value: undefined }),
+      catalog: async () => remoteOk({
+        default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+        routableProviders: [],
+        groups: [],
+        failures: [],
+        chains: [],
+      }),
+    },
   } })
   contexts.set(face, ctx)
   return ctx

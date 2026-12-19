@@ -54,7 +54,13 @@ async function bench(mock = RemoteMock.create().load(remoteDefaultResponses), se
       ...services,
     },
     settings: mock.remote.settings,
-    models: { initializeDefaultModel: vi.fn(async () => ({ ok: true, value: undefined })) },
+    models: {
+      initializeDefaultModel: vi.fn(async () => ({ ok: true, value: undefined })),
+      catalog: vi.fn(async () => ({ ok: true, value: {
+        default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+        routableProviders: [], groups: [], failures: [], chains: [],
+      } })),
+    },
   })
   await ctx.plugin({ inject: [...settingsInject], apply: settingsApply }).await()
   return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, remote }

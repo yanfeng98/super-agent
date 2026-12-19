@@ -1436,6 +1436,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   ConsumeTokenRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
   InsertTextRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
   AgentHandle: 'agent ownership handle is owned by packages/core/agent/README.md',
+  FallbackChain: 'named fallback chains are owned by packages/llm/llm/README.md',
   McpManagedServerStatus: 'managed-server status union is owned by packages/mcp/mcp-manager/README.md',
   McpManagedServerView: 'managed-server list view is owned by packages/mcp/mcp-manager/README.md',
   TimelineInstallation: 'event-local installation record is owned by packages/experimental/timeline/src/delegation.ts',
