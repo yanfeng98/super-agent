@@ -368,6 +368,18 @@ export class ReactLoopAgent implements Agent {
   }
 
   /**
+   * Whether the selected fallback chain is still the active model choice for
+   * this turn's fallback walk. A manual model or chain selection clears the
+   * automatic switch path.
+   * @param chainState - snapshot captured when the turn's chain resolved.
+   * @returns true when automatic fallback may still switch this chain.
+   */
+  private chainStillActive(chainState: TurnChainState): boolean {
+    const choice = this.model.current()
+    return isFallbackChainChoice(choice) && choice.chainId === chainState.chainId
+  }
+
+  /**
    * Re-prepare a fallback destination before its retry request: resolve
    * destination capabilities and tools, assemble the destination prompt, and run
    * model-switch checks such as context-pressure compaction.
@@ -375,6 +387,8 @@ export class ReactLoopAgent implements Agent {
    * @param step - step whose retry switches destination.
    * @param selection - destination entry selection.
    * @param signal - turn abort signal.
+   * @param assertActive - throws the failed request's error when a manual
+   *   selection or cancellation makes the automatic switch inapplicable.
    * @returns the destination step assembly and tool entries.
    */
   private async prepareDestination(
@@ -382,15 +396,19 @@ export class ReactLoopAgent implements Agent {
     step: number,
     selection: Readonly<ModelSelection>,
     signal: AbortSignal,
+    assertActive: () => void,
   ): Promise<{ assembly: PromptAssembly; toolStep: ToolStep }> {
     signal.throwIfAborted()
+    assertActive()
     const toolStep = ToolStep.capture(this.loopCtx.tools, this)
     const assembly = await this.loopCtx.systemPrompt.assemble({
       ...assembleContextFor(this, signal), modelSelection: selection, toolStep,
     })
     signal.throwIfAborted()
+    assertActive()
     await this.dispatch.serial('agent/model-switch', { turn, step, signal, modelSelection: selection })
     signal.throwIfAborted()
+    assertActive()
     return { assembly, toolStep }
   }
 
@@ -550,8 +568,24 @@ export class ReactLoopAgent implements Agent {
       readonly nextIndex: number
       readonly attempt: FallbackAttemptRecord
     } | undefined
+    const inactiveSwitchError = (chainState: TurnChainState, failure: LlmFailure): LlmError | undefined =>
+      this.chainStillActive(chainState) ? undefined : LlmError.fromFailure(failure)
+    const assertSwitchActive = (chainState: TurnChainState, failure: LlmFailure): void => {
+      const blocked = inactiveSwitchError(chainState, failure)
+      if (blocked !== undefined) throw blocked
+    }
+    const rejectInactiveSwitch = (): void => {
+      if (pendingSwitch === undefined) return
+      const blocked = inactiveSwitchError(pendingSwitch.chain, pendingSwitch.attempt.failure)
+      if (blocked !== undefined) {
+        pendingSwitch = undefined
+        throw blocked
+      }
+    }
     while (true) {
+      rejectInactiveSwitch()
       const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal)
+      rejectInactiveSwitch()
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
         ...assembleContextFor(this, signal), modelSelection: selection,
       })
@@ -577,6 +611,7 @@ export class ReactLoopAgent implements Agent {
           }
         }
       }
+      rejectInactiveSwitch()
       if (pendingSwitch !== undefined) {
         signal.throwIfAborted()
         const switched = pendingSwitch
@@ -661,10 +696,7 @@ export class ReactLoopAgent implements Agent {
             () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
           )
           const chainState = this.turnChain?.turn === turn ? this.turnChain : undefined
-          const currentChoice = this.model.current()
-          const chainActive = chainState !== undefined
-            && isFallbackChainChoice(currentChoice)
-            && currentChoice.chainId === chainState.chainId
+          const chainActive = chainState !== undefined && this.chainStillActive(chainState)
           const action = await this.dispatch.waterfall(
             'agent/request-error', {
               turn,
@@ -685,7 +717,9 @@ export class ReactLoopAgent implements Agent {
           )
           signal.throwIfAborted()
           if (action?.kind === 'retry') continue
-          if (chainActive && isAvailabilityFailureCode(finish.failure.code)) {
+          if (chainActive
+            && this.chainStillActive(chainState)
+            && isAvailabilityFailureCode(finish.failure.code)) {
             const attempt: FallbackAttemptRecord = {
               entryIndex: chainState.activeIndex,
               selection,
@@ -700,8 +734,10 @@ export class ReactLoopAgent implements Agent {
               })
             }
             const destination = selectionOfEntry(nextEntry)
-            const prepared = await this.prepareDestination(turn, step, destination, signal)
+            const assertActive = (): void => { assertSwitchActive(chainState, finish.failure) }
+            const prepared = await this.prepareDestination(turn, step, destination, signal, assertActive)
             signal.throwIfAborted()
+            assertActive()
             pendingSwitch = {
               chain: chainState,
               nextIndex,

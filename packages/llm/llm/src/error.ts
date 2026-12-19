@@ -102,10 +102,15 @@ export function isConnectionFailureCode(code: string): boolean {
   return CONNECTION_FAILURE_SET.has(code)
 }
 
-const AVAILABILITY_FAILURE_CODES: ReadonlySet<string> = new Set([
-  'RATE_LIMIT',
+const QUOTA_FAILURE_CODES: ReadonlySet<string> = new Set([
   'QUOTA',
   'ACCOUNT_QUOTA',
+  'HTTP_402',
+])
+
+const AVAILABILITY_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'RATE_LIMIT',
+  ...QUOTA_FAILURE_CODES,
   'SERVER',
   'TIMEOUT',
   'TRANSPORT',
@@ -132,7 +137,7 @@ export function isAvailabilityFailureCode(code: string): boolean {
  * @returns true for quota exhaustion failures.
  */
 export function isQuotaFailureCode(code: string): boolean {
-  return code === 'QUOTA' || code === 'ACCOUNT_QUOTA' || code === 'HTTP_402'
+  return QUOTA_FAILURE_CODES.has(code)
 }
 
 /** Canonical provider-neutral code for a model request rejected because its context window was exceeded. */

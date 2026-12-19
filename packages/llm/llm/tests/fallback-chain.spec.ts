@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime, {
   FallbackChainId, ReasoningEffortId,
-  formatFallbackChainIssues, resolveFallbackChains, validateFallbackChains,
+  formatFallbackChainIssues, isAvailabilityFailureCode, isQuotaFailureCode,
+  resolveFallbackChains, validateFallbackChains,
 } from '@deepseek-ai/dsh-llm'
 import type { FallbackChainSpec } from '@deepseek-ai/dsh-llm'
 
@@ -35,6 +36,62 @@ function chain(overrides: Partial<FallbackChainSpec> = {}): FallbackChainSpec {
     ...overrides,
   }
 }
+
+describe('fallback failure classification', () => {
+  it.each([
+    'RATE_LIMIT',
+    'QUOTA',
+    'ACCOUNT_QUOTA',
+    'HTTP_402',
+    'SERVER',
+    'TIMEOUT',
+    'TRANSPORT',
+    'STREAM_CLOSED',
+    'HTTP_429',
+    'HTTP_500',
+    'HTTP_503',
+    'HTTP_599',
+    'SERVICE_UNAVAILABLE',
+  ])('treats %s as an availability failure', (code) => {
+    expect(isAvailabilityFailureCode(code)).toBe(true)
+  })
+
+  it.each([
+    'ABORTED',
+    'AUTH',
+    'CONTENT_REFUSED',
+    'CONTEXT_WINDOW_EXCEEDED',
+    'EMPTY_RESPONSE',
+    'HTTP_400',
+    'HTTP_401',
+    'HTTP_403',
+    'HTTP_404',
+    'HTTP_408',
+    'INVALID_CREDENTIAL',
+    'INVALID_REQUEST',
+    'INVALID_RESPONSE',
+    'INVALID_TOOL_ARGUMENTS',
+    'MALFORMED_RESPONSE',
+    'MODEL_SWITCH_COMPACTION_FAILED',
+    'MODEL_UNSUPPORTED',
+    'MISSING_CREDENTIAL',
+    'NO_ADAPTER',
+    'PI_AI_ERROR',
+    'UNKNOWN_MODEL',
+  ])('does not treat %s as an availability failure', (code) => {
+    expect(isAvailabilityFailureCode(code)).toBe(false)
+  })
+
+  it.each(['QUOTA', 'ACCOUNT_QUOTA', 'HTTP_402'])('treats %s as quota exhaustion', (code) => {
+    expect(isQuotaFailureCode(code)).toBe(true)
+  })
+
+  it.each(['RATE_LIMIT', 'HTTP_429', 'SERVER', 'HTTP_503', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED', 'AUTH'])(
+    'does not treat %s as quota exhaustion', (code) => {
+      expect(isQuotaFailureCode(code)).toBe(false)
+    },
+  )
+})
 
 describe('fallback-chain validation', () => {
   it('accepts distinct ordered entries with optional effort and retry limit', () => {
