@@ -232,3 +232,18 @@ _Avoid_: save reminder, autosave
 The model selection used by recall judgment and automatic memory writers; it is either explicitly configured or inherited from the triggering top-level session with a visible cost notice.
 用于召回判断和自动记忆写入者的模型选择；要么显式配置，要么继承触发它的顶层会话模型，并向用户明示成本。
 _Avoid_: quick model, small model, background model
+
+**Fallback chain** (回退链):
+A named, ordered set of model choices that a person selects as one model choice for a session. The first entry is preferred; later entries take over only on availability failures within a turn, and every new turn starts from the first entry.
+由一组有序模型组成、可被用户作为会话的一个模型选择来选中的命名集合。首选第一档；同一回合内只有在发生可用性故障时才切换到后续档位，每个新回合都从第一档重新开始。
+_Avoid_: model list, retry chain, fallback policy
+
+**Fallback entry** (回退档):
+One ordered model choice within a fallback chain, carrying its model and optional reasoning effort. A chain advances to its next entry only after the active entry fails with an availability failure and exhausts its allowed retries.
+回退链中的一个有序模型选择，包含模型和可选的思考强度。只有当前档因可用性故障失败并耗尽允许的重试后，回退链才会前进到下一档。
+_Avoid_: fallback model, step
+
+**Availability failure** (可用性故障):
+A model-request failure that makes a model route temporarily unable to serve a request: rate limiting, quota exhaustion, server failure, timeout, or network and stream loss. Configuration, authentication, capability, context, content, tool, and cancellation failures are not availability failures and never trigger fallback.
+模型路由暂时无法服务请求而导致的模型请求失败，包括限流、配额耗尽、服务故障、超时以及网络或断流。配置、鉴权、模型能力、上下文、内容、工具和用户取消类失败不属于可用性故障，不会触发回退。
+_Avoid_: provider error, retryable error
