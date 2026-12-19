@@ -11,9 +11,10 @@ import { isAbsolute, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { FiberState, type Context } from '@deepseek-ai/cordis'
-import type { Agent, AgentHandle, AgentOptions, CreateAgentOptions, ModelSelection } from '@deepseek-ai/dsh-agent'
+import type { Agent, AgentHandle, AgentOptions, CreateAgentOptions, ModelChoice } from '@deepseek-ai/dsh-agent'
+import { resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { contentHasImage, createUserMessage, errorChain } from '@deepseek-ai/dsh-llm'
+import { contentHasImage, createUserMessage, errorChain, isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
 import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { Session, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
@@ -106,7 +107,7 @@ type MaterializeInputs = MaterializeBase & (
       /** Child-owned composition record appended after the inherited marker. */
       descriptor: SubagentDescriptorData
       /** Complete model choice captured at delegation. */
-      initialModel: ModelSelection
+      initialModel: ModelChoice
     }
     agentOptions: AgentOptions
     composition: ChildComposition
@@ -369,7 +370,7 @@ export class SubagentManager {
       const delegatedPolicies = captureDelegatedPolicyOverrides(parent)
 
       if (spec.agentOptions?.provider !== undefined || spec.agentOptions?.model !== undefined
-        || spec.agentOptions?.reasoningEffort !== undefined) {
+        || spec.agentOptions?.reasoningEffort !== undefined || spec.agentOptions?.fallbackChain !== undefined) {
         await this.validateModelSelection(parent.ctx, initialModel, signal)
       }
       const cwd = await this.resolveDirectory(spec, signal)
@@ -667,12 +668,18 @@ export class SubagentManager {
    */
   async selectModel(
     childId: SessionId,
-    selection: Readonly<ModelSelection>,
+    selection: Readonly<ModelChoice>,
     authority: SubagentInterruptAuthority,
     signal: AbortSignal,
-  ): Promise<ModelSelection> {
+  ): Promise<ModelChoice> {
     signal.throwIfAborted()
-    const selected = { ...selection }
+    const selected: ModelChoice = isFallbackChainChoice(selection)
+      ? { kind: 'fallback-chain', chainId: selection.chainId }
+      : {
+        provider: selection.provider,
+        model: selection.model,
+        ...selection.reasoningEffort === undefined ? {} : { reasoningEffort: selection.reasoningEffort },
+      }
     const ancestry = this.resident.get(childId)
     let root: Agent
     let ancestors: readonly SessionId[]
@@ -724,12 +731,21 @@ export class SubagentManager {
   }
 
   /** Validate a choice without persisting adapter-defaulted controls; LLM failures keep their class and code. */
-  private async validateModelSelection(ctx: Context, selection: ModelSelection, signal: AbortSignal): Promise<void> {
+  private async validateModelSelection(ctx: Context, selection: ModelChoice, signal: AbortSignal): Promise<void> {
     const llm = ctx.get('llm')
     if (llm === undefined) {
       throw new SubagentError('cannot validate the selected subagent model because the LLM service is unavailable', 'MODEL_UNAVAILABLE')
     }
     try {
+      if (isFallbackChainChoice(selection)) {
+        if (llm.getFallbackChain(String(selection.chainId)) === undefined) {
+          throw new SubagentError(
+            `fallback chain "${String(selection.chainId)}" is not configured; choose another model or configure the chain`,
+            'MODEL_UNAVAILABLE',
+          )
+        }
+        return
+      }
       await llm.resolveCallConfig(selection, signal)
     } catch (error: unknown) {
       signal.throwIfAborted()
@@ -745,7 +761,7 @@ export class SubagentManager {
    * `CONTINUATION_UNAVAILABLE`, and the release cancels the started turn.
    */
   private async selectWhileMaintained(
-    activation: Activation, selection: ModelSelection, root: Agent, authority: SubagentInterruptAuthority,
+    activation: Activation, selection: ModelChoice, root: Agent, authority: SubagentInterruptAuthority,
   ): Promise<void> {
     let closed: Promise<void> | undefined
     const close = (): Promise<void> => closed ??= this.close(activation, () => this.finishDisposal(activation, false))
@@ -782,7 +798,7 @@ export class SubagentManager {
   }
 
   /** Append a choice through the child's live Session and confirm it in the durable log. */
-  private async recordSelection(agent: Agent, selection: ModelSelection): Promise<void> {
+  private async recordSelection(agent: Agent, selection: ModelChoice): Promise<void> {
     const persistence = this.requirePersistence()
     const session = agent.session
     const before = session.seq
@@ -796,8 +812,11 @@ export class SubagentManager {
       await using stored = await persistence.open(agent.id, 'read')
       const { events } = await stored.read(recordedSeq, 1)
       const event = events[0]
+      const expected = isFallbackChainChoice(selection)
+        ? { type: 'model/chain-selection' as const, data: { chainId: selection.chainId } }
+        : { type: 'model/selection' as const, data: selection }
       if (!isDeepStrictEqual(stored.header, session.header) || event?.seq !== recordedSeq
-        || (appended && (event.type !== 'model/selection' || !isDeepStrictEqual(event.data, selection)))) {
+        || (appended && (event.type !== expected.type || !isDeepStrictEqual(event.data, expected.data)))) {
         throw new Error('the recorded selection is not present in the durable child log')
       }
     } catch (error: unknown) {
@@ -1027,7 +1046,11 @@ export class SubagentManager {
             child.session.append('agent-preset/selected', { agentPreset: inputs.composition.agentPreset })
           }
           child.session.append('subagent/descriptor', create.descriptor)
-          child.session.append('model/selection', create.initialModel)
+          if (isFallbackChainChoice(create.initialModel)) {
+            child.session.append('model/chain-selection', { chainId: create.initialModel.chainId })
+          } else {
+            child.session.append('model/selection', create.initialModel)
+          }
           appendDelegatedPolicyOverrides(child.session, create.delegatedPolicies)
           const workingDirectory = childCtx.get('workingDirectory')
           if (workingDirectory === undefined) {
@@ -1424,7 +1447,7 @@ export class SubagentManager {
    * @returns the published Activation.
    */
   private async restoreTarget(
-    root: Agent, childId: SessionId, signal: AbortSignal, maintenanceSelection?: ModelSelection,
+    root: Agent, childId: SessionId, signal: AbortSignal, maintenanceSelection?: ModelChoice,
   ): Promise<Activation> {
     return this.trackStartup(root, signal, async (signal) => {
       using source = await this.observeContinuation(childId, signal)
@@ -1547,12 +1570,14 @@ export class SubagentManager {
     agent: Agent,
     signal: AbortSignal,
   ): Promise<void> {
-    const selection = agent.model.current()
-    if (selection === undefined) return
-    const { provider, model } = selection
+    const current = agent.model.current()
+    if (current === undefined) return
     const llm = this.ctx.get('llm')
     /* v8 ignore next -- without an LLM registry, delivery defers to projection. */
     if (llm === undefined) return
+    const selection = resolveModelChoiceSelection(current, id => llm.getFallbackChain(id))
+    if (selection === undefined) return
+    const { provider, model } = selection
     const info = await llm.resolveModelInfo(provider, model, signal)
     if (info.inputModalities !== undefined && !info.inputModalities.includes('image')) {
       throw new SubagentError(

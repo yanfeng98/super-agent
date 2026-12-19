@@ -1,7 +1,7 @@
 /** Staged editor for the Host-owned subagent default route and model allowlist. */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
+import type { ModelCatalog, ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsFormScope, SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
@@ -14,14 +14,37 @@ export interface AllowedSubagentModel {
   model: string
 }
 
+/** A configured fallback chain stored as the subagent default model. */
+export interface SubagentDefaultChain {
+  kind: 'fallback-chain'
+  chainId: string
+}
+
+/** Subagent default model choice: an ordinary route or a configured fallback chain. */
+export type SubagentDefaultModelChoice = AllowedSubagentModel | SubagentDefaultChain
+
 /** Settings fields stored for subagent model selection. */
 export interface SubagentModelSelectionSettings {
   /** Whether model-facing child route selection is authorized; each delegation reads the saved value. */
   enabled: boolean
   /** Exact child routes offered to newly composed top-level Sessions. */
   allowedModels: AllowedSubagentModel[]
-  /** Route for children started without route fields; omission inherits the parent route. */
-  defaultModel?: AllowedSubagentModel
+  /** Choice for children started without route fields; omission inherits the parent route. */
+  defaultModel?: SubagentDefaultModelChoice
+}
+
+/** One configured or saved fallback chain offered by the default model selector. */
+export interface SubagentChainCandidate {
+  /** Stable opaque identity used only for lookup. */
+  key: string
+  /** Stable chain identifier. */
+  chainId: string
+  /** Chain display name, or the identifier when the chain is unavailable. */
+  name: string
+  /** Whether the current Host catalog still lists this chain. */
+  available: boolean
+  /** Whether the current draft selects this chain. */
+  selected: boolean
 }
 
 /** One catalog row joined with a stored route that may no longer be advertised. */
@@ -46,7 +69,9 @@ export interface SubagentModelSelectionCardState extends SettingsFormShell {
   candidates: readonly SubagentModelCandidate[]
   /** Live catalog joined with the stored default route; `selected` marks the draft default. */
   defaultCandidates: readonly SubagentModelCandidate[]
-  /** Key of the draft default route, or undefined to inherit the parent route. */
+  /** Live fallback chains joined with a stored chain default; `selected` marks the draft default. */
+  defaultChains: readonly SubagentChainCandidate[]
+  /** Key of the draft default choice, or undefined to inherit the parent route. */
   defaultKey: string | undefined
   /** Adapter-directory request state. */
   catalogStatus: 'idle' | 'loading' | 'ready' | 'error'
@@ -83,6 +108,19 @@ export interface SubagentModelSelectionCardFace {
  */
 export function subagentModelKey(route: AllowedSubagentModel): string {
   return `${route.provider}\0${route.model}`
+}
+
+/**
+ * Stable identity for one fallback-chain choice.
+ * @param chainId - stable chain identifier.
+ * @returns opaque key for lookup within the card.
+ */
+export function subagentChainKey(chainId: string): string {
+  return `chain:${chainId}`
+}
+
+function defaultKeyOf(choice: SubagentDefaultModelChoice): string {
+  return 'kind' in choice ? subagentChainKey(choice.chainId) : subagentModelKey(choice)
 }
 
 /**
@@ -125,10 +163,10 @@ export function subagentModelCandidates(
   return candidates
 }
 
-function sameDefault(left: AllowedSubagentModel | undefined, right: AllowedSubagentModel | undefined): boolean {
+function sameDefault(left: SubagentDefaultModelChoice | undefined, right: SubagentDefaultModelChoice | undefined): boolean {
   return left === undefined || right === undefined
     ? left === right
-    : subagentModelKey(left) === subagentModelKey(right)
+    : defaultKeyOf(left) === defaultKeyOf(right)
 }
 
 function sameRoutes(left: readonly AllowedSubagentModel[], right: readonly AllowedSubagentModel[]): boolean {
@@ -140,11 +178,12 @@ function sameRoutes(left: readonly AllowedSubagentModel[], right: readonly Allow
 /** Bridges one configuration form and the live adapter directory onto a staged card. */
 export class SubagentModelSelectionCardController {
   private catalogGroups: readonly ModelProviderGroup[] = []
+  private catalogChains: readonly ModelCatalog['chains'][number][] = []
   private catalogPartial = false
   private catalogStatus: SubagentModelSelectionCardState['catalogStatus'] = 'idle'
   private draftEnabled: boolean | undefined
   private draftRoutes: Map<string, AllowedSubagentModel> | undefined
-  private draftDefault: AllowedSubagentModel | undefined
+  private draftDefault: SubagentDefaultModelChoice | undefined
   private draftRevision: number | undefined
   private saving = false
   private failed = false
@@ -205,12 +244,15 @@ export class SubagentModelSelectionCardController {
     return this.scope.getSnapshot().value?.allowedModels.map(route => ({ ...route })) ?? []
   }
 
-  private currentDefault(): AllowedSubagentModel | undefined {
-    const route = this.scope.getSnapshot().value?.defaultModel
-    return route === undefined ? undefined : { provider: route.provider, model: route.model }
+  private currentDefault(): SubagentDefaultModelChoice | undefined {
+    const choice = this.scope.getSnapshot().value?.defaultModel
+    if (choice === undefined) return undefined
+    return 'kind' in choice
+      ? { kind: 'fallback-chain', chainId: choice.chainId }
+      : { provider: choice.provider, model: choice.model }
   }
 
-  private desiredDefault(): AllowedSubagentModel | undefined {
+  private desiredDefault(): SubagentDefaultModelChoice | undefined {
     return this.draftRoutes === undefined ? this.currentDefault() : this.draftDefault
   }
 
@@ -263,9 +305,12 @@ export class SubagentModelSelectionCardController {
     const snapshot = this.scope.getSnapshot()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
     const candidate = key === undefined ? undefined : this.defaultCandidates().find(candidate => candidate.key === key)
-    if (key !== undefined && candidate === undefined) return
+    const chain = key === undefined ? undefined : this.defaultChains().find(candidate => candidate.key === key)
+    if (key !== undefined && candidate === undefined && chain === undefined) return
     this.beginDraft()
-    this.draftDefault = candidate === undefined ? undefined : { provider: candidate.provider, model: candidate.model }
+    this.draftDefault = chain !== undefined
+      ? { kind: 'fallback-chain', chainId: chain.chainId }
+      : candidate === undefined ? undefined : { provider: candidate.provider, model: candidate.model }
     this.failed = false
     this.publish()
   }
@@ -304,12 +349,42 @@ export class SubagentModelSelectionCardController {
 
   private defaultCandidates(): SubagentModelCandidate[] {
     const retained = new Map<string, AllowedSubagentModel>()
-    for (const route of [this.currentDefault(), this.desiredDefault()]) {
-      if (route !== undefined) retained.set(subagentModelKey(route), route)
+    for (const choice of [this.currentDefault(), this.desiredDefault()]) {
+      if (choice !== undefined && !('kind' in choice)) retained.set(subagentModelKey(choice), choice)
     }
     const desired = this.desiredDefault()
     return subagentModelCandidates(this.catalogGroups, [...retained.values()],
-      new Set(desired === undefined ? [] : [subagentModelKey(desired)]))
+      new Set(desired === undefined || 'kind' in desired ? [] : [subagentModelKey(desired)]))
+  }
+
+  private defaultChains(): SubagentChainCandidate[] {
+    const retained = new Map<string, string>()
+    for (const choice of [this.currentDefault(), this.desiredDefault()]) {
+      if (choice !== undefined && 'kind' in choice) retained.set(choice.chainId, choice.chainId)
+    }
+    const desired = this.desiredDefault()
+    const selected = desired !== undefined && 'kind' in desired ? desired.chainId : undefined
+    const candidates: SubagentChainCandidate[] = this.catalogChains.map((chain) => {
+      const chainId = String(chain.id)
+      retained.delete(chainId)
+      return {
+        key: subagentChainKey(chainId),
+        chainId,
+        name: chain.name,
+        available: true,
+        selected: selected === chainId,
+      }
+    })
+    for (const chainId of retained.keys()) {
+      candidates.push({
+        key: subagentChainKey(chainId),
+        chainId,
+        name: chainId,
+        available: false,
+        selected: selected === chainId,
+      })
+    }
+    return candidates
   }
 
   private desiredRoutes(): AllowedSubagentModel[] {
@@ -371,6 +446,7 @@ export class SubagentModelSelectionCardController {
     this.saving = false
     this.clearDraft()
     this.catalogGroups = []
+    this.catalogChains = []
     this.refreshCatalog()
   }
 
@@ -384,6 +460,7 @@ export class SubagentModelSelectionCardController {
     if (generation !== this.catalogGeneration) return
     if (response.ok) {
       this.catalogGroups = response.value.groups
+      this.catalogChains = response.value.chains
       this.catalogPartial = response.value.failures.length > 0
       this.catalogStatus = 'ready'
     } else {
@@ -407,7 +484,8 @@ export class SubagentModelSelectionCardController {
       enabled,
       candidates: this.candidates(),
       defaultCandidates: this.defaultCandidates(),
-      defaultKey: desiredDefault === undefined ? undefined : subagentModelKey(desiredDefault),
+      defaultChains: this.defaultChains(),
+      defaultKey: desiredDefault === undefined ? undefined : defaultKeyOf(desiredDefault),
       catalogStatus: this.catalogStatus,
       catalogPartial: this.catalogPartial,
       conflicted: this.conflicted,

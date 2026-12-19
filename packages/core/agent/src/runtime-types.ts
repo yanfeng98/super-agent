@@ -8,11 +8,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Scoped } from '@deepseek-ai/dsh-scope'
 import type {
-  LlmAttemptId, LlmCallConfig, LlmFailure, MessageId, ReasoningEffortId, ResolvedRetryPolicy, StreamChunk,
+  FallbackChainId, LlmAttemptId, LlmCallConfig, LlmFailure, MessageId, ReasoningEffortId, ResolvedRetryPolicy, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import type { AgentCancelCause, Session, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 export type { AgentCancelCause } from '@deepseek-ai/dsh-session'
-import type { Agent, InboxTarget, ModelSelection } from './types.ts'
+import type { Agent, InboxTarget, ModelChoice, ModelSelection } from './types.ts'
 export type { Agent } from './types.ts'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 declare module '@deepseek-ai/dsh-system-prompt' {
@@ -31,11 +31,16 @@ declare module '@deepseek-ai/dsh-system-prompt' {
  */
 export interface AgentOptions {
   /** Provider route (must have a registered adapter at call time). */
-  provider?: string
+  provider?: string | undefined
   /** Model id interpreted by the selected provider adapter. */
-  model?: string
+  model?: string | undefined
   /** Adapter-owned reasoning effort for the selected provider/model route. */
   reasoningEffort?: ReasoningEffortId | undefined
+  /**
+   * Selected fallback chain identifier used until the Session records an
+   * explicit choice. When set it takes precedence over provider and model.
+   */
+  fallbackChain?: FallbackChainId | undefined
   /** Maximum output tokens for each conversation-model request. */
   maxTokens?: number
 }
@@ -56,19 +61,22 @@ export interface Model {
    * Resolve the choice for the next step to begin preparation. Recorded choices
    * take precedence over the last request and then the Agent's live options.
    * This read neither starts a step nor changes an already-prepared step.
-   * @returns a detached choice, or undefined when no source names both provider and model.
+   * @returns a detached ordinary selection or fallback-chain choice, or
+   * undefined when no source names a chain or both provider and model.
    */
-  current(): Readonly<ModelSelection> | undefined
+  current(): Readonly<ModelChoice> | undefined
 
   /**
-   * Replace the next step's complete selection. Omitted effort follows adapter
-   * defaults without inheriting a previous effort or resolving defaults here.
-   * An equal recorded choice is a no-op; an options-only fallback is
-   * always recorded. Callers own model availability and capability validation.
-   * The append uses the Session's existing persistence and failure guarantees.
-   * @param selection - complete provider, model, and optional explicit effort.
+   * Replace the next step's complete choice. An ordinary selection with omitted
+   * effort follows adapter defaults without inheriting a previous effort or
+   * resolving defaults here; selecting an ordinary model ends a chain choice.
+   * Selecting the already recorded choice is a no-op; an options-only fallback
+   * is always recorded. Callers own model availability and capability
+   * validation. The append uses the Session's existing persistence and failure
+   * guarantees.
+   * @param selection - complete ordinary provider/model choice or fallback-chain choice.
    */
-  select(selection: Readonly<ModelSelection>): void
+  select(selection: Readonly<ModelChoice>): void
 }
 
 /** Agent-owned access to pending work; concrete storage belongs to the driver. */

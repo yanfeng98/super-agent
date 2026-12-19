@@ -12,7 +12,8 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { AgentOptions } from '@deepseek-ai/dsh-agent'
-import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import {
   assertSubagentMaxDepth,
@@ -28,7 +29,8 @@ import {
   preflightChildLlmRoute,
   requestedAgentOptions,
 } from './model-selection.ts'
-import type { AllowedModelRoute, DelegationModelRequest } from './model-selection.ts'
+import type { DelegationModelRequest } from './model-selection.ts'
+import type { SubagentDefaultModel } from './model-selection-settings.ts'
 import { registerListSubagentModels } from './list-models.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
 import {
@@ -97,9 +99,12 @@ export const Config: z<Config> = z.object({
   modelDiscovery: z.boolean().default(false),
   // Prevent Schemastery from materializing omitted agentOptions as `{}`.
   agentOptions: z.object({
-    provider: z.string(),
-    model: z.string(),
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- exact optional live accessors admit undefined
+    provider: z.string() as z<string | undefined>,
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- exact optional live accessors admit undefined
+    model: z.string() as z<string | undefined>,
     reasoningEffort: z.string().min(1) as z<ReasoningEffortId | undefined>,
+    fallbackChain: z.string().min(1) as z<FallbackChainId | undefined>,
     maxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER),
   }).default(undefined as unknown as {
     provider: string
@@ -209,13 +214,14 @@ export function apply(ctx: Context, config: Config): void {
   if (config.modelDiscovery === true) registerListSubagentModels(ctx)
 
   /**
-   * Read the Host default child route for a call without route fields. It
+   * Read the Host default child choice for a call without route fields. It
    * replaces only parent inheritance: tool or provider route defaults win.
    */
-  const settingsDefaultRoute = (subagentProvider: SubagentProvider): AllowedModelRoute | undefined => (
+  const settingsDefaultModel = (subagentProvider: SubagentProvider): SubagentDefaultModel | undefined => (
     modelSelectionEnabled && subagentProvider.agentRouteDefaults === undefined
       && config.agentOptions?.provider === undefined && config.agentOptions?.model === undefined
-      ? ctx.get('subagentModelSelection')?.defaultRoute()
+      && config.agentOptions?.fallbackChain === undefined
+      ? ctx.get('subagentModelSelection')?.defaultChoice()
       : undefined
   )
 
@@ -321,7 +327,7 @@ export function apply(ctx: Context, config: Config): void {
 
         const agentPreset = presets.resolve(args as PresetSelectionRequest)
         const modelRequest = delegationModelRequest(args as DelegationModelRequest)
-        const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
+        const settingsChoice = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultModel(subagentProvider)
         const routes = modelSelectionEnabled && hasDelegationModelRequest(modelRequest)
           ? ctx.get('subagentModelSelection')?.allowedRoutes()
           : undefined
@@ -329,13 +335,27 @@ export function apply(ctx: Context, config: Config): void {
         const parentOptions = parentAgentOptionsForDelegation(parent)
         const requiresRoutePreflight = hasDelegationModelRequest(modelRequest)
           || hasConfiguredLlmSelection(config.agentOptions)
-          || settingsRoute !== undefined
+          || settingsChoice !== undefined
         // Like an explicit route, the settings route clears configured and inherited effort so the model's default applies.
-        const configuredChildAgentOptions = settingsRoute !== undefined
-          ? { ...config.agentOptions, ...settingsRoute, reasoningEffort: undefined }
-          : requiresRoutePreflight && providerRouteDefaults !== undefined
+        let configuredChildAgentOptions: AgentOptions | undefined
+        if (settingsChoice !== undefined) {
+          if ('kind' in settingsChoice) {
+            configuredChildAgentOptions = {
+              ...config.agentOptions,
+              fallbackChain: brandString<FallbackChainId>(settingsChoice.chainId),
+            }
+            delete configuredChildAgentOptions.provider
+            delete configuredChildAgentOptions.model
+            delete configuredChildAgentOptions.reasoningEffort
+          } else {
+            configuredChildAgentOptions = { ...config.agentOptions, ...settingsChoice, reasoningEffort: undefined }
+            delete configuredChildAgentOptions.fallbackChain
+          }
+        } else {
+          configuredChildAgentOptions = requiresRoutePreflight && providerRouteDefaults !== undefined
             ? { ...providerRouteDefaults, ...config.agentOptions }
             : config.agentOptions
+        }
         const requestedChildAgentOptions = requestedAgentOptions(
           configuredChildAgentOptions,
           modelRequest,
@@ -349,7 +369,7 @@ export function apply(ctx: Context, config: Config): void {
             throw new ToolContextUnavailableError('cannot resolve the selected child LLM route because the `llm` service is unavailable')
           }
           const inheritParentReasoningEffort = providerRouteDefaults === undefined && !hasDelegationModelRequest(modelRequest)
-            && settingsRoute === undefined
+            && settingsChoice === undefined
           await preflightChildLlmRoute(
             llm,
             parentOptions,

@@ -3,7 +3,7 @@
 import type { SessionConfigOption, SessionConfigValueId } from '@agentclientprotocol/sdk'
 import { type Model, type ModelSelection } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ReasoningEffortId, LlmCallConfig, LlmRuntime } from '@deepseek-ai/dsh-llm'
+import { isFallbackChainChoice, type ReasoningEffortId, type LlmCallConfig, type LlmRuntime } from '@deepseek-ai/dsh-llm'
 
 const MODEL_CONFIG_ID = 'model'
 const REASONING_CONFIG_ID = 'reasoning_effort'
@@ -61,7 +61,7 @@ export class AcpModelControl {
   set(configId: string, value: unknown, signal?: AbortSignal): Promise<SessionConfigOption[]> {
     return this.serialize(async () => {
       if (typeof value !== 'string') throw new AcpModelConfigError(`${configId} requires a select value`)
-      const current = this.model.current()
+      const current = this.currentSelection()
       if (current === undefined) throw new AcpModelConfigError('this session has no model selection')
       if (configId === MODEL_CONFIG_ID) {
         const state = await this.state(signal)
@@ -98,9 +98,24 @@ export class AcpModelControl {
     return result
   }
 
+  /** Resolve the session's current choice to a concrete route for standard ACP options. */
+  private currentSelection(): ModelSelection | undefined {
+    const current = this.model.current()
+    if (current === undefined) return undefined
+    if (isFallbackChainChoice(current)) {
+      const entry = this.llm.getFallbackChain(String(current.chainId))?.entries[0]
+      return entry === undefined ? undefined : {
+        provider: entry.provider,
+        model: entry.model,
+        ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
+      }
+    }
+    return { ...current }
+  }
+
   /** Build detached model choices and the dependent reasoning option. */
   private async state(signal?: AbortSignal): Promise<ConfigState> {
-    const selected = this.model.current()
+    const selected = this.currentSelection()
     if (selected === undefined) return { choices: new Map(), options: [] }
     let resolved: ModelSelection
     let routeAvailable = true

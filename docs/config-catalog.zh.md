@@ -68,12 +68,14 @@ export interface Config {
 ```ts config-catalog
 /** Default model selection supplied by plugin configuration. */
 export interface Config {
-  /** Registered provider route. */
-  provider: Volatile<string>
-  /** Provider-owned model id. */
-  model: Volatile<string>
+  /** Registered provider route for an ordinary default selection. */
+  provider: Volatile<string | undefined>
+  /** Provider-owned model id for an ordinary default selection. */
+  model: Volatile<string | undefined>
   /** Adapter-owned reasoning effort; omission follows the provider default. */
   reasoningEffort: Volatile<string | undefined>
+  /** Selected fallback chain identifier; when set it takes precedence over provider and model. */
+  fallbackChain: Volatile<string | undefined>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-default-model -->

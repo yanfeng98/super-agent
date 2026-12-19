@@ -5,9 +5,11 @@ import {
   installModelSelection,
   type Agent,
   type AgentOptions,
+  type ModelChoice,
   type ModelSelection,
 } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import type { FallbackChainId } from '@deepseek-ai/dsh-llm'
 import { createUserMessage, type ReasoningEffortId, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { type SessionId, SessionLogOffset, SessionSeq, type EpochHeader } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
@@ -42,7 +44,7 @@ async function harness(options: AgentOptions = INITIAL) {
     send: unused, followup: unused, steer: unused, inject: unused,
   }
   const current = () => agent.model.current()
-  const record = (selection: ModelSelection) => { agent.model.select(selection) }
+  const record = (selection: ModelChoice) => { agent.model.select(selection) }
   const header = (config: ModelSelection, adapterDefaults?: EpochHeader['adapterDefaults']) => session.append('request/header', {
     header: { config, ...adapterDefaults === undefined ? {} : { adapterDefaults } }, reason: 'initial',
   })
@@ -88,13 +90,14 @@ describe('Session model selection', () => {
     const selected = { provider: 'beta', model: 'b1', reasoningEffort: brandString<ReasoningEffortId>('high') }
     h.record(selected)
     selected.model = 'mutated'
-    const read: ModelSelection = h.current()!
+    const read = h.current()! as ModelSelection
     read.model = 'also mutated'
     expect(h.current()).toEqual({ provider: 'beta', model: 'b1', reasoningEffort: 'high' })
     h.record(h.current()!)
     expect(h.session.snapshotEvents()).toHaveLength(2)
     h.agent.options.model = 'other initial model'
-    expect(h.current()?.model).toBe('b1')
+    const currentAfter = h.current()
+    expect(currentAfter !== undefined && !('kind' in currentAfter) ? currentAfter.model : undefined).toBe('b1')
   })
 
   it('retires only a matching pending selection and reconstructs it from the log', async () => {
@@ -285,5 +288,65 @@ describe('installModelSelection()', () => {
     await expect(preStep(h.agent, selected, { messages: [], offered: [], step: 2 })).resolves.toMatchObject({
       messages: [expectedNotice('a0', 'a1')],
     })
+  })
+})
+
+describe('Fallback-chain model choices', () => {
+  const chain = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+  const first = { provider: 'alpha', model: 'chain-first', reasoningEffort: brandString<ReasoningEffortId>('high') }
+
+  it('records a chain choice durably, keeps it across request headers, and ends it with an ordinary model', async () => {
+    const h = await harness()
+    h.header(INITIAL)
+    h.record(chain)
+    expect(h.session.snapshotEvents().at(-1)).toMatchObject({
+      type: 'model/chain-selection', data: { chainId: 'fast' },
+    })
+    expect(h.current()).toEqual(chain)
+    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: chain })
+    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
+      lastUsed: INITIAL, next: chain,
+    })
+    // Re-selecting the same chain is a no-op and an unrelated header keeps the choice.
+    h.record(chain)
+    h.header(first)
+    expect(h.state()).toEqual({ lastUsed: first, pending: chain })
+    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
+      lastUsed: first, next: chain,
+    })
+    expect(h.current()).toEqual(chain)
+
+    // Reloading a persisted chain choice preserves the chain and its active entry.
+    const restoredCtx = new Context()
+    onTestFinished(() => restoredCtx.fiber.dispose())
+    await restoredCtx.plugin(MemorySessionDataService)
+    const restored = await createUnpublishedSession(restoredCtx, {
+      id: brandString<SessionId>('chain-restored'), seed: h.session.snapshotEvents(),
+    })
+    const restoredProjection = await h.ctx.sessionProjections.register(modelSelectionProjectionDefinition)
+    const restoredModel = new AgentModel(() => restoredProjection.stateOf(restored), restored, {})
+    expect(restoredModel.current()).toEqual(chain)
+    expect(modelSelectionProjectionDefinition.wire.view(restoredProjection.stateOf(restored))).toEqual({
+      lastUsed: first, next: chain,
+    })
+
+    // Selecting an ordinary model ends the chain choice even when its route matches an entry.
+    const ordinary = { provider: 'alpha', model: first.model, reasoningEffort: first.reasoningEffort }
+    h.record(ordinary)
+    expect(h.session.snapshotEvents().at(-1)).toMatchObject({ type: 'model/selection', data: ordinary })
+    expect(h.state()).toEqual({ lastUsed: first, pending: ordinary })
+    expect(h.current()).toEqual(ordinary)
+  })
+
+  it('reads old logs with only ordinary selections and keeps chain events reusable', async () => {
+    const h = await harness()
+    h.record(INITIAL)
+    h.header(INITIAL)
+    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: null })
+    h.record(chain)
+    const state = h.state()
+    h.session.append('model/chain-selection', { chainId: chain.chainId })
+    h.session.append('user/message', INPUT, { surfaceOp: 'append' })
+    expect(h.state()).toBe(state)
   })
 })

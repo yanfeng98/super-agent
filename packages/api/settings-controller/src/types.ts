@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-api-settings-controller/types
  */
 
-import type { FallbackChain, LlmModelBadge } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChain, FallbackChainChoice, LlmModelBadge } from '@deepseek-ai/dsh-llm/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -172,16 +172,19 @@ export interface ModelCatalogFailure {
   readonly message: string
 }
 
-/** Exact model route saved as the deployment default. */
+/** Exact ordinary model route saved as the deployment default. */
 export interface ModelCatalogSelection {
   readonly provider: string
   readonly model: string
   readonly reasoningEffort?: string
 }
 
+/** Deployment default: an ordinary model route or a configured fallback chain. */
+export type ModelCatalogDefault = ModelCatalogSelection | FallbackChainChoice
+
 /** Host-generation model catalog and the default used by unconfigured Sessions. */
 export interface ModelCatalog {
-  readonly default: ModelCatalogSelection
+  readonly default: ModelCatalogDefault
   /** Provider routes with at least one currently available catalog model. */
   readonly routableProviders: readonly string[]
   readonly groups: readonly ModelProviderGroup[]

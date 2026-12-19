@@ -16,7 +16,7 @@ import { queryCommandImages, queryContent } from './query-content.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import { admitEncodedImages, type EncodedImageAttachment, type ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
-import { createUserMessage, type ReasoningEffortId, type ContentBlock, type LlmRuntime } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, isFallbackChainChoice, type ReasoningEffortId, type ContentBlock, type LlmRuntime } from '@deepseek-ai/dsh-llm'
 import type { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
 import { WorkingDirectoryError } from '@deepseek-ai/dsh-working-directory'
@@ -759,6 +759,7 @@ export class HarnessSdkJsonRpcServer {
         const previous = agent.model.current()
         const selection = { ...agentOptions }
         if (selection.reasoningEffort === undefined && previous !== undefined
+          && !isFallbackChainChoice(previous)
           && previous.provider === selection.provider && previous.model === selection.model
           && previous.reasoningEffort !== undefined) {
           selection.reasoningEffort = previous.reasoningEffort

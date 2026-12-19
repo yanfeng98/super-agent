@@ -125,15 +125,15 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Owns the default model selection independently of any Host or transport. Each operation reads the owning Config references.',
     methods: [
       {
-        signature: 'currentSelection(): ModelSelection',
-        description: 'Read the current default model selection.',
+        signature: 'currentSelection(): ModelChoice',
+        description: 'Read the current default model choice.',
         parameters: [],
-        returns: 'a detached provider, model, and optional reasoning selection.',
+        returns: 'a detached ordinary provider/model selection or fallback-chain choice.',
       },
       {
-        signature: 'async saveSelection(next: ModelSelection): Promise<void>',
-        description: 'Save the complete default model selection. A deployment without a configuration editor keeps its composition entry. Saves commit in submission order; a failed save rejects its caller without blocking later saves.',
-        parameters: [{ name: 'next', description: 'resolved selection accepted by an entry point.' }],
+        signature: 'async saveSelection(next: ModelChoice): Promise<void>',
+        description: 'Save the complete default model choice. A deployment without a configuration editor keeps its composition entry. Saves commit in submission order; a failed save rejects its caller without blocking later saves.',
+        parameters: [{ name: 'next', description: 'resolved ordinary selection or fallback-chain choice accepted by an entry point.' }],
         returns: 'fulfillment after the optional profile write settles.',
       },
     ],
@@ -5763,10 +5763,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['{SubagentError} `INVALID_MODEL_SELECTION_SETTINGS` when the enabled setting has no route, or its routes are malformed or repeated. Disabled settings do not read or validate routes.'],
       },
       {
-        signature: 'defaultRoute(): AllowedModelRoute | undefined',
-        description: 'Read the route a child uses when its delegation names none. Each call samples the live setting, independently of `enabled` and `allowedModels`.',
+        signature: 'defaultChoice(): SubagentDefaultModel | undefined',
+        description: 'Read the model choice a child uses when its delegation names none. Each call samples the live setting, independently of `enabled` and `allowedModels`.',
         parameters: [],
-        returns: 'a detached route, or undefined when the setting names none.',
+        returns: 'a detached ordinary route or fallback-chain choice, or undefined when the setting names none.',
       },
     ],
   },
@@ -5840,7 +5840,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['{SubagentError} `UNAUTHORIZED` when the authority does not own the live target.'],
       },
       {
-        signature: 'async selectModel( childId: SessionId, selection: Readonly<ModelSelection>, authority: SubagentInterruptAuthority, signal: AbortSignal, ): Promise<ModelSelection>',
+        signature: 'async selectModel( childId: SessionId, selection: Readonly<ModelChoice>, authority: SubagentInterruptAuthority, signal: AbortSignal, ): Promise<ModelChoice>',
         description: 'Record a local child\'s complete model choice for future steps without adding a message or changing user defaults. Selection and image admission share the child\'s operation order; an already prepared step retains its model.',
         parameters: [{ name: 'childId', description: 'durable continuable child Session id.' }, { name: 'selection', description: 'complete choice; omitted effort follows adapter defaults.' }, { name: 'authority', description: 'trusted user operation or exact live creation ancestor.' }, { name: 'signal', description: 'cancellation before selection is recorded.' }],
         returns: 'the recorded choice after its durability barrier completes.',
@@ -8064,7 +8064,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentOptions',
-    declaration: 'export interface AgentOptions {\n    provider?: string;\n    model?: string;\n    reasoningEffort?: ReasoningEffortId | undefined;\n    maxTokens?: number;\n}',
+    declaration: 'export interface AgentOptions {\n    provider?: string | undefined;\n    model?: string | undefined;\n    reasoningEffort?: ReasoningEffortId | undefined;\n    fallbackChain?: FallbackChainId | undefined;\n    maxTokens?: number;\n}',
   },
   {
     name: 'AgentPreset',
@@ -8672,7 +8672,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CompactionAgentContext',
-    declaration: 'export interface CompactionAgentContext {\n    session: Session;\n    options: {\n        provider?: string;\n        model?: string;\n    };\n}',
+    declaration: 'export interface CompactionAgentContext {\n    session: Session;\n    options: {\n        provider?: string | undefined;\n        model?: string | undefined;\n    };\n}',
   },
   {
     name: 'CompactionId',
@@ -9549,6 +9549,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FallbackChain',
     declaration: 'export interface FallbackChain {\n    readonly id: FallbackChainId;\n    readonly name: string;\n    readonly entries: readonly FallbackChainEntry[];\n    readonly retryLimit?: number;\n}',
+  },
+  {
+    name: 'FallbackChainChoice',
+    declaration: 'export interface FallbackChainChoice {\n    readonly kind: \'fallback-chain\';\n    readonly chainId: FallbackChainId;\n}',
+  },
+  {
+    name: 'FallbackChainDefaultModel',
+    declaration: 'export interface FallbackChainDefaultModel {\n    readonly kind: \'fallback-chain\';\n    readonly chainId: string;\n}',
   },
   {
     name: 'FallbackChainEntry',
@@ -10876,7 +10884,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'LlmRuntime',
-    declaration: 'export class LlmRuntime extends TypertRemoteService {\n    static Config;\n    constructor(ctx: Context, config: Config = LlmRuntime.Config() as Config);\n    listFallbackChains(): FallbackChain[];\n    getFallbackChain(id: string): FallbackChain | undefined;\n    registerAdapter(providers: string[], adapter: LlmAdapter): AdapterRegistrationHandle;\n    @Remote\n    listProviders(): LlmProviderInfo[];\n    registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;\n    @Remote\n    listConfigurableProviders(): LlmConfigurableProvider[];\n    registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;\n    async discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    @Remote(\'discoverModels\')\n    async remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    providerRetryPolicy(provider: string): ResolvedRetryPolicy;\n    imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(provider: string, model: string, image: ImageAttachmentRef): ImageRequestTarget;\n    fileRequestText(ref: FileAttachmentRef): string;\n    async listModels(provider: string): Promise<LlmModelInfo[]>;\n    async isModelInCatalog(provider: string, model: string): Promis /* …truncated — full shape in source */',
+    declaration: 'export class LlmRuntime extends TypertRemoteService {\n    static Config;\n    constructor(ctx: Context, config: Config = LlmRuntime.Config());\n    listFallbackChains(): FallbackChain[];\n    getFallbackChain(id: string): FallbackChain | undefined;\n    registerAdapter(providers: string[], adapter: LlmAdapter): AdapterRegistrationHandle;\n    @Remote\n    listProviders(): LlmProviderInfo[];\n    registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;\n    @Remote\n    listConfigurableProviders(): LlmConfigurableProvider[];\n    registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;\n    async discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    @Remote(\'discoverModels\')\n    async remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    providerRetryPolicy(provider: string): ResolvedRetryPolicy;\n    imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(provider: string, model: string, image: ImageAttachmentRef): ImageRequestTarget;\n    fileRequestText(ref: FileAttachmentRef): string;\n    async listModels(provider: string): Promise<LlmModelInfo[]>;\n    async isModelInCatalog(provider: string, model: string): Promise<boolean> /* …truncated — full shape in source */',
   },
   {
     name: 'LocalAtInput',
@@ -11408,11 +11416,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'Model',
-    declaration: 'export interface Model {\n    current(): Readonly<ModelSelection> | undefined;\n    select(selection: Readonly<ModelSelection>): void;\n}',
+    declaration: 'export interface Model {\n    current(): Readonly<ModelChoice> | undefined;\n    select(selection: Readonly<ModelChoice>): void;\n}',
   },
   {
     name: 'ModelCatalog',
-    declaration: 'export interface ModelCatalog {\n    readonly default: ModelCatalogSelection;\n    readonly routableProviders: readonly string[];\n    readonly groups: readonly ModelProviderGroup[];\n    readonly failures: readonly ModelCatalogFailure[];\n    readonly chains: readonly FallbackChain[];\n}',
+    declaration: 'export interface ModelCatalog {\n    readonly default: ModelCatalogDefault;\n    readonly routableProviders: readonly string[];\n    readonly groups: readonly ModelProviderGroup[];\n    readonly failures: readonly ModelCatalogFailure[];\n    readonly chains: readonly FallbackChain[];\n}',
+  },
+  {
+    name: 'ModelCatalogDefault',
+    declaration: 'export type ModelCatalogDefault = ModelCatalogSelection | FallbackChainChoice;',
   },
   {
     name: 'ModelCatalogFailure',
@@ -13220,11 +13232,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionSelectModelRequest',
-    declaration: 'export interface SessionSelectModelRequest extends ModelSelection {\n    readonly sessionId: SessionId;\n}',
+    declaration: 'export type SessionSelectModelRequest = {\n    readonly sessionId: SessionId;\n} & ModelChoice;',
   },
   {
     name: 'SessionSelectModelValue',
-    declaration: 'export interface SessionSelectModelValue {\n    readonly selected: ModelSelection;\n}',
+    declaration: 'export interface SessionSelectModelValue {\n    readonly selected: ModelChoice;\n}',
   },
   {
     name: 'SessionSeq',
@@ -13795,6 +13807,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type SubagentCatalogRow = {\n    readonly id: SessionId;\n    readonly activity: \'running\' | \'inactive\';\n} & KnownSubagentCatalogFields;',
   },
   {
+    name: 'SubagentDefaultModel',
+    declaration: 'export type SubagentDefaultModel = AllowedModelRoute | FallbackChainDefaultModel;',
+  },
+  {
     name: 'SubagentDelivery',
     declaration: 'export type SubagentDelivery = \'queue\' | \'steer\';',
   },
@@ -13856,15 +13872,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SubagentRuntime',
-    declaration: 'export class SubagentRuntime extends TypertRemoteService {\n    static Config;\n    static inject;\n    constructor(ctx: Context, private config: Config);\n    get maxActiveSubagents(): number;\n    resolveMaxDepth(configured?: number | \'provider-managed\'): number | undefined;\n    startActivation(spec: SubagentActivationSpec & {\n        readonly childId: SessionId;\n    }): Promise<SubagentActivation & {\n        readonly messageId: MessageId;\n    }>;\n    startActivation(spec: SubagentActivationSpec): Promise<SubagentActivation>;\n    rootOf(caller: Agent): Agent;\n    capacityOf(caller: Agent): SubagentCapacity;\n    namesOf(agent: Agent): SubagentMemberNames;\n    async resolveName(caller: Agent, name: string, signal: AbortSignal): Promise<SessionId>;\n    async waitForTreeWork(root: Agent): Promise<boolean>;\n    async sendMessage(sender: Agent, targetId: SessionId, content: ContentBlock[], options: SubagentSendMessageOptions): Promise<MessageId>;\n    interrupt(targetSessionId: SessionId, authority: SubagentInterruptAuthority): void;\n    async selectModel(childId: SessionId, selection: Readonly<ModelSelection>, authority: SubagentInterruptAuthority, signal: AbortSignal): Promise<ModelSelection>;\n    async drainDescendants(parents: readonly Agent[]): Promise<void>;\n    listDescendants(rootSessionId: SessionId, signal?: AbortSignal): Promise<SubagentDescendantListEntry[]>;\n    @Remote({ name: \'prompt\', resources: { session: request => request.childSessionId } })\n    async prompt(request: /* …truncated — full shape in source */',
+    declaration: 'export class SubagentRuntime extends TypertRemoteService {\n    static Config;\n    static inject;\n    constructor(ctx: Context, private config: Config);\n    get maxActiveSubagents(): number;\n    resolveMaxDepth(configured?: number | \'provider-managed\'): number | undefined;\n    startActivation(spec: SubagentActivationSpec & {\n        readonly childId: SessionId;\n    }): Promise<SubagentActivation & {\n        readonly messageId: MessageId;\n    }>;\n    startActivation(spec: SubagentActivationSpec): Promise<SubagentActivation>;\n    rootOf(caller: Agent): Agent;\n    capacityOf(caller: Agent): SubagentCapacity;\n    namesOf(agent: Agent): SubagentMemberNames;\n    async resolveName(caller: Agent, name: string, signal: AbortSignal): Promise<SessionId>;\n    async waitForTreeWork(root: Agent): Promise<boolean>;\n    async sendMessage(sender: Agent, targetId: SessionId, content: ContentBlock[], options: SubagentSendMessageOptions): Promise<MessageId>;\n    interrupt(targetSessionId: SessionId, authority: SubagentInterruptAuthority): void;\n    async selectModel(childId: SessionId, selection: Readonly<ModelChoice>, authority: SubagentInterruptAuthority, signal: AbortSignal): Promise<ModelChoice>;\n    async drainDescendants(parents: readonly Agent[]): Promise<void>;\n    listDescendants(rootSessionId: SessionId, signal?: AbortSignal): Promise<SubagentDescendantListEntry[]>;\n    @Remote({ name: \'prompt\', resources: { session: request => request.childSessionId } })\n    async prompt(request: Subag /* …truncated — full shape in source */',
   },
   {
     name: 'SubagentSelectModelReceipt',
-    declaration: 'export interface SubagentSelectModelReceipt {\n    readonly selected: ModelSelection;\n}',
+    declaration: 'export interface SubagentSelectModelReceipt {\n    readonly selected: ModelChoice;\n}',
   },
   {
     name: 'SubagentSelectModelRequest',
-    declaration: 'export interface SubagentSelectModelRequest {\n    readonly childSessionId: SessionId;\n    readonly provider: string;\n    readonly model: string;\n    readonly reasoningEffort?: string;\n}',
+    declaration: 'export type SubagentSelectModelRequest = {\n    readonly childSessionId: SessionId;\n} & ({\n    readonly provider: string;\n    readonly model: string;\n    readonly reasoningEffort?: string;\n} | ModelChoice);',
   },
   {
     name: 'SubagentSendMessageOptions',

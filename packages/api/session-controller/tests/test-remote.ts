@@ -8,7 +8,7 @@ import { buildSessionHeader, SessionLogOffset, checkSessionLog } from '@deepseek
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
+import type { ModelChoice as AgentModelChoice, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
 import type {
   AdmittedPromptContentPart,
   AttachmentAdmissionPart,
@@ -95,9 +95,9 @@ export interface TestSessionRemote {
 
 /** Dependencies and policy supplied by a Session Controller unit harness. */
 export interface TestSessionRemoteDefaults {
-  readonly defaultModelSelection: () => AgentModelSelection
+  readonly defaultModelSelection: () => AgentModelChoice | AgentModelSelection
   readonly cwd: string
-  readonly saveDefaultModelSelection?: (selection: AgentModelSelection) => void | Promise<void>
+  readonly saveDefaultModelSelection?: (selection: AgentModelChoice | AgentModelSelection) => void | Promise<void>
   readonly listWorkSliceMs?: number
 }
 
@@ -341,24 +341,28 @@ async function installControllers(
   if (ctx.get('agentDefaultModel') === undefined) {
     ctx.provide('agentDefaultModel', {
       currentSelection: defaults.defaultModelSelection,
-      saveSelection: async (selection: AgentModelSelection) => {
+      saveSelection: async (selection: AgentModelChoice) => {
         await defaults.saveDefaultModelSelection?.(selection)
       },
     } as never)
   }
   if (ctx.get('llm') === undefined) {
+    const ordinaryDefault = () => {
+      const selection = defaults.defaultModelSelection()
+      return 'kind' in selection ? undefined : selection
+    }
     ctx.provide('llm', {
       listModels: async () => {
-        const selection = defaults.defaultModelSelection()
-        return [{ id: selection.model, name: selection.model }]
+        const selection = ordinaryDefault()
+        return selection === undefined ? [] : [{ id: selection.model, name: selection.model }]
       },
       listProviders: () => {
-        const selection = defaults.defaultModelSelection()
-        return [{ id: selection.provider, name: selection.provider }]
+        const selection = ordinaryDefault()
+        return selection === undefined ? [] : [{ id: selection.provider, name: selection.provider }]
       },
       isModelInCatalog: async (provider: string, model: string) => {
-        const selection = defaults.defaultModelSelection()
-        return provider === selection.provider && model === selection.model
+        const selection = ordinaryDefault()
+        return selection !== undefined && provider === selection.provider && model === selection.model
       },
     } as never)
   }

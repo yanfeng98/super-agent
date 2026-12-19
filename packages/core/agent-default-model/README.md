@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Give newly created agents a shared default provider and model when their sessions do not specify one. Provider, model, and reasoning effort are live Config fields. Saved selections update the active profile patch and apply to subsequent reads; per-session selection belongs to the [Agent model API](../agent/README.md).
+Give newly created agents a shared default provider and model, or a named fallback chain, when their sessions do not specify one. Provider, model, reasoning effort, and fallback chain are live Config fields. Saved selections update the active profile patch and apply to subsequent reads; per-session selection belongs to the [Agent model API](../agent/README.md).
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Mount this package wherever agents are created without an explicit model route. 
 
 ### Configure the default
 
-The composition requires a provider and model. Consumers read the live references even when no configuration editor is mounted.
+The composition requires either a provider and model or a `fallbackChain` identifier. Consumers read the live references even when no configuration editor is mounted.
 
 ```yaml
 - name: '@deepseek-ai/dsh-agent-default-model'
@@ -40,18 +40,20 @@ The composition requires a provider and model. Consumers read the live reference
 
 | Field | Default | Meaning |
 |---|---|---|
-| `provider` | required | Registered provider route for fresh agents |
-| `model` | required | Provider-owned model id for fresh agents |
+| `provider` | required without `fallbackChain` | Registered provider route for fresh agents |
+| `model` | required without `fallbackChain` | Provider-owned model id for fresh agents |
+| `fallbackChain` | optional | Selected fallback chain identifier; when set it takes precedence over provider and model |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-agent-default-model) lists every accepted field. `reasoningEffort` is optional; saving a selection without it removes that field from the profile’s complete config override.
+The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-agent-default-model) lists every accepted field. `reasoningEffort` is optional; saving a selection without it removes that field from the profile’s complete config override. A blank `fallbackChain` or a configuration with neither a chain nor a complete provider/model pair is refused at load and write time.
 
 ### Read and change the default
 
-`currentSelection()` returns a detached `{ provider, model, reasoningEffort? }` for a newly created agent; `saveSelection()` stores the complete selection for later agents.
+`currentSelection()` returns a detached ordinary `{ provider, model, reasoningEffort? }` selection or `{ kind: 'fallback-chain', chainId }` choice for a newly created agent; `saveSelection()` stores the complete choice for later agents. Saving a chain writes its identifier and omits provider, model, and reasoning effort so the chain’s entries and defaults apply.
 
 ```text
 const selection = ctx.agentDefaultModel.currentSelection()
 await ctx.agentDefaultModel.saveSelection({ provider, model, reasoningEffort: 'high' })
+await ctx.agentDefaultModel.saveSelection({ kind: 'fallback-chain', chainId: 'fast' })
 ```
 
 Without a configuration editor, `saveSelection()` is a no-op. The service does not validate catalog membership; the consumer opening a model request owns availability diagnostics.

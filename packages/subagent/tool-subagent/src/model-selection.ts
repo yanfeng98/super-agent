@@ -141,8 +141,9 @@ export function requestedAgentOptions(
   }
 
   assertAllowedModelSelection(policy, parentOptions, { provider: request.provider, model: request.model })
+  const { fallbackChain: _configuredChain, ...base } = configured ?? {}
   return {
-    ...configured,
+    ...base,
     provider: request.provider,
     model: request.model,
     // Explicit undefined also clears compatible parent effort during child-option merging.
@@ -183,6 +184,7 @@ export function hasConfiguredLlmSelection(options: AgentOptions | undefined): bo
   return options?.provider !== undefined
     || options?.model !== undefined
     || options?.reasoningEffort !== undefined
+    || options?.fallbackChain !== undefined
 }
 
 /**
@@ -202,6 +204,18 @@ export async function preflightChildLlmRoute(
   signal: AbortSignal,
   inheritParentReasoningEffort = true,
 ): Promise<void> {
+  const requestedOrdinary = requested?.provider !== undefined || requested?.model !== undefined
+  const fallbackChain = requested?.fallbackChain
+    ?? (requestedOrdinary ? undefined : parentOptions.fallbackChain)
+  if (fallbackChain !== undefined) {
+    if (llm.getFallbackChain(String(fallbackChain)) === undefined) {
+      throw new SubagentError(
+        `fallback chain "${String(fallbackChain)}" is not configured; configure the chain or choose another model`,
+        'MODEL_UNAVAILABLE',
+      )
+    }
+    return
+  }
   const provider = requested?.provider ?? parentOptions.provider
   const model = requested?.model ?? parentOptions.model
   if (provider === undefined || model === undefined) {

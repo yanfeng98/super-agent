@@ -16,8 +16,10 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
-import type { ModelSelection } from '@deepseek-ai/dsh-agent/types'
+import type { ModelChoice } from '@deepseek-ai/dsh-agent/types'
 import type { SessionSelectModelRequest } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
+import type { FallbackChainId } from '@deepseek-ai/dsh-llm/types'
 import type { ModelSelectionProjection } from '@deepseek-ai/dsh-agent/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
@@ -73,8 +75,8 @@ const GROUPS = [{
 /** Boot the plugin over fake faces + a stateful fake host (current moves on selectModel). */
 async function bench(locale: 'zh' | 'en' = 'zh') {
   const ctx = new Context()
-  let defaultSelection: ModelSelection = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }
-  let selected = defaultSelection
+  let defaultSelection: ModelChoice = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }
+  let selected: ModelChoice = defaultSelection
   const calls = { models: 0, select: 0, childSelect: 0 }
   let lastSelection: SessionSelectModelRequest | SubagentSelectModelRequest | undefined
   const projections = new Map<SessionId, ProjectionValueStore>()
@@ -83,16 +85,19 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
   let routable = true
   let catalogFailure = false
   let groups = GROUPS
+  let chains: ModelCatalog['chains'] = []
   let selectionFailure: RemoteError<'session/writer-held'> | undefined
-  const acceptSelection = async (payload: Pick<SessionSelectModelRequest, 'provider' | 'model' | 'reasoningEffort'>) => {
+  const acceptSelection = async (payload: { readonly kind: 'fallback-chain'; readonly chainId: FallbackChainId } | { readonly provider: string; readonly model: string; readonly reasoningEffort?: string }) => {
     if (selectionFailure !== undefined) return Promise.resolve({ ok: false as const, error: selectionFailure })
-    selected = {
-      provider: payload.provider,
-      model: payload.model,
-      ...payload.reasoningEffort === undefined
-        ? {}
-        : { reasoningEffort: brandString<ReasoningEffortId>(payload.reasoningEffort) },
-    }
+    selected = 'kind' in payload
+      ? { kind: 'fallback-chain', chainId: payload.chainId }
+      : {
+        provider: payload.provider,
+        model: payload.model,
+        ...payload.reasoningEffort === undefined
+          ? {}
+          : { reasoningEffort: brandString<ReasoningEffortId>(payload.reasoningEffort) },
+      }
     ++seq
     return Promise.resolve({ ok: true as const, value: { selected } })
   }
@@ -107,6 +112,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
           routableProviders: routable ? ['deepseek-official'] : [],
           groups: routable ? groups : [],
           failures: [],
+          chains,
         },
       })
     },
@@ -220,7 +226,8 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
     rejectSelection: () => {
       selectionFailure = new RemoteError('session/writer-held', 'writer held', { sessionId: sid('owned') })
     },
-    setHostCurrent: (selection: ModelSelection) => { defaultSelection = selection },
+    setHostCurrent: (selection: ModelChoice) => { defaultSelection = selection },
+    setChains: (next: ModelCatalog['chains']) => { chains = next },
     setProjected: (id: SessionId, value: ModelSelectionProjection) => {
       projections.get(id)!.apply('modelSelection', value, SessionSeq(++seq))
     },
@@ -438,7 +445,7 @@ describe('ui-model-selection dual entry', () => {
           expect(face.directory.getSnapshot().groups[0]?.models[0]?.badge).toEqual(badge)
         })
       }
-      expect(face.directory.getSnapshot().current?.model).toBe('deepseek-v4-flash')
+      expect(face.directory.getSnapshot().current).toMatchObject({ model: 'deepseek-v4-flash' })
     } finally {
       await b.ctx.fiber.dispose()
     }
@@ -449,7 +456,7 @@ describe('ui-model-selection dual entry', () => {
     b.mint('s1')
     const face = b.seat().inject!(sid('s1'))
     face.load()
-    expect(face.directory.getSnapshot().current?.model).toBe('deepseek-v4-flash')
+    expect(face.directory.getSnapshot().current).toMatchObject({ model: 'deepseek-v4-flash' })
 
     b.remote.emit('settings/document-updated', ['llm-deepseek', 1])
     b.setProjected(sid('s1'), {
@@ -587,7 +594,7 @@ describe('ui-model-selection dual entry', () => {
       })
       const rows = await b.popup().options(projection('child'), new AbortController().signal)
       expect(face.available).toBe(true)
-      expect(face.directory.getSnapshot().current?.reasoningEffort).toBe('max')
+      expect(face.directory.getSnapshot().current).toMatchObject({ reasoningEffort: 'max' })
       expect(rows.find(row => row.active)?.id).toBe('deepseek-official/deepseek-v4-pro')
       await face.select({ provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'off' })
       expect(b.lastSelection()).toEqual({
@@ -596,10 +603,10 @@ describe('ui-model-selection dual entry', () => {
       })
       expect(b.calls.childSelect).toBe(1)
       expect(b.calls.select).toBe(0)
-      expect(face.directory.getSnapshot().current?.model).toBe('deepseek-v4-flash')
+      expect(face.directory.getSnapshot().current).toMatchObject({ model: 'deepseek-v4-flash' })
       const updated = await b.popup().options(projection('child'), new AbortController().signal)
       expect(updated.find(row => row.active)?.id).toBe('deepseek-official/deepseek-v4-flash')
-      expect(face.directory.getSnapshot().current?.reasoningEffort).toBe('off')
+      expect(face.directory.getSnapshot().current).toMatchObject({ reasoningEffort: 'off' })
     } finally { await scope.fiber.dispose(); await b.ctx.fiber.dispose() }
   })
 
@@ -705,4 +712,105 @@ it.each([false, true])('reports accepted switches with blank=%s and no refused s
     await face.select({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
     expect(b.track).not.toHaveBeenCalled()
   } finally { await scope.fiber.dispose(); await b.ctx.fiber.dispose() }
+})
+
+describe('fallback-chain model choices', () => {
+  const chain = (id: string, name: string) => ({
+    id: brandString<FallbackChainId>(id),
+    name,
+    entries: [
+      { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      { provider: 'external', model: 'deepseek-v4-flash' },
+    ],
+  })
+
+  it('lists chains separately, shares pending/settled state, and selects them for ordinary and continuable sessions', async () => {
+    const b = await bench('en')
+    const scope = b.mint('s1')
+    const childScope = b.mint('child')
+    b.address(sid('child'))
+    try {
+      b.setChains([chain('fast', 'Fast chain')])
+      b.remote.emit('llm/adapters-updated', [])
+      const face = b.seat().inject!(sid('s1'))
+      await b.ctx.modelDirectories.directoryFor(sid('s1')).load()
+      await vi.waitFor(() => { expect(face.directory.getSnapshot().chains).toHaveLength(1) })
+      const options = await b.popup().options(projection('s1'), new AbortController().signal)
+      expect(options.find(option => option.label === 'Fast chain')).toMatchObject({
+        id: 'chain/fast',
+        group: { name: 'chains', label: 'Fallback chains' },
+      })
+      expect(options.some(option => option.group?.name === 'deepseek-official')).toBe(true)
+
+      const choice = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+      const settled = face.select(choice)
+      expect(face.directory.getSnapshot()).toMatchObject({ status: 'selecting', pending: choice })
+      expect(await settled).toEqual({ ok: true, value: undefined })
+      expect(b.lastSelection()).toEqual({ sessionId: 's1', ...choice })
+      expect(b.hostCurrent()).toEqual(choice)
+      expect(face.directory.getSnapshot()).toMatchObject({ current: choice, routable: true, pending: null })
+      const updated = await b.popup().options(projection('s1'), new AbortController().signal)
+      expect(updated.find(option => option.active)?.id).toBe('chain/fast')
+
+      const childFace = b.seat().inject!(sid('child'))
+      await b.ctx.modelDirectories.directoryFor(sid('child')).load()
+      expect(await childFace.select(choice)).toEqual({ ok: true, value: undefined })
+      expect(b.lastSelection()).toEqual({ childSessionId: 'child', ...choice })
+      expect(b.calls).toMatchObject({ select: 1, childSelect: 1 })
+      expect(childFace.directory.getSnapshot()).toMatchObject({ current: choice, routable: true })
+
+      b.rejectSelection()
+      const refused = await childFace.select(choice)
+      expect(refused).toMatchObject({ ok: false })
+      expect(childFace.directory.getSnapshot()).toMatchObject({ current: choice, pending: null, status: 'error' })
+    } finally {
+      await scope.fiber.dispose()
+      await childScope.fiber.dispose()
+      await b.ctx.fiber.dispose()
+    }
+  })
+
+  it('accepts a fallback chain as the default and reports a deleted saved chain as unavailable', async () => {
+    const b = await bench('en')
+    const savedScope = b.mint('defaulted')
+    const goneScope = b.mint('gone')
+    try {
+      const choice = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+      b.setChains([chain('fast', 'Fast chain')])
+      b.setHostCurrent(choice)
+      b.remote.emit('llm/adapters-updated', [])
+      const face = b.seat().inject!(sid('defaulted'))
+      await b.ctx.modelDirectories.directoryFor(sid('defaulted')).load()
+      await vi.waitFor(() => {
+        expect(face.directory.getSnapshot()).toMatchObject({ current: choice, routable: true })
+      })
+
+      await face.select({ provider: 'deepseek-official', model: 'deepseek-v4-pro' })
+      expect(b.hostCurrent()).toMatchObject({ provider: 'deepseek-official', model: 'deepseek-v4-pro' })
+      expect(face.directory.getSnapshot().current).toMatchObject({
+        provider: 'deepseek-official', model: 'deepseek-v4-pro',
+      })
+
+      const goneFace = b.seat().inject!(sid('gone'))
+      await b.ctx.modelDirectories.directoryFor(sid('gone')).load()
+      b.setProjected(sid('gone'), {
+        lastUsed: null,
+        next: { kind: 'fallback-chain', chainId: brandString<FallbackChainId>('deleted') },
+      })
+      await vi.waitFor(() => {
+        expect(goneFace.directory.getSnapshot()).toMatchObject({
+          current: { kind: 'fallback-chain', chainId: 'deleted' },
+          routable: false,
+          status: 'ready',
+        })
+      })
+      const options = await b.popup().options(projection('gone'), new AbortController().signal)
+      expect(options.find(option => option.active)).toBeUndefined()
+      expect(options.some(option => option.label === 'Fast chain')).toBe(true)
+    } finally {
+      await savedScope.fiber.dispose()
+      await goneScope.fiber.dispose()
+      await b.ctx.fiber.dispose()
+    }
+  })
 })

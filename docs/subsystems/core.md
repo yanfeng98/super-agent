@@ -195,11 +195,16 @@ type AssistantStreamFrame =
  */
 interface AgentOptions {
   /** Provider route (must have a registered adapter at call time). */
-  provider?: string
+  provider?: string | undefined
   /** Model id interpreted by the selected provider adapter. */
-  model?: string
+  model?: string | undefined
   /** Adapter-owned reasoning effort for the selected provider/model route. */
   reasoningEffort?: ReasoningEffortId | undefined
+  /**
+   * Selected fallback chain identifier used until the Session records an
+   * explicit choice. When set it takes precedence over provider and model.
+   */
+  fallbackChain?: FallbackChainId | undefined
   /** Maximum output tokens for each conversation-model request. */
   maxTokens?: number
 }
@@ -207,7 +212,7 @@ interface AgentOptions {
 
 Step preparation requires `provider` and `model` before prompt assembly. The deprecated `agent/request` hook may change request controls but must preserve that route. An explicit `reasoningEffort` seeds the first request on that route; exact-model resolution validates it, while omission allows the adapter default to materialize. When present, `maxTokens` must be a positive safe integer and caps every conversation-model request; omission allows the exact-model adapter default to materialize before the request header, or otherwise leaves provider behavior unchanged. An agent-scoped `deployment:persona-prefix` prompt section may shadow the global default persona.
 
-`AgentLoop` registers `modelSelection` on `ctx.sessionProjections` and exposes selection operations through each `agent.model` instance. The fold includes inherited fork history. `model/selection` records a complete choice without entering model history. A matching request header clears `pending`; the latest request remains `lastUsed`. Adapter-defaulted effort is omitted so later requests resolve the default again. `next` is null only before either a choice or a request is recorded; in that case `AgentOptions` supplies the route. The [Agent model API](../../packages/core/agent/README.md) describes selection precedence and resume policy.
+`AgentLoop` registers `modelSelection` on `ctx.sessionProjections` and exposes selection operations through each `agent.model` instance. The fold includes inherited fork history. `model/selection` records a complete ordinary choice and `model/chain-selection` records a fallback-chain choice, both without entering model history. A matching request header clears an ordinary `pending` choice, while a chain choice stays selected across ordinary headers; the latest request remains `lastUsed` as the active concrete entry. Adapter-defaulted effort is omitted so later requests resolve the default again. `next` is the pending choice or `lastUsed`, and is null only before either a choice or a request is recorded; in that case `AgentOptions` supplies the route or `fallbackChain`. The [Agent model API](../../packages/core/agent/README.md) describes selection precedence and resume policy.
 
 ```ts type-equiv
 /** Agent-owned access to the model choice for future steps. */
@@ -216,19 +221,22 @@ interface Model {
    * Resolve the choice for the next step to begin preparation. Recorded choices
    * take precedence over the last request and then the Agent's live options.
    * This read neither starts a step nor changes an already-prepared step.
-   * @returns a detached choice, or undefined when no source names both provider and model.
+   * @returns a detached ordinary selection or fallback-chain choice, or
+   * undefined when no source names a chain or both provider and model.
    */
-  current(): Readonly<ModelSelection> | undefined
+  current(): Readonly<ModelChoice> | undefined
 
   /**
-   * Replace the next step's complete selection. Omitted effort follows adapter
-   * defaults without inheriting a previous effort or resolving defaults here.
-   * An equal recorded choice is a no-op; an options-only fallback is
-   * always recorded. Callers own model availability and capability validation.
-   * The append uses the Session's existing persistence and failure guarantees.
-   * @param selection - complete provider, model, and optional explicit effort.
+   * Replace the next step's complete choice. An ordinary selection with omitted
+   * effort follows adapter defaults without inheriting a previous effort or
+   * resolving defaults here; selecting an ordinary model ends a chain choice.
+   * Selecting the already recorded choice is a no-op; an options-only fallback
+   * is always recorded. Callers own model availability and capability
+   * validation. The append uses the Session's existing persistence and failure
+   * guarantees.
+   * @param selection - complete ordinary provider/model choice or fallback-chain choice.
    */
-  select(selection: Readonly<ModelSelection>): void
+  select(selection: Readonly<ModelChoice>): void
 
 }
 ```
@@ -254,18 +262,25 @@ interface ModelSelection {
 interface ModelSelectionProjectionState {
   /** Selection used by the latest recorded model request. */
   readonly lastUsed: ModelSelection | null
-  /** Later recorded selection not yet used by a matching model request. */
-  readonly pending: ModelSelection | null
+  /** Later recorded selection not yet retired by a matching ordinary request header. */
+  readonly pending: ModelChoice | null
 }
 ```
 
 ```ts type-equiv
 /** Client view of the durable model-selection fold. */
 interface ModelSelectionProjection {
-  /** Selection used by the latest recorded model request. */
+  /**
+   * Concrete selection used by the latest recorded model request. While the
+   * selected choice is a fallback chain, this is the active entry that last
+   * served a request.
+   */
   readonly lastUsed: ModelSelection | null
-  /** Selection the next model step uses; null while the Agent's initial options supply the route. */
-  readonly next: ModelSelection | null
+  /**
+   * Choice the next model step uses: an ordinary selection or a fallback chain;
+   * null while the Agent's initial options supply the route.
+   */
+  readonly next: ModelChoice | null
 }
 ```
 
@@ -507,19 +522,19 @@ Owns the default model selection independently of any Host or transport. Each op
 
 ```ts cordis-catalog
 /**
- * Read the current default model selection.
- * @returns a detached provider, model, and optional reasoning selection.
+ * Read the current default model choice.
+ * @returns a detached ordinary provider/model selection or fallback-chain choice.
  */
-currentSelection(): ModelSelection
+currentSelection(): ModelChoice
 
 /**
- * Save the complete default model selection. A deployment without a configuration
+ * Save the complete default model choice. A deployment without a configuration
  * editor keeps its composition entry. Saves commit in submission order; a failed
  * save rejects its caller without blocking later saves.
- * @param next - resolved selection accepted by an entry point.
+ * @param next - resolved ordinary selection or fallback-chain choice accepted by an entry point.
  * @returns fulfillment after the optional profile write settles.
  */
-async saveSelection(next: ModelSelection): Promise<void>
+async saveSelection(next: ModelChoice): Promise<void>
 ```
 
 Source: [`packages/core/agent-default-model/src/index.ts`](../../packages/core/agent-default-model/src/index.ts)

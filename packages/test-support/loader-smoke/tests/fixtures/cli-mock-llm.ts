@@ -77,7 +77,7 @@ export function apply(ctx: Context): void {
   ctx.on('tools/execute', async (exec, next) => {
     const result = await next()
     const current = exec.agent === undefined ? undefined : exec.agent.model.current()
-    if (exec.agent !== undefined && current !== undefined) {
+    if (exec.agent !== undefined && current !== undefined && !('kind' in current)) {
       exec.agent.model.select({ provider: current.provider, model: current.model, reasoningEffort: OFF })
     }
     return result

@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 配置默认值
 
-组合要求提供 provider 和模型。即使没有挂载配置编辑器，消费者也可读取即时引用。
+组合需要提供 provider 与模型，或提供 `fallbackChain` 标识符。即使没有挂载配置编辑器，消费者也可读取即时引用。
 
 ```yaml
 - name: '@deepseek-ai/dsh-agent-default-model'
@@ -40,18 +40,20 @@ kind: "package-reference"
 
 | 字段 | 默认值 | 含义 |
 |---|---|---|
-| `provider` | 必填 | 新 agent 使用的已注册提供方路由 |
-| `model` | 必填 | 新 agent 使用的、由提供方持有的模型 id |
+| `provider` | 未设置 `fallbackChain` 时必填 | 新 agent 使用的已注册提供方路由 |
+| `model` | 未设置 `fallbackChain` 时必填 | 新 agent 使用的、由提供方持有的模型 id |
+| `fallbackChain` | 可选 | 所选回退链标识符；设置时优先于 provider 与 model |
 
-生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-agent-default-model) 列出所有接受的字段。`reasoningEffort` 是可选的；保存不含此字段的选择，会从 profile 的完整配置覆盖中移除此字段。
+生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-agent-default-model) 列出所有接受的字段。`reasoningEffort` 是可选的；保存不含此字段的选择，会从 profile 的完整配置覆盖中移除此字段。空的 `fallbackChain`，或既没有链也没有完整 provider/model 组合的配置，会在加载与写入时被拒绝。
 
 ### 读取与更改默认值
 
-`currentSelection()` 为新创建的 agent 返回一份独立的 `{ provider, model, reasoningEffort? }`；`saveSelection()` 为后续 agent 保存完整选择。
+`currentSelection()` 为新创建的 agent 返回一份独立的普通 `{ provider, model, reasoningEffort? }` 选择或 `{ kind: 'fallback-chain', chainId }` 选择；`saveSelection()` 为后续 agent 保存完整选择。保存回退链会写入其标识符并省略 provider、model 与推理强度，以应用回退链条目的配置与默认值。
 
 ```text
 const selection = ctx.agentDefaultModel.currentSelection()
 await ctx.agentDefaultModel.saveSelection({ provider, model, reasoningEffort: 'high' })
+await ctx.agentDefaultModel.saveSelection({ kind: 'fallback-chain', chainId: 'fast' })
 ```
 
 没有配置编辑器时，`saveSelection()` 不执行写入。此服务不验证目录成员资格；发起模型请求的消费者负责可用性诊断。

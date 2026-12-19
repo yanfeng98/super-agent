@@ -47,6 +47,7 @@ function renderSubagent(
     enabled: false,
     candidates: [],
     defaultCandidates: [],
+    defaultChains: [],
     defaultKey: undefined,
     catalogStatus: 'idle',
     catalogPartial: false,
@@ -342,5 +343,31 @@ describe('SubagentCard', () => {
     renderSubagent({ available: false })
     expect(screen.getByRole('switch')).toBeTruthy()
     expect(screen.queryByLabelText(en.subagentMaxDepth)).toBeNull()
+  })
+})
+
+describe('Subagent default model fallback chains', () => {
+  it('lists chains in their own menu group and stages a chain default', () => {
+    const { actions } = renderSubagent({ available: false }, {
+      catalogStatus: 'ready',
+      defaultKey: 'alpha\0fast',
+      defaultCandidates: [{
+        key: 'alpha\0fast', provider: 'alpha', model: 'fast', providerName: 'Alpha API',
+        modelName: 'Fast', available: true, selected: true,
+      }],
+      defaultChains: [
+        { key: 'chain:primary', chainId: 'primary', name: 'Primary chain', available: true, selected: false },
+        { key: 'chain:deleted', chainId: 'deleted', name: 'deleted', available: false, selected: false },
+      ],
+    })
+    const picker = screen.getByRole('button', { name: `${en.subagentDefaultModel} Fast · Alpha API` })
+    fireEvent.click(picker)
+    const menu = within(screen.getByRole('menu'))
+    expect(menu.getByText(en.subagentModelSelectionChains)).toBeTruthy()
+    expect(menu.getByRole('menuitem', { name: 'Primary chain' })).toBeTruthy()
+    expect(menu.getByText(en.subagentModelSelectionUnavailableGroup)).toBeTruthy()
+    expect(menu.getByRole('menuitem', { name: 'deleted' })).toBeTruthy()
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Primary chain' }))
+    expect(actions.selectDefault).toHaveBeenCalledWith('chain:primary')
   })
 })

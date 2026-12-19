@@ -88,7 +88,7 @@ const configure = (maxTokens: number): ConfigureCall =>
 
 服务配置中的 `fallbackChains` 是有名称的模型条目有序集合：每个条目指定提供方、模型和可选的推理强度，每条链还可设置可选的每项重试上限 `retryLimit`。已存储的回退链在加载和每次设置写入时校验：标识符与名称必须非空且唯一；每条链至少需要两个不同的提供方/模型条目；同一链内不得重复提供方/模型组合；设置 `retryLimit` 时必须为非负整数。无效配置会导致激活失败或拒绝写入，并给出 `validateFallbackChains` 的字段诊断。链的显示名称改变时，稳定的标识符保持不变。
 
-`listFallbackChains()` 按配置顺序返回共享目录中分离的已解析回退链，其中标识符与推理强度带品牌类型；`getFallbackChain(id)` 按稳定标识符解析单条链。`@deepseek-ai/dsh-llm/fallback-chain` 子路径导出生产方与配置界面使用的配置类型、校验、问题格式化与解析函数。`fallbackChains` 字段为 volatile，因此已存储的编辑无需重挂载服务即可更新目录；`models/catalog` 返回的模型目录会把同一组回退链与提供方模型分组分开列出。
+`listFallbackChains()` 按配置顺序返回共享目录中分离的已解析回退链，其中标识符与推理强度带品牌类型；`getFallbackChain(id)` 按稳定标识符解析单条链。`FallbackChainChoice`（`{ kind: 'fallback-chain', chainId }`）与 `isFallbackChainChoice` 标识选择回退链而非普通提供方/模型路由的持久模型选择。`@deepseek-ai/dsh-llm/fallback-chain` 子路径导出生产方与配置界面使用的配置类型、校验、问题格式化、解析与回退链选择守卫。`fallbackChains` 字段为 volatile，因此已存储的编辑无需重挂载服务即可更新目录；`models/catalog` 返回的模型目录会把同一组回退链与提供方模型分组分开列出。
 
 ### 你可以做什么
 

@@ -11,6 +11,7 @@ import type {
   AgentOptions,
   AgentStatus,
   CancelOptions,
+  ModelChoice,
   ModelSelection,
   ModelSelectionProjectionState,
   InboxTarget,
@@ -18,12 +19,13 @@ import type {
   RequestErrorAction,
 } from '@deepseek-ai/dsh-agent'
 import { AgentModel, agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent'
-import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
+import type { FallbackChain, FallbackChainId, GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
 import {
   LlmError,
   createAssistantMessage,
   createDeveloperMessage,
   errorChain,
+  isFallbackChainChoice,
   markAgentLoopRequest,
 } from '@deepseek-ai/dsh-llm'
 import { assertNever, deepFreeze } from '@deepseek-ai/dsh-util-values'
@@ -123,6 +125,8 @@ export class ReactLoopAgent implements Agent {
 
   /** Whether this loop instance has appended its initial/resume request anchor. */
   private requestHeaderLogged = false
+  /** Turn-scoped fallback-chain snapshot and active position; reset at each new turn. */
+  private turnChain: { readonly turn: number; readonly chainId: FallbackChainId; readonly chain: FallbackChain } | undefined
   /** Surface generation at attachment or the preceding built request. */
   private requestSurfaceGeneration: number
   private readonly runtimeContext: RuntimeContextProjection
@@ -283,15 +287,60 @@ export class ReactLoopAgent implements Agent {
     }
   }
 
+  /**
+   * Resolve the next step's concrete selection. A fallback chain snapshots its
+   * latest configuration on first use in a turn and starts from its first entry;
+   * later steps of the same turn reuse that snapshot so edits apply at the next turn.
+   * @param choice - recorded or options-sourced model choice.
+   * @param turn - turn whose snapshot applies.
+   * @returns the concrete provider, model, and optional effort for the step.
+   */
+  private resolveStepSelection(choice: Readonly<ModelChoice>, turn: number): ModelSelection {
+    if (!isFallbackChainChoice(choice)) {
+      return {
+        provider: choice.provider,
+        model: choice.model,
+        ...choice.reasoningEffort === undefined ? {} : { reasoningEffort: choice.reasoningEffort },
+      }
+    }
+    let chain: FallbackChain | undefined
+    if (this.turnChain?.turn === turn && this.turnChain.chainId === choice.chainId) {
+      chain = this.turnChain.chain
+    } else {
+      chain = this.loopCtx.llm.getFallbackChain(String(choice.chainId))
+      if (chain === undefined) {
+        throw new Error(
+          `agent "${this.id}": fallback chain "${String(choice.chainId)}" is not configured; `
+          + 'configure the chain in Models settings or select another model',
+        )
+      }
+      // Record an options-sourced chain choice once the current catalog resolves it;
+      // an already recorded chain selection is a no-op.
+      this.model.select(choice)
+      this.turnChain = { turn, chainId: choice.chainId, chain }
+    }
+    const entry = chain.entries[0]
+    /* v8 ignore next -- configured chains are validated to contain entries */
+    if (entry === undefined) {
+      throw new Error(`agent "${this.id}": fallback chain "${String(choice.chainId)}" has no entries; configure the chain in Models settings`)
+    }
+    return {
+      provider: entry.provider,
+      model: entry.model,
+      ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
+    }
+  }
+
   private async preStep(target: InboxTarget, position: { turn: number; step: number }): Promise<PreparedStep> {
     /* v8 ignore next -- private callers establish the running phase before proposing a step */
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
     const signal = this.phase.abort.signal
     const claimed = this.inbox.claim(target, position.turn)
-    const selection = this.model.current()
-    if (selection === undefined) {
+    const choice = this.model.current()
+    if (choice === undefined) {
       throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
     }
+    const selection = this.resolveStepSelection(choice, position.turn)
     const toolStep = ToolStep.capture(this.loopCtx.tools, this)
     const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection, toolStep })
     signal.throwIfAborted()
@@ -320,6 +369,7 @@ export class ReactLoopAgent implements Agent {
     const { signal } = phase.abort
     signal.throwIfAborted()
     const turn = phase.turn + 1
+    this.turnChain = undefined
     try {
       this.session.append('turn/start', { turn })
     } catch (error: unknown) {

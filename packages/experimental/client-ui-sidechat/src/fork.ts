@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type { Agent, AgentSetup } from '@deepseek-ai/dsh-agent'
+import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
@@ -219,9 +220,22 @@ export async function forkSideConversation(
         ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
       },
       agentOptions: {
-        get provider() { return defaults.currentSelection().provider },
-        get model() { return defaults.currentSelection().model },
-        get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
+        get provider() {
+          const choice = defaults.currentSelection()
+          return isFallbackChainChoice(choice) ? undefined : choice.provider
+        },
+        get model() {
+          const choice = defaults.currentSelection()
+          return isFallbackChainChoice(choice) ? undefined : choice.model
+        },
+        get reasoningEffort() {
+          const choice = defaults.currentSelection()
+          return isFallbackChainChoice(choice) ? undefined : choice.reasoningEffort
+        },
+        get fallbackChain() {
+          const choice = defaults.currentSelection()
+          return isFallbackChainChoice(choice) ? choice.chainId : undefined
+        },
       },
       setup: composition.setup,
     })

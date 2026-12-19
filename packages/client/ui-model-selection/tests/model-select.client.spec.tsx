@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { RemoteError, responsiveHooks, SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelChoice } from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ComponentProps } from 'react'
 import type { OwnerOf } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -12,6 +12,7 @@ import { ModelSelect } from '../src/client/ModelSelect.tsx'
 import { en, zh } from '../src/client/locales.ts'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import type { FallbackChainId } from '@deepseek-ai/dsh-llm/types'
 import { createDocumentPortal } from '@deepseek-ai/dsh-client-ui-renderer/src/client/document-portal.tsx'
 
 /** The renderer's portal into this test document, as a mounted Slot receives it. */
@@ -56,6 +57,7 @@ function state(overrides: Partial<ModelDirectoryState> = {}): ModelDirectoryStat
       }],
     }],
     failures: [],
+    chains: [],
     status: 'ready',
     pending: null,
     error: null,
@@ -97,7 +99,7 @@ describe('ModelSelect label slot', () => {
       id, name: `${id} gateway`, models: [{ id: 'same-model', name: 'Same model' }],
     }))
     const directory = createSnapshotStore(state({ groups, current: { provider: 'trusted', model: 'same-model' } }))
-    const select = vi.fn(async (selection: ModelSelection) => {
+    const select = vi.fn(async (selection: ModelChoice) => {
       directory.update((snapshot) => { snapshot.current = selection })
       return { ok: true as const, value: undefined }
     })
@@ -213,7 +215,7 @@ describe('ModelSelect catalog badges', () => {
 describe('ModelSelect reasoning effort', () => {
   it('renders effort names without descriptions and submits the effort as part of the session selection', async () => {
     const directory = createSnapshotStore<ModelDirectoryState>(state())
-    const select = vi.fn(async (selection: ModelSelection) => {
+    const select = vi.fn(async (selection: ModelChoice) => {
       directory.set(state({ current: selection }))
       return { ok: true as const, value: undefined }
     })
@@ -462,7 +464,7 @@ describe('ModelSelect reasoning effort', () => {
     }]
     const directory = createSnapshotStore<ModelDirectoryState>(state({ groups }))
     let settle!: () => void
-    const select = vi.fn((selection: ModelSelection) => {
+    const select = vi.fn((selection: ModelChoice) => {
       directory.set(state({ groups, status: 'selecting', pending: selection }))
       return new Promise<{ ok: true; value: undefined }>((resolve) => {
         settle = () => {
@@ -497,7 +499,7 @@ describe('ModelSelect reasoning effort', () => {
 
   it('spins on the chosen effort row only', () => {
     const directory = createSnapshotStore<ModelDirectoryState>(state())
-    const select = vi.fn((selection: ModelSelection) => {
+    const select = vi.fn((selection: ModelChoice) => {
       directory.set(state({ status: 'selecting', pending: selection }))
       return new Promise<undefined>(() => {})
     })
@@ -1224,4 +1226,88 @@ it('dismisses contributed options with focus on the trigger before opening anoth
     expect(document.activeElement).toBe(trigger)
   })
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+describe('ModelSelect fallback chains', () => {
+  const chain = (id: string, name: string) => ({
+    id: brandString<FallbackChainId>(id),
+    name,
+    entries: [
+      { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      { provider: 'external', model: 'deepseek-v4-flash' },
+    ],
+  })
+
+  it('shows the selected chain, lists chains in their own group, and omits effort controls', async () => {
+    const fast = chain('fast', 'Fast chain')
+    const slow = chain('slow', 'Slow chain')
+    const directory = createSnapshotStore<ModelDirectoryState>(state({
+      chains: [fast, slow],
+      current: { kind: 'fallback-chain', chainId: fast.id },
+    }))
+    const select = vi.fn(async (_selection: ModelChoice) => ({ ok: true as const, value: undefined }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
+      resolveText={resolveText} select={select} t={t} />)
+
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 Fast chain' })
+    expect(trigger.textContent).toBe('Fast chain')
+    expect(trigger.querySelector('[data-chain-id="fast"]')).toBeTruthy()
+    expect(trigger.querySelector('[data-provider-id]')).toBeNull()
+    fireEvent.click(trigger)
+    expect(screen.getByRole('menuitem', { name: /^模型/ }).textContent).toContain('Fast chain')
+    expect(screen.queryByRole('menuitem', { name: /推理等级/ })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^模型/ }))
+    const chainGroup = screen.getByRole('group', { name: '回退链' })
+    const rows = within(chainGroup).getAllByRole('menuitemradio')
+    expect(rows.map(row => row.textContent)).toEqual(['Fast chain', 'Slow chain'])
+    expect(rows[0]!.getAttribute('aria-checked')).toBe('true')
+    expect(rows[1]!.getAttribute('aria-checked')).toBe('false')
+    expect(screen.queryByRole('menuitemradio', { name: /推理等级|Low|High|Max/ })).toBeNull()
+    fireEvent.click(rows[1]!)
+    await waitFor(() => { expect(select).toHaveBeenCalledWith({ kind: 'fallback-chain', chainId: slow.id }) })
+  })
+
+  it('spins on a pending chain row and shows no effort control while it is pending', () => {
+    const fast = chain('fast', 'Fast chain')
+    const pending = { kind: 'fallback-chain' as const, chainId: fast.id }
+    const directory = createSnapshotStore<ModelDirectoryState>(state({
+      chains: [fast],
+      current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      pending,
+      status: 'selecting',
+    }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
+      resolveText={resolveText} select={vi.fn()} t={t} />)
+    const trigger = screen.getByRole('button', { name: /选择模型，当前 DeepSeek-V4-Flash/ })
+    expect(trigger.getAttribute('aria-busy')).toBe('true')
+    expect(trigger.querySelector('[data-state="ongoing"]')).not.toBeNull()
+    // A pending chain selection does not unlock the effort pane; open the model pane instead.
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: /^模型/ }))
+    const chainRow = screen.getByRole('menuitemradio', { name: 'Fast chain' })
+    expect(chainRow.querySelector('[data-state="ongoing"]')).not.toBeNull()
+    expect(chainRow.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('reports a deleted saved chain as unavailable and lets an ordinary model replace it', async () => {
+    const gone = brandString<FallbackChainId>('gone')
+    const directory = createSnapshotStore<ModelDirectoryState>(state({
+      chains: [],
+      current: { kind: 'fallback-chain', chainId: gone },
+    }))
+    const select = vi.fn(async (_selection: ModelChoice) => ({ ok: true as const, value: undefined }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
+      resolveText={resolveText} select={select} t={t} />)
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 回退链不可用：gone' })
+    expect(trigger.textContent).toBe('回退链不可用：gone')
+    expect(trigger.querySelector('[data-provider-id]')).toBeNull()
+    fireEvent.click(trigger)
+    // An unresolved selection opens the model pane directly, where chains are absent.
+    expect(screen.queryByRole('menuitem', { name: /推理等级/ })).toBeNull()
+    expect(screen.queryByRole('group', { name: '回退链' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /DeepSeek-V4-Flash/ }))
+    await waitFor(() => {
+      expect(select).toHaveBeenCalledWith({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
+    })
+  })
 })

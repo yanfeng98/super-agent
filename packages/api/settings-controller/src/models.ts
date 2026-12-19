@@ -1,7 +1,7 @@
 /** Shared projection of the live LLM registry into the browser model catalog. */
 
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import { isFallbackChainChoice, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
@@ -64,7 +64,15 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
   const groups = catalog.flatMap(item => item.kind === 'group' ? [item.group] : [])
     .filter(group => group.models.length > 0)
   return {
-    default: { ...defaultSelection },
+    default: isFallbackChainChoice(defaultSelection)
+      ? { kind: 'fallback-chain', chainId: defaultSelection.chainId }
+      : {
+        provider: defaultSelection.provider,
+        model: defaultSelection.model,
+        ...(defaultSelection.reasoningEffort === undefined
+          ? {}
+          : { reasoningEffort: String(defaultSelection.reasoningEffort) }),
+      },
     routableProviders: groups.map(group => group.id),
     groups,
     failures: catalog.flatMap(item => item.kind === 'failure' ? [item.failure] : []),
@@ -129,6 +137,7 @@ export class ModelController extends TypertRemoteService {
     if (model === undefined) throw new RemoteError('models/provider-models-unavailable',
       `provider "${provider}" has no available models`, { provider })
     const saved = this.ctx.agentDefaultModel.currentSelection()
+    if (isFallbackChainChoice(saved)) return
     if (saved.provider === provider && models.some(listed => listed.id === saved.model)) return
     const selection = { provider, model: model.id,
       ...model.reasoning?.defaultEffort === undefined ? {}

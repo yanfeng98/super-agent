@@ -71,12 +71,25 @@ export function SubagentModelSelectionFields(props: SubagentModelSelectionFields
       if (model.key === defaultKey) defaultLabel = fullName
     }
   }
-  if (defaults.unavailable.length > 0) {
+  const availableChains = state.defaultChains.filter(chain => chain.available)
+  const unavailableChains = state.defaultChains.filter(chain => !chain.available)
+  if (availableChains.length > 0) {
+    items.push({ type: 'label', id: 'chains', text: t('subagentModelSelectionChains') })
+    for (const chain of availableChains) {
+      items.push({ id: chain.key, label: chain.name })
+      if (chain.key === defaultKey) defaultLabel = chain.name
+    }
+  }
+  if (defaults.unavailable.length > 0 || unavailableChains.length > 0) {
     items.push({ type: 'label', id: 'unavailable', text: t('subagentModelSelectionUnavailableGroup') })
     for (const model of defaults.unavailable) {
       const label = `${model.provider}/${model.model}`
       items.push({ id: model.key, label })
       if (model.key === defaultKey) defaultLabel = label
+    }
+    for (const chain of unavailableChains) {
+      items.push({ id: chain.key, label: chain.name })
+      if (chain.key === defaultKey) defaultLabel = chain.name
     }
   }
   const renderCandidate = (candidate: SubagentModelCandidate) => (

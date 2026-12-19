@@ -20,12 +20,19 @@ const CONTROL_ID_SCHEMAS = {
   'subagent.interrupt': z.object({
     childSessionId: SESSION_ID_SCHEMA,
   }),
-  'subagent.selectModel': z.object({
-    childSessionId: SESSION_ID_SCHEMA,
-    provider: z.string().min(1),
-    model: z.string().min(1),
-    reasoningEffort: z.string().min(1).optional(),
-  }),
+  'subagent.selectModel': z.union([
+    z.object({
+      childSessionId: SESSION_ID_SCHEMA,
+      provider: z.string().min(1),
+      model: z.string().min(1),
+      reasoningEffort: z.string().min(1).optional(),
+    }),
+    z.object({
+      childSessionId: SESSION_ID_SCHEMA,
+      kind: z.literal('fallback-chain'),
+      chainId: z.string().min(1),
+    }),
+  ]),
 } as const
 
 /**

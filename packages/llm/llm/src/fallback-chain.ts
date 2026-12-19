@@ -84,6 +84,27 @@ export interface FallbackChain {
   readonly retryLimit?: number
 }
 
+/**
+ * A durable model choice that selects one named fallback chain instead of an
+ * ordinary provider/model route. The discriminant keeps chain selections
+ * distinct from ordinary model selections in durable records and wire values.
+ */
+export interface FallbackChainChoice {
+  /** Discriminant separating a chain choice from an ordinary model selection. */
+  readonly kind: 'fallback-chain'
+  /** Stable identifier of the selected fallback chain. */
+  readonly chainId: FallbackChainId
+}
+
+/**
+ * Whether a model choice or wire value names a fallback chain.
+ * @param value - candidate model choice or untyped wire value.
+ * @returns whether the value carries the fallback-chain discriminant.
+ */
+export function isFallbackChainChoice(value: unknown): value is FallbackChainChoice {
+  return typeof value === 'object' && value !== null && Reflect.get(value, 'kind') === 'fallback-chain'
+}
+
 function trimmed(value: string): string {
   return value.trim()
 }

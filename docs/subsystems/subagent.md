@@ -231,19 +231,21 @@ type SubagentInterruptAuthority =
 
 ```ts type-equiv
 /** Complete human-selected model choice for a continuable child. */
-interface SubagentSelectModelRequest {
-  readonly childSessionId: SessionId
-  readonly provider: string
-  readonly model: string
-  /** Omission clears an explicit effort and uses the selected model's default. */
-  readonly reasoningEffort?: string
-}
+type SubagentSelectModelRequest = { readonly childSessionId: SessionId } & (
+  | {
+    readonly provider: string
+    readonly model: string
+    /** Omission clears an explicit effort and uses the selected model's default. */
+    readonly reasoningEffort?: string
+  }
+  | ModelChoice
+)
 ```
 
 ```ts type-equiv
 /** Choice returned after the child's persistence barrier confirms it. */
 interface SubagentSelectModelReceipt {
-  readonly selected: ModelSelection
+  readonly selected: ModelChoice
 }
 ```
 
@@ -438,11 +440,11 @@ Host settings owner whose current value authorizes explicit child routes and nam
 allowedRoutes(): AllowedModelRoute[] | undefined
 
 /**
- * Read the route a child uses when its delegation names none. Each call
+ * Read the model choice a child uses when its delegation names none. Each call
  * samples the live setting, independently of `enabled` and `allowedModels`.
- * @returns a detached route, or undefined when the setting names none.
+ * @returns a detached ordinary route or fallback-chain choice, or undefined when the setting names none.
  */
-defaultRoute(): AllowedModelRoute | undefined
+defaultChoice(): SubagentDefaultModel | undefined
 ```
 
 Source: [`packages/subagent/tool-subagent/src/model-selection-settings.ts`](../../packages/subagent/tool-subagent/src/model-selection-settings.ts)
@@ -570,7 +572,7 @@ interrupt(targetSessionId: SessionId, authority: SubagentInterruptAuthority): vo
  * @throws {SubagentError} when access or child availability fails;
  * PERSISTENCE_UNCONFIRMED means the choice may have changed but durability is unknown.
  */
-async selectModel( childId: SessionId, selection: Readonly<ModelSelection>, authority: SubagentInterruptAuthority, signal: AbortSignal, ): Promise<ModelSelection>
+async selectModel( childId: SessionId, selection: Readonly<ModelChoice>, authority: SubagentInterruptAuthority, signal: AbortSignal, ): Promise<ModelChoice>
 
 /**
  * Close admission and stop all instances in the selected subagent trees, then await
@@ -664,7 +666,7 @@ registerProvider(provider: SubagentProvider): () => void
 getProvider(name: string): SubagentProvider | undefined
 ```
 
-Types: [Agent](core.md) · [ContentBlock](llm-streaming.md) · [MessageId](llm-streaming.md) · [ModelSelection](core.md) · [SessionId](core.md)
+Types: [Agent](core.md) · [ContentBlock](llm-streaming.md) · [MessageId](llm-streaming.md) · [ModelChoice](core.md) · [SessionId](core.md)
 
 Source: [`packages/subagent/subagent/src/index.ts`](../../packages/subagent/subagent/src/index.ts)
 

@@ -81,13 +81,20 @@ export function ModelField({ id, value, onChange }: { id: string; value: RoleMod
   }
   const models = catalog?.groups.find(group => group.id === current.provider.trim())?.models ?? []
   const fallback = catalog?.default
+  const fallbackLabel = fallback === undefined
+    ? t('defaultModelUnavailable')
+    : 'kind' in fallback
+      ? t('defaultModelChain', {
+        chain: catalog?.chains.find(chain => String(chain.id) === String(fallback.chainId))?.name ?? String(fallback.chainId),
+      })
+      : t('defaultModel', { model: `${fallback.provider} / ${fallback.model}${fallback.reasoningEffort
+        ? ` · ${fallback.reasoningEffort}` : ''}` })
   const input = (name: keyof typeof current, label: string, placeholder: string) => <Field label={label}>
     <Input list={`${id}-${name}s`} spellCheck={false} placeholder={placeholder} value={current[name]}
       onChange={event => set({ [name]: event.target.value })} />
   </Field>
   return <div className="dt-model">
-    <Hint>{fallback ? t('defaultModel', { model: `${fallback.provider} / ${fallback.model}${fallback.reasoningEffort
-      ? ` · ${fallback.reasoningEffort}` : ''}` }) : t('defaultModelUnavailable')}</Hint>
+    <Hint>{fallbackLabel}</Hint>
     {error && <p className="dt-error">{t('modelCatalogError', { error })}</p>}
     <div className="dt-grid3">
       {input('provider', t('modelProvider'), t('modelInherit'))}{input('model', t('modelName'), t('modelInherit'))}{input('effort',

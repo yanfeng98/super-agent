@@ -11,10 +11,10 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it, vi, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { Agent, ModelChoice } from '@deepseek-ai/dsh-agent'
 import AttachmentStore from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import LlmRuntime, { LlmAdapter, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { LlmAdapter, type FallbackChainId, type FallbackChainSpec, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
   GenerateOptions, LlmCallConfigAdapterDefaults, LlmModelInfo,
   LlmModelReasoningInfo, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
@@ -90,7 +90,7 @@ async function harness(logged?: {
   model: string
   reasoningEffort?: ReasoningEffortId
   adapterDefaults?: LlmCallConfigAdapterDefaults
-}, ctx = new Context()): Promise<{
+}, ctx = new Context(), chains?: readonly FallbackChainSpec[]): Promise<{
   ctx: Context
   agent: Agent
   sessionId: SessionId
@@ -99,7 +99,19 @@ async function harness(logged?: {
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-  await ctx.plugin(LlmRuntime)
+  if (chains === undefined) await ctx.plugin(LlmRuntime)
+  else await ctx.plugin(LlmRuntime, {
+    fallbackChains: chains.map(chain => ({
+      id: chain.id,
+      name: chain.name,
+      entries: chain.entries.map(entry => ({
+        provider: entry.provider,
+        model: entry.model,
+        ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
+      })),
+      ...chain.retryLimit === undefined ? {} : { retryLimit: chain.retryLimit },
+    })),
+  })
   await ctx.plugin(AgentRegistry)
   ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
     { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
@@ -130,9 +142,22 @@ async function harness(logged?: {
   }
   const projection = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)
   const options = {
-    get provider() { return ctx.agentDefaultModel.currentSelection().provider },
-    get model() { return ctx.agentDefaultModel.currentSelection().model },
-    get reasoningEffort() { return ctx.agentDefaultModel.currentSelection().reasoningEffort },
+    get provider() {
+      const choice = ctx.agentDefaultModel.currentSelection()
+      return 'kind' in choice ? undefined : choice.provider
+    },
+    get model() {
+      const choice = ctx.agentDefaultModel.currentSelection()
+      return 'kind' in choice ? undefined : choice.model
+    },
+    get reasoningEffort() {
+      const choice = ctx.agentDefaultModel.currentSelection()
+      return 'kind' in choice ? undefined : choice.reasoningEffort
+    },
+    get fallbackChain() {
+      const choice = ctx.agentDefaultModel.currentSelection()
+      return 'kind' in choice ? choice.chainId : undefined
+    },
   }
   const agent = {
     id: session.id,
@@ -417,7 +442,7 @@ describe('Web session model selection', () => {
   it('follows default changes until an explicit selection through the Web create entrypoint', async () => {
     const { ctx, agent: template } = await harness()
     onTestFinished(() => ctx.fiber.dispose())
-    let stored = { provider: 'deepseek-official', model: 'deepseek-chat' }
+    let stored: ModelChoice = { provider: 'deepseek-official', model: 'deepseek-chat' }
     const remote = await createSessionTestRemote(ctx, {
       defaultModelSelection: () => stored,
       saveDefaultModelSelection: (selection) => { stored = selection },
@@ -459,7 +484,7 @@ describe('Web session model selection', () => {
       provider: 'deepseek-official',
       model: 'deepseek-chat',
     })
-    let stored = { provider: 'deepseek-official', model: 'deepseek-chat' }
+    let stored: ModelChoice = { provider: 'deepseek-official', model: 'deepseek-chat' }
     await createSessionTestRemote(ctx, {
       defaultModelSelection: () => stored,
       cwd: '/tmp',
@@ -613,6 +638,7 @@ describe('Web session model selection', () => {
     expect(admitted).toMatchObject({ ok: true, value: { accepted: true } })
     expect(followup).toHaveBeenCalledOnce()
     const saved = currentSelection(ctx, sessionId)
+    if (saved === undefined || 'kind' in saved) throw new Error('expected an ordinary saved selection')
     expect(await ctx.llm.isModelInCatalog(saved.provider, saved.model)).toBe(false)
 
     expect(await remote.selectModel(request({
@@ -784,4 +810,110 @@ it.each([new Error('catalog disconnected'), 'catalog disconnected'])('reports ca
     await expect(modelAvailable(ctx, { provider: 'deepseek-official', model: 'deepseek-chat' }))
       .rejects.toMatchObject({ code: 'session/model-unavailable', message: 'catalog disconnected' })
   } finally { read.mockRestore(); await ctx.fiber.dispose() }
+})
+
+describe('Session fallback-chain model selection', () => {
+  const chains: readonly FallbackChainSpec[] = [{
+    id: 'fast',
+    name: 'Fast',
+    entries: [
+      { provider: 'deepseek-official', model: 'deepseek-chat' },
+      { provider: 'deepseek-official', model: 'deepseek-reasoner', reasoningEffort: 'high' },
+    ],
+  }]
+
+  it('records a configured chain choice durably, persists it as the default, and switches back to an ordinary model', async () => {
+    const { ctx, agent, sessionId } = await harness(undefined, new Context(), chains)
+    onTestFinished(() => ctx.fiber.dispose())
+    const saved: ModelChoice[] = []
+    const remote = await createSessionTestRemote(ctx, {
+      defaultModelSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-chat' }),
+      saveDefaultModelSelection: (selection) => { saved.push(selection) },
+      cwd: '/tmp',
+    })
+    const selected = expectValue(await remote.selectModel(request({
+      sessionId, kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast'),
+    })))
+    expect(selected.selected).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    expect(agent.model.current()).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    expect(agent.session.snapshotEvents().at(-1)).toMatchObject({
+      type: 'model/chain-selection', data: { chainId: 'fast' },
+    })
+    expect(saved.at(-1)).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
+      lastUsed: null, next: { kind: 'fallback-chain', chainId: 'fast' },
+    })
+
+    const ordinary = expectValue(await remote.selectModel(request({
+      sessionId, provider: 'deepseek-official', model: 'deepseek-reasoner', reasoningEffort: 'max',
+    })))
+    expect(ordinary.selected).toEqual({ provider: 'deepseek-official', model: 'deepseek-reasoner', reasoningEffort: 'max' })
+    expect(agent.session.snapshotEvents().at(-1)).toMatchObject({
+      type: 'model/selection', data: ordinary.selected,
+    })
+    expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection?.next)
+      .toEqual(ordinary.selected)
+  })
+
+  it('refuses a deleted chain without changing the saved choice', async () => {
+    const { ctx, agent, sessionId } = await harness(undefined, new Context(), chains)
+    onTestFinished(() => ctx.fiber.dispose())
+    const remote = await createSessionTestRemote(ctx, {
+      defaultModelSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-chat' }),
+      cwd: '/tmp',
+    })
+    expectValue(await remote.selectModel(request({
+      sessionId, kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast'),
+    })))
+    const rejected = await remote.selectModel(request({
+      sessionId, kind: 'fallback-chain', chainId: brandString<FallbackChainId>('deleted'),
+    }))
+    expect(rejected).toMatchObject({
+      ok: false,
+      error: {
+        code: 'session/model-unavailable',
+        details: { chainId: 'deleted' },
+      },
+    })
+    expect(agent.model.current()).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    expect(agent.session.snapshotEvents().map(event => event.type).filter(type => type === 'model/chain-selection'))
+      .toHaveLength(1)
+  })
+
+  it('follows a fallback-chain default until an explicit selection is recorded', async () => {
+    const { ctx, agent: template } = await harness(undefined, new Context(), chains)
+    onTestFinished(() => ctx.fiber.dispose())
+    let stored: ModelChoice = { kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast') }
+    const remote = await createSessionTestRemote(ctx, {
+      defaultModelSelection: () => stored,
+      saveDefaultModelSelection: (selection) => { stored = selection },
+      cwd: '/tmp',
+    })
+    ctx.agents.setFactory({
+      async createAgent(ownerCtx, options) {
+        const session = await createLiveSession(ctx, { id: options.sessionId })
+        const agentOptions = options.agentOptions ?? {}
+        const projection = await ownerCtx.sessionProjections.register(modelSelectionProjectionDefinition)
+        const model = new AgentModel(() => projection.stateOf(session), session, agentOptions)
+        const agent: Agent = { ...template, id: session.id, session, ctx: ownerCtx, options: agentOptions, model }
+        await options.setup?.(ownerCtx, agent)
+        await registerTestAgent(ctx, agent)
+        return { agent, dispose: () => Promise.resolve() }
+      },
+      resume: () => Promise.reject(new Error('unexpected resume')),
+      createFromData: () => Promise.reject(new Error('unexpected createFromData')),
+    })
+    const created = expectValue(await remote.create({ cwd: '/tmp' }))
+    const agent = ctx.agents.get(created.sessionId)!
+    expect(agent.model.current()).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    stored = { provider: 'deepseek-official', model: 'deepseek-reasoner' }
+    expect(agent.model.current()).toEqual(stored)
+    stored = { kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast') }
+    expect(agent.model.current()).toEqual(stored)
+    expectValue(await remote.selectModel(request({
+      sessionId: created.sessionId, kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast'),
+    })))
+    stored = { provider: 'deepseek-official', model: 'deepseek-chat' }
+    expect(agent.model.current()).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+  })
 })

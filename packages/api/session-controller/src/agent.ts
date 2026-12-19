@@ -7,6 +7,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentHandle, AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
+import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
@@ -633,9 +634,22 @@ export class ApiSessionAgentController {
     const defaults = this.ctx.agentDefaultModel
     // A Session that records no selection or request follows default changes.
     return {
-      get provider() { return defaults.currentSelection().provider },
-      get model() { return defaults.currentSelection().model },
-      get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
+      get provider() {
+        const choice = defaults.currentSelection()
+        return isFallbackChainChoice(choice) ? undefined : choice.provider
+      },
+      get model() {
+        const choice = defaults.currentSelection()
+        return isFallbackChainChoice(choice) ? undefined : choice.model
+      },
+      get reasoningEffort() {
+        const choice = defaults.currentSelection()
+        return isFallbackChainChoice(choice) ? undefined : choice.reasoningEffort
+      },
+      get fallbackChain() {
+        const choice = defaults.currentSelection()
+        return isFallbackChainChoice(choice) ? choice.chainId : undefined
+      },
     }
   }
 

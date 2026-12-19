@@ -108,13 +108,19 @@ describe('SubagentModelSelectionConfig', () => {
   it('reads the default route live and independently of the enabled switch', async () => {
     const ctx = ownContext(new Context())
     selectionConfigs.set(ctx, await liveConfig(ctx, SubagentModelSelectionConfig))
-    expect(ctx.subagentModelSelection.defaultRoute()).toBeUndefined()
+    expect(ctx.subagentModelSelection.defaultChoice()).toBeUndefined()
     await selectionConfigs.get(ctx)!.update({ defaultModel: ALLOWED_MODELS[0] })
-    const route = ctx.subagentModelSelection.defaultRoute()
+    const route = ctx.subagentModelSelection.defaultChoice()
     expect(route).toEqual(ALLOWED_MODELS[0])
     expect(route).not.toBe(ALLOWED_MODELS[0])
     await selectionConfigs.get(ctx)!.update({ enabled: false, defaultModel: undefined })
-    expect(ctx.subagentModelSelection.defaultRoute()).toBeUndefined()
+    expect(ctx.subagentModelSelection.defaultChoice()).toBeUndefined()
+    await selectionConfigs.get(ctx)!.update({
+      defaultModel: { kind: 'fallback-chain', chainId: 'fast' },
+    })
+    const chain = ctx.subagentModelSelection.defaultChoice()
+    expect(chain).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
+    expect(chain).not.toBe(selectionConfigs.get(ctx)!.entry.options.config)
     await ctx.fiber.dispose()
   })
 

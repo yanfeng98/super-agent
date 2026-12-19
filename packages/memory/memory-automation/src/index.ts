@@ -12,6 +12,7 @@ import { rm } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
+import { resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
@@ -556,12 +557,15 @@ export class MemoryAutomation extends Service implements MemoryAutomationFace {
     if (sessionId !== undefined) {
       const agent = this.ctx.get('agents')?.get(sessionId as Session['id'])
       const current = agent?.model.current()
-      if (current !== undefined) {
+      const selection = current === undefined
+        ? undefined
+        : resolveModelChoiceSelection(current, id => this.ctx.get('llm')?.getFallbackChain(id))
+      if (selection !== undefined) {
         return {
           source: 'inherited',
-          provider: current.provider,
-          model: current.model,
-          ...current.reasoningEffort === undefined ? {} : { reasoningEffort: String(current.reasoningEffort) },
+          provider: selection.provider,
+          model: selection.model,
+          ...selection.reasoningEffort === undefined ? {} : { reasoningEffort: String(selection.reasoningEffort) },
         }
       }
       const target = session ?? this.findSession(sessionId)

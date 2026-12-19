@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-agent/types
  */
 
-import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChainChoice, FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
 // Type-only: the Workspace registry's archive-admission family map this registry merges `turn` into.
 import type {} from '@deepseek-ai/dsh-workspace/types'
@@ -85,12 +85,22 @@ export interface ModelSelection {
   reasoningEffort?: ReasoningEffortId
 }
 
+/** Complete durable model choice: an ordinary selection or a named fallback chain. */
+export type ModelChoice = ModelSelection | FallbackChainChoice
+
 /** Client view of the durable model-selection fold. */
 export interface ModelSelectionProjection {
-  /** Selection used by the latest recorded model request. */
+  /**
+   * Concrete selection used by the latest recorded model request. While the
+   * selected choice is a fallback chain, this is the active entry that last
+   * served a request.
+   */
   readonly lastUsed: ModelSelection | null
-  /** Selection the next model step uses; null while the Agent's initial options supply the route. */
-  readonly next: ModelSelection | null
+  /**
+   * Choice the next model step uses: an ordinary selection or a fallback chain;
+   * null while the Agent's initial options supply the route.
+   */
+  readonly next: ModelChoice | null
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
@@ -115,9 +125,18 @@ declare module '@deepseek-ai/dsh-session/types' {
       outcome?: 'canceled'
     }
     /**
-     * Complete model selection that applies from the next model step until a
-     * later selection. Log-only: it never enters derived model history.
+     * Complete ordinary model selection that applies from the next model step
+     * until a later selection. Log-only: it never enters derived model history.
      */
     'model/selection': ModelSelection
+    /**
+     * Complete fallback-chain choice that applies from the next model step until
+     * an ordinary model selection or another chain replaces it. Log-only: it
+     * never enters derived model history.
+     */
+    'model/chain-selection': {
+      /** Stable identifier of the selected fallback chain. */
+      chainId: FallbackChainId
+    }
   }
 }

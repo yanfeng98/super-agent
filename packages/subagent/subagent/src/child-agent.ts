@@ -8,6 +8,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions, CreateAgentOptions } from '@deepseek-ai/dsh-agent'
+import { agentOptionsOfChoice } from '@deepseek-ai/dsh-agent'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { PERSONA_PREFIX_SECTION } from '@deepseek-ai/dsh-system-prompt'
@@ -69,11 +70,13 @@ export function parentAgentOptionsForDelegation(parent: Agent): AgentOptions {
     provider: _createdProvider,
     model: _createdModel,
     reasoningEffort: _createdReasoningEffort,
+    fallbackChain: _createdFallbackChain,
     ...createdOptions
   } = parent.options
+  const choice = parent.model.current()
   return {
     ...createdOptions,
-    ...parent.model.current(),
+    ...choice === undefined ? {} : agentOptionsOfChoice(choice),
   }
 }
 
@@ -97,17 +100,30 @@ export function resolveChildAgentOptions(
   const parentProvider = parentOptions.provider
   const parentModel = parentOptions.model
   const parentReasoningEffort = parentOptions.reasoningEffort
+  const parentFallbackChain = parentOptions.fallbackChain
   const parentMaxTokens = parentOptions.maxTokens
   const resolved: AgentOptions = {
     ...parentProvider !== undefined ? { provider: parentProvider } : {},
     ...parentModel !== undefined ? { model: parentModel } : {},
     ...parentReasoningEffort !== undefined ? { reasoningEffort: parentReasoningEffort } : {},
+    ...parentFallbackChain !== undefined ? { fallbackChain: parentFallbackChain } : {},
     ...parentMaxTokens !== undefined ? { maxTokens: parentMaxTokens } : {},
     ...requested,
     subagentDepth: childDepth,
   }
-  const routeChanged = resolved.provider !== parentProvider || resolved.model !== parentModel
-  if (routeChanged && requested?.reasoningEffort === undefined) delete resolved.reasoningEffort
+  if (resolved.fallbackChain !== undefined
+    && requested?.fallbackChain === undefined
+    && (requested?.provider !== undefined || requested?.model !== undefined)) {
+    delete resolved.fallbackChain
+  }
+  if (resolved.fallbackChain !== undefined) {
+    delete resolved.provider
+    delete resolved.model
+    delete resolved.reasoningEffort
+  } else {
+    const routeChanged = resolved.provider !== parentProvider || resolved.model !== parentModel
+    if (routeChanged && requested?.reasoningEffort === undefined) delete resolved.reasoningEffort
+  }
   return resolved
 }
 

@@ -33,10 +33,19 @@ interface StatedModel {
   readonly reasoningEffort?: string
 }
 
+/** A fallback-chain choice stored by the Session's selection fold. */
+interface StatedChain {
+  readonly kind: 'fallback-chain'
+  readonly chainId: string
+}
+
+/** One model choice the Session fold or Host catalog states. */
+type StatedChoice = StatedModel | StatedChain
+
 /** The durable selection fold: what the last request used and what the next one would use. */
 interface SelectionFold {
   readonly lastUsed: StatedModel | null
-  readonly next: StatedModel | null
+  readonly next: StatedChoice | null
 }
 
 /** One effort level an adapter advertises for an exact model route. */
@@ -67,9 +76,10 @@ interface ObservedFold {
   getSnapshot(): unknown
 }
 
-/** The Host's advisory catalog: the default route plus the display names to label it with. */
+/** The Host's advisory catalog: the default choice plus the display names to label it with. */
 interface Catalog {
-  readonly default: StatedModel
+  readonly default: StatedChoice
+  readonly chains?: readonly { readonly id: string; readonly name: string }[]
   readonly groups: readonly CatalogGroup[]
 }
 
@@ -158,7 +168,8 @@ export function ViewerModelSeat(
   ) as SelectionFold | undefined
   const [names, setNames] = useState<CatalogNames>()
   const [reasoning, setReasoning] = useState<Map<string, CatalogReasoning>>()
-  const [fallback, setFallback] = useState<StatedModel>()
+  const [fallback, setFallback] = useState<StatedChoice>()
+  const [chains, setChains] = useState<readonly { readonly id: string; readonly name: string }[]>([])
   useEffect(() => {
     let cancelled = false
     void catalog()
@@ -167,6 +178,7 @@ export function ViewerModelSeat(
         setNames(catalogNames(value.groups))
         setReasoning(catalogReasoning(value.groups))
         setFallback(value.default)
+        setChains(value.chains ?? [])
       })
       .catch(() => { /* an unreadable catalog leaves the model id stated */ })
     return () => { cancelled = true }
@@ -175,6 +187,18 @@ export function ViewerModelSeat(
   // one yet, which is the same answer the owner's own selector shows.
   const model = fold?.next ?? fallback
   if (model === undefined) return null
+  if ('kind' in model) {
+    const name = chains.find(chain => chain.id === model.chainId)?.name ?? model.chainId
+    return (
+      <ViewerSeat
+        kind="model"
+        value={name}
+        title={t('viewer.model.title')}
+        note={t('viewer.model.locked')}
+        readOnly
+      />
+    )
+  }
   const route = `${model.provider}/${model.model}`
   const effort = names === undefined || reasoning === undefined
     ? model.reasoningEffort

@@ -1,6 +1,8 @@
 /** Web tools that each Agent sees only while its model route can use them. @module */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-credentials'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
@@ -37,8 +39,16 @@ export function addWhenRouteReady(
   const report = (level: 'warn' | 'error', message: string, error: unknown): void => {
     if (!closed) ctx.logger[level](`${message}: %o`, error)
   }
+  const providerOf = (agent: Agent): string | undefined => {
+    const current = agent.model.current()
+    if (current === undefined) return undefined
+    if (isFallbackChainChoice(current)) {
+      return ctx.get('llm')?.getFallbackChain(String(current.chainId))?.entries[0]?.provider
+    }
+    return current.provider
+  }
   const check = async (agent: Agent): Promise<void> => {
-    const latest = { provider: agent.model.current()?.provider }
+    const latest = { provider: providerOf(agent) }
     checks.set(agent, latest)
     let available = false
     try {
@@ -60,11 +70,11 @@ export function addWhenRouteReady(
   }
   ctx.on('agent/created', async ({ agent }) => { await check(agent) })
   ctx.on('session/event', (session, event) => {
-    if (event.type !== 'model/selection' && event.type !== 'request/header' && event.type !== 'agent-preset/selected') return
+    if (event.type !== 'model/selection' && event.type !== 'model/chain-selection' && event.type !== 'request/header' && event.type !== 'agent-preset/selected') return
     const agent = ctx.agents.get(session.id)
     if (agent === undefined) return
     // A recorded selection or request changes the route only when it names another provider.
-    if (event.type !== 'agent-preset/selected' && checks.get(agent)?.provider === agent.model.current()?.provider) return
+    if (event.type !== 'agent-preset/selected' && checks.get(agent)?.provider === providerOf(agent)) return
     checkInBackground(agent)
   })
   ctx.on('credentials/reference-updated', checkAll)

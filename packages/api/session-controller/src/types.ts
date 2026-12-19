@@ -5,7 +5,7 @@ import type {
   ImageAttachmentLimits, ImageAttachmentRef, ImageMediaType,
 } from '@deepseek-ai/dsh-attachment'
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { LlmAttemptId, MessageId } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChainChoice, LlmAttemptId, MessageId } from '@deepseek-ai/dsh-llm/types'
 import type { TextBlock } from '@deepseek-ai/dsh-llm'
 import type { SessionId, SessionOrigin, SessionSeq, SessionSeqCursor } from '@deepseek-ai/dsh-session/types'
 import type { SessionProjectionMap, SessionProjectionSummaryExcluded, SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
@@ -121,12 +121,15 @@ export type PromptContentPart =
   }
   | { readonly type: 'file'; readonly receiptId: Branded<'file-upload-receipt-id'> }
 
-/** Complete model selection for one Session. */
+/** Complete ordinary model selection for one Session. */
 export interface ModelSelection {
   readonly provider: string
   readonly model: string
   readonly reasoningEffort?: string
 }
+
+/** Complete model choice for one Session: an ordinary model or a configured fallback chain. */
+export type ModelChoice = ModelSelection | FallbackChainChoice
 
 /** One client-requested mutation of a still-pending queue item. */
 export type QueueAction =
@@ -172,7 +175,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'session/observation-ended': Record<string, never>
     /** No state arrived before the deadline; a timeout after a state returns its value instead. */
     'session/wait-timeout': Record<string, never>
-    'session/model-unavailable': { readonly provider: string; readonly model: string }
+    'session/model-unavailable':
+      | { readonly provider: string; readonly model: string }
+      | { readonly chainId: string }
     'session/conflict': {
       readonly sessionId: SessionId
       readonly requestedCwd: string
@@ -324,13 +329,11 @@ export interface SessionCreateValue {
 }
 
 /** Session model-selection request. */
-export interface SessionSelectModelRequest extends ModelSelection {
-  readonly sessionId: SessionId
-}
+export type SessionSelectModelRequest = { readonly sessionId: SessionId } & ModelChoice
 
-/** Accepted model selection after Host resolution. */
+/** Accepted model choice after Host resolution. */
 export interface SessionSelectModelValue {
-  readonly selected: ModelSelection
+  readonly selected: ModelChoice
 }
 
 /** Session rename request. */

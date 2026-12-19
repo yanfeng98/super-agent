@@ -1,3 +1,4 @@
+import { agentOptionsOfChoice } from '@deepseek-ai/dsh-agent'
 // Keyless browser coverage for the workspace memory page, /memory commands,
 // and dedicated memory context block through the shipped Web composition.
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -115,7 +116,7 @@ describe('web e2e: workspace memory curation and context rendering', () => {
     const olderHandle = await scaffold.ctx.agents.create({
       sessionId: olderSessionId,
       meta: { cwd: workspaceDir },
-      agentOptions: scaffold.ctx.agentDefaultModel.currentSelection(),
+      agentOptions: agentOptionsOfChoice(scaffold.ctx.agentDefaultModel.currentSelection()),
     })
     olderHandle.agent.session.append('turn/start', { turn: 1 })
     await scaffold.ctx.sessionController.rename({ sessionId: olderSessionId, title: 'Earlier deployment review' })

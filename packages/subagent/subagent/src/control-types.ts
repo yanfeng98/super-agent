@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-subagent/control-types
  */
 
-import type { ModelSelection } from '@deepseek-ai/dsh-agent/types'
+import type { ModelChoice } from '@deepseek-ai/dsh-agent/types'
 import type { PromptContentPart } from '@deepseek-ai/dsh-attachment/types'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { MessageId } from '@deepseek-ai/dsh-llm/types'
@@ -102,17 +102,19 @@ export interface SubagentInterruptReceipt {
 }
 
 /** Complete human-selected model choice for a continuable child. */
-export interface SubagentSelectModelRequest {
-  readonly childSessionId: SessionId
-  readonly provider: string
-  readonly model: string
-  /** Omission clears an explicit effort and uses the selected model's default. */
-  readonly reasoningEffort?: string
-}
+export type SubagentSelectModelRequest = { readonly childSessionId: SessionId } & (
+  | {
+    readonly provider: string
+    readonly model: string
+    /** Omission clears an explicit effort and uses the selected model's default. */
+    readonly reasoningEffort?: string
+  }
+  | ModelChoice
+)
 
 /** Choice returned after the child's persistence barrier confirms it. */
 export interface SubagentSelectModelReceipt {
-  readonly selected: ModelSelection
+  readonly selected: ModelChoice
 }
 
 /**

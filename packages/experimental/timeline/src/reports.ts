@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
 import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
 import { newId, reportId } from './records.ts'
 import type { IntervalReport, StoredRequest } from './records.ts'
@@ -309,7 +310,10 @@ export function installReports(ctx: Context, config: Config, storage: TimelineSt
           ? mergeRanges(childRanges.flat())
           : undefined
         const admitted = snapshot ?? entry.rollupSnapshot
-        const selection = entry.agent.model.current()
+        const current = entry.agent.model.current()
+        const selection = current === undefined
+          ? undefined
+          : resolveModelChoiceSelection(current, id => ctx.get('llm')?.getFallbackChain(id))
         const route = admitted === undefined || selection === undefined
           ? admitted
           : {

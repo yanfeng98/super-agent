@@ -199,11 +199,16 @@ type AssistantStreamFrame =
  */
 interface AgentOptions {
   /** Provider route (must have a registered adapter at call time). */
-  provider?: string
+  provider?: string | undefined
   /** Model id interpreted by the selected provider adapter. */
-  model?: string
+  model?: string | undefined
   /** Adapter-owned reasoning effort for the selected provider/model route. */
   reasoningEffort?: ReasoningEffortId | undefined
+  /**
+   * Selected fallback chain identifier used until the Session records an
+   * explicit choice. When set it takes precedence over provider and model.
+   */
+  fallbackChain?: FallbackChainId | undefined
   /** Maximum output tokens for each conversation-model request. */
   maxTokens?: number
 }
@@ -211,7 +216,7 @@ interface AgentOptions {
 
 步骤准备在提示词组装前要求 `provider` 与 `model` 都存在。已弃用的 `agent/request` hook 可以更改请求控制参数，但必须保留该路由。显式 `reasoningEffort` 会为该路由的首次请求提供初始值；确切模型解析会校验该值，省略时则允许填入适配器默认值。提供 `maxTokens` 时，它必须是正安全整数，并限制每次对话模型请求的输出；省略时，系统会在写入请求 header 前填入确切模型的适配器默认值，否则提供方行为保持不变。agent 作用域的 `deployment:persona-prefix` 提示词段落可以遮蔽全局默认 persona。
 
-`AgentLoop` 在 `ctx.sessionProjections` 上注册 `modelSelection`，并通过每个 `agent.model` 实例提供选择操作。折叠包含继承的 fork 历史。`model/selection` 记录完整选择，但不进入模型历史。匹配的请求头会清除 `pending`，最近请求仍保留为 `lastUsed`。适配器默认的推理强度会被省略，使后续请求重新解析默认值。只有尚未记录选择或请求时，`next` 才为 null，此时由 `AgentOptions` 提供路由。[Agent 模型 API](../../packages/core/agent/README.zh.md)说明选择优先级与恢复策略。
+`AgentLoop` 在 `ctx.sessionProjections` 上注册 `modelSelection`，并通过每个 `agent.model` 实例提供选择操作。折叠包含继承的 fork 历史。`model/selection` 记录完整普通选择，`model/chain-selection` 记录回退链选择，两者都不进入模型历史。匹配的请求头会清除普通 `pending` 选择，而回退链选择会跨普通请求头保持选中；最近请求仍保留为 `lastUsed`，即当前实际生效条目。适配器默认的推理强度会被省略，使后续请求重新解析默认值。`next` 为待生效选择或 `lastUsed`，只有尚未记录选择或请求时才为 null，此时由 `AgentOptions` 提供路由或 `fallbackChain`。[Agent 模型 API](../../packages/core/agent/README.zh.md)说明选择优先级与恢复策略。
 
 ```ts type-equiv
 /** Agent-owned access to the model choice for future steps. */
@@ -220,19 +225,22 @@ interface Model {
    * Resolve the choice for the next step to begin preparation. Recorded choices
    * take precedence over the last request and then the Agent's live options.
    * This read neither starts a step nor changes an already-prepared step.
-   * @returns a detached choice, or undefined when no source names both provider and model.
+   * @returns a detached ordinary selection or fallback-chain choice, or
+   * undefined when no source names a chain or both provider and model.
    */
-  current(): Readonly<ModelSelection> | undefined
+  current(): Readonly<ModelChoice> | undefined
 
   /**
-   * Replace the next step's complete selection. Omitted effort follows adapter
-   * defaults without inheriting a previous effort or resolving defaults here.
-   * An equal recorded choice is a no-op; an options-only fallback is
-   * always recorded. Callers own model availability and capability validation.
-   * The append uses the Session's existing persistence and failure guarantees.
-   * @param selection - complete provider, model, and optional explicit effort.
+   * Replace the next step's complete choice. An ordinary selection with omitted
+   * effort follows adapter defaults without inheriting a previous effort or
+   * resolving defaults here; selecting an ordinary model ends a chain choice.
+   * Selecting the already recorded choice is a no-op; an options-only fallback
+   * is always recorded. Callers own model availability and capability
+   * validation. The append uses the Session's existing persistence and failure
+   * guarantees.
+   * @param selection - complete ordinary provider/model choice or fallback-chain choice.
    */
-  select(selection: Readonly<ModelSelection>): void
+  select(selection: Readonly<ModelChoice>): void
 
 }
 ```
@@ -258,18 +266,25 @@ interface ModelSelection {
 interface ModelSelectionProjectionState {
   /** Selection used by the latest recorded model request. */
   readonly lastUsed: ModelSelection | null
-  /** Later recorded selection not yet used by a matching model request. */
-  readonly pending: ModelSelection | null
+  /** Later recorded selection not yet retired by a matching ordinary request header. */
+  readonly pending: ModelChoice | null
 }
 ```
 
 ```ts type-equiv
 /** Client view of the durable model-selection fold. */
 interface ModelSelectionProjection {
-  /** Selection used by the latest recorded model request. */
+  /**
+   * Concrete selection used by the latest recorded model request. While the
+   * selected choice is a fallback chain, this is the active entry that last
+   * served a request.
+   */
   readonly lastUsed: ModelSelection | null
-  /** Selection the next model step uses; null while the Agent's initial options supply the route. */
-  readonly next: ModelSelection | null
+  /**
+   * Choice the next model step uses: an ordinary selection or a fallback chain;
+   * null while the Agent's initial options supply the route.
+   */
+  readonly next: ModelChoice | null
 }
 ```
 
@@ -519,19 +534,19 @@ Owns the default model selection independently of any Host or transport. Each op
 
 ```ts cordis-catalog
 /**
- * Read the current default model selection.
- * @returns a detached provider, model, and optional reasoning selection.
+ * Read the current default model choice.
+ * @returns a detached ordinary provider/model selection or fallback-chain choice.
  */
-currentSelection(): ModelSelection
+currentSelection(): ModelChoice
 
 /**
- * Save the complete default model selection. A deployment without a configuration
+ * Save the complete default model choice. A deployment without a configuration
  * editor keeps its composition entry. Saves commit in submission order; a failed
  * save rejects its caller without blocking later saves.
- * @param next - resolved selection accepted by an entry point.
+ * @param next - resolved ordinary selection or fallback-chain choice accepted by an entry point.
  * @returns fulfillment after the optional profile write settles.
  */
-async saveSelection(next: ModelSelection): Promise<void>
+async saveSelection(next: ModelChoice): Promise<void>
 ```
 
 Source: [`packages/core/agent-default-model/src/index.ts`](../../packages/core/agent-default-model/src/index.ts)

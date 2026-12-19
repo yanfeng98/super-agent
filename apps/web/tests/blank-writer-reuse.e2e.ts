@@ -1,3 +1,4 @@
+import { agentOptionsOfChoice } from '@deepseek-ai/dsh-agent'
 /** Blank Session writer acquisition through the shipped Web composition. */
 
 import { chromium, type Browser, type Page } from 'playwright'
@@ -24,7 +25,7 @@ describe.each([false, true])('web e2e: selected blank writer held: %s', (held) =
       const handle = await scaffold.ctx.agents.create({
         sessionId,
         meta: { cwd: scaffold.workspaceCwd },
-        agentOptions: scaffold.ctx.agentDefaultModel.currentSelection(),
+        agentOptions: agentOptionsOfChoice(scaffold.ctx.agentDefaultModel.currentSelection()),
       })
       try {
         handle.agent.session.append('plan/mode', { active: true })

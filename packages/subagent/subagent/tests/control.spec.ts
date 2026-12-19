@@ -7,7 +7,7 @@ import { mountWorkingDirectoryFixture } from './working-directory-fixture.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AttachmentStore, { AttachmentError } from '@deepseek-ai/dsh-attachment'
-import { LlmError, type MessageId, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import { LlmError, type FallbackChain, type FallbackChainId, type MessageId, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import SubagentRuntime, {
   SubagentError,
@@ -44,6 +44,7 @@ const CATALOG: Readonly<Record<string, readonly string[]>> = { mock: ['chosen'] 
 async function bench(
   live?: Record<string, { status: 'running' | 'idle' }>,
   catalog: Readonly<Record<string, readonly string[]>> | null = CATALOG,
+  chains: Readonly<Record<string, FallbackChain>> = {},
 ) {
   const ctx = new Context()
   await mountWorkingDirectoryFixture(ctx)
@@ -52,6 +53,7 @@ async function bench(
   if (catalog !== null) {
     ctx.provide('llm', {
       isModelInCatalog: async (provider: string, model: string) => catalog[provider]?.includes(model) === true,
+      getFallbackChain: (id: string) => chains[id],
     } as never)
   }
   await ctx.plugin(SubagentRuntime)
@@ -362,6 +364,32 @@ describe('subagent model selection Remote', () => {
     }, signal))
       .resolves.toEqual({ selected: selection })
     expect(select).toHaveBeenCalledWith(CHILD, selection, { kind: 'user' }, signal)
+  })
+
+  it('passes a configured fallback-chain choice through the host service', async () => {
+    const chain = {
+      id: brandString<FallbackChainId>('fast'), name: 'Fast',
+      entries: [{ provider: 'mock', model: 'chosen' }, { provider: 'mock', model: 'backup' }],
+    }
+    const { ctx, subagents } = await bench({}, CATALOG, { fast: chain })
+    const selection = { kind: 'fallback-chain' as const, chainId: chain.id }
+    const select = vi.spyOn(subagentManager(ctx), 'selectModel').mockResolvedValue(selection)
+
+    await expect(subagents.selectModelByUser({ childSessionId: CHILD, ...selection }, signal))
+      .resolves.toEqual({ selected: selection })
+    expect(select).toHaveBeenCalledWith(CHILD, selection, { kind: 'user' }, signal)
+  })
+
+  it('refuses a deleted fallback chain before changing the child', async () => {
+    const { ctx, subagents } = await bench({})
+    const select = vi.spyOn(subagentManager(ctx), 'selectModel')
+    await expect(subagents.selectModelByUser({
+      childSessionId: CHILD, kind: 'fallback-chain', chainId: brandString<FallbackChainId>('deleted'),
+    }, signal)).rejects.toMatchObject({
+      code: 'subagent/model-unavailable', details: { childSessionId: CHILD },
+      message: 'the selected subagent model is unavailable; choose another model or retry',
+    })
+    expect(select).not.toHaveBeenCalled()
   })
 
   it.each([

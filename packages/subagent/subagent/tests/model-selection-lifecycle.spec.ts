@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+import type { FallbackChainId } from '@deepseek-ai/dsh-llm'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -72,6 +73,36 @@ it('reports unconfirmed persistence for a child created before the backend was m
     )).rejects.toMatchObject({ code: 'PERSISTENCE_UNCONFIRMED' })
     expect(ctx.agents.get(target.childId)?.model.current()).toEqual(selected)
     await expect(loadStoredSession(ctx.sessionPersistence, target.childId)).rejects.toMatchObject({ name: 'SessionPersistenceNotFoundError' })
+  } finally {
+    await target.dispose()
+  }
+})
+
+it('records a configured fallback-chain selection durably on a child', async () => {
+  const { ctx, parent } = await harness()
+  vi.spyOn(ctx.llm, 'getFallbackChain').mockReturnValue({
+    id: brandString<FallbackChainId>('fast'),
+    name: 'Fast',
+    entries: [
+      { provider: 'mock', model: 'first' },
+      { provider: 'mock', model: 'second' },
+    ],
+  })
+  const target = await ctx.subagents.startActivation({
+    provider: 'spawn', label: 'chain child', parent,
+    prompt: [{ type: 'text', text: 'work' }], delivery: 'caller', signal: new AbortController().signal,
+  })
+  try {
+    const selection = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+    await expect(ctx.subagents.selectModel(
+      target.childId, selection, { kind: 'user' }, new AbortController().signal,
+    )).resolves.toEqual(selection)
+    const child = ctx.agents.get(target.childId)!
+    expect(child.model.current()).toEqual(selection)
+    expect(child.session.snapshotEvents().at(-1)).toMatchObject({
+      type: 'model/chain-selection', data: { chainId: 'fast' },
+    })
+    expect(ctx.sessionProjections.getProjections(child.session).values.modelSelection?.next).toEqual(selection)
   } finally {
     await target.dispose()
   }

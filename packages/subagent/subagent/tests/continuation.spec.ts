@@ -657,7 +657,10 @@ describe('SubagentRuntime.startActivation', () => {
     parkParent(ctx, parent)
     const childEfforts: Array<string | undefined> = []
     ctx.on('agent/created', ({ agent }) => {
-      if (agent !== parent) childEfforts.push(agent.model.current()?.reasoningEffort)
+      if (agent !== parent) {
+        const choice = agent.model.current()
+        childEfforts.push(choice !== undefined && !('kind' in choice) ? choice.reasoningEffort : undefined)
+      }
     })
 
     const started = await ctx.subagents.startActivation({

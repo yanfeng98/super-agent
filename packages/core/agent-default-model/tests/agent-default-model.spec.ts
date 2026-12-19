@@ -1,8 +1,9 @@
 /** Default model references remain live without a settings service. */
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it, onTestFinished, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import type { FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import DefaultModel from '../src/index.ts'
 import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
 
@@ -30,7 +31,7 @@ it('persists complete selections through its owning profile entry', async () => 
   onTestFinished(() => standalone.fiber.dispose())
   await standalone.plugin(DefaultModel, { provider: 'test', model: 'original' })
   await standalone.agentDefaultModel.saveSelection({ provider: 'test', model: 'ignored' })
-  expect(standalone.agentDefaultModel.currentSelection().model).toBe('original')
+  expect(standalone.agentDefaultModel.currentSelection()).toMatchObject({ model: 'original' })
 })
 
 it('serializes overlapping saves and continues after a rejected write', async () => {
@@ -67,4 +68,28 @@ it('serializes overlapping saves and continues after a rejected write', async ()
   await last
   expect(calls).toEqual(['rejected', 'saved'])
   expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'test', model: 'final' })
+})
+
+it('reads and persists a fallback chain as the default and refuses incomplete configs', async () => {
+  const { configurationFixture } = await import('../../../settings/settings/tests/configuration-fixture.ts')
+  const { ctx, profile } = await configurationFixture({ hmr: false })
+  const choice = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+  await ctx.agentDefaultModel.saveSelection(choice)
+  expect(ctx.agentDefaultModel.currentSelection()).toEqual(choice)
+  expect(readFileSync(profile.patchPath, 'utf8')).toContain('fallbackChain: fast')
+  await ctx.agentDefaultModel.saveSelection({ provider: 'test', model: 'final' })
+  expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'test', model: 'final' })
+  expect(readFileSync(profile.patchPath, 'utf8')).not.toContain('fallbackChain')
+
+  const standalone = new Context()
+  onTestFinished(() => standalone.fiber.dispose())
+  await standalone.plugin(DefaultModel, { fallbackChain: 'fast' })
+  expect(standalone.agentDefaultModel.currentSelection()).toEqual(choice)
+
+  const blank = new Context()
+  onTestFinished(() => blank.fiber.dispose())
+  await expect(liveConfig(blank, DefaultModel, { fallbackChain: '  ' })).rejects.toThrow('fallbackChain must not be blank')
+  const missing = new Context()
+  onTestFinished(() => missing.fiber.dispose())
+  await expect(liveConfig(missing, DefaultModel, {})).rejects.toThrow('requires provider and model, or fallbackChain')
 })

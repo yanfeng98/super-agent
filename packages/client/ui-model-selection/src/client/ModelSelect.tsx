@@ -33,8 +33,8 @@ import {
   type ChangeEvent, type CSSProperties, type KeyboardEvent, type FocusEvent,
 } from 'react'
 import clsx from 'clsx'
-import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
-import type { ModelReasoningEffort } from '@deepseek-ai/dsh-api-settings-controller/types'
+import type { ModelChoice, ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelCatalogModel, ModelReasoningEffort } from '@deepseek-ai/dsh-api-settings-controller/types'
 import {
   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
   IconDataOutlineRegular, IconWarningOutlineRegular, Input, StateDot, Tag, Toast,
@@ -43,6 +43,7 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/d
 // Type-only: the `useMobile` standard prop merge.
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
 import type { ModelLabelOwner, ModelMenuControls, ModelMenuPaneRef, ModelSelectInjected } from './slots.ts'
+import { isFallbackChainChoice, type ModelChain } from './directory.ts'
 import css from './ModelSelect.module.css'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { orderModelProviders } from './provider-order.ts'
@@ -60,6 +61,25 @@ type DrilledPane = Exclude<Pane, { kind: 'root' }>
 const ROOT_PANE: Pane = { kind: 'root' }
 const MODEL_PANE: DrilledPane = { kind: 'model' }
 const EFFORT_PANE: DrilledPane = { kind: 'effort' }
+
+type VisibleChoice =
+  | {
+    readonly kind: 'model'
+    readonly key: string
+    readonly group: {
+      readonly id: string
+      readonly name: string
+      readonly provider: { readonly id: string; readonly name: string }
+    }
+    readonly model: ModelCatalogModel
+    readonly selection: ModelSelection
+  }
+  | {
+    readonly kind: 'chain'
+    readonly key: string
+    readonly chain: ModelChain
+    readonly selection: Extract<ModelChoice, { kind: 'fallback-chain' }>
+  }
 
 // DeepSeek's own routes accept `off` in requests, but conversations with thinking
 // disabled give poor results, so the seat offers it only as the model's default.
@@ -120,6 +140,10 @@ export function ModelSelect(
       name: group.id === 'deepseek-account' ? accountProviderName : group.name,
     },
   })), [state.groups, accountProviderName])
+  const chainChoices = useMemo(() => state.chains.map(chain => ({
+    chain,
+    selection: { kind: 'fallback-chain' as const, chainId: chain.id },
+  })), [state.chains])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,
@@ -132,32 +156,65 @@ export function ModelSelect(
           : { reasoningEffort: model.reasoning.defaultEffort },
       } satisfies ModelSelection,
     }))), [groups])
-  const showSearch = choices.length > 4
+  const showSearch = choices.length + chainChoices.length > 4
   const groupIndexes = useMemo(() => groups.map(group => ({
     group, index: new TextSearchIndex(group.models, model => ({ fuzzy: [model.name, model.id], substring: [model.description] })),
   })), [groups])
   const filteredGroups = useMemo(() => groupIndexes.map(({ group, index }) => ({
     ...group, models: index.search(showSearch ? query : ''),
   })).filter(group => group.models.length > 0), [groupIndexes, query, showSearch])
-  const visibleModels = useMemo(() => filteredGroups.flatMap(group => group.models.map(model => ({
-    provider: group.id, model: model.id,
-  }))), [filteredGroups])
-  const currentVisibleIndex = visibleModels.findIndex(model =>
-    model.provider === state.current?.provider && model.model === state.current.model)
-  const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
-  const selectedIndex = state.current === null
+  const chainIndex = useMemo(
+    () => new TextSearchIndex(state.chains, chain => ({ fuzzy: [chain.name, String(chain.id)], substring: [] })),
+    [state.chains],
+  )
+  const filteredChains = useMemo(() => chainIndex.search(showSearch ? query : ''), [chainIndex, query, showSearch])
+  const visibleChoices = useMemo<VisibleChoice[]>(() => [
+    ...filteredGroups.flatMap(group => group.models.map(model => ({
+      kind: 'model' as const,
+      key: `model:${group.id}:${model.id}`,
+      group,
+      model,
+      selection: { provider: group.id, model: model.id } satisfies ModelSelection,
+    }))),
+    ...filteredChains.map(chain => ({
+      kind: 'chain' as const,
+      key: `chain:${String(chain.id)}`,
+      chain,
+      selection: { kind: 'fallback-chain' as const, chainId: chain.id },
+    })),
+  ], [filteredGroups, filteredChains])
+  const visibleChoiceIndexes = useMemo(
+    () => new Map(visibleChoices.map((choice, index) => [choice.key, index])),
+    [visibleChoices],
+  )
+  const currentChain = state.current !== null && isFallbackChainChoice(state.current) ? state.current : null
+  const currentOrdinary = state.current !== null && !isFallbackChainChoice(state.current) ? state.current : null
+  const selectedChain = currentChain === null
+    ? undefined
+    : state.chains.find(chain => String(chain.id) === String(currentChain.chainId))
+  const currentVisibleIndex = visibleChoices.findIndex(choice => choice.kind === 'chain'
+    ? currentChain !== null && String(choice.chain.id) === String(currentChain.chainId)
+    : currentOrdinary !== null
+      && choice.selection.provider === currentOrdinary.provider
+      && choice.selection.model === currentOrdinary.model)
+  const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleChoices.length - 1)
+  const selectedIndex = currentOrdinary === null
     ? -1
-    : choices.findIndex(c => c.selection.provider === state.current?.provider && c.selection.model === state.current.model)
+    : choices.findIndex(c => c.selection.provider === currentOrdinary.provider && c.selection.model === currentOrdinary.model)
   const currentChoice = choices[selectedIndex]
+  const currentResolved = currentChoice !== undefined || selectedChain !== undefined
   const reasoning = currentChoice?.model.reasoning
-  const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
-  const effortLabel = currentChoice === undefined
+  const effectiveEffort = currentOrdinary?.reasoningEffort ?? reasoning?.defaultEffort
+  const effortLabel = currentOrdinary === null || currentChoice === undefined
     ? undefined
     : reasoning === undefined
       ? state.retainedEffort
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
         : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
+  const chainLabel = currentChain === null
+    ? undefined
+    : selectedChain?.name ?? t('trigger.chainUnavailable', { chain: String(currentChain.chainId) })
   const hidesOff = currentChoice !== undefined && OFF_HIDDEN_PROVIDERS.has(currentChoice.selection.provider)
   const effortChoices = useMemo<readonly EffortChoice[]>(() => {
     if (reasoning === undefined) return []
@@ -254,7 +311,7 @@ export function ModelSelect(
     if (open && pane.kind === 'model' && activeModelIndex >= 0) {
       itemRefs.current[activeModelIndex]?.scrollIntoView({ block: 'nearest' })
     }
-  }, [open, pane, activeModelIndex, visibleModels])
+  }, [open, pane, activeModelIndex, visibleChoices])
 
   const changeQuery = useCallback((next: string): void => {
     setQuery(next)
@@ -272,8 +329,8 @@ export function ModelSelect(
     triggerRef.current?.focus()
     setQuery('')
     setHighlightedIndex(null)
-    if (currentChoice === undefined) paneFocus.current = 'drill'
-    setPane(currentChoice === undefined ? MODEL_PANE : ROOT_PANE)
+    if (!currentResolved) paneFocus.current = 'drill'
+    setPane(currentResolved ? ROOT_PANE : MODEL_PANE)
     setOpen(true)
     reload()
   }
@@ -331,7 +388,7 @@ export function ModelSelect(
     if (event.key === 'Escape' && open) {
       event.preventDefault()
       // Escape backs out of a drilled pane first, then closes.
-      if (pane.kind === 'detail' || (pane.kind !== 'root' && currentChoice !== undefined)) back(pane)
+      if (pane.kind === 'detail' || (pane.kind !== 'root' && currentResolved)) back(pane)
       else close(true)
       return
     }
@@ -343,9 +400,9 @@ export function ModelSelect(
     }
     if (pane.kind === 'model' && showSearch && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault()
-      if (!busy && visibleModels.length > 0) {
+      if (!busy && visibleChoices.length > 0) {
         const direction = event.key === 'ArrowDown' ? 1 : -1
-        setHighlightedIndex((activeModelIndex + direction + visibleModels.length) % visibleModels.length)
+        setHighlightedIndex((activeModelIndex + direction + visibleChoices.length) % visibleChoices.length)
         searchRef.current?.focus()
       }
       return
@@ -353,10 +410,10 @@ export function ModelSelect(
     // The search field is the model pane's only text input.
     if (pane.kind === 'model' && showSearch && event.target === searchRef.current
       && (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey))) {
-      if (event.key === 'Tab' && visibleModels.length === 0) return
+      if (event.key === 'Tab' && visibleChoices.length === 0) return
       event.preventDefault()
-      const highlighted = visibleModels[activeModelIndex]
-      if (!busy && highlighted !== undefined) choose(highlighted)
+      const highlighted = visibleChoices[activeModelIndex]
+      if (!busy && highlighted !== undefined) choose(highlighted.selection)
       return
     }
     // Tab settles like Enter and Shift+Tab leaves like Escape, so the menu's
@@ -365,7 +422,7 @@ export function ModelSelect(
     if (event.key === 'Tab') {
       if (event.shiftKey) {
         event.preventDefault()
-        if (pane.kind !== 'root' && currentChoice !== undefined) back(pane)
+        if (pane.kind !== 'root' && currentResolved) back(pane)
         else close(true)
         return
       }
@@ -424,7 +481,7 @@ export function ModelSelect(
     })
   }
 
-  const submit = (selection: ModelSelection): void => {
+  const submit = (selection: ModelChoice): void => {
     lastActionRef.current = 'select'
     // Disabled option rows cannot retain focus while a selection is pending.
     setSelectionFocus(true)
@@ -432,8 +489,14 @@ export function ModelSelect(
     void select(selection).then(settleSelection)
   }
 
-  const choose = (selection: ModelSelection): void => {
-    if (state.current?.provider === selection.provider && state.current.model === selection.model) {
+  const choose = (selection: ModelChoice): void => {
+    if (currentChain !== null && isFallbackChainChoice(selection)
+      && String(currentChain.chainId) === String(selection.chainId)) {
+      closeAfterSelection()
+      return
+    }
+    if (currentOrdinary !== null && !isFallbackChainChoice(selection)
+      && currentOrdinary.provider === selection.provider && currentOrdinary.model === selection.model) {
       closeAfterSelection()
       return
     }
@@ -441,28 +504,30 @@ export function ModelSelect(
   }
 
   const chooseEffort = (effort: string | undefined): void => {
-    if (state.current === null) return
+    if (currentOrdinary === null) return
     if (effectiveEffort === effort) {
       closeAfterSelection()
       return
     }
     const selection: ModelSelection = {
-      provider: state.current.provider,
-      model: state.current.model,
+      provider: currentOrdinary.provider,
+      model: currentOrdinary.model,
       ...effort === undefined ? {} : { reasoningEffort: effort },
     }
     submit(selection)
   }
 
-  const waiting = currentChoice === undefined && state.status === 'loading'
+  const waiting = currentChain === null && currentChoice === undefined && state.status === 'loading'
   const modelLabel = waiting
     ? t('trigger.loading')
     : currentChoice?.model.name
+      ?? chainLabel
       ?? t('trigger.fallback')
   const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
+  const hasSelectionLabel = currentChoice !== undefined || currentChain !== null
   const triggerAria = waiting
     ? t('trigger.loading')
-    : currentChoice === undefined
+    : !hasSelectionLabel
       ? t('trigger.selectAria')
       : effortLabel === undefined
         ? t('trigger.aria', { model: modelLabel })
@@ -486,11 +551,16 @@ export function ModelSelect(
     </span>
   )
   let itemIndex = 0
-  let modelIndex = 0
   const itemRef = () => {
     const at = itemIndex++
     return (node: HTMLButtonElement | null) => { itemRefs.current[at] = node }
   }
+  const activeChoice = visibleChoices[activeModelIndex]
+  const activeChoiceDomId = activeChoice === undefined
+    ? undefined
+    : activeChoice.kind === 'chain'
+      ? `${id}-chain-${activeModelIndex}`
+      : `${id}-model-${activeModelIndex}`
 
   return (
     <div
@@ -537,7 +607,11 @@ export function ModelSelect(
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
         <span className={css.triggerLabel}>
-          {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+          {currentChoice !== undefined
+            ? renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)
+            : currentChain !== null
+              ? <span data-chain-id={String(currentChain.chainId)}>{modelLabel}</span>
+              : modelLabel}
         </span>
         {effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
         {busy
@@ -566,7 +640,11 @@ export function ModelSelect(
               <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { drill(MODEL_PANE) }}>
                 <span className={css.cellLabel}>{t('menu.model')}</span>
                 <span className={css.cellValue}>
-                  {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'menu', true)}
+                  {currentChoice !== undefined
+                    ? renderModelLabel(currentChoice.group.provider, currentChoice.model, 'menu', true)
+                    : currentChain !== null
+                      ? <span data-chain-id={String(currentChain.chainId)}>{modelLabel}</span>
+                      : modelLabel}
                 </span>
                 <IconChevronRightOutlineRegular className={css.cellChevron} />
               </button>
@@ -591,7 +669,7 @@ export function ModelSelect(
                   role="searchbox"
                   aria-label={t('search.placeholder')}
                   aria-controls={`${id}-models`}
-                  aria-activedescendant={activeModelIndex < 0 ? undefined : `${id}-model-${activeModelIndex}`}
+                  aria-activedescendant={activeModelIndex < 0 ? undefined : activeChoiceDomId}
                   placeholder={t('search.placeholder')}
                   value={query}
                   readOnly={busy}
@@ -633,14 +711,14 @@ export function ModelSelect(
                 className={clsx(css.groups, 'scrollable')}
                 role="menu"
                 aria-label={t('menu.model')}
-                hidden={filteredGroups.length === 0}
+                hidden={visibleChoices.length === 0}
               >
                 {filteredGroups.map((group) => {
                   return (
                     <MenuGroup key={group.id} label={group.provider.name}>
                       {group.models.map((model) => {
-                        const index = modelIndex++
-                        const selected = state.current?.provider === group.id && state.current.model === model.id
+                        const index = visibleChoiceIndexes.get(`model:${group.id}:${model.id}`) ?? 0
+                        const selected = currentOrdinary?.provider === group.id && currentOrdinary.model === model.id
                         return (
                           <button
                             ref={itemRef()}
@@ -667,7 +745,8 @@ export function ModelSelect(
                               <span className={css.modelName}>{renderModelLabel(group.provider, model, 'option', selected)}</span>
                             </span>
                             <span className={css.check}>
-                              {pending?.provider === group.id && pending.model === model.id
+                              {pending !== null && !isFallbackChainChoice(pending)
+                                && pending.provider === group.id && pending.model === model.id
                                 ? <StateDot state="ongoing" />
                                 : selected ? <IconCheckOutlineRegular /> : null}
                             </span>
@@ -677,9 +756,50 @@ export function ModelSelect(
                     </MenuGroup>
                   )
                 })}
+                {filteredChains.length > 0 && (
+                  <MenuGroup label={t('group.chains')}>
+                    {filteredChains.map((chain) => {
+                      const index = visibleChoiceIndexes.get(`chain:${String(chain.id)}`) ?? 0
+                      const selected = currentChain !== null && String(currentChain.chainId) === String(chain.id)
+                      return (
+                        <button
+                          ref={itemRef()}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          id={`${id}-chain-${index}`}
+                          tabIndex={showSearch ? -1 : 0}
+                          onFocus={() => { setHighlightedIndex(index) }}
+                          data-highlighted={index === activeModelIndex ? '' : undefined}
+                          className={clsx(
+                            css.option, css.modelOption, selected && css.selected, index === activeModelIndex && css.optionActive,
+                          )}
+                          onMouseMove={busy || index === activeModelIndex ? undefined : () => {
+                            if (showSearch) setHighlightedIndex(index)
+                            else itemRefs.current[index]?.focus()
+                          }}
+                          key={String(chain.id)}
+                          title={chain.name}
+                          disabled={busy}
+                          onClick={() => { choose({ kind: 'fallback-chain', chainId: chain.id }) }}
+                        >
+                          <span className={css.optionCopy}>
+                            <span className={css.modelName}>{chain.name}</span>
+                          </span>
+                          <span className={css.check}>
+                            {pending !== null && isFallbackChainChoice(pending)
+                              && String(pending.chainId) === String(chain.id)
+                              ? <StateDot state="ongoing" />
+                              : selected ? <IconCheckOutlineRegular /> : null}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </MenuGroup>
+                )}
               </div>
-              {state.status === 'ready' && filteredGroups.length === 0 && (
-                <div className={css.empty} role="status">{t(choices.length === 0 ? 'empty.models' : 'search.empty')}</div>
+              {state.status === 'ready' && visibleChoices.length === 0 && (
+                <div className={css.empty} role="status">{t(choices.length === 0 && chainChoices.length === 0 ? 'empty.models' : 'search.empty')}</div>
               )}
             </>
           )}
@@ -710,8 +830,9 @@ export function ModelSelect(
                         <span className={css.modelName}>{level.label}</span>
                       </span>
                       <span className={css.check}>
-                        {pending !== null && pending.provider === state.current?.provider
-                          && pending.model === state.current.model && pending.reasoningEffort === level.effort
+                        {pending !== null && !isFallbackChainChoice(pending) && currentOrdinary !== null
+                          && pending.provider === currentOrdinary.provider
+                          && pending.model === currentOrdinary.model && pending.reasoningEffort === level.effort
                           ? <StateDot state="ongoing" />
                           : effectiveEffort === level.effort ? <IconCheckOutlineRegular /> : null}
                       </span>

@@ -19,7 +19,7 @@ export type SubagentSettingsLocaleKey =
   | 'subagentModelSelectionToggle' | 'subagentModelSelectionChoose' | 'subagentModelSelectionAllowed'
   | 'subagentModelSelectionLoading' | 'subagentModelSelectionLoadFailed' | 'subagentModelSelectionRetry'
   | 'subagentModelSelectionPartial' | 'subagentModelSelectionUnavailable'
-  | 'subagentModelSelectionUnavailableGroup' | 'subagentModelSelectionEmpty'
+  | 'subagentModelSelectionUnavailableGroup' | 'subagentModelSelectionChains' | 'subagentModelSelectionEmpty'
   | 'subagentModelSelectionRequired' | 'subagentModelSelectionConflict' | 'subagentModelSelectionOff'
 
 /** English copy. */
@@ -58,6 +58,7 @@ export const en: Record<SubagentSettingsLocaleKey, string> = {
   subagentModelSelectionPartial: 'Some model providers could not be loaded; saved choices remain removable.',
   subagentModelSelectionUnavailable: 'Currently unavailable',
   subagentModelSelectionUnavailableGroup: 'Saved but currently unavailable',
+  subagentModelSelectionChains: 'Fallback chains',
   subagentModelSelectionEmpty: 'No model provider currently advertises a model.',
   subagentModelSelectionRequired: 'Select at least one model before saving.',
   subagentModelSelectionConflict: 'Settings changed elsewhere. Discard your draft and try again.',
@@ -100,6 +101,7 @@ export const zh: Record<SubagentSettingsLocaleKey, string> = {
   subagentModelSelectionPartial: '部分模型提供方暂时无法加载；已保存的选择仍可移除。',
   subagentModelSelectionUnavailable: '当前不可用',
   subagentModelSelectionUnavailableGroup: '已保存但当前不可用',
+  subagentModelSelectionChains: '回退链',
   subagentModelSelectionEmpty: '当前没有模型提供方公布模型。',
   subagentModelSelectionRequired: '保存前请至少选择一个模型。',
   subagentModelSelectionConflict: '设置已在其他位置更新。请放弃修改后重试。',
@@ -151,6 +153,7 @@ export const ja = {
   'subagentModelSelectionPartial': '一部のモデルプロバイダーを読み込めませんでした。保存済みの選択肢は引き続き削除できます。',
   'subagentModelSelectionUnavailable': '現在利用不可',
   'subagentModelSelectionUnavailableGroup': '保存済みだが現在利用不可',
+  'subagentModelSelectionChains': 'フォールバックチェーン',
   'subagentModelSelectionEmpty': '現在、モデルを公開しているモデルプロバイダーはありません。',
   'subagentModelSelectionRequired': '保存する前に少なくとも1つのモデルを選択してください。',
   'subagentModelSelectionConflict': '設定が別の場所で変更されました。下書きを破棄して再試行してください。',
@@ -193,6 +196,7 @@ export const es = {
   subagentModelSelectionPartial: 'No se pudieron cargar algunos proveedores de modelos; Las opciones guardadas siguen siendo extraíbles.',
   subagentModelSelectionUnavailable: 'Actualmente no disponible',
   subagentModelSelectionUnavailableGroup: 'Guardado pero actualmente no disponible',
+  subagentModelSelectionChains: 'Cadenas de respaldo',
   subagentModelSelectionEmpty: 'Ningún proveedor de modelos anuncia actualmente un modelo.',
   subagentModelSelectionRequired: 'Seleccione al menos un modelo antes de guardar.',
   subagentModelSelectionConflict: 'La configuración cambió en otros lugares. Descarta tu borrador y vuelve a intentarlo.',
@@ -235,6 +239,7 @@ export const fr = {
   subagentModelSelectionPartial: "Certains fournisseurs de modèles n'ont pas pu être chargés ; les choix enregistrés restent amovibles.",
   subagentModelSelectionUnavailable: 'Actuellement indisponible',
   subagentModelSelectionUnavailableGroup: 'Enregistré mais actuellement indisponible',
+  subagentModelSelectionChains: 'Chaînes de secours',
   subagentModelSelectionEmpty: "Aucun fournisseur de modèles n'annonce actuellement un modèle.",
   subagentModelSelectionRequired: 'Sélectionnez au moins un modèle avant de sauvegarder.',
   subagentModelSelectionConflict: 'Paramètres modifiés ailleurs. Supprimez votre brouillon et réessayez.',
@@ -277,6 +282,7 @@ export const de = {
   subagentModelSelectionPartial: 'Einige Modellanbieter konnten nicht geladen werden; Gespeicherte Auswahlmöglichkeiten bleiben entfernbar.',
   subagentModelSelectionUnavailable: 'Derzeit nicht verfügbar',
   subagentModelSelectionUnavailableGroup: 'Gespeichert, aber derzeit nicht verfügbar',
+  subagentModelSelectionChains: 'Fallback-Ketten',
   subagentModelSelectionEmpty: 'Derzeit bewirbt kein Modelanbieter ein Model.',
   subagentModelSelectionRequired: 'Wählen Sie vor dem Speichern mindestens ein Modell aus.',
   subagentModelSelectionConflict: 'Einstellungen wurden an anderer Stelle geändert. Verwerfen Sie Ihren Entwurf und versuchen Sie es erneut.',
@@ -319,6 +325,7 @@ export const ru = {
   subagentModelSelectionPartial: 'Некоторые поставщики моделей не удалось загрузить; сохраненные варианты остаются съемными.',
   subagentModelSelectionUnavailable: 'В настоящее время недоступен',
   subagentModelSelectionUnavailableGroup: 'Сохранено, но сейчас недоступно',
+  subagentModelSelectionChains: 'Цепочки резервных моделей',
   subagentModelSelectionEmpty: 'Ни один поставщик моделей в настоящее время не рекламирует модель.',
   subagentModelSelectionRequired: 'Прежде чем сохранить, выберите хотя бы одну модель.',
   subagentModelSelectionConflict: 'Настройки изменены в другом месте. Отмените черновик и повторите попытку.',
@@ -361,6 +368,7 @@ export const pt = {
   subagentModelSelectionPartial: 'Alguns provedores de modelo não puderam ser carregados; as escolhas salvas permanecem removíveis.',
   subagentModelSelectionUnavailable: 'Atualmente indisponível',
   subagentModelSelectionUnavailableGroup: 'Salvo, mas atualmente indisponível',
+  subagentModelSelectionChains: 'Cadeias de fallback',
   subagentModelSelectionEmpty: 'Atualmente, nenhum fornecedor de modelos anuncia um modelo.',
   subagentModelSelectionRequired: 'Selecione pelo menos um modelo antes de salvar.',
   subagentModelSelectionConflict: 'Configurações alteradas em outro lugar. Descarte seu rascunho e tente novamente.',

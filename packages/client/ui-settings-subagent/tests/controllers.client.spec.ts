@@ -50,12 +50,13 @@ function modelsApi(options: {
     name: string
     models: readonly { id: string; name: string }[]
   }[]
+  chains?: readonly { id: string; name: string; entries: readonly { provider: string; model: string }[] }[]
   failures?: readonly { id: string; name: string; message: string }[]
   error?: string
 } = {}) {
   const models = vi.fn(() => Promise.resolve({
     ...(options.error === undefined
-      ? { ok: true as const, value: { groups: options.groups ?? [], failures: options.failures ?? [] } }
+      ? { ok: true as const, value: { groups: options.groups ?? [], failures: options.failures ?? [], chains: options.chains ?? [] } }
       : { ok: false as const, error: new RemoteError('gateway/internal', options.error, {}) }),
   }))
   return { ctx: ctxWith({ models: { catalog: models } }), models }
@@ -396,6 +397,7 @@ describe('SubagentModelSelectionCardController', () => {
         ok: true, value: {
           groups: [{ id: 'alpha', name: 'Alpha', models: [{ id: 'fast', name: 'Fast' }] }],
           failures: [],
+          chains: [],
         },
       })
       .mockImplementationOnce(() => refreshed.promise)
@@ -414,7 +416,7 @@ describe('SubagentModelSelectionCardController', () => {
       candidates: [expect.objectContaining({ key: 'alpha\0fast', selected: true })],
     })
     refreshed.resolve({
-      ok: true, value: { groups: [], failures: [] },
+      ok: true, value: { groups: [], failures: [], chains: [] },
     } as never)
     await vi.waitFor(() => { expect(state().catalogStatus).toBe('ready') })
     expect(state().candidates).toEqual([
@@ -470,12 +472,14 @@ describe('SubagentModelSelectionCardController', () => {
         ok: true, value: {
           groups: [{ id: 'alpha', name: 'Alpha', models: [{ id: 'fast', name: 'Fast' }] }],
           failures: [],
+          chains: [],
         },
       })
       .mockResolvedValueOnce({
         ok: true, value: {
           groups: [{ id: 'beta', name: 'Beta', models: [{ id: 'new', name: 'New' }] }],
           failures: [],
+          chains: [],
         },
       })
     const controller = new SubagentModelSelectionCardController(
@@ -553,7 +557,7 @@ describe('SubagentModelSelectionCardController', () => {
     resolvingFace.toggleEnabled()
     resolving.dispose()
     pendingResolve.resolve({
-      ok: true, value: { groups: [], failures: [] },
+      ok: true, value: { groups: [], failures: [], chains: [] },
     } as never)
     await pendingResolve.promise
   })
@@ -711,5 +715,66 @@ describe('shared Subagent card actions', () => {
     await vi.waitFor(() => { expect(state()).toMatchObject({ saving: false, dirty: false, failed: false }) })
     expect(limits.mutate).toHaveBeenCalledOnce()
     expect(models.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Subagent fallback-chain default model', () => {
+  it('lists chains separately and saves the chosen chain as the default', async () => {
+    const host = stubConfigForm<SubagentModelSelectionSettings>()
+    acceptWrites(host)
+    const chain = { id: 'fast', name: 'Fast chain', entries: [
+      { provider: 'alpha', model: 'fast-model' },
+      { provider: 'beta', model: 'backup-model' },
+    ] }
+    const models = modelsApi({
+      groups: [{ id: 'alpha', name: 'Alpha API', models: [{ id: 'fast', name: 'Fast' }] }],
+      chains: [chain],
+    })
+    const controller = new SubagentModelSelectionCardController(host.scope, models.ctx)
+    host.publish({ status: 'ready', writable: true, revision: 1, value: { enabled: false, allowedModels: [] }, user: {} })
+    const face = controller.inject()
+    const state = () => face.hooks.subagentModelSelectionCard.getSnapshot()
+    await vi.waitFor(() => { expect(state().defaultChains).toHaveLength(1) })
+    expect(state().defaultChains).toEqual([{
+      key: 'chain:fast', chainId: 'fast', name: 'Fast chain', available: true, selected: false,
+    }])
+    face.selectDefault('chain:fast')
+    expect(state()).toMatchObject({ dirty: true, defaultKey: 'chain:fast' })
+    face.save()
+    await vi.waitFor(() => { expect(state().dirty).toBe(false) })
+    expect(host.mutate).toHaveBeenLastCalledWith([
+      { op: 'set', path: ['enabled'], value: false },
+      { op: 'set', path: ['allowedModels'], value: [] },
+      { op: 'set', path: ['defaultModel'], value: { kind: 'fallback-chain', chainId: 'fast' } },
+    ], 1)
+    expect(state().defaultKey).toBe('chain:fast')
+  })
+
+  it('keeps a saved deleted chain selectable as unavailable and removable by selecting another default', async () => {
+    const host = stubConfigForm<SubagentModelSelectionSettings>()
+    acceptWrites(host)
+    const controller = new SubagentModelSelectionCardController(host.scope, modelsApi({
+      groups: [{ id: 'alpha', name: 'Alpha API', models: [{ id: 'fast', name: 'Fast' }] }],
+      chains: [],
+    }).ctx)
+    host.publish({
+      status: 'ready', writable: true, revision: 1,
+      value: { enabled: false, allowedModels: [], defaultModel: { kind: 'fallback-chain', chainId: 'deleted' } },
+      user: {},
+    })
+    const face = controller.inject()
+    const state = () => face.hooks.subagentModelSelectionCard.getSnapshot()
+    await vi.waitFor(() => { expect(state().catalogStatus).toBe('ready') })
+    expect(state().defaultKey).toBe('chain:deleted')
+    expect(state().defaultChains).toEqual([{
+      key: 'chain:deleted', chainId: 'deleted', name: 'deleted', available: false, selected: true,
+    }])
+    face.selectDefault('alpha\0fast')
+    face.save()
+    await vi.waitFor(() => { expect(state().dirty).toBe(false) })
+    expect(host.mutate.mock.lastCall?.[0]).toContainEqual({
+      op: 'set', path: ['defaultModel'], value: { provider: 'alpha', model: 'fast' },
+    })
+    expect(state().defaultKey).toBe('alpha\0fast')
   })
 })

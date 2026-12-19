@@ -49,6 +49,7 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
 | `event:llm/retry` | event | `8dcdad8d762425088c611d90ff44df706e58b107083b0394fc4cb3b25b524cba` | [`{ type: "llm/retry" }`](#persistence-type-sha256-8dcdad8d762425088c611d90ff44df706e58b107083b0394fc4cb3b25b524cba) |
 | `event:llm/retry-started` | event | `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3` | [`{ type: "llm/retry-started" }`](#persistence-type-sha256-48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3) |
+| `event:model/chain-selection` | event | `2fc754c9ca269b6b9a2ace8b0705c1a32ac6ad8c8a714b2475d8dfd71d5e70ce` | [`{ type: "model/chain-selection" }`](#persistence-type-sha256-2fc754c9ca269b6b9a2ace8b0705c1a32ac6ad8c8a714b2475d8dfd71d5e70ce) |
 | `event:model/selection` | event | `35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc` | [`{ type: "model/selection" }`](#persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc) |
 | `event:permission/preset` | event | `5c45bf4c544a7211dcd8ba6ba7e5f1bc39b49e7a9df9d5cbdc8e87c22771b37b` | [`{ type: "permission/preset" }`](#persistence-type-sha256-5c45bf4c544a7211dcd8ba6ba7e5f1bc39b49e7a9df9d5cbdc8e87c22771b37b) |
 | `event:persistent/mode` | event | `ab4b74904ddb274b60426929eded0b8659171eb36e58a2bb3630e4a67f83f0e9` | [`{ type: "persistent/mode" }`](#persistence-type-sha256-ab4b74904ddb274b60426929eded0b8659171eb36e58a2bb3630e4a67f83f0e9) |
@@ -706,14 +707,32 @@ Source: [`packages/llm/llm-retry/src/types.ts`](../packages/llm/llm-retry/src/ty
 
 ### `model/*`
 
+<a id="modelchain-selection--log-only"></a>
+
+#### `model/chain-selection` — log-only
+
+```ts persistence-catalog
+/**
+ * Complete fallback-chain choice that applies from the next model step until
+ * an ordinary model selection or another chain replaces it. Log-only: it
+ * never enters derived model history.
+ */
+'model/chain-selection': {
+  /** Stable identifier of the selected fallback chain. */
+  chainId: FallbackChainId
+}
+```
+
+Source: [`packages/core/agent/src/types.ts`](../packages/core/agent/src/types.ts)
+
 <a id="modelselection--log-only"></a>
 
 #### `model/selection` — log-only
 
 ```ts persistence-catalog
 /**
- * Complete model selection that applies from the next model step until a
- * later selection. Log-only: it never enters derived model history.
+ * Complete ordinary model selection that applies from the next model step
+ * until a later selection. Log-only: it never enters derived model history.
  */
 'model/selection': ModelSelection
 ```
@@ -2321,6 +2340,14 @@ SHA-256: `2765e9119edf5816ac1ab4c95c5ee32c90403f3742962eff11544f7752d59d2e`
 SHA-256: `9ac52f0f84fec2eb9f71c2937e497d759db5ca0da4836d93a679d113684141f2`
 
 `"model-selection"`
+
+<a id="persistence-type-sha256-926a0a96d7c8eeb27405248d6d744e9e2013aeb9410f7de634b66c04cf59a0a7"></a>
+
+### `"model/chain-selection"`
+
+SHA-256: `926a0a96d7c8eeb27405248d6d744e9e2013aeb9410f7de634b66c04cf59a0a7`
+
+`"model/chain-selection"`
 
 <a id="persistence-type-sha256-1d5f04a03ea75fc8eeece544129eba0f49f0c82046e9c404461920390135c7b2"></a>
 
@@ -6162,6 +6189,8 @@ Array of `number`.
 
 <a id="persistence-type-compactionid"></a>
 
+<a id="persistence-type-fallbackchainid"></a>
+
 <a id="persistence-type-goalid"></a>
 
 <a id="persistence-type-jobid"></a>
@@ -6197,6 +6226,8 @@ Array of `number`.
 <a id="persistence-type-packagesjobsjobssrcbrandtsjobid"></a>
 
 <a id="persistence-type-packagesllmllm-retrysrcbrandtsretryid"></a>
+
+<a id="persistence-type-packagesllmllmsrcbrandtsfallbackchainid"></a>
 
 <a id="persistence-type-packagesllmllmsrcbrandtsmessageid"></a>
 
@@ -6618,6 +6649,18 @@ Sources: [`packages/context/session-reference/src/types.ts`](../packages/context
 SHA-256: `df843efd87c78cf8de98f8e0d0216956cd568d0d0e56a22c853663e274aa1a18`
 
 Array of [`{ capturedFormatVersion?, capturedThroughSeq, compacted, inputIndex, … }`](#persistence-type-sha256-4f91f187baeabef5c7950c4780d31bbe39f3345dff591a6cf26ac7e135ac1cf4).
+
+<a id="persistence-type-sha256-62288bb330da8625d0793334126e7f43f87810ef4c5c7151123ce79402a84dcd"></a>
+
+### `{ chainId }`
+
+SHA-256: `62288bb330da8625d0793334126e7f43f87810ef4c5c7151123ce79402a84dcd`
+
+Sources: [`packages/core/agent/src/types.ts`](../packages/core/agent/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `chainId` | required | `string` |
 
 <a id="persistence-type-sha256-0e10d7c096b47e61defe372a5fc8bd37d835199410eac44367f95c45082498bd"></a>
 
@@ -9881,6 +9924,22 @@ SHA-256: `48e5c9861f16ac07e78cb7b5ae9dabdf7bb85c58baed5a51b4ad275050ea58e3`
 | `seq` | required | `number` |
 | `time` | required | `number` |
 | `type` | required | `"llm/retry-started"` |
+
+<a id="persistence-type-sha256-2fc754c9ca269b6b9a2ace8b0705c1a32ac6ad8c8a714b2475d8dfd71d5e70ce"></a>
+
+<a id="persistence-type-eventmodelchain-selection"></a>
+
+### `{ type: "model/chain-selection" }`
+
+SHA-256: `2fc754c9ca269b6b9a2ace8b0705c1a32ac6ad8c8a714b2475d8dfd71d5e70ce`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`{ chainId }`](#persistence-type-sha256-62288bb330da8625d0793334126e7f43f87810ef4c5c7151123ce79402a84dcd) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"model/chain-selection"` |
 
 <a id="persistence-type-sha256-35203ba7ad5ef6f97d556b85df20ae98f04f09c65748cecdf8eefdb8b6405ffc"></a>
 

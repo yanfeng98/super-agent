@@ -7,7 +7,8 @@ import { modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { Agent, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
+import type { Agent, ModelChoice as AgentModelChoice, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
+import { agentOptionsOfChoice, resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
 import { AttachmentError } from '@deepseek-ai/dsh-attachment'
 import type {
   AttachmentAdmissionPart,
@@ -15,9 +16,9 @@ import type {
 import type { FileUploadReceiptId, StagedAttachment } from '@deepseek-ai/dsh-client-file-upload/types'
 import type {} from '@deepseek-ai/dsh-client-file-upload'
 import {
-  type ReasoningEffortId, createUserMessage, freezeMessage,
+  type ReasoningEffortId, createUserMessage, freezeMessage, isFallbackChainChoice,
 } from '@deepseek-ai/dsh-llm'
-import type { MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
+import type { FallbackChainId, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
 import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
 import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
@@ -164,17 +165,35 @@ export class SessionCommandController {
    */
   async selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue> {
     const agent = await this.resolveAgent(request.sessionId)
+    const requestedChainId = isFallbackChainChoice(request) ? String(request.chainId) : undefined
+    const requestedOrdinary = isFallbackChainChoice(request) ? undefined : request
     return this.agents.serializeImageAdmission(agent, async () => {
       try {
-        await this.requireModel(request)
-        const selected: AgentModelSelection = {
-          provider: request.provider,
-          model: request.model,
-          ...(request.reasoningEffort === undefined
-            ? {}
-            : { reasoningEffort: brandString<ReasoningEffortId>(request.reasoningEffort) }),
+        let selected: AgentModelChoice
+        if (requestedChainId !== undefined) {
+          const chain = requestedChainId.trim().length === 0
+            ? undefined
+            : this.ctx.llm.getFallbackChain(requestedChainId)
+          if (chain === undefined) {
+            throw new RemoteError(
+              'session/model-unavailable',
+              `Fallback chain "${requestedChainId}" is not configured; select another model or configure the chain in Models settings.`,
+              { chainId: requestedChainId },
+            )
+          }
+          selected = { kind: 'fallback-chain', chainId: brandString<FallbackChainId>(requestedChainId) }
+        } else {
+          if (requestedOrdinary === undefined) throw new Error('missing model selection request')
+          await this.requireModel(requestedOrdinary)
+          selected = {
+            provider: requestedOrdinary.provider,
+            model: requestedOrdinary.model,
+            ...(requestedOrdinary.reasoningEffort === undefined
+              ? {}
+              : { reasoningEffort: brandString<ReasoningEffortId>(requestedOrdinary.reasoningEffort) }),
+          }
+          await this.ctx.llm.resolveCallConfig(selected)
         }
-        await this.ctx.llm.resolveCallConfig(selected)
         agent.model.select(selected)
         void this.ctx.agentDefaultModel.saveSelection(selected).catch((error: unknown) => {
           this.ctx.logger.warn(
@@ -187,7 +206,9 @@ export class SessionCommandController {
         throw new RemoteError(
           'session/model-unavailable',
           error instanceof Error ? error.message : String(error),
-          { provider: request.provider, model: request.model },
+          requestedChainId !== undefined
+            ? { chainId: requestedChainId }
+            : { provider: requestedOrdinary?.provider ?? '', model: requestedOrdinary?.model ?? '' },
         )
       }
     })
@@ -298,7 +319,7 @@ export class SessionCommandController {
     const childId = brandString<SessionId>(`session-${randomUUID()}`)
     const composition = await this.agents.composeAgent(this.agents.presetForObservation(source))
     try {
-      const { provider, model } = this.ctx.agentDefaultModel.currentSelection()
+      const defaultChoice = this.ctx.agentDefaultModel.currentSelection()
       const agents = this.ctx.agents
       const child = await source.data.fork(childId, {
         at: boundary,
@@ -312,7 +333,7 @@ export class SessionCommandController {
       })
       const handle = await agents.createFromData(child, {
         mode: 'create',
-        agentOptions: { provider, model },
+        agentOptions: agentOptionsOfChoice(defaultChoice),
         setup: composition.setup,
       })
       this.agents.retainHandle(handle)
@@ -388,12 +409,15 @@ export class SessionCommandController {
         if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
         if (hasImage) {
           const current = agent.model.current()
-          if (current !== undefined) {
-            const model = await this.ctx.llm.resolveModelInfo(current.provider, current.model)
+          const selection = current === undefined
+            ? undefined
+            : resolveModelChoiceSelection(current, id => this.ctx.llm.getFallbackChain(id))
+          if (selection !== undefined) {
+            const model = await this.ctx.llm.resolveModelInfo(selection.provider, selection.model)
             if (model.inputModalities !== undefined && !model.inputModalities.includes('image')) {
               throw new RemoteError(
                 'session/attachment-invalid',
-                `Model "${current.model}" does not support image input.`,
+                `Model "${selection.model}" does not support image input.`,
                 { reason: 'MODEL_DOES_NOT_SUPPORT_IMAGES' },
               )
             }

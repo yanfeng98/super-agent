@@ -19,14 +19,30 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+/** Selected fallback chain stored as the subagent default model. */
+export interface FallbackChainDefaultModel {
+  /** Discriminant separating a chain default from an ordinary route. */
+  readonly kind: 'fallback-chain'
+  /** Stable identifier of the selected fallback chain. */
+  readonly chainId: string
+}
+
+/** Subagent default model choice: an ordinary route or a configured fallback chain. */
+export type SubagentDefaultModel = AllowedModelRoute | FallbackChainDefaultModel
+
+const FallbackChainDefaultModelSchema: z<FallbackChainDefaultModel> = z.object({
+  kind: z.const('fallback-chain').required(),
+  chainId: z.string().min(1).required(),
+})
+
 /** Optional deployment base for the preference; the shipped composition defaults it off. */
 export interface Config {
   /** Whether Agents may select a child route from `allowedModels`; inherited when the user document does not override it. */
   enabled: Volatile<boolean>
   /** Initial route list inherited when the user document does not override it. */
   allowedModels: Volatile<AllowedModelRoute[]>
-  /** Route that replaces parent inheritance for children started without route fields; omission inherits the parent route. */
-  defaultModel: Volatile<AllowedModelRoute | undefined>
+  /** Choice that replaces parent inheritance for children started without route fields; omission inherits the parent route. */
+  defaultModel: Volatile<SubagentDefaultModel | undefined>
 }
 
 /** Host settings owner whose current value authorizes explicit child routes and names the default child route in every Session. */
@@ -34,8 +50,9 @@ export class SubagentModelSelectionConfig extends Service {
   static Config = z.object({
     enabled: z.boolean().default(false).volatile(),
     allowedModels: z.array(AllowedModelRouteSchema).default([]).volatile(),
-    // Prevent Schemastery from materializing an omitted route as `{}`.
-    defaultModel: (AllowedModelRouteSchema as z<AllowedModelRoute | undefined>).default(undefined).volatile(),
+    // Prevent Schemastery from materializing an omitted choice as `{}`.
+    defaultModel: (z.union([AllowedModelRouteSchema, FallbackChainDefaultModelSchema]) as z<SubagentDefaultModel | undefined>)
+      .default(undefined).volatile(),
   })
 
   constructor(ctx: Context, private config: Config) {
@@ -60,13 +77,16 @@ export class SubagentModelSelectionConfig extends Service {
   }
 
   /**
-   * Read the route a child uses when its delegation names none. Each call
+   * Read the model choice a child uses when its delegation names none. Each call
    * samples the live setting, independently of `enabled` and `allowedModels`.
-   * @returns a detached route, or undefined when the setting names none.
+   * @returns a detached ordinary route or fallback-chain choice, or undefined when the setting names none.
    */
-  defaultRoute(): AllowedModelRoute | undefined {
-    const route = this.config.defaultModel.get()
-    return route === undefined ? undefined : { provider: route.provider, model: route.model }
+  defaultChoice(): SubagentDefaultModel | undefined {
+    const choice = this.config.defaultModel.get()
+    if (choice === undefined) return undefined
+    return 'kind' in choice
+      ? { kind: 'fallback-chain', chainId: choice.chainId }
+      : { provider: choice.provider, model: choice.model }
   }
 }
 

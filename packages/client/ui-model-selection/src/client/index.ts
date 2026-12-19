@@ -9,7 +9,7 @@
  * inline error) without forking the state. Continuable subagents use the same entries with their own Session id.
  */
 // Type-only: the carrier types, the forwarded Host-event face and the ctx.remote merge.
-import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelChoice } from '@deepseek-ai/dsh-api-session-controller/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -22,7 +22,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { IconDataOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { modelSelectable, type ModelDirectoryState } from './directory.ts'
+import { isFallbackChainChoice, modelSelectable, type ModelDirectoryState } from './directory.ts'
 import { ModelDirectoryResolver } from './service.ts'
 import type { ModelSelectInjected } from './slots.ts'
 import { ModelSelect } from './ModelSelect.tsx'
@@ -47,6 +47,11 @@ function rowId(providerId: string, modelId: string): string {
   return `${providerId}/${modelId}`
 }
 
+/** One fallback chain row's opaque id. */
+function chainRowId(chainId: string): string {
+  return `chain/${chainId}`
+}
+
 /** Flatten the directory into popup rows; failure rows are listed for visibility but never selectable. */
 function optionsOf(directory: ModelDirectoryState, t: TranslateNS<'model'>): SelectOption[] {
   const rows: SelectOption[] = []
@@ -57,9 +62,22 @@ function optionsOf(directory: ModelDirectoryState, t: TranslateNS<'model'>): Sel
         id: rowId(group.id, model.id),
         label: model.name,
         group: { name: group.id, label: name },
-        ...(directory.current !== null
+        ...(directory.current !== null && !isFallbackChainChoice(directory.current)
           && directory.current.provider === group.id
           && directory.current.model === model.id
+          ? { active: true } : {}),
+      })
+    }
+  }
+  if (directory.chains.length > 0) {
+    const group = { name: 'chains', label: t('group.chains') }
+    for (const chain of directory.chains) {
+      rows.push({
+        id: chainRowId(String(chain.id)),
+        label: chain.name,
+        group,
+        ...(directory.current !== null && isFallbackChainChoice(directory.current)
+          && String(directory.current.chainId) === String(chain.id)
           ? { active: true } : {}),
       })
     }
@@ -75,19 +93,26 @@ function optionsOf(directory: ModelDirectoryState, t: TranslateNS<'model'>): Sel
 }
 
 /**
- * Resolve a picked row back to its model selection by matching against the loaded
- * groups (the same data the rows were built from — ids stay opaque).
+ * Resolve a picked row back to its model choice by matching against the loaded
+ * groups and chains (the same data the rows were built from — ids stay opaque).
  * @param state - the session's directory snapshot.
  * @param id - the picked row id.
- * @returns the row's model selection, or undefined for failure rows / stale ids.
+ * @returns the row's model choice, or undefined for failure rows / stale ids.
  */
-function selectionOf(state: ModelDirectoryState, id: string): ModelSelection | undefined {
+function selectionOf(state: ModelDirectoryState, id: string): ModelChoice | undefined {
+  for (const chain of state.chains) {
+    if (chainRowId(String(chain.id)) === id) {
+      return { kind: 'fallback-chain', chainId: chain.id }
+    }
+  }
   for (const group of state.groups) {
     for (const model of group.models) {
       if (rowId(group.id, model.id) !== id) continue
-      const sameRoute = state.current?.provider === group.id && state.current.model === model.id
+      const current = state.current
+      const sameRoute = current !== null && !isFallbackChainChoice(current)
+        && current.provider === group.id && current.model === model.id
       const reasoningEffort = sameRoute
-        ? state.current?.reasoningEffort ?? model.reasoning?.defaultEffort
+        ? current.reasoningEffort ?? model.reasoning?.defaultEffort
         : model.reasoning?.defaultEffort
       return {
         provider: group.id,
@@ -155,7 +180,7 @@ export function apply(ctx: ClientContext): void {
           const directory = models.directoryFor(session.sessionId)
           const selection = selectionOf(directory.store.getSnapshot(), option.id)
           if (selection === undefined) {
-            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+            throw new Error('this provider\'s catalog failed to load — pick a model or fallback chain from a loaded group')
           }
           const result = await directory.select(selection)
           if (!result.ok) {
@@ -189,7 +214,7 @@ export function apply(ctx: ClientContext): void {
             if (available) directory.load().catch(() => { /* surfaced on the store */ })
           },
           resolveText: text => ctx.locale.resolveText(text),
-          select: (selection: ModelSelection) => available
+          select: (selection: ModelChoice) => available
             ? directory.select(selection)
             : Promise.resolve(undefined),
         }

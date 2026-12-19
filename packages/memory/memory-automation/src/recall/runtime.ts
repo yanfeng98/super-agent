@@ -10,6 +10,7 @@
 import { isAbsolute, relative, resolve as resolvePath } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
+import { resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { RequestMessage, UserMessage } from '@deepseek-ai/dsh-llm'
 import type { MemoryIdentity, ResolvedConfig } from '@deepseek-ai/dsh-memory'
@@ -710,12 +711,15 @@ export class RecallRuntime {
     }
     const agent = this.agentOf(sidecar.session)
     const current = agent?.model.current()
-    if (current !== undefined) {
+    const selection = current === undefined
+      ? undefined
+      : resolveModelChoiceSelection(current, id => this.ctx.get('llm')?.getFallbackChain(id))
+    if (selection !== undefined) {
       return {
         source: 'inherited',
-        provider: current.provider,
-        model: current.model,
-        ...current.reasoningEffort === undefined ? {} : { reasoningEffort: String(current.reasoningEffort) },
+        provider: selection.provider,
+        model: selection.model,
+        ...selection.reasoningEffort === undefined ? {} : { reasoningEffort: String(selection.reasoningEffort) },
       }
     }
     const header = sidecar.session.requestHeader()?.config

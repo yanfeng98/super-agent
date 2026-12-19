@@ -608,4 +608,5 @@ export interface GenerateOptions<Purpose extends string = LlmRequestPurpose> {
 export type { MessageId, ToolCallId, ProviderRequestId, LlmAttemptId, ReasoningEffortId, FallbackChainId } from './brand.ts'
 export type {
   FallbackChain, FallbackChainEntry, FallbackChainSpec, FallbackChainEntrySpec, FallbackChainIssue, FallbackChainIssueCode,
+  FallbackChainChoice,
 } from './fallback-chain.ts'

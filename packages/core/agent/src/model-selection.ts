@@ -2,11 +2,13 @@
  * @module @deepseek-ai/dsh-agent/model-selection
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { Model, AgentOptions, PreStepDecision } from './runtime-types.ts'
-import type { ModelSelection } from './types.ts'
-import { boundContextSummary, createUserMessage, type ContextFormed } from '@deepseek-ai/dsh-llm'
+import type { AgentOptions, Model, PreStepDecision } from './runtime-types.ts'
+import type { ModelChoice, ModelSelection } from './types.ts'
+import {
+  boundContextSummary, createUserMessage, isFallbackChainChoice, type ContextFormed,
+} from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChain, FallbackChainChoice, FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { Session, EpochHeader } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { z } from 'zod'
@@ -19,8 +21,8 @@ import { z } from 'zod'
 export interface ModelSelectionProjectionState {
   /** Selection used by the latest recorded model request. */
   readonly lastUsed: ModelSelection | null
-  /** Later recorded selection not yet used by a matching model request. */
-  readonly pending: ModelSelection | null
+  /** Later recorded selection not yet retired by a matching ordinary request header. */
+  readonly pending: ModelChoice | null
 }
 
 /**
@@ -34,6 +36,12 @@ function toSelection(provider: string, model: string, reasoningEffort: Reasoning
   return { provider, model, ...reasoningEffort === undefined ? {} : { reasoningEffort } }
 }
 
+/** Build a detached copy of any model choice. */
+function toChoice(choice: Readonly<ModelChoice>): ModelChoice {
+  if (isFallbackChainChoice(choice)) return { kind: 'fallback-chain', chainId: choice.chainId }
+  return toSelection(choice.provider, choice.model, choice.reasoningEffort)
+}
+
 /**
  * Compare provider and model without comparing reasoning effort.
  * @param left - first selection.
@@ -45,7 +53,7 @@ function sameRoute(left: ModelSelection, right: ModelSelection): boolean {
 }
 
 /**
- * Compare complete selections, treating absent effort as its own value.
+ * Compare complete ordinary selections, treating absent effort as its own value.
  * @param left - first selection, or no recorded selection.
  * @param right - second selection, or no recorded selection.
  * @returns whether both selections agree.
@@ -55,37 +63,111 @@ function sameModelSelection(left: ModelSelection | null, right: ModelSelection |
     && sameRoute(left, right) && left.reasoningEffort === right.reasoningEffort)
 }
 
+/**
+ * Compare complete model choices, including chain identity and ordinary effort.
+ * @param left - first choice, or no recorded choice.
+ * @param right - second choice, or no recorded choice.
+ * @returns whether both choices agree.
+ */
+function sameModelChoice(left: ModelChoice | null, right: ModelChoice | null): boolean {
+  if (left === right) return true
+  if (left === null || right === null) return false
+  const leftChain = isFallbackChainChoice(left)
+  const rightChain = isFallbackChainChoice(right)
+  if (leftChain || rightChain) return leftChain && rightChain && left.chainId === right.chainId
+  return sameRoute(left, right) && left.reasoningEffort === right.reasoningEffort
+}
+
+/**
+ * Resolve the live options' model choice. A fallback chain takes precedence
+ * over provider and model fields.
+ * @param options - Agent options carrying live or fixed route fields.
+ * @returns a detached ordinary selection or chain choice, or undefined without a complete choice.
+ */
+export function modelChoiceOfOptions(options: AgentOptions): ModelChoice | undefined {
+  if (options.fallbackChain !== undefined) {
+    return { kind: 'fallback-chain', chainId: options.fallbackChain }
+  }
+  const { provider, model, reasoningEffort } = options
+  return provider && model ? toSelection(provider, model, reasoningEffort) : undefined
+}
+
+/**
+ * Project a model choice onto Agent option fields for inheritance or creation.
+ * @param choice - ordinary selection or fallback-chain choice.
+ * @returns detached Agent options carrying that choice.
+ */
+export function agentOptionsOfChoice(choice: Readonly<ModelChoice>): AgentOptions {
+  if (isFallbackChainChoice(choice)) return { fallbackChain: choice.chainId }
+  return toSelection(choice.provider, choice.model, choice.reasoningEffort)
+}
+
+/**
+ * Resolve a model choice to a concrete ordinary selection. A chain resolves its
+ * first configured entry from the supplied latest catalog.
+ * @param choice - ordinary selection or fallback-chain choice.
+ * @param getFallbackChain - live chain lookup.
+ * @returns a detached ordinary selection, or undefined when a selected chain is missing.
+ */
+export function resolveModelChoiceSelection(
+  choice: Readonly<ModelChoice>,
+  getFallbackChain: (id: string) => FallbackChain | undefined,
+): ModelSelection | undefined {
+  if (!isFallbackChainChoice(choice)) return toChoice(choice) as ModelSelection
+  const chain = getFallbackChain(String(choice.chainId))
+  const first = chain?.entries[0]
+  return first === undefined ? undefined : toSelection(first.provider, first.model, first.reasoningEffort)
+}
+
 /** Selection a recorded request used, omitting an effort the adapter defaulted. */
 function selectionOfHeader({ config, adapterDefaults }: EpochHeader): ModelSelection {
   return toSelection(config.provider, config.model, adapterDefaults?.reasoningEffort === true ? undefined : config.reasoningEffort)
 }
 
-const selectionSchema = z.object({
+const selectionObjectSchema = z.object({
   provider: z.string().min(1),
   model: z.string().min(1),
   reasoningEffort: z.string().min(1).transform(brandString<ReasoningEffortId>).exactOptional(),
-}).nullable()
+})
+
+const chainChoiceSchema = z.object({
+  kind: z.literal('fallback-chain'),
+  chainId: z.string().min(1).transform(brandString<FallbackChainId>),
+})
+
+const choiceSchema = z.union([selectionObjectSchema, chainChoiceSchema])
 
 /**
- * Session selection fold: recorded selections become
- * the pending choice, and each request header retires a matching one.
+ * Session selection fold: recorded selections become the selected choice, and
+ * each request header records the concrete model the latest request used.
  */
 export const modelSelectionProjectionDefinition: Required<ProjectionDefinition<'modelSelection', ModelSelectionProjectionState>> = {
   key: 'modelSelection',
-  stateVersion: 3,
-  stateSchema: z.object({ lastUsed: selectionSchema, pending: selectionSchema }),
+  stateVersion: 4,
+  stateSchema: z.object({ lastUsed: selectionObjectSchema.nullable(), pending: choiceSchema.nullable() }),
   init: () => ({ lastUsed: null, pending: null }),
   apply: (state, event) => {
     if (event.type === 'model/selection') {
-      return sameModelSelection(state.pending, event.data) ? state : { ...state, pending: event.data }
+      const next: ModelChoice = event.data
+      return sameModelChoice(state.pending, next) ? state : { ...state, pending: next }
+    }
+    if (event.type === 'model/chain-selection') {
+      const next: FallbackChainChoice = { kind: 'fallback-chain', chainId: event.data.chainId }
+      return sameModelChoice(state.pending, next) ? state : { ...state, pending: next }
     }
     if (event.type !== 'request/header') return state
     const lastUsed = selectionOfHeader(event.data.header)
-    const pending = sameModelSelection(state.pending, lastUsed) ? null : state.pending
-    return sameModelSelection(state.lastUsed, lastUsed) && pending === state.pending ? state : { lastUsed, pending }
+    // A chain choice stays selected across ordinary request headers; an ordinary
+    // pending selection retires once a matching header records it.
+    const pending = state.pending !== null && !isFallbackChainChoice(state.pending)
+      && sameModelSelection(state.pending, lastUsed)
+      ? null
+      : state.pending
+    if (sameModelSelection(state.lastUsed, lastUsed) && pending === state.pending) return state
+    return { lastUsed, pending }
   },
   wire: {
-    viewSchema: z.object({ lastUsed: selectionSchema, next: selectionSchema }),
+    viewSchema: z.object({ lastUsed: selectionObjectSchema.nullable(), next: choiceSchema.nullable() }),
     view: state => ({ lastUsed: state.lastUsed, next: state.pending ?? state.lastUsed }),
   },
 }
@@ -103,19 +185,23 @@ export class AgentModel implements Model {
     private readonly options: AgentOptions,
   ) {}
 
-  current(): Readonly<ModelSelection> | undefined {
-    const recorded = this.recordedSelection()
-    if (recorded !== null) return { ...recorded }
-    const { provider, model, reasoningEffort } = this.options
-    return provider && model ? toSelection(provider, model, reasoningEffort) : undefined
+  current(): Readonly<ModelChoice> | undefined {
+    const recorded = this.recordedChoice()
+    if (recorded !== null) return toChoice(recorded)
+    return modelChoiceOfOptions(this.options)
   }
 
-  select(selection: Readonly<ModelSelection>): void {
-    if (sameModelSelection(this.recordedSelection(), selection)) return
-    this.session.append('model/selection', toSelection(selection.provider, selection.model, selection.reasoningEffort))
+  select(selection: Readonly<ModelChoice>): void {
+    const next = toChoice(selection)
+    if (sameModelChoice(this.recordedChoice(), next)) return
+    if (isFallbackChainChoice(next)) {
+      this.session.append('model/chain-selection', { chainId: next.chainId })
+    } else {
+      this.session.append('model/selection', toSelection(next.provider, next.model, next.reasoningEffort))
+    }
   }
 
-  private recordedSelection(): ModelSelection | null {
+  private recordedChoice(): ModelChoice | null {
     const state = this.readState()
     return state.pending ?? state.lastUsed
   }

@@ -165,10 +165,12 @@ export class InputHub implements SessionInputResolver {
         const selection = model?.next ?? model?.lastUsed
         return Object.freeze({
           ...state.blank ? {} : { sessionId: state.sessionId },
-          ...selection == null ? {} : { model: Object.freeze({
-            provider: selection.provider, name: selection.model,
-            ...selection.reasoningEffort === undefined ? {} : { effort: selection.reasoningEffort },
-          }) },
+          ...selection == null ? {} : { model: Object.freeze('kind' in selection
+            ? { provider: 'fallback-chain', name: String(selection.chainId) }
+            : {
+              provider: selection.provider, name: selection.model,
+              ...selection.reasoningEffort === undefined ? {} : { effort: selection.reasoningEffort },
+            }) },
           runMode: plan?.active ? 'plan' : goal?.goal.phase === 'active' ? 'goal' : 'default',
           running: state.running,
           newSession: state.blank,

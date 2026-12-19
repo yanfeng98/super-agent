@@ -42,7 +42,7 @@ Discovery reads the listing formats common gateways publish, but not every endpo
 
 ## Select a model
 
-Configured providers appear in the model picker. Selecting a model also makes it the default for new sessions. A session that has already sent a request retains the model recorded in its own log.
+Configured providers appear in the model picker, while configured fallback chains appear in their own group. Selecting a model or chain also makes it the default for new sessions. A session that has already sent a request retains the choice recorded in its own log.
 
 To change a provider’s model order, edit it in **Settings → Models** and drag a folded model row; fold an unfolded model before dragging it. Reordering needs a mouse. **Apply** keeps the order; **Cancel** discards it. The model picker follows the saved order within that provider.
 
@@ -53,6 +53,8 @@ If a saved default names a provider that was deleted, the composer displays **Se
 Below the provider rows, **Fallback chains** lets you define named, ordered chains of models. Choose **Add fallback chain**, enter a stable **Identifier** and a display **Name**, then add at least two distinct provider/model entries. Each entry selects a provider and model from the shared model catalog and an optional **Reasoning effort**; use **Move entry up** and **Move entry down** to change order, or **Delete entry** to remove one. An optional **Retry limit** sets the number of retries per entry before switching to the next, leaving the provider retry policy in effect when blank.
 
 **Apply** refuses a blank or duplicate identifier or name, fewer than two distinct entries, a blank provider or model, a duplicate provider/model pair, or a retry limit that is not a non-negative whole number, marking each field and moving focus to the first error. Renaming a saved chain keeps its identifier so existing selections keep resolving. **Cancel** discards the draft, and a read-only settings document opens the card with its controls disabled. A save that conflicts with another edit stays open and reports the conflict. Deleting a chain asks for confirmation first. A saved edit takes effect at the next new turn.
+
+Saved chains appear in the composer model picker, the `/model` command, supported local continuable subagent selectors, and the Subagent settings default-model selector, grouped separately from provider models. Selecting a chain reuses the picker's pending, settled, and failure feedback, and offers no session-level reasoning effort control because each entry keeps its configured effort or destination default. Every new turn resolves the selected chain from its first entry using the latest saved configuration; selecting an ordinary model ends the chain choice. A session whose saved chain is deleted keeps that selection and fails the next turn with an actionable error instead of substituting another model. Choosing a chain in a session also saves it as the default.
 
 ## Advanced configuration
 

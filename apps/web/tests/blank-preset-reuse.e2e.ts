@@ -1,3 +1,4 @@
+import { agentOptionsOfChoice } from '@deepseek-ai/dsh-agent'
 /** Blank Session reuse under the requested or default Agent preset through the shipped Web composition. */
 
 import { mkdir } from 'node:fs/promises'
@@ -36,7 +37,7 @@ describe('web e2e: blank Session reuse under the requested preset', () => {
     const handle = await scaffold.ctx.agents.create({
       sessionId,
       meta: { cwd: path, agentPreset },
-      agentOptions: scaffold.ctx.agentDefaultModel.currentSelection(),
+      agentOptions: agentOptionsOfChoice(scaffold.ctx.agentDefaultModel.currentSelection()),
     })
     try {
       handle.agent.session.append('plan/mode', { active: true })

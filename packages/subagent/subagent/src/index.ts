@@ -38,8 +38,9 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { Scoped } from '@deepseek-ai/dsh-scope'
 import { assertObjectJsonSchema } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock, MessageId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
+import type { ContentBlock, FallbackChainId, MessageId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
+import type { Agent, ModelChoice } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
 import { Remote, RemoteError, TypertRemoteService, principalOf, type Principal } from '@deepseek-ai/dsh-typert-protocol'
@@ -424,10 +425,10 @@ export class SubagentRuntime extends TypertRemoteService {
    */
   async selectModel(
     childId: SessionId,
-    selection: Readonly<ModelSelection>,
+    selection: Readonly<ModelChoice>,
     authority: SubagentInterruptAuthority,
     signal: AbortSignal,
-  ): Promise<ModelSelection> {
+  ): Promise<ModelChoice> {
     return this.requireManager().selectModel(childId, selection, authority, signal)
   }
 
@@ -563,11 +564,13 @@ export class SubagentRuntime extends TypertRemoteService {
   @Remote({ name: 'selectModelByUser', resources: { session: request => request.childSessionId } })
   async selectModelByUser(request: SubagentSelectModelRequest, signal: AbortSignal): Promise<SubagentSelectModelReceipt> {
     validateControlRequest('subagent.selectModel', request)
-    const selection: ModelSelection = {
-      provider: request.provider,
-      model: request.model,
-      ...request.reasoningEffort === undefined ? {} : { reasoningEffort: brandString<ReasoningEffortId>(request.reasoningEffort) },
-    }
+    const selection: ModelChoice = isFallbackChainChoice(request)
+      ? { kind: 'fallback-chain', chainId: brandString<FallbackChainId>(String(request.chainId)) }
+      : {
+        provider: request.provider,
+        model: request.model,
+        ...request.reasoningEffort === undefined ? {} : { reasoningEffort: brandString<ReasoningEffortId>(request.reasoningEffort) },
+      }
     try {
       await this.assertListedModel(selection)
       const selected = await this.selectModel(request.childSessionId, selection, { kind: 'user' }, signal)
@@ -577,11 +580,20 @@ export class SubagentRuntime extends TypertRemoteService {
     }
   }
 
-  /** Refuse a user choice that the provider catalog does not list. */
-  private async assertListedModel(selection: ModelSelection): Promise<void> {
+  /** Refuse a user choice that the provider catalog or configured chain catalog does not list. */
+  private async assertListedModel(selection: ModelChoice): Promise<void> {
     const llm = this.ctx.get('llm')
     if (llm === undefined) {
       throw new SubagentError('cannot validate the selected subagent model because the LLM service is unavailable', 'MODEL_UNAVAILABLE')
+    }
+    if (isFallbackChainChoice(selection)) {
+      if (llm.getFallbackChain(String(selection.chainId)) === undefined) {
+        throw new SubagentError(
+          `fallback chain "${String(selection.chainId)}" is not configured; choose another model or configure the chain`,
+          'MODEL_UNAVAILABLE',
+        )
+      }
+      return
     }
     if (!await llm.isModelInCatalog(selection.provider, selection.model)) {
       throw new SubagentError(`provider "${selection.provider}" does not list model "${selection.model}"`, 'MODEL_UNAVAILABLE')

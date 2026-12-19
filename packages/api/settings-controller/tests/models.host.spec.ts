@@ -4,11 +4,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { LlmAdapter, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
-  FallbackChainSpec, GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
+  FallbackChainId, FallbackChainSpec, GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmProviderInfo,
+  LlmResolvedModelInfo, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import { ModelController } from '../src/models.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
-import type { ModelCatalogSelection } from '../src/types.ts'
+import type { ModelCatalogDefault } from '../src/types.ts'
 
 class CatalogAdapter extends LlmAdapter {
   constructor(
@@ -59,9 +60,10 @@ async function boot(options: {
   readonly settings?: object
   readonly credentials?: object
   readonly fallbackChains?: readonly FallbackChainSpec[]
+  readonly defaultSelection?: ModelCatalogDefault
 } = {}) {
   const ctx = new Context()
-  let selection: ModelCatalogSelection = { provider: 'deepseek-official', model: 'deepseek-chat' }
+  let selection: ModelCatalogDefault = options.defaultSelection ?? { provider: 'deepseek-official', model: 'deepseek-chat' }
   await ctx.plugin(LlmRuntime, options.fallbackChains === undefined ? undefined : {
     fallbackChains: options.fallbackChains.map(chain => ({
       id: chain.id,
@@ -76,7 +78,7 @@ async function boot(options: {
   })
   ctx.provide('agentDefaultModel', {
     currentSelection: () => selection,
-    saveSelection: (next: ModelCatalogSelection) => { selection = next; return Promise.resolve() },
+    saveSelection: (next: ModelCatalogDefault) => { selection = next; return Promise.resolve() },
   } as never)
   if (options.settings !== undefined) ctx.provide('settings', options.settings as never)
   if (options.credentials !== undefined) ctx.provide('credentials', options.credentials as never)
@@ -280,5 +282,29 @@ describe('models initializeDefaultModel', () => {
     await expect(models.initializeDefaultModel()).rejects.toMatchObject({
       code: 'models/provider-models-unavailable', details: { provider: 'deepseek-account' },
     })
+  })
+})
+
+describe('models catalog fallback chains', () => {
+  it('lists chains separately and exposes a chain default', async () => {
+    const chain: FallbackChainSpec = {
+      id: 'fast',
+      name: 'Fast',
+      entries: [
+        { provider: 'deepseek-official', model: 'deepseek-chat' },
+        { provider: 'deepseek-official', model: 'deepseek-reasoner' },
+      ],
+    }
+    const { ctx, models } = await boot({
+      fallbackChains: [chain],
+      defaultSelection: { kind: 'fallback-chain', chainId: brandString<FallbackChainId>('fast') },
+    })
+    ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
+      { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
+    ], REASONING))
+    const catalog = await models.catalog()
+    expect(catalog.chains).toMatchObject([{ id: 'fast', name: 'Fast' }])
+    expect(catalog.groups.map(group => group.id)).toEqual(['deepseek-official'])
+    expect(catalog.default).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
   })
 })

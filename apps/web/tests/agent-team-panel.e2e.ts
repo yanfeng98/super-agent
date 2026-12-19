@@ -838,7 +838,7 @@ describe('web e2e: agent teamwork panel', () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-team-disable-confirmation'))
     const agent = scaffold.ctx.agents.list()[0]!
     const selection = agent.model.current()
-    if (selection === undefined) throw new Error('Team fixture has no selected model')
+    if (selection === undefined || 'kind' in selection) throw new Error('Team fixture has no selected model')
     agent.session.append('request/header', { header: { config: selection }, reason: 'initial' })
     await scaffold.ctx.sessions.flush(agent.session)
     const openConfirmation = async (): Promise<void> => {
@@ -1059,7 +1059,7 @@ it('uses the Chinese collaboration name in the switch and disable confirmation',
     await closeModelMenu(page)
     await scaffold.ctx.agentTeams.setEnabled(agent, true)
     const selection = agent.model.current()
-    if (selection === undefined) throw new Error('Chinese Team fixture has no model')
+    if (selection === undefined || 'kind' in selection) throw new Error('Chinese Team fixture has no model')
     agent.session.append('request/header', { header: { config: selection }, reason: 'initial' })
     await scaffold.ctx.sessions.flush(agent.session)
     await trigger.click()

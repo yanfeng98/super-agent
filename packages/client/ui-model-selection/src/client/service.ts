@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ModelChoice } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { WeakMapWithValues } from '@deepseek-ai/dsh-util-values'
 import { ModelCatalogDirectory } from './catalog.ts'
@@ -74,13 +75,17 @@ export class ModelDirectoryResolver extends Service {
     const existing = live.directories.get(binding)
     if (existing !== undefined) return existing
     const directory = new ModelDirectory(
-      (selection) => {
+      (selection: ModelChoice) => {
         const address = sessions.subagentAddress(sessionId)
-        return address === undefined
-          ? this.ctx.remote.session.selectModel({ sessionId, ...selection })
-          : this.ctx.remote.subagents.selectModelByUser({
-            childSessionId: sessionId, ...selection,
+        if (address === undefined) return this.ctx.remote.session.selectModel({ sessionId, ...selection })
+        if ('kind' in selection) {
+          return this.ctx.remote.subagents.selectModelByUser({
+            childSessionId: sessionId, kind: 'fallback-chain', chainId: selection.chainId,
           })
+        }
+        return this.ctx.remote.subagents.selectModelByUser({
+          childSessionId: sessionId, ...selection,
+        })
       },
       sessionId,
       () => sessions.subagentAddress(sessionId),
