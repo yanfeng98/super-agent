@@ -1,0 +1,39 @@
+feature: model-fallback-chain
+spec: docs/specs/model-fallback-chain/spec.md
+tickets:
+  - key: chain-settings
+    title: Configure named fallback chains in Models settings
+    worktree_name: fallback-chain-settings
+    depends_on: []
+    acceptance:
+      - "Models settings creates, edits, reorders, renames, and deletes named fallback chains with ordered model entries, optional reasoning effort, and an optional per-entry retry limit; edits persist through the settings document and apply at the next new turn."
+      - Invalid chains (fewer than two distinct provider/model entries, duplicate model entries, blank identifier or name, negative retry limit) are refused with field-level errors, while read-only, conflict, cancel, and open-draft behavior matches existing settings editors.
+      - "Chain identifiers stay stable across renames; stored chains validate on load and expose their configuration to the shared chain catalog used by runtime and model pickers."
+      - Client tests cover the editor, entry ordering, validation, localization, and accessibility.
+  - key: chain-model-choice
+    title: Select fallback chains as session and default models
+    worktree_name: fallback-chain-choice
+    depends_on: [chain-settings]
+    acceptance:
+      - "A session model choice can durably record a fallback chain identifier; reloading keeps the selection, old logs with ordinary model selections remain readable, and the session projection exposes the selected chain and its active entry."
+      - The composer model picker, model command, supported local continuable subagent selectors, and default-model selector list chains separately from provider models, reuse pending/settled/failure behavior, offer no session-level reasoning-effort control for a chain, and can persist a chain as the default.
+      - "Every new turn resolves the selected chain from its first entry using the latest chain configuration; selecting an ordinary model ends the chain choice; chain edits apply at the next turn; a deleted or missing chain preserves the saved choice and fails loudly instead of substituting another model."
+      - Host, projection, and client tests cover chain selection, reload, default-model selection, grouping, and deleted-chain unavailability.
+  - key: fallback-runtime
+    title: Fall back to the next entry on availability failure
+    worktree_name: fallback-chain-runtime
+    depends_on: [chain-model-choice]
+    acceptance:
+      - When the active entry fails with a rate-limit, server, or timeout availability failure and its finite retry budget is spent, the next entry takes over the failed step in the same turn, the destination request is re-prepared with destination prompt, capability, and context-pressure rules, and the turn stays on the new entry for remaining steps while the next turn returns to the first entry.
+      - "A fallback switch records a durable structured switch event before the retry and one logged model-visible context notice naming the previous and new models; the conversation and model picker show the active entry, failed attempts stay non-model-visible, and request headers, assistant messages, and usage are attributed to the actual entry."
+      - "Exhausting the last entry ends the turn with an error summarizing every tried entry and its failure without looping; cancellation or disposal stops waits and prevents further switches."
+      - Agent-loop, session projection/replay, and client tests cover the switch, notice, active-entry display, reset, and cancellation, and the keyless recorded-session snapshot plus TypeScript and Python SDK expected outputs are updated.
+  - key: fallback-policy
+    title: Complete fallback failure boundaries and retry arbitration
+    worktree_name: fallback-chain-policy
+    depends_on: [fallback-runtime]
+    acceptance:
+      - "Availability failures include the full agreed set (rate limit, quota, server, timeout, transport, stream loss, and normalized HTTP 429/5xx); quota failures advance immediately, while other availability failures keep the provider policy's eligible codes and backoff within a finite budget capped by the chain limit or the applicable normal limit even for unbounded connection or always-retry policies."
+      - "Each entry, including entries sharing a provider route, has an independent retry budget and is attempted at most once; no entry is skipped, and the chain never loops back."
+      - "Non-availability failures (missing credentials, authentication, unsupported model, context or compaction failure, content refusal, malformed/empty/invalid output, tool failure, and cancellation) never advance or skip entries; destination preparation or switch-compaction failure stops as a turn error; manual model or chain selection wins over any later automatic switch."
+      - Tests cover every failure class and retry-policy mode, independent budgets, no skip or loop, preparation failure, and manual override without leaking failed output.
