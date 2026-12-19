@@ -41,6 +41,26 @@ export interface GrowthRow {
 }
 
 /**
+ * Which rows are TRULY settled for the day — the only ids that may enter
+ * `doneAccountIds` (issue #378).
+ *
+ * A `skipped` REDEEM is NOT settled: it means no tier was unlocked yet, which
+ * happens when the redeem tick lands before the activation tick that makes
+ * "today" count. Filing it as done burns the day's only automatic attempt.
+ * A `skipped` ACTIVITY row, by contrast, means "already active today" — the
+ * goal was achieved, so it stays settled. `failed` is left pending too so the
+ * next tick can retry a one-off upstream read error.
+ */
+export function settledGrowthIds(
+  rows: readonly GrowthRow[],
+  cap: 'growth-redeem' | 'growth-activity',
+): string[] {
+  return rows
+    .filter(row => row.status === 'done' || (cap === 'growth-activity' && row.status === 'skipped'))
+    .map(row => row.accountId)
+}
+
+/**
  * Map growth rows into the check-in row shape `foldAttempt` accepts.
  *
  * The `message` must be carried through: `foldAttempt` uses a failed row's
@@ -69,11 +89,10 @@ export function growthRowsForFold(rows: readonly GrowthRow[]): {
  * Check-in records only SUCCESSFUL accounts so a failed one is retried with
  * backoff (that is right for a reward you must not miss). Growth is different:
  * "active today" and "redeem available tiers" are idempotent per-day facts, and
- * the user asked for a STABLE "已兑换 / 已点亮" state — an account we already
- * attempted today is settled, whether it redeemed something, was already done,
- * or the gateway was unreachable. Re-trying it produces exactly the "待重试 N /
- * 上次失败" noise the user rejected. So these helpers mark every addressed
- * account settled and never carry `lastError`/`failures` forward.
+ * the user asked for a STABLE "已兑换 / 已点亮" state without "待重试 N /
+ * 上次失败" noise. `settledGrowthIds` decides which accounts achieved the goal;
+ * skipped redeems and failures stay pending for the next tick (#378). These
+ * helpers accumulate only that settled set without carrying error/backoff fields.
  * ------------------------------------------------------------------------- */
 
 /** Accounts still due today: pool members minus those already settled. */
@@ -86,8 +105,8 @@ export function growthPendingTargets<T extends { accountId: string }>(
 }
 
 /**
- * Fold one growth attempt into today's state: every addressed account is marked
- * settled. No backoff, no `lastError` — the card shows a plain done/total count.
+ * Fold the caller's settled ids into today's state. No backoff, no `lastError`
+ * — the card shows a plain done/total count.
  * `scopeSize` is the REAL member count passed by the caller (never accumulated),
  * so a manual run cannot inflate the denominator the way the earlier bug did.
  */
@@ -194,11 +213,15 @@ export async function redeemGrowthAll(
     if (failure !== '' && done.length === 0) {
       rows.push({ ...base, status: 'failed', message: failure })
     } else {
+      // Partial credit is real, but an unredeemed tier is still pending. A done
+      // row would settle the whole account for today and suppress its retry.
+      // Include the gained credit in the message too: failed-row UI shows only
+      // that message, while the structured credit remains available to callers.
       rows.push({
         ...base,
-        status: 'done',
+        status: failure === '' ? 'done' : 'failed',
         credit,
-        message: `redeemed ${done.join(',')}${failure === '' ? '' : `; stopped: ${failure}`}`,
+        message: `redeemed ${done.join(',')}${failure === '' ? '' : ` (+${credit} credits); stopped: ${failure}`}`,
       })
     }
   }

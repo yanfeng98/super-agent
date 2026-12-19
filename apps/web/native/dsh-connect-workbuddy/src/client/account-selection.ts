@@ -776,8 +776,9 @@ async function writeField(
 ): Promise<void> {
   // 1. Authoritative, server-side merge: cannot drop the sibling region.
   let hostError: unknown
+  let authoritative: Record<string, unknown> | undefined
   try {
-    const authoritative = await saveViaHostEndpoint(field, region, hostValue ?? value)
+    authoritative = await saveViaHostEndpoint(field, region, hostValue ?? value)
     // 2. Refresh the browser mirror with the value the HOST actually stored,
     //    never with a re-merge of the client's own (possibly stale) mirror —
     //    on a scope that stores whatever it is handed, writing the stale merge
@@ -786,6 +787,13 @@ async function writeField(
     if (authoritative !== undefined) {
       try { await scope.set(field, authoritative) } catch { /* optional */ }
     }
+    if (authoritative !== undefined) {
+      if (landed(authoritative[region])) return
+      throw new WorkBuddySettingsWriteError(field, 'Host save endpoint returned a value that did not persist the requested change')
+    }
+    // Older hosts answer `{ok:true}` without the stored value. There is no
+    // read-back to verify on that contract, so preserve the legacy success
+    // behaviour instead of rejecting every save on those hosts.
     return
   } catch (error) {
     hostError = error
@@ -892,7 +900,7 @@ export async function writeRegionModels(
     return stored !== undefined
       && stored.length === written.length
       && stored.every((id, index) => id === written[index])
-  })
+  }, payload)
 }
 
 /**
@@ -930,7 +938,7 @@ export async function writeRegionEnabled(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['enabled'] === enabled
-  })
+  }, { enabled })
 }
 
 /**
@@ -962,7 +970,7 @@ export async function writeRegionCnBase(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['cnBase'] === cnBase
-  })
+  }, { cnBase })
 }
 
 /**
@@ -995,7 +1003,7 @@ export async function writeRegionImageToolEnabled(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['imageToolEnabled'] === enabled
-  })
+  }, { imageToolEnabled: enabled })
 }
 
 export async function writeRegionVideoToolEnabled(
@@ -1007,7 +1015,7 @@ export async function writeRegionVideoToolEnabled(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['videoToolEnabled'] === enabled
-  })
+  }, { videoToolEnabled: enabled })
 }
 
 /**
@@ -1039,7 +1047,7 @@ export async function writeRegionPreferredVideoModels(
     return modelId === undefined || modelId === ''
       ? current === undefined || current === ''
       : current === modelId
-  })
+  }, { preferredVideoModels: slot['preferredVideoModels'] })
 }
 
 /**
@@ -1063,7 +1071,7 @@ export async function writeRegionPreferredImageModel(
     return modelId === undefined || modelId === ''
       ? current === undefined || current === ''
       : current === modelId
-  })
+  }, { preferredImageModel: slot['preferredImageModel'] })
 }
 
 export async function writeRegionCreditsShown(
@@ -1075,7 +1083,7 @@ export async function writeRegionCreditsShown(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['showCreditsInMainUi'] === shown
-  })
+  }, { showCreditsInMainUi: shown })
 }
 
 /**
@@ -1094,7 +1102,7 @@ export async function writeRegionNewModelsShown(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['showNewModelsInMainUi'] === shown
-  })
+  }, { showNewModelsInMainUi: shown })
 }
 
 /**
@@ -1114,7 +1122,7 @@ export async function writeRegionCreditPosition(
   await writeField(scope, 'regions', region, slot, readBack => {
     const stored = readBack as Record<string, unknown> | null | undefined
     return stored !== null && stored !== undefined && stored['creditPosition'] === position
-  })
+  }, { creditPosition: position })
 }
 
 /**
@@ -1194,6 +1202,11 @@ export async function writePoolPreferences(
      */
     probeInputTokens?: number
     memberAccountIds: readonly string[]
+    /**
+     * Credit safety line (#376). Optional so an older card's save leaves the
+     * stored value untouched rather than resetting it to 0.
+     */
+    creditFloor?: number
     /** Manual priority order for member accounts; always a real array. */
     orderAccountIds: readonly string[]
     /**
@@ -1209,6 +1222,18 @@ export async function writePoolPreferences(
     growthRedeem?: boolean
     /** Auto-light "active today" via ACP (issue #286). Omitted = leave untouched. */
     growthActivity?: boolean
+    /**
+     * Refresh this region's logins EARLY while they are close to expiring: the
+     * background pass checks pool members, and every use-driven hand-out in the
+     * region is gated. Omitted = leave untouched.
+     *
+     * Opt-OUT on the wire (absent reads as ON everywhere it is used), but the
+     * same "omitted means leave untouched" rule applies here as for the switches
+     * above: an older card whose save does not know this key must not silently
+     * flip it. `false` disables early renewal on every path for the region;
+     * already-expired (or unknown-expiry) logins still refresh on demand.
+     */
+    refreshCredentials?: boolean
   },
 ): Promise<void> {
   // The merge starts from the EXISTING slot, read here rather than taken from
@@ -1239,6 +1264,15 @@ export async function writePoolPreferences(
   if (preferences.growthActivity === undefined && typeof currentPool?.['growthActivity'] === 'boolean') {
     slot['growthActivity'] = currentPool['growthActivity']
   }
+  if (preferences.refreshCredentials === undefined && typeof currentPool?.['refreshCredentials'] === 'boolean') {
+    slot['refreshCredentials'] = currentPool['refreshCredentials']
+  }
+  if (preferences.creditFloor === undefined && typeof currentPool?.['creditFloor'] === 'number') {
+    slot['creditFloor'] = currentPool['creditFloor']
+  }
+  if (preferences.creditFloor !== undefined) {
+    slot['creditFloor'] = preferences.creditFloor
+  }
   if (preferences.probeInputTokens !== undefined) {
     slot['probeInputTokens'] = preferences.probeInputTokens
   }
@@ -1252,6 +1286,9 @@ export async function writePoolPreferences(
   }
   if (preferences.growthActivity !== undefined) {
     slot['growthActivity'] = preferences.growthActivity
+  }
+  if (preferences.refreshCredentials !== undefined) {
+    slot['refreshCredentials'] = preferences.refreshCredentials
   }
   const merged = nextRegionPool(scope.getSnapshot().value, region, slot)
   const next = merged[region] as Record<string, unknown>
@@ -1270,6 +1307,10 @@ export async function writePoolPreferences(
     const wantedTokens = preferences.probeInputTokens ?? 0
     const storedTokens = pool['probeInputTokens'] ?? 0
     if (storedTokens !== wantedTokens) return false
+    // #376: the safety line, normalised to 0 when absent (older profiles).
+    const wantedFloor = preferences.creditFloor ?? 0
+    const storedFloor = pool['creditFloor'] ?? 0
+    if (storedFloor !== wantedFloor) return false
     // Membership is compared as a SET: the stored order is not meaningful, and
     // an order-sensitive check would report a failed save for a write that
     // landed correctly — which, because success is what discards the draft,
@@ -1289,9 +1330,11 @@ export async function writePoolPreferences(
     // "leave untouched", so there is nothing to verify in that case.
     if (preferences.growthRedeem !== undefined && pool['growthRedeem'] !== preferences.growthRedeem) return false
     if (preferences.growthActivity !== undefined && pool['growthActivity'] !== preferences.growthActivity) return false
+    if (preferences.refreshCredentials !== undefined && pool['refreshCredentials'] !== preferences.refreshCredentials) return false
+    if (preferences.autoCheckin !== undefined && pool['autoCheckin'] !== preferences.autoCheckin) return false
     // Everything compared above matched. Returning `undefined` here (which is
     // what a trailing `if` without a final `return` would do) reads as "did not
     // land" and would leave the draft on screen after a successful save.
     return true
-  })
+  }, { pool: slot })
 }

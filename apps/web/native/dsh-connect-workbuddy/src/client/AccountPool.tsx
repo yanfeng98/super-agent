@@ -47,6 +47,7 @@ import { exclusionText } from './exclusion-text.ts'
 import { availabilityLine, formatShortClock, outcomeOk, outcomeText, stateColor } from './account-state.ts'
 import { formatCredits } from './credit-format.ts'
 import { lapsingOf } from './credit-lapse.ts'
+import { credentialOwnerText, credentialValidity, credentialValidityText } from './credential-validity.ts'
 import { BusyOverlay } from './BusyOverlay.tsx'
 import { DeviceModeBlockedDialog, DeviceProfileDialog } from './DeviceProfileDialog.tsx'
 import type { RealTierAvailability, WorkBuddyDeviceDerived, WorkBuddyDeviceMode, WorkBuddyDeviceProfile } from './device-profile.ts'
@@ -68,6 +69,7 @@ import {
 } from './pool-state.ts'
 import { isFileContentionWriteError, writePoolPreferences } from './account-selection.ts'
 import type { WorkBuddyAccountScope } from './account-selection.ts'
+import { regionsMapOf } from '../status-paths.ts'
 
 /** One line in the pool's activity log. */
 interface PoolLogEntry {
@@ -99,6 +101,12 @@ export interface PoolPreferences {
    */
   memberAccountIds: readonly string[]
   /**
+   * Credit safety line (issue #376): skip an account whose last-read balance is
+   * below this value. `0` (draft value for an unset/older profile) disables it.
+   * Draft field — takes effect on Save, like every other pool preference.
+   */
+  creditFloor: number
+  /**
    * Manual priority order for member ids.
    *
    * Unlike membership, ORDER matters: the pool spends these in sequence, so a
@@ -118,6 +126,18 @@ export interface PoolPreferences {
   growthRedeem: boolean
   /** Auto-light "active today" via ACP (issue #286). Draft, opt-in. */
   growthActivity: boolean
+  /**
+   * Refresh this region's logins EARLY while they are close to expiring. Draft, opt-OUT.
+   *
+   * A peer of the three reward switches, not a sub-option of check-in: it covers
+   * every renewable pool member (consumer and enterprise alike) in its
+   * background pass and runs on its own clock, so it keeps working on days when
+   * the rewards were already settled. Desktop and imported credentials are
+   * read-only; legacy unknown records are renewable. The on-use gate is region-wide, including
+   * manually selected non-pool accounts. Off stops early renewal on every path
+   * in this region; an expired plugin login is still refreshed on demand.
+   */
+  refreshCredentials: boolean
   /**
    * Per-account test model, keyed by account id (issue #61).
    *
@@ -401,21 +421,42 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
 
   const saved: PoolPreferences = {
     enabled: pool?.enabled ?? false,
-    // Falls back to the STALE id, not to ''. When the saved model has left the
-    // catalog the Host reports it as `staleTargetModelId` and omits
-    // `targetModelId` (so an unguarded caller cannot test it). Reading that as
-    // '' here would make the controlled select display "auto" while the disk
-    // still holds the old id — and the next save would then write '' back,
-    // silently destroying the user's choice. Carrying the stale id keeps the
+    // Read the RAW stored preference from the settings scope, not the Host's
+    // resolved `pool.targetModelId`.
+    //
+    // WHY: in automatic mode the Host resolves a model to TEST with (the model
+    // in use, or a free stand-in) and reports it as `targetModelId`, while the
+    // persisted preference is `''`. Using that resolved id as the draft baseline
+    // made the controlled select render a concrete model for a profile saved as
+    // automatic, and made the draft dirty again right after every save — so
+    // "automatic" could never be saved: the card showed a model, the disk held
+    // '', and the next save wrote the model back.
+    //
+    // The scope is the same source `writePoolPreferences` commits to, so the
+    // baseline now matches what was actually persisted. Falls back to the Host
+    // value when the scope is unavailable (a read-only card still renders) and
+    // keeps the STALE id when the saved model has left the catalog: reading that
+    // as '' would show "auto" while the disk holds the old id, and the next save
+    // would silently destroy the user's choice. Carrying the stale id keeps the
     // display, the draft and the disk in agreement; the explicit "switch back
     // to automatic" button is what clears it, as a deliberate act.
-    targetModelId: pool?.targetModelId || pool?.staleTargetModelId || '',
+    targetModelId: (() => {
+      const regionState = regionsMapOf(settingsScope?.getSnapshot().value)[region]
+      const stored = typeof regionState === 'object' && regionState !== null && !Array.isArray(regionState)
+        ? (regionState as { pool?: { targetModelId?: unknown } }).pool
+        : undefined
+      const persisted = stored?.targetModelId
+      if (typeof persisted === 'string') return persisted
+      return pool?.targetModelId || pool?.staleTargetModelId || ''
+    })(),
     // `0` (unset) is carried as-is rather than resolved to 25000 here: the
     // dropdown needs to show "默认" for someone who never chose, and writing the
     // resolved number back on the next save would silently convert "I never
     // touched this" into "I chose this".
     probeInputTokens: pool?.probeInputTokens ?? 0,
     memberAccountIds: pool?.memberAccountIds ?? [],
+    // #376: absent/older profile reads as 0 = safety line disabled.
+    creditFloor: pool?.creditFloor ?? 0,
     // Defaults to empty (no manual ordering) when the host has never persisted
     // one: an empty order means "let the credit policy decide" — the same
     // semantics as an older profile that predates manual sorting.
@@ -425,6 +466,10 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     autoCheckin: pool?.autoCheckin === true,
     growthRedeem: pool?.growthRedeem === true,
     growthActivity: pool?.growthActivity === true,
+    // `!== false`, not `=== true`: this one is opt-OUT, so an absent key (an
+    // older Host, or a profile written before the field existed) must read as
+    // ON — the same value the config schema defaults to.
+    refreshCredentials: pool?.refreshCredentials !== false,
     // Copied verbatim (issue #61), including entries whose model has left the
     // catalog: the host keeps them for the same reason, and dropping one here
     // would make the next Save delete the user's choice.
@@ -459,6 +504,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     // Order-insensitive: the user's clicks decide the set, not its ordering,
     // so re-checking the same accounts in a different order is not a change.
     || !sameIds(draft.memberAccountIds, saved.memberAccountIds)
+    || draft.creditFloor !== saved.creditFloor
     // Order IS a change for the manual sort: swapping two priorities is editing
     // even though the set is untouched. `sameOrder` compares positionally; the
     // set-based `sameIds` must NOT be reused here (it would swallow a reorder).
@@ -469,6 +515,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     || draft.autoCheckin !== saved.autoCheckin
     || draft.growthRedeem !== saved.growthRedeem
     || draft.growthActivity !== saved.growthActivity
+    || draft.refreshCredentials !== saved.refreshCredentials
   )
 
   /**
@@ -1590,6 +1637,35 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             autoCheckinStatus,
           )
         : null,
+      // CREDENTIAL RENEWAL: a PEER of the three reward jobs, not a sub-option of
+      // any of them. The reward jobs all target consumer accounts (an enterprise
+      // account has no check-in — that is exactly what `enterprise` in the auth
+      // store means), while renewal is about keeping a credential sendable, which
+      // every renewable pool member needs; desktop/import credentials stay
+      // read-only while unknown legacy records are renewable. Its own clock, so it also keeps running on days when
+      // every reward was already settled. Off disables EARLY refresh on every
+      // path of this region (the background pass and use-driven hand-outs
+      // alike); an expired plugin login still refreshes on demand when next used.
+      // Same DOM shape and the same "draft until Save" rule keep the four
+      // switches one visual family.
+      h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
+        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+          h('label', { className: 'sw' },
+            h('input', {
+              type: 'checkbox',
+              checked: active.refreshCredentials,
+              disabled: !canEditPool,
+              onChange: (event: { currentTarget: { checked: boolean } }) => {
+                const next = event.currentTarget.checked
+                editDraft(current => ({ ...current, refreshCredentials: next }))
+              },
+            }),
+            h('span', { className: 'sw-track' }),
+          ),
+          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolRefreshCredentials')),
+        ),
+        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRefreshCredentialsHint')),
+      ),
       // GROWTH CENTER (issue #286): two opt-in background jobs, BOTH regions.
       // Same DOM shape as the check-in switch, same "draft until Save" rule. Kept
       // separate from check-in because the growth API exists in both regions —
@@ -2234,6 +2310,16 @@ function renderAccountRow(input: {
     .filter(part => part !== undefined && part !== '')
     .join(' · ')
 
+  // How long this sign-in lasts. Read from the two timestamps the Host already
+  // sends, so the block is a REFORMATTING of an existing fact rather than a new
+  // measurement: a row with no readable credential renders nothing here, and one
+  // whose issuance time is missing says so instead of drawing an invented bar.
+  const validity = credentialValidity(account.credentialExpiresAtMs, account.credentialIssuedAtMs, Date.now())
+  const validityText = validity === undefined ? undefined : credentialValidityText(t, validity)
+  const owner = account.credentialOwner ?? 'unknown'
+  const ownerText = credentialOwnerText(t, owner)
+  const hasOwner = account.credentialOwner !== undefined
+
   return h('div', {
     className: `dsm-workbuddy-pool-row${account.current ? ' dsm-workbuddy-pool-row-current' : ''}`,
     key: account.accountId,
@@ -2325,7 +2411,56 @@ function renderAccountRow(input: {
           : h('span', { className: 'dsm-workbuddy-pool-not-member' }, t('row.poolNotMember')),
       ),
     ),
+    // THE VALIDITY BLOCK, in the row's own middle column so it never competes
+    // with the identity line or the credits for horizontal space. Line one is
+    // the count, the date and the bar; line two is when it was last issued.
+    validity === undefined && !hasOwner
+      ? null
+      : h('span', {
+      className: 'dsm-workbuddy-pool-validity'
+        + (validity?.expired === true ? ' dsm-workbuddy-pool-validity-expired' : validity?.urgent === true ? ' dsm-workbuddy-pool-validity-urgent' : ''),
+    },
+      validity === undefined || validityText === undefined
+        ? null
+        : h('span', { className: 'dsm-workbuddy-pool-validity-line' },
+            h('span', { className: 'dsm-workbuddy-pool-validity-head' }, validityText.head),
+            h('span', { className: 'dsm-workbuddy-pool-validity-date' }, validity.expiresLabel),
+            // The bar is drawn ONLY when the proportion is known. An empty
+            // shell next to a date would read as "0% left" on an account that
+            // is fine, which is the one misreading this block must not cause.
+            validity.remaining === undefined
+              ? null
+              : h('span', {
+                  className: 'dsm-workbuddy-pool-validity-bar',
+                  role: 'img',
+                  'aria-label': validityText.head,
+                }, h('span', {
+                  className: 'dsm-workbuddy-pool-validity-fill',
+                  style: { width: `${Math.round(validity.remaining * 100)}%` },
+                })),
+          ),
+      h('span', { className: 'dsm-workbuddy-pool-validity-meta' },
+        validityText === undefined
+          ? null
+          : h('span', { className: 'dsm-workbuddy-pool-validity-issued' }, validityText.issued),
+        h('span', {
+          className: `dsm-workbuddy-pool-validity-owner dsm-workbuddy-pool-validity-owner-${owner}`,
+          title: ownerText.hint,
+          'data-credential-owner': owner,
+        }, ownerText.label),
+      ),
+    ),
     h('span', { className: 'dsm-workbuddy-pool-credits' },
+      // The NOT-checked-in hint belongs with the credits, BEFORE the figure:
+      // the success stamps live here too (issue #286), and the check-in cell is
+      // a different track (middle of line two, after the verdict). Once 5.40.0
+      // added the validity column between them, that cell ended a whole column
+      // away from the number it describes, and the user saw 「未签到」 detached.
+      // Only the pending text moves: the unread dash and the enterprise label
+      // stay in the check-in cell, which is sized for the longer label.
+      checkinSupported && account.enterprise !== true && account.checkedInToday === false
+        ? h('span', { className: 'dsm-workbuddy-pool-not-checked' }, t('row.poolNotCheckedIn'))
+        : null,
       account.credits === undefined
         ? h('span', null, '—')
         // #352: the credits figure carries a hover-only lookup of the next
@@ -2564,8 +2699,9 @@ function renderAccountRow(input: {
     // The check-in cell stays as a GRID CELL (the template names its area), but
     // the successful 已签到 stamp now lives with the other two in the credits
     // column — the user asked for all three state stamps together, beside the
-    // credits. What remains here is only the NOT-done / unread hints, which are
-    // the actionable half ("you should check in") rather than a duplicate stamp.
+    // credits. The pending 「未签到」 hint sits there as well, before the figure.
+    // What remains here is only the unread dash and the enterprise label, which
+    // are states rather than duplicate stamps.
     checkinSupported
       ? h('span', { className: 'dsm-workbuddy-pool-checkin' },
           account.enterprise === true
@@ -2573,9 +2709,7 @@ function renderAccountRow(input: {
             : account.checkedInToday === undefined
               ? h('span', { className: 'dsm-workbuddy-pool-unknown', title: t('row.poolNeverTested') },
                   t('row.poolCheckinUnknown'))
-              : account.checkedInToday
-                ? null
-                : t('row.poolNotCheckedIn'),
+              : null,
         )
       : null,
     // Per-row actions, LAST cell of the row: test this one account, and forget
@@ -2790,6 +2924,31 @@ function renderSettings(input: {
               key: String(tokens),
             }, t('row.poolProbeSizeOption', { tokens: String(tokens / 1000) }))),
           ),
+        ),
+      ),
+      // #376: credit safety line — an account whose last-read balance is below
+      // this value is skipped when picking who serves, so it is not drained to
+      // the point the upstream SMSs the user. 0 disables it.
+      h('div', { className: 'dsm-workbuddy-pool-set' },
+        h('span', { className: 'dsm-workbuddy-pool-set-copy' },
+          h('b', null, t('row.poolCreditFloorLabel')),
+          h('span', null, t('row.poolCreditFloorHint')),
+        ),
+        h('span', { className: 'dsm-workbuddy-pool-set-ctl' },
+          h('input', {
+            className: 'dsm-workbuddy-pool-num',
+            type: 'number',
+            min: '0',
+            step: '1',
+            value: String(active.creditFloor),
+            disabled: !canEdit,
+            onChange: (event: { currentTarget: { value: string } }) => {
+              const parsed = Number.parseInt(event.currentTarget.value, 10)
+              // Negative / non-numeric → 0 (disabled). A floor is never negative.
+              const next = Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+              onEdit(current => ({ ...current, creditFloor: next }))
+            },
+          }),
         ),
       ),
     ),

@@ -610,6 +610,9 @@ function probeResultView(
     // job is to keep the user from reading this as "this account is broken".
     // The label says the remedy lives in the prompt.
     case 'channel-rejected': return { text: t('row.probeChannelRejected'), tone: 'warn' }
+    // #379: `warn`, not `bad` — the model id is retired upstream, every account
+    // would get the same answer, and the remedy is to pick a live test model.
+    case 'model-not-found': return { text: t('row.probeModelNotFound'), tone: 'warn' }
     case 'not-found': return { text: t('row.probeNotFound'), tone: 'bad' }
     case 'unavailable': return { text: t('row.probeUnavailable'), tone: 'bad' }
     default:
@@ -1703,6 +1706,10 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
     if (typeof fromHost === 'boolean') return fromHost
     return webSearchEnabledOf(settingsScope?.getSnapshot().value)
   }
+
+  /** #400: the switch is on, but the host provider write failed. */
+  const webSearchTakeoverFailed = (): boolean =>
+    (statusByRegion[activeRegion] as { webSearchTakeover?: unknown } | undefined)?.webSearchTakeover === 'failed'
 
   /** Flip the global WorkBuddy web-search switch; volatile, no reload. */
   const toggleWebSearch = async (enabled: boolean): Promise<void> => {
@@ -2882,6 +2889,7 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
   const nameOf = (value: string): string => value === '' ? t('row.accountUnnamed') : value
   /** The saved choice no longer matches a local sign-in (tokens are fine). */
   const selectionLost = status.status === 'signed-out' && status.selectionLost === true
+  const selectionLostAccounts = status.status === 'signed-out' ? status.accounts : []
   /**
    * The vault directory could not be READ at all (issue #199).
    *
@@ -3374,6 +3382,9 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
       <span className="dsm-workbuddy-pref-copy">
         <span className="dsm-workbuddy-pref-label">{t('row.webSearchLabel')}</span>
         <span className="dsm-workbuddy-pref-hint">{t('row.webSearchHint')}</span>
+        {webSearchTakeoverFailed() ? (
+          <span className="dsm-workbuddy-web-search-error">{t('row.webSearchTakeoverFailed')}</span>
+        ) : null}
       </span>
     </label>
   )
@@ -4135,7 +4146,31 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
                 ? null
                 : <p className="dsm-workbuddy-account-error" role="alert">{accountError}</p>}
               {selectionLost
-                ? <p className="dsm-workbuddy-usage-hint">{t('row.selectionLostHint')}</p>
+                ? <div className="dsm-workbuddy-usage-hint">
+                    <p>{t('row.selectionLostHint')}</p>
+                    {selectionLostAccounts.length === 0
+                      ? null
+                      : <label className="dsm-workbuddy-selection-lost-picker">
+                          <span>{t('row.selectionLostChoose')}</span>
+                          <select
+                            className="dsm-workbuddy-credit-position"
+                            aria-label={t('row.selectionLostChoose')}
+                            value=""
+                            disabled={switchingAccount || !canWrite}
+                            onChange={(event: { currentTarget: { value: string } }) => {
+                              const next = event.currentTarget.value
+                              if (next !== '') void switchAccount(next)
+                            }}
+                          >
+                            <option value="" disabled>{t('row.selectionLostPlaceholder')}</option>
+                            {selectionLostAccounts.map(account => (
+                              <option key={account.id} value={account.id}>
+                                {nameOf(account.accountName)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>}
+                  </div>
                 : null}
               {/* Issue #199: shown INSTEAD of blaming the account list. When
                   the vault is unreadable, "the saved account is gone" is not
@@ -4960,13 +4995,28 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
                             {formatDate(status.tokenExpiresAtMs)}
                           </span>
                         </div>
+                        {status.refreshExpiresAtMs === undefined ? null : (
+                          <div className="dsm-workbuddy-diag-row">
+                            <span className="dsm-workbuddy-diag-label">{t('row.diagRefreshToken')}</span>
+                            <span className="dsm-workbuddy-diag-value dsm-workbuddy-diag-mono">
+                              {formatDate(status.refreshExpiresAtMs)}
+                            </span>
+                          </div>
+                        )}
                         <div className="dsm-workbuddy-diag-row">
                           <span className="dsm-workbuddy-diag-label">{t('row.diagCatalog')}</span>
                           <span className="dsm-workbuddy-diag-value">{formatNumber(status.models.length)}</span>
                         </div>
                         <div className="dsm-workbuddy-diag-row">
                           <span className="dsm-workbuddy-diag-label">{t('row.diagEnabled')}</span>
-                          <span className="dsm-workbuddy-diag-value">{formatNumber(status.enabledModelIds.length)}</span>
+                          {/* #377: an empty saved selection means ALL models are
+                              offered (deriveCatalog's contract), so a raw 0 here
+                              contradicts the picker hint. Show the effective count. */}
+                          <span className="dsm-workbuddy-diag-value">
+                            {status.enabledModelIds.length === 0 && status.models.length > 0
+                              ? t('row.diagEnabledAll', { count: formatNumber(status.models.length) })
+                              : formatNumber(status.enabledModelIds.length)}
+                          </span>
                         </div>
                         <div className="dsm-workbuddy-diag-row">
                           <span className="dsm-workbuddy-diag-label">{t('row.diagPool')}</span>

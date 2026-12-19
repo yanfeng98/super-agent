@@ -130,6 +130,8 @@ describe('issue #283 — client-ui peers are optional', () => {
     expect(inject).toContain('@deepseek-ai/dsh-client-ui-settings')
     expect(inject).toContain('@deepseek-ai/dsh-client-ui-slots')
     expect(inject).toContain('@deepseek-ai/dsh-client-locale')
+    // 0.3 线没有 `dsh-client-ui-settings-plugins`（停在 0.2.2-rc.5）；继续 inject 一个
+    // 不存在的行会让客户端组合解析失败。
     expect(inject).not.toContain('@deepseek-ai/dsh-client-ui-settings-plugins')
   })
 })

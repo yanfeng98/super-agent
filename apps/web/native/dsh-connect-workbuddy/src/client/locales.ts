@@ -95,6 +95,9 @@ export const en = {
   'row.creditsError': 'Credit query unavailable: {message}',
   'row.turnCredits': 'Priced turns in this region: {turns} — {total} credits',
   'row.turnCreditsLast': '· most recent priced turn {last}',
+  'row.footerCredits': 'WorkBuddy · {amount} credits used',
+  'row.footerCreditsPartial': 'WorkBuddy · {amount} credits reported',
+  'row.footerCreditsZeroReported': 'WorkBuddy · upstream reported 0 credits (actual charge unconfirmed)',
   'row.turnCreditsUnknown': '· {count} turn(s) the upstream did not price',
   'row.refresh': 'Refresh',
   'row.refreshing': 'Refreshing…',
@@ -108,7 +111,9 @@ export const en = {
   'row.accountsLoading': 'Loading your accounts…',
   'row.accountsWriteFailed': 'The account change was not saved: {message} — the active profile\'s configuration file could not be updated (on Windows it may be locked by an antivirus scanner or a sync client). Your previous choice is still in effect; close whatever holds that file and try again (see docs/WINDOWS.md in the plugin repo for the exact path).',
   'row.selectionLostHint': 'The saved account no longer exists locally.',
-  'row.selectionLostMessage': 'The account saved for this region is no longer among the local sign-ins (WorkBuddy replaced its login or cleaned up backups). Your other sign-ins are fine — pick a current one from the list above. Signing in again in the desktop app will not fix this.',
+  'row.selectionLostChoose': 'Choose a current account',
+  'row.selectionLostPlaceholder': 'Select an account',
+  'row.selectionLostMessage': 'The account saved for this region is no longer among the local sign-ins (WorkBuddy replaced its login or cleaned up backups). Your other sign-ins are fine — pick a current one below. Signing in again in the desktop app will not fix this.',
   'row.vaultUnreadableHint': 'The credential vault directory could not be read ({message}). This is usually a permissions problem, not a lost account: the saved accounts are still on disk. Run as administrator: takeown /F "<vault dir>" /R /D Y && icacls "<vault dir>" /reset /T, then restart DSH. The directory path is documented in docs/WINDOWS.md of the plugin repo.',
   // The card's three sections. The card is 3,500 px tall in one column, and the
   // two jobs on it are unrelated: operating an account (who serves, how much is
@@ -131,8 +136,11 @@ export const en = {
   'row.diagDomain': 'Upstream domain',
   'row.diagAccount': 'Serving account',
   'row.diagToken': 'Sign-in expires',
+  'row.diagRefreshToken': 'Refresh token expires',
   'row.diagCatalog': 'Models in the catalog',
   'row.diagEnabled': 'Enabled models',
+  // #377: show the EFFECTIVE count when no explicit selection is saved.
+  'row.diagEnabledAll': 'All models ({count})',
   'row.diagPool': 'Account pool',
   'row.diagPoolOn': 'on · {count} accounts',
   'row.diagPoolOff': 'off',
@@ -149,8 +157,10 @@ export const en = {
   'row.cardCrashed': 'The configuration area failed to render.',
   'row.cardCrashedHint': 'The model provider itself is unaffected — chat and credits keep working. Quote the line above in a bug report.',
   'row.modelsTitle': 'Models',
-  // #371: makes clear that saving an empty selection RESTORES the default.
-  'row.modelsEmptyHint': 'Save with nothing ticked = restore the default: every model is offered, including new ones from upstream.',
+  // #371/#377: state the SEMANTICS, not the gesture. "Save with nothing ticked"
+  // reads as an odd special action; the rule is simply that an empty selection
+  // means all models are on, and ticking picks just those (issue #377).
+  'row.modelsEmptyHint': 'All models are enabled by default; tick any models to enable only those ticked. New models from upstream are enabled automatically.',
   // Shown in the section header while the list is COLLAPSED. The save/discard
   // buttons live inside the fold, so without this a user could hide their own
   // unsaved edits behind it with nothing on screen saying so.
@@ -275,6 +285,9 @@ export const en = {
   // Chinese entry for why the long label cannot live there.
   'row.probeChannelRejectedShort': '✗ Gateway refused the prompt',
   'row.probeNotFound': '✗ The upstream does not know this model',
+  // #379: a saved catalog can retain a retired id; 11102 is the upstream saying
+  // the model is no longer served, for every account alike.
+  'row.probeModelNotFound': '✗ Model no longer served upstream (11102) — pick a live test model; this account is fine',
   'row.probeUnavailable': '✗ The upstream could not be reached — no usable answer came back',
   'row.probeFailed': '✗ Test failed',
   'row.probeFailedStatus': '✗ Test failed (HTTP {status})',
@@ -416,8 +429,11 @@ export const en = {
   // a query, not a warning, so it never turns a months-away date into a banner.
   'row.nextExpiryHint': 'Next expiry: {amount} credits on {time}',
   'row.poolExcludedRateLimited': 'Rate limited',
+  'row.poolExcludedExpired': 'Sign-in expired',
   'row.poolExcludedModelBusy': 'Model busy',
   'row.poolExcludedOutOfCredit': 'Out of credits',
+  // #376: proactive safety-line exclusion — credits remain, just under the floor.
+  'row.poolExcludedBelowFloor': 'Below credit safety line',
   'row.creditCheckinTomorrow': 'Retry after tomorrow’s check-in',
   'row.creditCheckinRetry': 'Retry after check-in',
   'row.creditAwaitReplenishment': 'Awaiting credit replenishment',
@@ -466,6 +482,10 @@ export const en = {
   'row.poolTargetLabel': 'Model in use (whole pool)',
   'row.poolTargetHint': 'The model you are using here, and the one every test measures each row with. Per-model quota means these are the same thing: a row can only be reported usable if THIS model answers. Auto follows whatever model your chats actually use.',
   'row.poolTargetAutoOption': 'Auto — follow the model I chat with',
+  // #376: credit safety line — proactive exclusion before an account is drained
+  // to the point the upstream sends the user an SMS.
+  'row.poolCreditFloorLabel': 'Credit safety line',
+  'row.poolCreditFloorHint': 'Skip an account whose last-read balance is below this value, so it is not drained to the point WorkBuddy texts you. 0 disables it. A failed balance read never excludes anyone; a daily reset lifts the line automatically.',
   'row.poolProbeSizeLabel': 'Test request size',
   'row.poolProbeSizeHint': 'How much text a test sends. The upstream refuses a request once it grows past roughly 20K–30K tokens, so a test smaller than your real conversations answers "usable" for an account that would refuse them. Bigger tests are more truthful but cost more credit each.',
   'row.poolProbeSizeDefault': 'Default (25K)',
@@ -481,6 +501,14 @@ export const en = {
   // does not tell a user that a background job will write to their account.
   'row.poolAutoCheckin': 'Check in automatically each day',
   'row.poolAutoCheckinHint': 'On: the plugin claims the daily check-in for the accounts checked into this pool, once a day, in the background. It reads first and never re-claims an account already checked in, so a restart cannot double-claim. Off: nothing runs until you press the button. A missed day resets the streak.',
+  // A peer of the switches around it, so the copy names what it does rather than
+  // its relation to check-in: the background pass renews every pooled account,
+  // while the on-use gate covers every account in the region (pool member or not).
+  // The margin is 5 days OR a quarter of the token's own lifetime, whichever
+  // comes first — stated in days here because that is what a user can reason
+  // about, and the ratio only matters for a token that is not 28 days long.
+  'row.poolRefreshCredentials': 'Refresh credentials close to expiry',
+  'row.poolRefreshCredentialsHint': 'Applies to plugin-owned sessions and legacy unknown-source records. On: a renewable login within 5 days of expiry, or within a quarter of its own lifetime (whichever comes first), is refreshed ahead of time whenever used; the background pass checks renewable pool members. Desktop and imported credentials are read-only and never refreshed. Off: no early refresh; an expired renewable login is refreshed on demand next time it is used.',
   // Growth center (issue #286) — both switches opt-in, both regions.
   'row.poolGrowthRedeem': 'Redeem growth rewards automatically',
   'row.poolGrowthRedeemHint': 'On: once a day the plugin redeems any streak tier the gateway marks available, for each pooled account. Locked tiers are skipped, so repeat runs write nothing. Available in both regions.',
@@ -566,6 +594,22 @@ export const en = {
   'row.poolCurrentHeader': 'In use: {account}',
   'row.poolNotMember': 'Not in pool',
   'row.poolNotMemberHint': 'Not in the pool: rotation skips it, and batch check-in and test leave it alone.',
+  // The row's credential-validity block: how long this sign-in lasts, and when
+  // it was last issued. A plain count of days, because that is the unit the
+  // decision ("do I need to sign in again this month?") is made in.
+  'row.poolValidityLeft': '{days} days left',
+  'row.poolValidityDueToday': 'Expires today',
+  'row.poolValidityExpired': 'Sign-in expired',
+  'row.poolValidityRenewed': 'Renewed {date}',
+  'row.poolValidityRenewedUnknown': 'Renewal date unknown',
+  'row.poolOwnerPlugin': 'Plugin',
+  'row.poolOwnerDesktop': 'Desktop',
+  'row.poolOwnerImport': 'Imported',
+  'row.poolOwnerUnknown': 'Unknown',
+  'row.poolOwnerPluginHint': 'Owned by the plugin; renewed automatically',
+  'row.poolOwnerDesktopHint': 'Owned by the WorkBuddy desktop app; read-only, not renewed',
+  'row.poolOwnerImportHint': 'User-imported; read-only, not renewed',
+  'row.poolOwnerUnknownHint': 'Unknown; renewed automatically and becomes plugin-owned on success',
   'row.poolServingOutside': '“{account}” is serving right now but is not in this pool: rotation will not pick it, and batch check-in and test will not touch it.',
   'row.poolUnsavedMembers': 'Selection changed — save to apply',
   // Manual priority ordering: the rank badge and the ↑/↓ move arrows. The badge
@@ -684,6 +728,7 @@ export const en = {
   'row.modelToolsHint': 'These three decide what the model may DO on this tab: which commands it can run, and whether it can spend credits generating images or video. Each takes effect on the click.',
   'row.webSearchLabel': 'Use WorkBuddy for web search',
   'row.webSearchHint': 'Registers a WorkBuddy-backed provider for DSH\'s web_search, using this plugin\'s signed-in account (fast snippets; enable agentic mode in the plugin config for a cited synthesis). You still have to pick it in DSH\'s web-search settings. Off by default.',
+  'row.webSearchTakeoverFailed': 'WorkBuddy search is on, but DSH is still using the previous search provider. Open DSH web-search settings and select the WorkBuddy provider manually.',
   'row.channelRejectHint': 'One switch, on its own because it is the only one here that spends a real request every time it fires. Read its description before turning it on.',
   'row.sidebarPanelLead': 'Where the card itself appears. This one only affects navigation — it changes no request and spends nothing.',
   'row.upstreamHint': 'These change what the gateway sees, not which provider serves the call. All of them are sampled when the plugin mounts, so reload the plugin (or restart DSH) after changing one.',
@@ -970,6 +1015,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.creditsError': '积分查询失败：{message}',
   'row.turnCredits': '本区已计价 {turns} 轮，共 {total} 积分',
   'row.turnCreditsLast': '· 最近一次计价 {last}',
+  'row.footerCredits': 'WorkBuddy · 本轮消耗 {amount} 积分',
+  'row.footerCreditsPartial': 'WorkBuddy · 本轮已报 {amount} 积分',
+  'row.footerCreditsZeroReported': 'WorkBuddy · 上游报告 0 积分（实际扣费未确认）',
   'row.turnCreditsUnknown': '· 另有 {count} 轮上游未报价',
   'row.refresh': '刷新',
   'row.refreshing': '正在刷新…',
@@ -982,7 +1030,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.accountsLoading': '正在加载账号…',
   'row.accountsWriteFailed': '账号改动未保存：{message} —— 当前 profile 的配置文件写入失败（Windows 上可能被杀毒软件或同步盘占用）。当前仍是原来保存的选择，请先关闭占用该文件的程序再重试（文件的确切路径见插件仓库的 docs/WINDOWS.md）。',
   'row.selectionLostHint': '已保存的账号在本机已不存在。',
-  'row.selectionLostMessage': '该区域保存的账号已不在本机登录列表中（WorkBuddy 更换了登录或清理了备份文件）。本机其他登录仍然可用——请在上方列表中重新选择一个当前账号。重新登录桌面端 App 无法修复此问题。',
+  'row.selectionLostChoose': '选择当前账号',
+  'row.selectionLostPlaceholder': '请选择账号',
+  'row.selectionLostMessage': '该区域保存的账号已不在本机登录列表中（WorkBuddy 更换了登录或清理了备份文件）。本机其他登录仍然可用——请在下方重新选择一个当前账号。重新登录桌面端 App 无法修复此问题。',
   'row.vaultUnreadableHint': '凭据保险库目录无法读取（{message}）。这通常是权限问题而不是账号丢失：已保存的账号其实还在磁盘上。请以管理员身份运行：takeown /F "<vault 目录>" /R /D Y && icacls "<vault 目录>" /reset /T，然后重启 DSH。目录路径见插件仓库 docs/WINDOWS.md 的 vault 说明。',
   'row.panelAccounts': '账号',
   'row.panelModels': '模型',
@@ -995,8 +1045,12 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.diagDomain': '上游域名',
   'row.diagAccount': '当前服务账号',
   'row.diagToken': '登录有效期至',
+  'row.diagRefreshToken': '刷新令牌有效期至',
   'row.diagCatalog': '目录中的模型',
   'row.diagEnabled': '已启用的模型',
+  // #377: an empty selection means "all models", so printing 0 contradicts
+  // the picker's hint. Show the effective count instead of the raw field.
+  'row.diagEnabledAll': '全部模型（{count}）',
   'row.diagPool': '账号池',
   'row.diagPoolOn': '开启 · {count} 个账号',
   'row.diagPoolOff': '关闭',
@@ -1006,8 +1060,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.cardCrashed': '配置区渲染失败。',
   'row.cardCrashedHint': '模型服务本身未受影响，对话与积分仍可用。反馈问题时请附上上面这行。',
   'row.modelsTitle': '模型',
-  // #371：说明「全部取消」不是禁用所有模型，而是回到默认。
-  'row.modelsEmptyHint': '全部取消后保存 = 恢复默认：所有模型可用，上游上新模型也会自动出现。',
+  // #371/#377：说明语义而非动作——「全部取消后保存」像个特殊操作，
+  // 实际规则就是不勾选=全部启用、勾选=只启用勾选的（issue #377）。
+  'row.modelsEmptyHint': '默认所有模型启用；若勾选模型，则只启用勾选中的模型。上游上新模型也会自动启用。',
   // 折叠态显示在标题行。保存/放弃按钮在折叠区里面，没有这个提示，用户会把
   // 自己未保存的改动藏到折叠后面，而界面上什么都不说。
   'row.modelsDirty': '有未保存的修改',
@@ -1129,6 +1184,8 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // carries `availabilityLine`, not this) and on the pool card, which has room.
   'row.probeChannelRejectedShort': '✗ 网关拦的是提示词',
   'row.probeNotFound': '✗ 上游不认识这个模型',
+  // #379：目录快照可能留着已下线的 id；11102 是上游说该模型不再接入，对所有账号一样。
+  'row.probeModelNotFound': '✗ 该模型上游已下线（11102）——请换一个在用的测试模型，账号本身没问题',
   'row.probeUnavailable': '✗ 连不上上游——上游没有给出可用答复',
   'row.probeFailed': '✗ 测试失败',
   'row.probeFailedStatus': '✗ 测试失败（HTTP {status}）',
@@ -1253,8 +1310,11 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 这是查询、不是警告，所以几个月后的日期也不会变成横幅。
   'row.nextExpiryHint': '最近到期：{amount} 积分 · {time}',
   'row.poolExcludedRateLimited': '被限流',
+  'row.poolExcludedExpired': '登录已过期',
   'row.poolExcludedModelBusy': '模型繁忙',
   'row.poolExcludedOutOfCredit': '积分耗尽',
+  // #376：主动安全线排除——还有积分，只是低于用户设的下限。
+  'row.poolExcludedBelowFloor': '低于积分安全线',
   'row.creditCheckinTomorrow': '明日签到后重试',
   'row.creditCheckinRetry': '签到后重试',
   'row.creditAwaitReplenishment': '等待积分补充',
@@ -1300,6 +1360,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolTargetLabel': '当前使用模型（全池统一）',
   'row.poolTargetHint': '你在这里使用哪个模型，测试就逐个账号测哪个。按模型分的额度让这两件事本来就是一回事：只有这个模型能应答，某行才算可用。「自动」跟随你聊天时实际用的模型。',
   'row.poolTargetAutoOption': '自动 —— 跟随我聊天的模型',
+  // #376：积分安全线——账号被花到见底前主动避开，避免上游给用户发短信。
+  'row.poolCreditFloorLabel': '积分安全线',
+  'row.poolCreditFloorHint': '剩余积分低于此值的账号在选号时跳过，避免被打到见底触发短信。0 表示关闭。余额读不到时不会误判；每日重置后自动解除。',
   'row.poolProbeSizeLabel': '测试请求体积',
   'row.poolProbeSizeHint': '测试时发送多少文本。上游在请求大约超过 2 万～3 万 token 时会开始拒绝，所以测试体积若小于你真实对话的体积，就会出现「测出可用、实际一发就被限」。体积越大测得越准，但每次测试消耗的积分也越多。',
   'row.poolProbeSizeDefault': '默认（2.5 万）',
@@ -1313,6 +1376,17 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 自动签到（issue #191）。默认关，且标题写的是「它会做什么」而不是功能名。
   'row.poolAutoCheckin': '每天自动签到',
   'row.poolAutoCheckinHint': '开启：插件在后台为勾选进池的账号领取每日签到，一天一次。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。',
+  // 与相邻的开关同级，所以文案直接说它做什么，而不是它和签到的关系：它对池内
+  // 全部账号生效（个人与企业都算），且在奖励都已结算的日子照样运行。续期余量是
+  // 「5 天」或「寿命的四分之一」取更早者，这里只写天数，因为比例只对非 28 天
+  // 寿命的 token 才有区别。
+  //
+  // 用词与另外三个开关对齐：动词都带「自动」，动作叫「刷新」（与英文 Refresh 和
+  // 仓库既有的 refresh 译法一致；「续期」在本仓库专指月度套餐重新计时）。
+  // 「登录」而不是「凭据」：卡片其他地方（「登录有效期至」「它保留自己的登录
+  // 状态」）就是这么称呼这件事的，用户更能直接想到过期会发生什么。
+  'row.poolRefreshCredentials': '自动刷新即将过期的登录',
+  'row.poolRefreshCredentialsHint': '作用于插件扫码持有的登录与来源未知的旧版记录。开启：可续期登录距到期不足 5 天、或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。桌面端与导入凭据只读，不会续期。关闭：不会提前刷新；可续期登录真正过期后，下次使用时才按需刷新一次。',
   // 成长中心（issue #286）：两个开关均默认关闭，两个区都可用。
   'row.poolGrowthRedeem': '自动兑换成长奖励',
   'row.poolGrowthRedeemHint': '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已锁的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。',
@@ -1393,6 +1467,20 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolCurrentHeader': '当前使用：{account}',
   'row.poolNotMember': '未入池',
   'row.poolNotMemberHint': '不在池里：不参与轮换，也不进批量签到与测试。',
+  // 账号行里的凭证有效期区块：这份登录还能用多久，上一次续期是哪天。
+  'row.poolValidityLeft': '还剩 {days} 天',
+  'row.poolValidityDueToday': '今天到期',
+  'row.poolValidityExpired': '登录已过期',
+  'row.poolValidityRenewed': '续期于 {date}',
+  'row.poolValidityRenewedUnknown': '续期日期未知',
+  'row.poolOwnerPlugin': '插件',
+  'row.poolOwnerDesktop': '桌面端',
+  'row.poolOwnerImport': '导入',
+  'row.poolOwnerUnknown': '未知',
+  'row.poolOwnerPluginHint': '插件持有，自动续期',
+  'row.poolOwnerDesktopHint': 'WorkBuddy 桌面端持有，只读，不续期',
+  'row.poolOwnerImportHint': '用户导入，只读，不续期',
+  'row.poolOwnerUnknownHint': '未知，自动续期，成功后转为插件',
   'row.poolServingOutside': '「{account}」正在使用，但不在这个池里：轮换不会挑它，批量签到与测试也不会动它。',
   'row.poolUnsavedMembers': '勾选已改动 —— 保存后生效',
   // 手动优先级排序：排序徽标与 ↑/↓ 移动按钮。徽标不可点（只描述当前顺序），箭头负责调整。
@@ -1499,6 +1587,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.modelToolsHint': '这三项决定模型在这个 tab 上能「做」什么：能跑哪些命令，以及能不能花积分生图、生视频。点一下即生效。',
   'row.webSearchLabel': '让 DSH 网页搜索走 WorkBuddy',
   'row.webSearchHint': '给 DSH 的 web_search 注册一个用本插件登录态的搜索提供方（默认约 1 秒的结构化摘要；综述模式在插件配置里开）。开启时会同时把宿主的网页搜索提供方自动切到它，关闭时自动恢复。默认关闭。',
+  'row.webSearchTakeoverFailed': 'WorkBuddy 搜索已开启，但 DSH 仍在使用原来的搜索提供方。请打开 DSH 的网页搜索设置，手动选择 WorkBuddy 提供方。',
   'row.channelRejectHint': '单独一项，因为这里是唯一「每触发一次就真花一次请求」的开关。开启前请读完它的说明。',
   'row.sidebarPanelLead': '卡片本身出现在哪。这一项只管导航，不改任何请求、不花任何额度。',
   'row.upstreamHint': '这一组改的是网关看到什么，不是由哪个 provider 提供服务。四项都在插件挂载时采样，改完需重载插件或重启 DSH。',

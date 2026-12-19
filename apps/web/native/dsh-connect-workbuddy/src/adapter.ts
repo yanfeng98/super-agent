@@ -27,6 +27,7 @@ import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { WorkBuddyCredentialStore } from './auth.ts'
 import type { WorkBuddyCatalog, WorkBuddyModelInfo } from './catalog.ts'
 import type { WorkBuddyShim } from './shim.ts'
+import { captureWorkBuddyCredits, workBuddyCreditRequestId, WORKBUDDY_CREDIT_HEADER } from './turn-credit-capture.ts'
 import { offRefused } from './off-thinking.ts'
 import { defaultEffortFor } from './default-effort.ts'
 import { promoBadgeTone, selectPromoBadge } from './promo.ts'
@@ -242,6 +243,31 @@ const REQUEST_IMAGE_BUDGETS = {
 } as const
 
 /**
+ * A tighter image budget for environments with a smaller per-request byte cap
+ * (#387). `budgetMiB > 0` derives an override from a MEASURED cap: the aggregate
+ * is that many MiB and the count stays at 3, which is the largest divisor that
+ * keeps the equal share ABOVE the 1 MiB per-image cap
+ * (`floor(budget/3/4)*3`; with the suggested 5 MiB this is 1,310,718 > 1 MiB —
+ * 4 already collapses it to 983,040, silently narrowing every image).
+ * `maxRequestImages`/quantum are pinned to the measured 24/6; this profile's
+ * job is to make `IMAGE_OFFLOAD_REQUIRED` fire for image-heavy sessions, not to
+ * reimplement the host's image policy.
+ *
+ * `undefined`/0 means NO override: the pin-everything-high budgets above stay
+ * byte-identical, so users without a small local gateway are unaffected.
+ */
+export function imageBudgetsForMiB(budgetMiB: number): Record<string, number> | undefined {
+  if (!Number.isFinite(budgetMiB) || budgetMiB <= 0) return undefined
+  const bytes = Math.floor(budgetMiB * 1024 * 1024)
+  return {
+    maxRequestImages: 24,
+    imageOffloadCountQuantum: 6,
+    maxRequestImageBytes: bytes,
+    requestImageBudgetCount: 3,
+  }
+}
+
+/**
  * Inert pi-ai auth plane. The workbuddy route authenticates only through the
  * shim shared secret resolved per request by `resolveApiKey`, so pi-ai's own
  * credential lifecycle and ambient discovery must never manufacture a
@@ -287,6 +313,12 @@ export interface WorkBuddyAdapterOptions {
   modelIdentity?: string
   /** Resolve the durable attachment service at request time, when present. */
   resolveAttachments?: () => AttachmentStore | undefined
+  /**
+   * Live aggregate image-byte budget in MiB, or 0/undefined for the route's
+   * default (issue #387). Read at profile-build time so a saved preference
+   * takes effect after the next invalidate (catalog refresh).
+   */
+  imageRequestBudgetMiB?: () => number
   /**
    * Resolve the host-side context-overflow rescue, when this host exposes one.
    * Omitted (or resolving to `undefined`) leaves the adapter exactly as it was:
@@ -852,15 +884,16 @@ function transcript<T>(context: Context): T {
  * host fallback and not this plugin's own wire format: `dsh-foreign`. Any other
  * api is left exactly as it is.
  *
- * WHY THAT IS NOT FORGING A SIGNATURE. A `foreignAssistant()` message carries
- * thinking blocks with NO `thinkingSignature` (`dsh-llm-pi-ai` builds them as
- * `{type:'thinking', thinking}`), and pi-ai's request builder only emits
- * `reasoning_content` when a signature exists
- * (`api/openai-completions.js`, the `if (signature && isOpenAICompletionsReasoningField(...))`
- * branch). The block is therefore OMITTED from the request, never replayed as
- * signed reasoning — the same thing that happens today, minus the visible text.
- * The message's own `api` field is not read by the request builder at all
- * (grep: only `model.api` is), so this changes no wire shape.
+ * WHY ALIGNMENT ALONE DOES NOT FORGE A SIGNATURE. A `foreignAssistant()`
+ * message carries thinking blocks with NO `thinkingSignature`
+ * (`dsh-llm-pi-ai` builds them as `{type:'thinking', thinking}`). Alignment only
+ * repairs provenance; it deliberately does not invent a signature. The later
+ * {@link recoverUnsignedThinkingSignatures} step restores the field-name
+ * signature for THIS bundle's own unsigned blocks, after identity alignment and
+ * before transcript repair. Foreign-provider blocks remain unsigned and are
+ * still removed by the repair below. The message's own `api` field is not read
+ * by pi-ai's request builder at all (only `model.api` is), so alignment itself
+ * changes no wire shape.
  *
  * A genuinely different model still degrades, because `isSameModel` requires the
  * model id to match and this function deliberately does not rewrite it: the
@@ -922,6 +955,61 @@ export function alignAssistantIdentities(
     if (!providerAligned) aligned['provider'] = identity
     if (!apiAligned) aligned['api'] = 'openai-completions'
     return aligned as unknown as typeof message
+  })
+  return changed ? { ...context, messages: next } : context
+}
+
+/**
+ * Restore `thinkingSignature: 'reasoning_content'` on this bundle's own
+ * unsigned thinking blocks (issue #390).
+ *
+ * The host conversion degrades a message to a provider-neutral shape whose
+ * thinking blocks carry NO signature whenever the replay envelope cannot be
+ * validated (e.g. a global `workbuddy-global` source against a `workbuddy`
+ * replay provider). pi-ai then keeps the block once identity alignment makes it
+ * same-model, but its OpenAI serializer only writes a reasoning field when a
+ * block decode yields kind=field — so the thinking is silently omitted from the
+ * wire and the model never sees its own prior reasoning.
+ *
+ * Stamping the well-known field name for THIS bundle's own unsigned blocks
+ * (non-redacted, non-empty text, owned route or stamped identity only) makes the
+ * serializer emit it again. Only a MISSING signature is restored: an explicit
+ * empty string remains the caller's decision not to replay. Foreign-provider
+ * reasoning is left untouched, and `applyTranscriptRepair` still runs AFTER
+ * this, so an enabled drop switch still removes the block before the wire.
+ */
+export function recoverUnsignedThinkingSignatures(
+  context: Context,
+  identity: string = WORKBUDDY_MODEL_IDENTITY,
+  ownedRoutes: readonly string[] = [WORKBUDDY_PROVIDER, WORKBUDDY_GLOBAL_PROVIDER],
+): Context {
+  const messages = context.messages
+  if (!Array.isArray(messages) || messages.length === 0) return context
+  const owned = new Set(ownedRoutes)
+  let changed = false
+  const next = messages.map(message => {
+    if (typeof message !== 'object' || message === null) return message
+    const record = message as unknown as Record<string, unknown>
+    if (record['role'] !== 'assistant') return message
+    const provider = record['provider']
+    if (typeof provider !== 'string' || (!owned.has(provider) && provider !== identity)) return message
+    const content = record['content']
+    if (!Array.isArray(content)) return message
+    let messageChanged = false
+    const nextContent = content.map(block => {
+      if (typeof block !== 'object' || block === null) return block
+      const fields = block as Record<string, unknown>
+      if (fields['type'] !== 'thinking') return block
+      if (fields['redacted'] === true) return block
+      if (fields['thinkingSignature'] !== undefined) return block
+      const thinking = fields['thinking']
+      if (typeof thinking !== 'string' || thinking.trim() === '') return block
+      messageChanged = true
+      return { ...fields, thinkingSignature: 'reasoning_content' }
+    })
+    if (!messageChanged) return message
+    changed = true
+    return { ...record, content: nextContent } as typeof message
   })
   return changed ? { ...context, messages: next } : context
 }
@@ -1147,8 +1235,10 @@ export function foreignThinkingOf(
  *   - a block whose `thinkingSignature` is one of the three reasoning field names
  *     is REPLAYED as that field (`reasoning_content` for this vendor), not
  *     flattened;
- *   - a block with NO signature is never emitted at all - it is dropped from the
- *     request, not turned into prose;
+   *   - a block with NO signature is never emitted by pi-ai itself. In the
+   *     adapter pipeline, this bundle's own unsigned blocks have already been
+   *     restored by {@link recoverUnsignedThinkingSignatures} before this
+   *     predicate runs; called directly on a raw context, they remain omitted;
  *   - a block whose message fails `isSameModel` IS flattened into assistant prose
  *     (`transform-messages.js`, the `isSameModel` else-branch), and that is the
  *     only real 'flattened' case — up to pi-ai 1.2. From 1.3 such a block is
@@ -1345,6 +1435,9 @@ function withLegacyContext(
   const prepare = (context: Context, requestModelId?: string): Context => {
     const folded = generation === 'modern' ? foldModernContext(context) : adaptLegacyPiAiContext(context)
     const aligned = alignAssistantIdentities(folded, identity, ownedRoutes)
+    // Issue #390: restore the signature the host fallback dropped, BEFORE repair,
+    // so the serializer emits reasoning again; repair still decides removal.
+    const signed = recoverUnsignedThinkingSignatures(aligned, identity, ownedRoutes)
     // ISSUE #147, AFTER alignment on purpose. `foreignThinkingOf` reads the
     // identity to decide what is foreign, so running it first would classify a
     // turn this plugin OWNS (route id still unaligned) as foreign and delete its
@@ -1365,7 +1458,7 @@ function withLegacyContext(
     // because it is the broadest: a user who turned it on has decided the gate
     // matters more than the model seeing its own past reasoning, so the narrow
     // "is this block foreign?" question is no longer the one to ask.
-    return applyTranscriptRepair(aligned, repair, identity, requestModelId, ownedRoutes)
+    return applyTranscriptRepair(signed, repair, identity, requestModelId, ownedRoutes)
   }
   if (generation === 'modern') {
     return {
@@ -1419,6 +1512,19 @@ export function rescueCauseOf(error: AssistantMessage): RescueCause | undefined 
       : [],
   ].join(' ')
   return isBodyOversizeRefusal(text) ? 'body-bytes' : undefined
+}
+
+/** Put the current call ID on the local Pi transport request. */
+function withCreditHeader(api: ProviderStreams): ProviderStreams {
+  const withHeader = (model: Model<Api>): Model<Api> => {
+    const id = workBuddyCreditRequestId()
+    return id === undefined ? model : { ...model, headers: { ...model.headers, [WORKBUDDY_CREDIT_HEADER]: id } }
+  }
+  return {
+    ...api,
+    stream: (model, context, options) => api.stream(withHeader(model), context, options),
+    streamSimple: (model, context, options) => api.streamSimple(withHeader(model), context, options),
+  }
 }
 
 /**
@@ -1638,12 +1744,21 @@ class EffortNormalizingAdapter extends PiAiAdapter {
     // `stream`, and `stream` is what actually reaches `resolveReasoningLevel`.
     return {
       model: this.advertiseDefaultEffort(this.advertiseOffOnly(call.model)),
-      stream: (options: GenerateOptions): AsyncIterable<StreamChunk> => call.stream(this.pinEffort(options)),
+      stream: (options: GenerateOptions): AsyncIterable<StreamChunk> =>
+        this.withCredits(options, pinned => call.stream(pinned)),
     }
   }
 
   override stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
-    return super.stream(this.pinEffort(options))
+    return this.withCredits(options, pinned => super.stream(pinned))
+  }
+
+  private withCredits(options: GenerateOptions, stream: (options: GenerateOptions) => AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
+    const pinned = this.pinEffort(options)
+    // Auxiliary calls and callers without a chat session have no turn footer.
+    return options.sessionId === undefined || options.purpose !== undefined
+      ? stream(pinned)
+      : captureWorkBuddyCredits(() => stream(pinned))
   }
 
   /**
@@ -1754,7 +1869,7 @@ export function createWorkBuddyAdapter(options: WorkBuddyAdapterOptions): WorkBu
       // BOTH of this bundle's routes are owned by this adapter, so a message
       // stamped with either is ours to align (issue #111). Anything else in
       // the transcript belongs to another provider and is left untouched.
-      withLegacyContext(openAICompletionsApi(), generation, modelIdentity, undefined, {
+      withLegacyContext(withCreditHeader(openAICompletionsApi()), generation, modelIdentity, undefined, {
         // Both read per request: the switch is meant to be flipped WHILE
         // looking at the bad turn, and a captured boolean would need a reload.
         get dropForeignThinking() { return options.dropForeignThinking?.() === true },
@@ -1813,6 +1928,9 @@ export function createWorkBuddyAdapter(options: WorkBuddyAdapterOptions): WorkBu
      */
     reasoning: WORKBUDDY_DEFAULT_EFFORT,
     ...REQUEST_IMAGE_BUDGETS,
+    // #387: a measured, smaller local gateway cap overrides the pinned-high
+    // defaults; absent/0 keeps today's behaviour byte-identical.
+    ...imageBudgetsForMiB(options.imageRequestBudgetMiB?.() ?? 0),
     piProvider: key === providerId ? provider : { ...provider, id: key },
   })
 

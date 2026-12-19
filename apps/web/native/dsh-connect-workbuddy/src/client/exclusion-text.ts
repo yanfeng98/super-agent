@@ -17,12 +17,16 @@ export function exclusionText(
   excludedBy: WorkBuddyWebPoolExclusion | undefined,
 ): string | undefined {
   switch (excludedBy) {
+    case 'credential-expired': return t('row.poolExcludedExpired')
     case 'rate-limited': return t('row.poolExcludedRateLimited')
     // Its own label, NOT `rate-limited`: the account is fine and the model is
     // loaded, and calling that "被限流" next to the account's name is what sent
     // issue #56's reporter looking for a bad account.
     case 'model-busy': return t('row.poolExcludedModelBusy')
     case 'out-of-credit': return t('row.poolExcludedOutOfCredit')
+    // #376: proactive exclusion — the account still has credits, just below the
+    // user's own safety line. Its own label so it is not confused with "见底".
+    case 'below-credit-floor': return t('row.poolExcludedBelowFloor')
     case 'credential-rejected': return t('row.poolExcludedRejected')
     case 'account-restricted': return t('row.poolExcludedAccountRestricted')
     // These four used to be folded into 'credential-rejected', which made the

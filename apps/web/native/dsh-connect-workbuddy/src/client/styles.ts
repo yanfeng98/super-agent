@@ -293,6 +293,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-cnbase-input:disabled{opacity:.5;cursor:default}
 .dsm-workbuddy-cnbase-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#5686fe);outline-offset:1px}
 .dsm-workbuddy-cnbase-error{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-error-primary,#ef4444)}
+.dsm-workbuddy-web-search-error{display:block;margin-top:4px;font-size:12px;line-height:17px;color:var(--dsw-alias-state-error-primary,#ef4444)}
 .dsm-workbuddy-cnbase-notice{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-success-primary,#22a06b)}
 .dsm-workbuddy-cnbase-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .dsm-workbuddy-pref-check,.dsm-workbuddy-image-tool-check,.dsm-workbuddy-video-tool-check,.dsm-workbuddy-cli-bridge-check,.dsm-workbuddy-web-search-check,.dsm-workbuddy-sidebar-panel-check,.dsm-workbuddy-drop-thinking-check,.dsm-workbuddy-upstream-check,.dsm-workbuddy-channel-continue-check,.dsm-workbuddy-new-models-check{inline-size:15px;block-size:15px;margin:3px 0 0}
@@ -410,6 +411,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-usage-account-actions{display:flex;gap:8px;margin:10px 0 0}
 .dsm-workbuddy-tab-off-notice{color:var(--dsw-alias-label-tertiary,#999);font-size:12px;line-height:18px;margin:0 0 4px;padding:8px 10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);border:1px solid var(--dsw-alias-border-l2,#36373b);border-radius:8px}
 .dsm-workbuddy-usage-hint{padding-left:19px;color:var(--dsw-alias-label-tertiary,#9aa0a8);font-size:12px;line-height:18px}
+.dsm-workbuddy-selection-lost-picker{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .dsm-workbuddy-account-error{color:var(--dsw-alias-state-error-primary,#ef4444);font-size:12px;line-height:18px;white-space:pre-line}
 .dsm-workbuddy-usage-select-wrap{position:relative}
 .dsm-workbuddy-usage-select{appearance:none;width:100%;font:inherit;padding:10px 34px 10px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;color:var(--dsw-alias-label-primary,#e6e6e6);background:var(--dsw-alias-bg-layer-3,#2a2c33);cursor:pointer;transition:border-color .15s,box-shadow .15s}
@@ -612,9 +614,12 @@ export const WORKBUDDY_CARD_CSS = `
 /* The upstream's own promotion badge ("限时免费" / "Free now" / "Pro Only").
    The colour is the upstream's own, handed in as a custom property; without
    one the brand colour stands in. "flex:none" keeps the badge whole while the
-   model name beside it truncates with an ellipsis. The plain background comes
-   first so an engine without color-mix still gets a readable chip. */
-.dsm-workbuddy-model-label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:baseline}
+   model name beside it truncates with an ellipsis. The wrapper caps at 100%
+   so a long name shrinks instead of pushing the badge out of a narrow row.
+   The plain background comes first so an engine without color-mix still gets
+   a readable chip. */
+.dsm-workbuddy-model-label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:baseline;max-width:100%}
+.dsm-workbuddy-model-label>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* The same chip, inside the HOST's picker. A model row there is one line wide
    and already carries the name, the check mark and the load icon, so the chip
    gets a hard ceiling and the TEXT inside it truncates — the chip itself must
@@ -802,6 +807,7 @@ export const WORKBUDDY_CARD_CSS = `
    at the card's width a single line would break the amount away from its own
    sentence on a long date, and the amount is what must stay scannable. */
 .dsm-workbuddy-turn-credits{padding-left:19px;color:var(--dsw-alias-label-tertiary,#9aa0a8);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
+.dsm-workbuddy-turn-footer-credits{white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:12px;font-variant-numeric:tabular-nums}
 .dsm-workbuddy-turn-credits-last,.dsm-workbuddy-turn-credits-unknown{margin-left:6px;color:var(--dsw-alias-label-quaternary,#7c828a)}
 .dsm-workbuddy-expiry{
   display:flex;flex-direction:column;gap:2px;margin:0;
@@ -906,21 +912,21 @@ export const WORKBUDDY_CARD_CSS = `
  * to waste ~48px per row at rest. */
 .dsm-workbuddy-pool-row{
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,auto) 160px;
+  grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr) 160px;
   grid-template-areas:
-    "account account credits"
-    "probe   checkin actions";
+    "account account validity credits"
+    "probe   checkin validity actions";
   column-gap:12px;row-gap:4px;align-items:center;padding:10px 14px;
   border-top:1px solid var(--dsw-alias-border-l1,#2c2d31);
   font-size:13px;color:var(--dsw-alias-label-secondary,#c6c9d0);
 }
 /* WITHOUT the check-in the verdict takes the freed area, so the actions stay in
    the last track — the same track, and the same right edge, in both variants.
-   Three cells again: the count never changes, only which area a cell owns. */
+   The cell COUNT never changes, only which area a cell owns. */
 .dsm-workbuddy-pool-table:not(.dsm-workbuddy-pool-table-checkin) .dsm-workbuddy-pool-row{
   grid-template-areas:
-    "account account credits"
-    "probe   probe   actions";
+    "account account validity credits"
+    "probe   probe   validity actions";
 }
 .dsm-workbuddy-pool-row:first-child{border-top:0}
 /* No column header (#313): the values are self-describing, so the table goes
@@ -1035,10 +1041,51 @@ export const WORKBUDDY_CARD_CSS = `
  * is a seasonal campaign, so the row keeps its honest wrap instead. */
 .dsm-workbuddy-pool-credits{grid-area:credits;display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:0 6px;min-width:0;justify-self:end;text-align:right;font-variant-numeric:tabular-nums}
 .dsm-workbuddy-pool-credits b{color:var(--dsw-alias-label-primary,#e6e6e6);font-weight:600}
+/* THE PENDING CHECK-IN HINT, INSIDE THE CREDITS CELL AND BEFORE THE FIGURE.
+   It used to be the check-in cell's text on line two. Once 5.40.0 inserted the
+   validity column between check-in and credits, that cell ended a whole column
+   away from the number, so the user saw 「未签到」 floating mid-row. Keeping the
+   hint in the credits flex row puts it right before the figure; the pending
+   copy shares the check-in cell's quiet 12px / 17px weight, and it never wraps
+   away from the number it qualifies. */
+.dsm-workbuddy-pool-not-checked{font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary,#999);white-space:nowrap}
+/* CREDENTIAL VALIDITY — its own grid cell spanning both lines, so the block is
+   a column of its own between the identity/probe stack and the credits. Two
+   lines, matching the row: the count + date + bar, then when it was issued.
+   Right-justified like the credits beside it, because both columns answer
+   "how much is left" and a ragged inner edge between them reads as two
+   unrelated groups. No card, no radius, no shadow: this is a reading, not a
+   surface, and the row already has one border. */
+.dsm-workbuddy-pool-validity{grid-area:validity;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;min-width:0;text-align:left;font-variant-numeric:tabular-nums}
+.dsm-workbuddy-pool-validity-line{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;min-width:0;white-space:nowrap}
+.dsm-workbuddy-pool-validity-head{font-size:12px;line-height:16px;color:var(--dsw-alias-label-primary,#e6e6e6)}
+.dsm-workbuddy-pool-validity-date{font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
+.dsm-workbuddy-pool-validity-bar{display:block;width:48px;height:3px;flex:none;border-radius:999px;background:var(--dsw-alias-border-l2,#3a3d45);overflow:hidden}
+/* A 2px floor, not 0: the last day of a lifetime would otherwise round to a
+   hairline that reads as an empty track, and "expired" is the state the text
+   already spells out — the bar is there to show there is still something.
+
+   The fill is this plugin's own blue (the same literal the order badge uses),
+   NOT --dsw-alias-brand-primary: that token resolves to near-black in the light
+   theme, which painted the bar as a dark slab indistinguishable from the row's
+   text instead of reading as a remaining-amount indicator. */
+.dsm-workbuddy-pool-validity-fill{display:block;height:100%;min-width:2px;border-radius:999px;background:#5686fe}
+.dsm-workbuddy-pool-validity-issued{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#c6c9d0);opacity:.72}
+.dsm-workbuddy-pool-validity-meta{display:flex;flex-direction:row;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+.dsm-workbuddy-pool-validity-owner{flex:none;padding:0 3px;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#c6c9d0);border:0.5px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:3px;cursor:help}
+/* Near the automatic renewal margin: the bar turns amber so an account about to
+   need a re-sign-in is visible without reading the number. Expired is the muted
+   idle colour rather than red — a lapsed login is a normal state the pool simply
+   skips, and painting it as an error raises an alarm with no action behind it. */
+.dsm-workbuddy-pool-validity-urgent .dsm-workbuddy-pool-validity-fill{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.dsm-workbuddy-pool-validity-expired .dsm-workbuddy-pool-validity-fill{background:var(--dsw-alias-state-idle-primary,#6b7280)}
+.dsm-workbuddy-pool-validity-expired .dsm-workbuddy-pool-validity-head{color:var(--dsw-alias-label-secondary,#c6c9d0)}
 /* All three day-state stamps (已签到/已兑换/已点亮) sit together beside the
    credits. Smaller than the row text (11px) and quiet-success green — they are
    confirmations, not the facts the row is about. The group wraps on narrow cards
-   rather than pushing the credits figure off the right edge. */
+   rather than pushing the credits figure off the right edge. The pending
+   「未签到」 hint lives in this same cell BEFORE the figure; see the not-checked
+   rule above. */
 .dsm-workbuddy-pool-daystamps{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;line-height:16px;color:var(--dsw-alias-state-success-primary,#22a06b)}
 .dsm-workbuddy-pool-daystamp{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:rgba(34,160,107,.14);cursor:help}
 .dsm-workbuddy-pool-soon{font-size:11px;line-height:16px;color:var(--dsw-alias-state-warn-primary,#f59e0b)}
@@ -1216,8 +1263,10 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool-check input{margin:0;cursor:pointer;accent-color:var(--dsw-alias-brand-primary,#5686fe)}
 .dsm-workbuddy-pool-check input:disabled{cursor:default;opacity:.5}
 .dsm-workbuddy-pool-checked{color:var(--dsw-alias-state-success-primary,#22a06b)}
-/* Line two, middle: the daily claim. Its own AREA so that a region WITHOUT it
-   leaves that slot empty instead of sliding the actions one track left.
+/* Line two, middle: only the unread dash and the enterprise label now (the
+   done stamps and the pending 「未签到」 hint live in the credits cell). Its own
+   AREA so that a region WITHOUT it leaves that slot empty instead of sliding
+   the actions one track left.
  *
  * BASELINE-aligned, not centred: line two is two lines tall (verdict above,
  * provenance below), and a centred cell floats between them — measured, 「已签到」
@@ -1421,6 +1470,10 @@ export const WORKBUDDY_CARD_CSS = `
 @container (max-width:700px){
   .dsm-workbuddy-pool-row{column-gap:8px;row-gap:3px;padding:9px 12px}
   .dsm-workbuddy-pool-probe-sep,.dsm-workbuddy-pool-tested-at{display:none}
+  /* The bar is the one part of the block that is decorative: on a narrow card it
+     shortens so the count and the date stay whole. A shorter bar still reads as
+     "most of it left"; a wrapped date does not read at all. */
+  .dsm-workbuddy-pool-validity-bar{width:36px}
 }
 
 /* ISSUE #198, the same breakpoint the pool row already uses. On a phone the model

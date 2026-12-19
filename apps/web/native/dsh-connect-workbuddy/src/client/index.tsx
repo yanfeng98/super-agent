@@ -36,6 +36,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 // side-effect imports; whichever the host ships supplies the augmentation.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
+import { WorkBuddyTurnCredits } from './WorkBuddyTurnCredits.tsx'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { ComposerCreditsGate } from './ComposerCreditsGate.tsx'
 import { MODEL_LABEL_PRIORITY, WORKBUDDY_PROVIDER_IDS, WorkBuddyModelLabel } from './WorkBuddyModelLabel.tsx'
@@ -922,6 +923,20 @@ export function apply(ctx: WorkBuddyClientContext): void {
       }
     }
 
+    const registerTurnCredits = (): (() => void) =>
+      ctx.slots.inject('conversation.chat.assistant-actions' as never, () => (ctx.slots as unknown as {
+        register(
+          options: { name: string; id: string; order: number; locale: string; inject: () => { t: typeof t } },
+          component: typeof WorkBuddyTurnCredits,
+        ): () => void
+      }).register({
+        name: 'conversation.chat.assistant-actions',
+        id: 'dsh-connect-workbuddy-turn-credits',
+        order: 35,
+        locale: namespace,
+        inject: () => ({ t }),
+      }, WorkBuddyTurnCredits))
+
     /**
      * Every slot this plugin contributes, and how to (re)create them.
      *
@@ -937,6 +952,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
      * 5.19.0: the same configuration must not have two editing entries.
      */
     const registerAllSlots = (): Array<() => void> => [
+      registerTurnCredits(),
       registerSettingsSection(),
       registerComposerCredits(),
       registerStatsCredits(),

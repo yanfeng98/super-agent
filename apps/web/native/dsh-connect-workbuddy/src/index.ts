@@ -30,7 +30,14 @@ import type { SettingsNamespace } from '@deepseek-ai/dsh-settings'
 import type { AdapterRegistrationHandle, DirectoryRegistrationHandle } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-attachment'
 import type {} from '@deepseek-ai/dsh-host-webserver'
-import { preferredAccountName, workbuddyAccountId, WorkBuddyCredentialStore, type WorkBuddyCredential } from './auth.ts'
+import {
+  isReadOnlyCredentialError,
+  preferredAccountName,
+  workbuddyAccountId,
+  WorkBuddyCredentialStore,
+  type WorkBuddyCredential,
+} from './auth.ts'
+import { isRenewableCredentialOwner } from './credential-owner.ts'
 import { deriveCatalog, fallbackModelsFor, withoutRouters, WorkBuddyCatalog } from './catalog.ts'
 import type { WorkBuddyContextBudget, WorkBuddyModelInfo } from './catalog.ts'
 import {
@@ -94,21 +101,37 @@ import {
 } from './channel-continue.ts'
 import type { WorkBuddyAdapter, ForeignThinkingBlock } from './adapter.ts'
 import { createWorkBuddyShim } from './shim.ts'
-import { MEDIA_MODEL_TTL_MS, registerWorkBuddyImageTool, type ToolsServiceLike } from './image-tool.ts'
-import { registerWorkBuddyVideoTool } from './video-tool.ts'
+import {
+  MEDIA_MODEL_TTL_MS,
+  registerWorkBuddyImageTool,
+  type ImageToolDeps,
+  type ToolsServiceLike,
+} from './image-tool.ts'
+import { createOptionalToolSurface, type OptionalToolSurfaceActions } from './optional-tool-surface.ts'
+import { registerWorkBuddyImageSkill } from './image-skill.ts'
+import { registerWorkBuddyVideoSkill } from './video-skill.ts'
+import type { SkillsServiceLike } from './runtime-skill.ts'
+import { registerWorkBuddyVideoTool, type VideoToolDeps } from './video-tool.ts'
 import {
   createWorkBuddySearchProvider,
   WORKBUDDY_SEARCH_PROVIDER_ID,
 } from './web-search.ts'
 import {
   applyProviderSetting,
-  restorePlan,
+  providerRestoreDecision,
+  providerTakeoverDecision,
   SEARCH_PROVIDER_PATH,
   takeoverPlan,
   webEntry,
   type SettingsPathOp,
   type WebSettingsService as WebSettingsServiceLike,
 } from './web-search-provider-setting.ts'
+import {
+  clearWebSearchTakeover,
+  markWebSearchTakeoverApplied,
+  readWebSearchTakeover,
+  writeWebSearchTakeover,
+} from './web-search-takeover-store.ts'
 import { IMAGE_TAG_TEXT_TO_IMAGE } from './image-gen.ts'
 import type { WorkBuddyMediaModel } from './image-gen.ts'
 import {
@@ -125,7 +148,7 @@ import type {
   BridgeProjectionReader,
   BridgeToolsService,
 } from './cli-bridge/services.ts'
-import { recordBodyReport, type WorkBuddyUsageCounts } from './body-report.ts'
+import { recordBodyReport, type WorkBuddyBodyReportHandle, type WorkBuddyUsageCounts } from './body-report.ts'
 import { cooldownOf, outcomeOfFailure, parseUpstreamResetAt, probeModel, redactUpstreamText, resolveProbeInputTokens } from './probe.ts'
 import { measureTps } from './tps.ts'
 import type { UpstreamErrorKind, WorkBuddyCatalogRead } from './upstream.ts'
@@ -140,15 +163,16 @@ import type {
 } from './account-pool-run.ts'
 import { exclusionOf } from './account-pool.ts'
 import type { WorkBuddyPoolCredits, WorkBuddyPoolExclusion, WorkBuddyPoolMember, WorkBuddyPoolProbe } from './account-pool.ts'
-import { resolveProbeModel, resolveTargetModel } from './account-pool.ts'
+import { resolveProbeModel } from './account-pool.ts'
 import { oauthPoll, oauthStart } from './oauth.ts'
 import { mergeTransferRecords, parseTransferFile, previewTransferFile, transferRecordOf } from './transfer.ts'
 import {
   effectiveMembersOf,
+  poolExclusionOf,
   rankPool,
   TRANSPORT_COOLDOWN_MS,
 } from './account-pool.ts'
-import { readPoolProbes, writePoolProbes, reconcilePoolCredits } from './account-pool-store.ts'
+import { readPoolCredits, readPoolProbes, readPoolRotation, writePoolCredits, writePoolProbes, writePoolRotation, reconcilePoolCredits } from './account-pool-store.ts'
 import {
   autoCheckinRegions,
   emptyAutoCheckinState,
@@ -170,6 +194,7 @@ import {
   growthPendingTargets,
   growthTodaySummary,
   redeemGrowthAll,
+  settledGrowthIds,
 } from './growth-run.ts'
 import type { GrowthTarget } from './growth-run.ts'
 import { readGrowthState, writeGrowthState } from './growth-state-store.ts'
@@ -228,11 +253,14 @@ export {
   isEncryptedCredentialError,
   legacyWorkbuddyOwnAuthPath,
   parseWorkBuddyAuth,
+  READ_ONLY_CREDENTIAL_CODE,
+  isReadOnlyCredentialError,
   WORKBUDDY_AUTH_FILE_ENV,
   WORKBUDDY_AUTH_FILENAME,
   workbuddyAccountId,
   WorkBuddyCredentialStore,
   WorkBuddyEncryptedCredentialError,
+  WorkBuddyReadOnlyCredentialError,
   workbuddyOwnAuthPath,
   type WorkBuddyAccountChoice,
   type WorkBuddyAuthStatus,
@@ -691,6 +719,13 @@ export interface WorkBuddyPoolPreferences {
    */
   memberAccountIds?: string[]
   /**
+   * Credit safety line (issue #376): an account whose last-read balance is below
+   * this value is skipped at selection time, so it is not drained to the point
+   * the upstream SMSs the user. `0`/absent disables it. Never inferred from a
+   * failed balance read; a daily reset lifts it on the next snapshot.
+   */
+  creditFloor?: number
+  /**
    * The user's hand-ordered pool order, as a list of account ids.
    *
    * SEPARATE FROM MEMBERSHIP: this is purely a display/preference of what the
@@ -735,10 +770,48 @@ export interface WorkBuddyPoolPreferences {
    * international gateway still offers.
    */
   growthActivity?: boolean
+  /**
+   * Whether the plugin refreshes this region's logins EARLY while they are close
+   * to expiring.
+   *
+   * A PEER of the three switches above, not a sub-option of any of them. Renewal
+   * is about keeping an account usable, which is orthogonal to claiming a reward:
+   * the background pass covers every renewable pool member — consumer AND
+   * enterprise — and the on-use gate covers every renewable account in the
+   * region. Desktop and imported credentials stay read-only; legacy unknown
+   * records are renewable and become plugin-owned after a successful refresh.
+   * It has its own clock so it keeps running on days when every reward was
+   * already settled.
+   *
+   * OFF means no early refresh anywhere in this region; a truly expired
+   * renewable login is still refreshed on demand when next needed. Opt-OUT
+   * (absent means ON): a pass with nothing due is a local read, sends no
+   * request and never spends credit.
+   */
+  refreshCredentials?: boolean
 }
 
 /** Plugin configuration. */
 export interface Config {
+  /**
+   * Aggregate image request budget in MiB (#387). 0/absent keeps the route's
+   * pinned-high defaults. Set to a measured safe cap (e.g. 5) when a local
+   * gateway refuses large image-bearing requests before offload can fire.
+   */
+  imageRequestBudgetMiB?: number
+  /**
+   * Opt in to serving the optional image/video tool guides as DSH runtime
+   * skills (OFF by default).
+   *
+   * When on and the skills service registers the guide, the tool switches to a
+   * slim description pointing at `workbuddy-draw-image` / `workbuddy-draw-video`.
+   * Enable only on a host where the model can actually load runtime skills in
+   * every Agent scope: scoped restrictions or a same-name shadow of the loading
+   * tool cannot be observed from this plugin, so the capability is explicit and
+   * owned by the operator. Off, or any registration failure, keeps the legacy
+   * full description so the model still receives every rule.
+   */
+  runtimeSkillGuides?: boolean
   /** Explicit WorkBuddy desktop auth-file path, overriding env and platform defaults. */
   authFile?: string
   /**
@@ -790,7 +863,8 @@ export interface Config {
    * 第三方搜索插件零冲突：id 不同、patch 不碰、开关关着时连 provider 都不注册。
    *
    * 默认关闭。开启时按用户当前选中的账号检索（按 `llmProvider` 选区），
-   * token 失效时用本插件已有的刷新链在内存续期，不写任何别人的凭据文件。
+   * token 失效时走凭据库的 owner 闸门：可续期来源刷新并写回本插件 vault，
+   * 桌面来源只重读桌面文件，导入来源只读报错。绝不写桌面 App 的凭据文件。
    */
   webSearch?: {
     /** 是否注册这个 provider。absent / false 都不注册。 */
@@ -1053,6 +1127,14 @@ const poolConfig = z.object({
   probeInputTokens: z.number().step(1).default(0).description('Input tokens each test probe sends: 10000 / 20000 / 30000 / 50000 / 100000. Bigger probes catch a rate limit real conversations would hit, but cost more credit per test and may mark an account unusable for large requests only. 0 uses the measured default (25000)'),
   memberAccountIds: z.array(z.string()).default([]).description('Account ids checked into this pool (opt-in; empty means the pool covers nothing)'),
   /**
+   * Credit safety line (issue #376). A member whose LAST READ balance is below
+   * this value is skipped when picking an account, so it is not drained to the
+   * point the upstream sends the user an SMS. `0` (the default) disables it.
+   * Never guessed from a failed balance read; a daily reset (balance rises above
+   * the line) lifts the exclusion on the next snapshot with no local bookkeeping.
+   */
+  creditFloor: z.number().min(0).default(0).description('Credit safety line: skip accounts whose last-read balance is below this value (0 disables). Applied at selection time only; never writes credential or probe state.'),
+  /**
    * Whether the plugin claims the daily check-in by itself (opt-IN, default off).
    *
    * OFF BY DEFAULT, and that is the whole design (issue #191). Claiming a daily
@@ -1073,6 +1155,41 @@ const poolConfig = z.object({
   autoCheckin: z.boolean().default(false).description('Claim the daily check-in automatically for the accounts checked into this pool (opt-in). Idempotent: an account already checked in today is reported, never re-claimed. Only the CN region has a daily check-in.'),
   growthRedeem: z.boolean().default(false).description('Redeem claimable streak-growth tiers automatically (opt-in, both regions). Only tiers the gateway marks available are written; a locked tier is skipped. Idempotent across repeat runs.'),
   growthActivity: z.boolean().default(false).description('Light up "active today" via one console ACP session per account per day (opt-in, both regions). Spends a small amount of credit. Idempotent: an already-active account sends no session.'),
+  /**
+   * Whether the plugin performs EARLY renewal of this region's credentials that
+   * are close to expiry (opt-out, default on).
+   *
+   * A PEER OF THE THREE SWITCHES ABOVE, and the reason is the target set. The
+   * three above all talk to the reward APIs, which a consumer account has and an
+   * enterprise account does not (`enterprise` in `auth.ts` exists precisely to
+   * say "no consumer check-in"). Renewal is about keeping a credential usable,
+   * which every account needs — an enterprise account can serve a request and
+   * its access token expires the same way. Hanging renewal off check-in would
+   * have inherited that filter and left enterprise members to expire silently.
+   *
+   * WHAT THE SWITCH GATES. It is not just the background pass: the same
+   * early-refresh window (`min(5 days, lifetime x 25%)`) is consulted by
+   * `credentialForUse` / `resolve` on every hand-out. Turning the switch off
+   * must therefore stop early renewal on EVERY path for this region — the
+   * background pass, chat, credit reads, probes, check-in and growth batches
+   * alike. The timer checks pool members; the store gate covers every account in
+   * the region, including a manually selected non-pool account. A still-valid
+   * token inside the window is used unchanged; once it is actually expired, the
+   * next use still refreshes a renewable token on demand (that is recovery,
+   * not early renewal). Desktop and imported owners are never refreshed.
+   *
+   * WHY IT NEEDS ITS OWN CLOCK. `credentialForUse` only runs when something else
+   * already needed a credential, so without a wake-up source the plugin refreshes
+   * a token only in the last moments before it dies — which is how a healthy
+   * account became permanently `credential-rejected` after a single upstream
+   * hiccup or after another client rotated its refresh token first.
+   *
+   * ON BY DEFAULT, a deliberate departure from the three opt-in switches above.
+   * The difference is what it spends: a pass where no credential is within its
+   * margin is a local read, sends no upstream request, never spends credit, and
+   * never changes which account serves a request.
+   */
+  refreshCredentials: z.boolean().default(true).description('Refresh renewable logins early while they are close to expiry — within 5 days or a quarter of their lifetime, whichever comes first — whenever they are used; the background pass checks renewable pool members (opt-out). Desktop and imported credentials are read-only and never refreshed; legacy unknown records are promoted to plugin-owned on success. When off, no early refresh happens; an expired renewable login is refreshed on demand the next time it is needed.'),
   orderAccountIds: z.array(z.string()).default([]).description('The user\'s hand-ordered pool order, as account ids. Independent of membership: an id need not be checked in (it only takes effect once the account is a member), and ids not listed sort last. Separate from memberAccountIds so reordering never conflicts with, or is destroyed by, a membership edit.'),
 })
 
@@ -1409,6 +1526,17 @@ const cliBridgeConfig = z.object({
 })
 
 export const Config: z<Config> = z.object({
+  // #387: tighter aggregate image-byte budget (MiB) for environments behind a
+  // smaller per-request gateway cap (e.g. a local billion-context 8 MiB gate).
+  // 0 (default) keeps the route's deliberately-pinned-high budgets byte-identical.
+  // Volatile so retuning it needs no plugin reload; adapter profiles rebuild on
+  // the next catalog invalidate (a settings save refreshes the catalog).
+  imageRequestBudgetMiB: asVolatile(
+    z.number().step(1).min(0).default(0).description('Aggregate image request budget in MiB, 0 = no override. Set to a measured safe cap (e.g. 5) when a local gateway refuses large image-bearing requests before IMAGE_OFFLOAD_REQUIRED can fire.'),
+  ) as unknown as z<number>,
+  runtimeSkillGuides: asVolatile(
+    z.boolean().default(false).description('Use DSH runtime skills to carry the full guides of workbuddy_draw_image and workbuddy_draw_video (opt-in, OFF by default). When on and skills registration succeeds, the tools send slim descriptions pointing at the runtime skill; enable only when the model has the skill loading tool available in every Agent scope. Off or registration failure keeps the legacy full descriptions.'),
+  ) as unknown as z<boolean>,
   authFile: asVolatile(z.string().description('WorkBuddy desktop auth file (defaults to the app\'s own location)')),
   accountId: z.string().description('Deprecated: pre-split account selector, attributed to its own region'),
   accounts: asVolatile(accountSelectionConfig.default({} as any).description('Per-region account selections, keyed cn | global')) as z<Partial<Record<WorkBuddyRegion, string>>>,
@@ -1962,6 +2090,12 @@ export function apply(ctx: Context, config: Config): void {
           warnCnBaseInvalidOnce(resolved.reason, resolved.value)
           return ''
         },
+        // #404: an edge-auth 401 is not a revocation verdict. Demote only the
+        // rejected file for this process so a same-account vault credential can
+        // serve on the next read; a sole credential remains visible for errors.
+        onGatewayAuth: provenance => {
+          stacks[regionOf(provenance.domain ?? '')]?.store.demoteEdgeRejectedFile(provenance.filePath)
+        },
       }
     })(),
   )
@@ -2013,6 +2147,50 @@ export function apply(ctx: Context, config: Config): void {
    * is no longer on is exactly the bug being fixed here.
    */
   const lastRequestModelByRegion: Record<string, string> = {}
+  /**
+   * The model this region is following in automatic mode, persisted-first.
+   *
+   * WHY PERSISTED FIRST, and why this ordering is itself the fix. The map above
+   * only records a model once a request has actually been SENT, so a model the
+   * user has just picked in the composer stayed invisible to the pool until they
+   * chatted on it — the pool kept testing the previous model. Picking a model
+   * calls `agentDefaultModel.saveSelection()` IMMEDIATELY, so the persisted
+   * default is the user's latest explicit choice and must win. The in-memory
+   * last-request model remains the fallback for the cases the default cannot
+   * answer: the deployment default belongs to another provider (e.g. a CN
+   * default while inspecting the global pool), or the service is unavailable.
+   *
+   * It also removes the start-up gap the map always had: after a restart the map
+   * is empty, and callers that ignored it fell back to `pickFreeModel()` — the
+   * free model with the LARGEST context window, i.e. `deepseek-v4.1-flash` (1M)
+   * in the global region rather than the `hy4flash-free` the user is on.
+   *
+   * The provider check is what keeps the two regions apart: a default of
+   * `workbuddy` says nothing about which model the `workbuddy-global` pool
+   * should test, and using it there would test a model that region may not offer.
+   */
+  const observedModelFor = (region: WorkBuddyRegion): string | undefined => {
+    try {
+      // Asked of the host per call rather than captured: plugin load order
+      // decides when this service exists, and the answer must track a change
+      // the user makes while the process is running.
+      const defaults = (ctx as unknown as { get(service: string): unknown }).get('agentDefaultModel') as
+        | { currentSelection?: () => { provider: string, model: string } }
+        | undefined
+      const selection = defaults?.currentSelection?.()
+      if (
+        selection !== undefined
+        && selection.provider === WORKBUDDY_PROVIDERS[region]
+        && typeof selection.model === 'string'
+        && selection.model !== ''
+      ) return selection.model
+    } catch {
+      // A Host without the service (or a selection it refuses to answer) is not
+      // an error here: fall through to the in-memory observation.
+    }
+    const seen = lastRequestModelByRegion[region]
+    return typeof seen === 'string' && seen !== '' ? seen : undefined
+  }
   for (const region of REGION_KEYS) {
     // `authFile` is volatile on the 0.1.7 line: the raw config value is a live
     // cosmokit reference, and passing it through would hand the store a
@@ -2022,6 +2200,8 @@ export function apply(ctx: Context, config: Config): void {
       region,
       ...authFile === undefined ? {} : { desktopPath: authFile },
       refresh: credential => client.refreshToken(credential),
+      // The region's own early-renewal switch, read live by the credential store.
+      earlyRefreshEnabled: () => poolPreferencesOf(current(), region).refreshCredentials,
     })
     const catalog = new WorkBuddyCatalog(region)
     // This region's OWN first-sighting history, the source of the composer
@@ -2039,7 +2219,7 @@ export function apply(ctx: Context, config: Config): void {
      * disabled resolves to the same noop, so nothing needs to know whether
      * reporting is on.
      */
-    let pendingUsage: (usage: WorkBuddyUsageCounts | undefined) => void = () => {}
+    let pendingUsage: WorkBuddyBodyReportHandle = () => {}
     /**
      * Credits spent by turns that went through this region (issue #320).
      *
@@ -2097,8 +2277,11 @@ export function apply(ctx: Context, config: Config): void {
       // because a shim serves requests for one body at a time as far as this
       // diagnostic is concerned, and keeping the newest is the right tie-break —
       // a late measurement belongs to the most recently sent body.
-      onRequestBody: body => {
-        void recordBodyReport(region, body, { onError: error => ctx.logger.warn('dsh-connect-workbuddy: body report failed', error) })
+      onRequestBody: (body, sourceBody) => {
+        void recordBodyReport(region, body, {
+          ...sourceBody === undefined ? {} : { sourceBodyJson: sourceBody },
+          onError: error => ctx.logger.warn('dsh-connect-workbuddy: body report failed', error),
+        })
           .then(attach => { pendingUsage = attach })
           .catch((error: unknown) => ctx.logger.warn('dsh-connect-workbuddy: body report failed', error))
       },
@@ -2118,7 +2301,15 @@ export function apply(ctx: Context, config: Config): void {
           }
         }
         pendingUsage?.(usage)
+        // #411: shorten the balance blind spot after a billed turn. The helper
+        // debounces per account and is a no-op unless a credit floor is set.
+        void stacks[region].store.current().then(credential => {
+          if (credential !== undefined) schedulePoolCreditRefresh(region, workbuddyAccountId(credential))
+        }).catch(() => undefined)
       },
+      // #392: response-side reasoning counts complete the self-check. They are
+      // attached to the same body-report line, independently of token usage.
+      onStreamSummary: summary => { pendingUsage(undefined, summary) },
       // Remember a tier refusal so the model card can name it (issue #83). The
       // reply text is not enough: compaction reads the failure as a boolean and
       // renders "could not produce a useful summary", so this is the only route
@@ -2126,7 +2317,7 @@ export function apply(ctx: Context, config: Config): void {
       reportRefusal: report => { recordRefusal(report) },
       prepareAccount: async signal => {
         await refreshDepletedPoolCredits(region, signal)
-        if (!signal?.aborted) await applyPoolSelection(region)
+        if (!signal?.aborted) await applyPoolSelection(region, signal)
       },
       failoverAccount: triedAccountIds => failoverAccountFor(region, triedAccountIds),
       // Asked only after a request has ALREADY failed and the pool found nowhere
@@ -2391,6 +2582,8 @@ export function apply(ctx: Context, config: Config): void {
   }) | undefined
   /** True only while WE own the host's searchProvider — gates restoration. */
   let hostProviderTakenOver = false
+  /** Last takeover result, surfaced to the card so a silent failure cannot keep billing the old provider. */
+  let webSearchTakeoverState: 'ok' | 'failed' | 'not-attempted' = 'not-attempted'
   let syncWorkBuddySearch = (): void => {}
 
   /**
@@ -2978,45 +3171,7 @@ export function apply(ctx: Context, config: Config): void {
       })))
   }
 
-  /**
-   * 可选工具（生图 / 视频）的注册机。两者曾是两份 85% 相同的状态机：同一套
-   * `wanted && dispose === undefined && tools !== undefined` 闩锁、同一套逐区凭据
-   * 解析、同一套 `ctx.inject(['tools'])` 挂载与卸载。现在只保留差异 —— 门判据、
-   * 执行层工厂 —— 其余一份。
-   *
-   * `tools` 服务可能晚于 apply 出现，所以用 inject 等它；`wanted` 每次读活配置：
-   * 开关是 volatile 字段，loader 只广播、不重挂 apply。
-   */
   type ToolOptIn = 'imageToolEnabled' | 'videoToolEnabled'
-  function mountOptionalTool(options: {
-    wanted: (value: Config) => boolean
-    register: (tools: ToolsServiceLike) => (() => void) | undefined
-  }): (value: Config) => void {
-    let tools: ToolsServiceLike | undefined
-    let dispose: (() => void) | undefined
-    const sync = (value: Config): void => {
-      const wanted = options.wanted(value)
-      if (wanted && dispose === undefined && tools !== undefined) {
-        dispose = options.register(tools)
-        return
-      }
-      if (!wanted && dispose !== undefined) {
-        dispose()
-        dispose = undefined
-      }
-    }
-    ctx.inject(['tools'], (toolsCtx) => {
-      tools = (toolsCtx as unknown as { tools?: ToolsServiceLike }).tools
-      if (tools === undefined) return
-      sync(current())
-      toolsCtx.effect(() => () => {
-        dispose?.()
-        dispose = undefined
-        tools = undefined
-      })
-    })
-    return sync
-  }
 
   /**
    * 每次调用现挑区、现解析凭据：用户在两次调用之间换账号或关掉某区都要生效。
@@ -3025,6 +3180,7 @@ export function apply(ctx: Context, config: Config): void {
    */
   const toolCredential = (optIn: ToolOptIn) => async (): Promise<WorkBuddyCredential | undefined> => {
     const live = current()
+    let readOnlyError: unknown
     for (const region of REGION_KEYS) {
       if (!regionEnabled(live, region)) continue
       if (regionStateOf(live, region)[optIn] !== true) continue
@@ -3032,8 +3188,14 @@ export function apply(ctx: Context, config: Config): void {
       // 生图/生视频、从不发聊天的 profile 也会得到池选中的账号，而不是
       // 一直退回桌面 App 当前登录的那个（可能是 0 积分账号）。
       await applyPoolSelection(region).catch(() => undefined)
-      try { return await stacks[region].store.resolve() } catch { continue }
+      try {
+        return await stacks[region].store.resolve()
+      } catch (error: unknown) {
+        if (isReadOnlyCredentialError(error)) readOnlyError = error
+        continue
+      }
     }
+    if (readOnlyError !== undefined) throw readOnlyError
     return undefined
   }
 
@@ -3069,41 +3231,94 @@ export function apply(ctx: Context, config: Config): void {
     return failoverAccountFor(region, triedAccountIds)
   }
 
+  /**
+   * 可选媒体工具（生图 / 视频）的 Host 接线：tools 与 skills 两个服务都可能晚于
+   * apply 出现，分别 inject，由 optional-tool-surface 的状态机统一协调工具定义与
+   * runtime skill 的注册、回退与卸载。wanted 每次读活配置（volatile 字段只广播，
+   * 不重挂 apply）。是否允许精简 description 由顶层能力开关
+   * `runtimeSkillGuides` 显式决定（默认关）：本插件不检查其他插件或工具的注册，
+   * 精简形态只在开关开启且 runtime skill 注册成功时使用。
+   */
+  const mountOptionalSurface = (options: {
+    wanted: (value: Config) => boolean
+    actions: OptionalToolSurfaceActions
+  }): ((value: Config) => void) => {
+    const surface = createOptionalToolSurface(options.actions)
+    const sync = (value: Config): void => {
+      surface.sync(options.wanted(value), unwrapVolatile(value.runtimeSkillGuides) === true)
+    }
+    ctx.inject(['tools'], (toolsCtx) => {
+      const tools = (toolsCtx as unknown as { tools?: ToolsServiceLike }).tools
+      if (tools === undefined) return
+      surface.setTools(tools)
+      sync(current())
+      toolsCtx.effect(() => () => { surface.setTools(undefined) })
+    })
+    ctx.inject(['skills'], (skillsCtx) => {
+      const skills = (skillsCtx as unknown as { skills?: SkillsServiceLike }).skills
+      if (skills === undefined) return
+      surface.setSkills(skills)
+      sync(current())
+      skillsCtx.effect(() => () => {
+        surface.setSkills(undefined)
+        sync(current())
+      })
+    })
+    return sync
+  }
+
   // 生图工具：任一「开着 + 显式授权」的区有生图模型就注册。两区单价不同，工具
   // 文案不写死价钱，回报上游结算里真实的 `data.usage.credit`。
-  const syncImageTool = mountOptionalTool({
+  //
+  // 它还有第二个表面：完整说明书放在 `workbuddy-draw-image` 运行时 skill 里。
+  // 只有顶层能力开关 `runtimeSkillGuides` 显式开启（默认关）且 skills 注册成功
+  // 时，工具才发精简 schema（每次请求都发的 2.1k tokens 降到约 165）；开关关闭、
+  // skills 服务缺席、注册失败或被卸载时保留完整 description，模型仍能读到全部
+  // 规则。能力开关由部署方确认模型侧可加载 runtime skill 后再开启。
+  const imageToolDeps: ImageToolDeps = {
+    resolveCredential: toolCredential('imageToolEnabled'),
+    resolveNextCredential: mediaFailover('imageToolEnabled'),
+    listMediaModels: (credential, signal) => client.fetchMediaModels(credential, signal),
+    generateImage: (credential, request, signal) => client.generateImage(credential, request, signal),
+    editImage: (credential, request, signal) => client.editImage(credential, request, signal),
+    // 卡片上选的文生图模型（issue #241）。空串就是「没选」，工具按组内第一个走——
+    // 与视频的钉住同一个读法，只是生图只有一个 tag 组，不必按 tag 存一张表。
+    preferredImageModel: (credential, tag) => {
+      if (tag !== IMAGE_TAG_TEXT_TO_IMAGE) return undefined
+      const picked = regionStateOf(current(), regionOf(credential.domain)).preferredImageModel
+      return picked === undefined || picked === '' ? undefined : picked
+    },
+    logger: ctx.logger,
+  }
+  const syncImageTool = mountOptionalSurface({
     wanted: value => imageToolRegionOf(value) !== undefined,
-    register: tools => registerWorkBuddyImageTool(tools, {
-      resolveCredential: toolCredential('imageToolEnabled'),
-      resolveNextCredential: mediaFailover('imageToolEnabled'),
-      listMediaModels: (credential, signal) => client.fetchMediaModels(credential, signal),
-      generateImage: (credential, request, signal) => client.generateImage(credential, request, signal),
-      editImage: (credential, request, signal) => client.editImage(credential, request, signal),
-      // 卡片上选的文生图模型（issue #241）。空串就是「没选」，工具按组内第一个走——
-      // 与视频的钉住同一个读法，只是生图只有一个 tag 组，不必按 tag 存一张表。
-      preferredImageModel: (credential, tag) => {
-        if (tag !== IMAGE_TAG_TEXT_TO_IMAGE) return undefined
-        const picked = regionStateOf(current(), regionOf(credential.domain)).preferredImageModel
-        return picked === undefined || picked === '' ? undefined : picked
-      },
-      logger: ctx.logger,
-    }),
+    actions: {
+      registerTool: (tools, options) => registerWorkBuddyImageTool(tools, imageToolDeps, options),
+      registerSkill: skills => registerWorkBuddyImageSkill(skills, ctx.logger),
+    },
   })
 
-  // 视频工具：同一注册机，执行层是 submitVideo→pollVideoTask→downloadVideo。
-  const syncVideoTool = mountOptionalTool({
+  // 视频工具：执行层是 submitVideo→pollVideoTask→downloadVideo。完整说明书同样
+  // 放在运行时 skill `workbuddy-draw-video` 里；只有 `runtimeSkillGuides` 显式
+  // 开启且注册成功时才发精简 description，否则保留完整说明。视频 schema 的 12 个
+  // 参数是固定下限，精简后约 335 tokens（原 766）。
+  const videoToolDeps: VideoToolDeps = {
+    resolveCredential: toolCredential('videoToolEnabled'),
+    resolveNextCredential: mediaFailover('videoToolEnabled'),
+    listMediaModels: (credential, signal) => client.fetchMediaModels(credential, signal),
+    submitVideo: (credential, request, signal) => client.submitVideo(credential, request, signal),
+    pollVideoTask: (credential, taskId, signal) => client.pollVideoTask(credential, taskId, signal),
+    preferredVideoModel: (credential, tag) =>
+      regionStateOf(current(), regionOf(credential.domain)).preferredVideoModels?.[tag],
+    downloadVideo: (credential, url, signal) => client.downloadVideo(credential, url, signal),
+    logger: ctx.logger,
+  }
+  const syncVideoTool = mountOptionalSurface({
     wanted: value => videoToolRegionOf(value) !== undefined,
-    register: tools => registerWorkBuddyVideoTool(tools, {
-      resolveCredential: toolCredential('videoToolEnabled'),
-      resolveNextCredential: mediaFailover('videoToolEnabled'),
-      listMediaModels: (credential, signal) => client.fetchMediaModels(credential, signal),
-      submitVideo: (credential, request, signal) => client.submitVideo(credential, request, signal),
-      pollVideoTask: (credential, taskId, signal) => client.pollVideoTask(credential, taskId, signal),
-      preferredVideoModel: (credential, tag) =>
-        regionStateOf(current(), regionOf(credential.domain)).preferredVideoModels?.[tag],
-      downloadVideo: (credential, url, signal) => client.downloadVideo(credential, url, signal),
-      logger: ctx.logger,
-    }),
+    actions: {
+      registerTool: (tools, options) => registerWorkBuddyVideoTool(tools, videoToolDeps, options),
+      registerSkill: skills => registerWorkBuddyVideoSkill(skills, ctx.logger),
+    },
   })
 
   /**
@@ -3120,8 +3335,6 @@ export function apply(ctx: Context, config: Config): void {
   {
     let web: { registerSearchProvider(provider: ReturnType<typeof createWorkBuddySearchProvider>): () => void } | undefined
     let disposeSearch: (() => void) | undefined
-    /** 接管前的 host 设置快照，只记录一次，用于精确恢复。 */
-    let savedHostSetting: { user?: Record<string, unknown>, base?: Record<string, unknown> } | undefined
     /** 防止两个 inject 回调并发时重复接管。 */
     let takeoverInFlight = false
     const provider = createWorkBuddySearchProvider({
@@ -3136,24 +3349,26 @@ export function apply(ctx: Context, config: Config): void {
         const order: readonly WorkBuddyRegion[] = preferred === undefined
           ? REGION_KEYS
           : [preferred, ...REGION_KEYS.filter(region => region !== preferred)]
+        let readOnlyError: unknown
         for (const region of order) {
           if (!regionEnabled(live, region)) continue
-          try { return await stacks[region].store.resolve() } catch { continue }
+          try {
+            return await stacks[region].store.resolve()
+          } catch (error: unknown) {
+            if (isReadOnlyCredentialError(error)) readOnlyError = error
+            continue
+          }
         }
+        if (readOnlyError !== undefined) throw readOnlyError
         throw new Error('dsh-connect-workbuddy: no signed-in WorkBuddy account is available for web search')
       },
       refreshToken: async (credential: WorkBuddyCredential): Promise<WorkBuddyCredential> => {
-        const outcome = await client.refreshToken(credential)
-        const refreshed: WorkBuddyCredential = {
-          ...credential,
-          accessToken: outcome.accessToken,
-          ...outcome.refreshToken === undefined ? {} : { refreshToken: outcome.refreshToken },
-          ...outcome.expiresInSec === undefined ? {} : { expiresAtMs: Date.now() + outcome.expiresInSec * 1000 },
-          ...outcome.domain === undefined ? {} : { domain: outcome.domain },
-          lastRefreshAtMs: Date.now(),
-          source: 'dsh',
-        }
-        return refreshed
+        // Search retries use the same owner gate and guarded vault write as
+        // every other renewal path; a raw client.refreshToken() here would
+        // rotate desktop/import refresh tokens and bypass persistence.
+        // Read-only desktop credentials may still pick up a newer token the
+        // desktop app wrote, without the plugin rotating anything.
+        return await stacks[regionOf(credential.domain)].store.refreshAfterSessionDead(credential)
       },
       cnBase: () => {
         const resolved = resolveCnGateway(regionStateOf(current(), 'cn').cnBase)
@@ -3179,11 +3394,11 @@ export function apply(ctx: Context, config: Config): void {
       return raw as unknown as WebSettingsServiceLike
     }
     /**
-     * 每次开/关递增，用来丢弃在途的异步接管：若 await mutate 期间开关被关掉，
-     * 这次接管的写入必须回滚，不能把宿主钉死在一个已注销的 provider 上。
+     * 把宿主的搜索提供方指向本插件。写前先记下原值（只记一次），关掉时用它恢复。
+     * 在途期间只关心「开关此刻是否仍开启」，不使用调用代数：启动时同一个
+     * `syncSearch()` 会被 inject/volatile-update 重复调用，代数会误伤正常接管（#413）。
      */
-    let searchGeneration = 0
-    const takeOverHostProvider = async (generation: number): Promise<void> => {
+    const takeOverHostProvider = async (): Promise<void> => {
       // 只在 provider 真正注册成功后接管，避免「宿主已指向我们、provider 却没注册」
       // 的窗口让所有 web_search 报 CONFIGURED_MISSING。
       if (disposeSearch === undefined) return
@@ -3192,49 +3407,91 @@ export function apply(ctx: Context, config: Config): void {
       takeoverInFlight = true
       try {
         const entry = webEntry(settings)
-        if (entry === undefined) return
-        savedHostSetting = {
-          ...entry.user === undefined ? {} : { user: entry.user },
-          ...entry.base === undefined ? {} : { base: entry.base },
-        }
-        const applied = await applyProviderSetting(settings, takeoverPlan(WORKBUDDY_SEARCH_PROVIDER_ID))
-        if (generation !== searchGeneration) {
-          // 在途期间开关被关掉：刚写进去的值要撤销，不能留下失效 id。
-          if (applied) await applyProviderSetting(settings, restorePlan(savedHostSetting, WORKBUDDY_SEARCH_PROVIDER_ID))
+        const decision = providerTakeoverDecision(entry, WORKBUDDY_SEARCH_PROVIDER_ID)
+        // 已经是我们的 id：可能是用户手工 pin，也可能是上次接管留下的。没有
+        // 标记就无法区分，因此不夺取所有权、不改写；若已有标记，保留它供
+        // 下次关闭/卸载时恢复（issue #394）。
+        if (decision.kind === 'skip') {
+          webSearchTakeoverState = entry?.user?.[SEARCH_PROVIDER_PATH[0]] === WORKBUDDY_SEARCH_PROVIDER_ID
+            ? 'ok'
+            : 'not-attempted'
           return
         }
-        if (applied) hostProviderTakenOver = true
+        const plan = decision.restore
+        // 先落标记再改写：没有持久标记就不接管，避免关掉/卸载时无法恢复。
+        await writeWebSearchTakeover(plan)
+        const applied = await applyProviderSetting(settings, takeoverPlan(WORKBUDDY_SEARCH_PROVIDER_ID))
+        if (unwrapVolatile(current().webSearch)?.enabled !== true) {
+          // 只有在途期间开关真的被关闭才回滚。重复 syncSearch() 不代表取消：
+          // 启动时 inject 与 volatile-update 会同时调用，旧 generation 比较会把
+          // 一次成功写入立刻撤销（#413）。
+          if (applied) await applyProviderSetting(settings, plan)
+          await clearWebSearchTakeover()
+          webSearchTakeoverState = 'not-attempted'
+          return
+        }
+        if (applied) {
+          hostProviderTakenOver = true
+          await markWebSearchTakeoverApplied().catch(error => {
+            ctx.logger.warn('dsh-connect-workbuddy: could not mark web.searchProvider takeover as applied', error)
+          })
+          webSearchTakeoverState = 'ok'
+        } else {
+          await clearWebSearchTakeover()
+          webSearchTakeoverState = 'failed'
+        }
       } catch (error: unknown) {
-        ctx.logger.warn('dsh-connect-workbuddy: could not point web.searchProvider at the WorkBuddy search provider; select it manually in the host web-search settings', error)
+        // #400: a thrown mutate used to leave the marker behind while the value
+        // stayed unchanged. That stale marker made a later disposer restore a
+        // provider the user had deliberately pinned by hand. Never leave ownership
+        // without a successful write, and surface the failure to the card.
+        await clearWebSearchTakeover().catch(() => undefined)
+        webSearchTakeoverState = 'failed'
+        const detail = error instanceof Error ? { name: error.name, message: error.message } : error
+        ctx.logger.warn('dsh-connect-workbuddy: could not point web.searchProvider at the WorkBuddy search provider; select it manually in the host web-search settings', detail)
       } finally {
         takeoverInFlight = false
       }
     }
-    /** 关掉开关 / 卸载时恢复宿主原来的搜索提供方。 */
+    /** 关掉开关 / 卸载时，只恢复本插件实际接管过的配置。 */
     const restoreHostProvider = async (): Promise<void> => {
       const settings = asWebSettings()
       if (settings === undefined) return
       try {
-        if (hostProviderTakenOver) {
-          await applyProviderSetting(settings, restorePlan(savedHostSetting, WORKBUDDY_SEARCH_PROVIDER_ID))
-        } else {
-          // 启动自愈：上一轮进程退出时 dispose 没跑，宿主可能仍指向我们的 id
-          // （mutate 已落盘）。开关当前是关的，就主动 unset 收回。
-          const entry = webEntry(settings)
-          const currentValue = entry?.user?.[SEARCH_PROVIDER_PATH[0]]
-          if (currentValue === WORKBUDDY_SEARCH_PROVIDER_ID) {
-            await applyProviderSetting(settings, { kind: 'unset' })
-          }
+        const marker = await readWebSearchTakeover()
+        if (marker === undefined) {
+          // 没有标记 = 本插件没有可恢复的改写。用户手工 pin 自己的 id 也必须
+          // 原样保留，不能按值猜测后删掉（issue #394）。
+          hostProviderTakenOver = false
+          webSearchTakeoverState = 'not-attempted'
+          return
         }
+        const enabled = unwrapVolatile(current().webSearch)?.enabled === true
+        if (!marker.applied || (marker.legacy === true && enabled)) {
+          // Pending marker = the host write threw (#400). Legacy marker while
+          // the switch is on may be a user's manual pin from the 5.38.14 era;
+          // never restore it during a normal enabled-session dispose.
+          await clearWebSearchTakeover()
+          hostProviderTakenOver = false
+          webSearchTakeoverState = 'not-attempted'
+          return
+        }
+        const entry = webEntry(settings)
+        const decision = providerRestoreDecision(
+          marker.plan,
+          entry?.user?.[SEARCH_PROVIDER_PATH[0]],
+          WORKBUDDY_SEARCH_PROVIDER_ID,
+        )
+        // 用户在我们接管后改成了别的 provider：尊重新值，不覆盖。
+        if (decision.kind === 'apply') await applyProviderSetting(settings, decision.plan)
+        await clearWebSearchTakeover()
         hostProviderTakenOver = false
-        savedHostSetting = undefined
+        webSearchTakeoverState = 'not-attempted'
       } catch (error: unknown) {
         ctx.logger.warn('dsh-connect-workbuddy: could not restore web.searchProvider after disabling WorkBuddy search', error)
       }
     }
     const syncSearch = (): void => {
-      searchGeneration += 1
-      const generation = searchGeneration
       const wanted = unwrapVolatile(current().webSearch)?.enabled === true
       if (wanted) {
         if (disposeSearch === undefined && web !== undefined) {
@@ -3244,7 +3501,7 @@ export function apply(ctx: Context, config: Config): void {
             ctx.logger.warn('dsh-connect-workbuddy: could not register the WorkBuddy search provider', error)
           }
         }
-        if (!hostProviderTakenOver) void takeOverHostProvider(generation)
+        if (!hostProviderTakenOver) void takeOverHostProvider()
         return
       }
       if (disposeSearch !== undefined) {
@@ -3558,12 +3815,23 @@ export function apply(ctx: Context, config: Config): void {
      * account rate-limited while the pool has already moved past its cooldown.
      */
     accountExclusions: async (region: WorkBuddyRegion) => {
+      const accounts = await stacks[region].store.accounts()
       const probes = await readPoolProbes(region)
       const nowMs = Date.now()
       const out: Record<string, WorkBuddyWebPoolExclusion> = {}
-      for (const [accountId, probe] of Object.entries(probes)) {
-        const excludedBy = exclusionOf(probe, nowMs)
-        if (excludedBy !== undefined) out[accountId] = excludedBy
+      for (const account of accounts) {
+        const probe = probes[account.id]
+        const excludedBy = poolExclusionOf({
+          account: {
+            id: account.id,
+            accountName: account.accountName,
+            ...account.credentialOwner === undefined ? {} : { credentialOwner: account.credentialOwner },
+            ...account.enterprise === true ? { enterprise: true } : {},
+          },
+          ...probe === undefined ? {} : { probe },
+          tokenExpiresAtMs: account.tokenExpiresAtMs,
+        }, nowMs)
+        if (excludedBy !== undefined) out[account.id] = excludedBy
       }
       return out
     },
@@ -3747,6 +4015,8 @@ export function apply(ctx: Context, config: Config): void {
      * an upgrade never registers a search provider nobody asked for.
      */
     webSearchEnabled: () => unwrapVolatile(current().webSearch)?.enabled === true,
+    /** Last host searchProvider takeover result (#400), surfaced to the card. */
+    webSearchTakeover: () => webSearchTakeoverState,
     /**
      * The card's refresh cadence, read live so a change takes effect on the
      * next poll rather than on a plugin reload.
@@ -3955,7 +4225,10 @@ export function apply(ctx: Context, config: Config): void {
           .map(account => ({
             id: account.id,
             accountName: account.accountName,
+            ...account.credentialOwner === undefined ? {} : { credentialOwner: account.credentialOwner },
             ...account.enterprise === true ? { enterprise: true } : {},
+            tokenExpiresAtMs: account.tokenExpiresAtMs,
+            ...account.credentialIssuedAtMs === undefined ? {} : { tokenIssuedAtMs: account.credentialIssuedAtMs },
           }))
       },
       /**
@@ -4180,15 +4453,21 @@ export function apply(ctx: Context, config: Config): void {
           accountName: account.accountName,
         }))
         const rows = await runGrowthBatch(cap, region, all)
-        // Mark every addressed account settled — no retry, no backoff, no
-        // lastError. The card shows a stable "已兑换/已点亮 X/Y" count and never
-        // re-attempts an account that already ran today.
-        const folded = foldGrowthAttempt(state, rows.map(row => row.accountId), all.length, nowMs)
+        // #378: a REDEEM that found no unlocked tier is `skipped`, not done —
+        // the gateway's "today" is only counted after the activation tick, which
+        // runs on its own timer and can land seconds after this one. Marking it
+        // settled would burn the day's only attempt (issue #378). Leave it in
+        // the pending set so the next 30-minute tick retries after activation.
+        // Activity's `skipped` means "already active today" — that IS achieved,
+        // so it stays settled.
+        const settledIds = settledGrowthIds(rows, cap)
+        // The card still shows a stable "已兑换/已点亮 X/Y" count: fold only the
+        // genuinely settled accounts, never a skipped redeem.
+        const folded = foldGrowthAttempt(state, settledIds, all.length, nowMs)
         growthState[key] = folded
         await writeGrowthState(cap, region, folded)
-        // Also record each settled account in the persistent day map so the row
-        // stamps are available immediately and survive a restart.
-        await markDoneToday(cap, region, rows.map(row => row.accountId))
+        // Persist the same settled set for the row stamps.
+        await markDoneToday(cap, region, settledIds)
         return rows.map(row => ({
           accountId: row.accountId,
           accountName: row.accountName,
@@ -4233,6 +4512,16 @@ export function apply(ctx: Context, config: Config): void {
       },
       catalog: region => displayModels(current(), region),
       /**
+       * The model this region is FOLLOWING in automatic mode.
+       *
+       * `observedModelFor` is defined beside `lastRequestModelByRegion`, whose
+       * doc explains why the persisted default must win over that in-memory map.
+       * Exposed through the pool deps so `web-status.ts` — which cannot reach
+       * this closure — resolves the target model exactly as `regionTargetModel`
+       * does.
+       */
+      observedModel: region => observedModelFor(region),
+      /**
        * Test ONE account against the region's target model.
        *
        * The per-row button's Host half. Reuses the batch's probe dependency
@@ -4248,7 +4537,22 @@ export function apply(ctx: Context, config: Config): void {
         const target = regionTargetModel(region)
         if (target === undefined) return undefined
         const store = stacks[region].store
-        const credential = await store.credentialForUse(accountId).catch(() => undefined)
+        let credential: WorkBuddyCredential | undefined
+        try {
+          credential = await store.credentialForUse(accountId)
+        } catch (error: unknown) {
+          const accounts = await store.accounts().catch(() => [])
+          return {
+            accountId,
+            accountName: accounts.find(account => account.id === accountId)?.accountName ?? '',
+            result: {
+              modelId: target,
+              outcome: 'failed' as const,
+              status: 0,
+              message: error instanceof Error ? error.message : String(error),
+            },
+          }
+        }
         if (credential === undefined) {
           return {
             accountId,
@@ -4404,7 +4708,7 @@ export function apply(ctx: Context, config: Config): void {
         )
         const store = stacks[region].store
         for (const [id, credential] of changes) {
-          await store.addOAuthAccount(credential).catch(error => {
+          await store.addOAuthAccount(credential, 'import').catch(error => {
             throw new Error(
               'imported account ' + id + ' could not be stored: '
               + (error instanceof Error ? error.message : String(error)),
@@ -4461,7 +4765,8 @@ export function apply(ctx: Context, config: Config): void {
    * (#373) but never `resolve()`: the saved selection and the store's runtime
    * rotation state stay untouched, so this is per-request borrowing rather
    * than a silent change of who pays. A token the local file says is expired
-   * is refreshed first, never sent to the edge as-is.
+   * is refreshed first for renewable owners, never sent to the edge as-is;
+   * expired read-only credentials already carry an exclusion from `rankPool`.
    *
    * Uses `localPoolMembers`, NOT `poolMembersOf`. This runs on the failure path
    * of a request the user is already waiting on, and `poolMembersOf` fetches
@@ -4476,6 +4781,7 @@ export function apply(ctx: Context, config: Config): void {
     triedAccountIds: readonly string[],
   ): Promise<WorkBuddyCredential | undefined> => {
     if (!poolPreferencesOf(current(), region).enabled) return undefined
+    await ensurePoolCredits(region)
     const tried = new Set(triedAccountIds)
     // The saved manual order, so failover honors the user's preference order
     // (issue #70's expiry guard still outranks it, inside `rankPool`).
@@ -4484,15 +4790,15 @@ export function apply(ctx: Context, config: Config): void {
     // the serving account failed, so the incumbent is by construction already in
     // `tried` and skipped below. Passing it would protect an account this
     // request has just abandoned.
-    const order = poolPreferencesOf(current(), region).orderAccountIds
-    for (const row of rankPool(await localPoolMembers(region), Date.now(), order)) {
+    const prefs = poolPreferencesOf(current(), region)
+    for (const row of rankPool(await localPoolMembers(region), Date.now(), prefs.orderAccountIds, undefined, prefs.creditFloor)) {
       // `excludedBy` carries the reason a measurement rules an account out.
       // Skipping on it is what makes "try until none is usable" mean usable
       // rather than merely "not yet tried": re-hitting an account the upstream
       // just limited would burn a round trip to learn what we already recorded.
       if (row.excludedBy !== undefined) continue
       if (tried.has(row.account.id)) continue
-      const credential = await stacks[region].store.credentialForUse(row.account.id)
+      const credential = await stacks[region].store.credentialForUse(row.account.id).catch(() => undefined)
       if (credential !== undefined) return credential
     }
     return undefined
@@ -4520,10 +4826,15 @@ export function apply(ctx: Context, config: Config): void {
     const members = await localPoolMembers(region)
     if (members.length === 0) return undefined
     const nowMs = Date.now()
+    const creditFloor = poolPreferencesOf(current(), region).creditFloor
     // The SAME verdict the ranking uses, asked the same way, so this explanation
-    // cannot contradict the decision that produced the empty search.
+    // cannot contradict the decision that produced the empty search (#376: the
+    // safety line is part of that verdict, not a separate display-only fact).
     const excluded = members
-      .map(member => ({ id: member.account.id, excludedBy: exclusionOf(member.probe, nowMs) }))
+      .map(member => ({
+        id: member.account.id,
+        excludedBy: poolExclusionOf(member, nowMs, creditFloor),
+      }))
       .filter((entry): entry is { id: string, excludedBy: WorkBuddyPoolExclusion } => entry.excludedBy !== undefined)
     if (excluded.length === 0) {
       // Nothing is excluded, yet failover found no candidate: every member was
@@ -4550,12 +4861,14 @@ export function apply(ctx: Context, config: Config): void {
    */
   function poolExclusionClause(reason: WorkBuddyPoolExclusion): string {
     switch (reason) {
+      case 'credential-expired': return '账号登录已过期'
       case 'rate-limited': return '账号被限流'
       case 'out-of-credit': return '账号积分耗尽'
       case 'model-busy': return '账号撞上模型繁忙'
       case 'credential-rejected': return '账号登录已失效'
       case 'account-restricted': return '账号被上游限制使用'
       case 'not-found': return '账号已不存在'
+      case 'below-credit-floor': return '账号积分低于安全线'
       case 'unusable': return '账号不可用'
       default: return '账号不可用'
     }
@@ -4575,8 +4888,8 @@ export function apply(ctx: Context, config: Config): void {
   /** How long a credits reading may steer routing. */
   const CREDITS_SNAPSHOT_MS = 10 * 60_000
 
-  /** When each region's snapshot was taken, for the freshness check above. */
-  const creditsSnapshotAt: Partial<Record<WorkBuddyRegion, number>> = {}
+  /** Per-account reading times, so one fresh balance cannot mask another stale one. */
+  const creditsSnapshotAt: Partial<Record<WorkBuddyRegion, ReadonlyMap<string, number>>> = {}
 
   /**
    * One region's pool members from LOCAL sources only: the credential store and
@@ -4590,21 +4903,49 @@ export function apply(ctx: Context, config: Config): void {
   async function localPoolMembers(region: WorkBuddyRegion): Promise<WorkBuddyPoolMember[]> {
     const accounts = await poolMemberAccounts(region)
     const probes = await readPoolProbes(region)
-    const fresh = Date.now() - (creditsSnapshotAt[region] ?? 0) <= CREDITS_SNAPSHOT_MS
-    const credits = fresh ? creditsSnapshot[region] : undefined
+    const now = Date.now()
+    const credits = creditsSnapshot[region]
+    const times = creditsSnapshotAt[region]
     return accounts.map(account => {
       const reading = credits?.get(account.id)
+      const atMs = times?.get(account.id)
+      const fresh = reading !== undefined && atMs !== undefined && now - atMs <= CREDITS_SNAPSHOT_MS
       return {
         account: {
           id: account.id,
           accountName: account.accountName,
+          ...account.credentialOwner === undefined ? {} : { credentialOwner: account.credentialOwner },
           ...account.enterprise === true ? { enterprise: true } : {},
         },
-        ...reading === undefined ? {} : { credits: reading },
+        ...fresh ? { credits: reading } : {},
         ...probes[account.id] === undefined ? {} : { probe: probes[account.id] as WorkBuddyPoolProbe },
         tokenExpiresAtMs: account.tokenExpiresAtMs,
+        ...account.credentialIssuedAtMs === undefined ? {} : { tokenIssuedAtMs: account.credentialIssuedAtMs },
       }
     })
+  }
+
+  /** Merge fresh balance readings into memory and the shared pool file (#411). */
+  async function rememberPoolCredits(
+    region: WorkBuddyRegion,
+    readings: readonly { accountId: string, startedAtMs: number, credits: WorkBuddyPoolCredits }[],
+  ): Promise<void> {
+    if (readings.length === 0) return
+    const updated = new Map(creditsSnapshot[region])
+    const times = new Map(creditsSnapshotAt[region])
+    for (const reading of readings) {
+      if ((times.get(reading.accountId) ?? 0) <= reading.startedAtMs) {
+        updated.set(reading.accountId, reading.credits)
+        times.set(reading.accountId, reading.startedAtMs)
+      }
+    }
+    creditsSnapshot[region] = updated
+    creditsSnapshotAt[region] = times
+    await writePoolCredits(region, readings.map(reading => ({
+      accountId: reading.accountId,
+      atMs: reading.startedAtMs,
+      credits: reading.credits,
+    })))
   }
 
   /**
@@ -4636,15 +4977,7 @@ export function apply(ctx: Context, config: Config): void {
         }))
         const completed = readings.filter(reading => reading !== undefined)
         await reconcilePoolCredits(region, completed)
-        const snapshot = creditsSnapshot[region]
-        if (snapshot !== undefined) {
-          const updated = new Map(snapshot)
-          for (const reading of completed) {
-            // A later whole-pool read wins over a recovery query started earlier.
-            if ((creditsSnapshotAt[region] ?? 0) <= reading.startedAtMs) updated.set(reading.accountId, reading.credits)
-          }
-          creditsSnapshot[region] = updated
-        }
+        await rememberPoolCredits(region, completed)
       })().catch((error: unknown) => {
         ctx.logger.warn('dsh-connect-workbuddy: pool credit recovery failed', error)
       }).finally(() => { delete depletedRefreshInFlight[region] })
@@ -4663,6 +4996,98 @@ export function apply(ctx: Context, config: Config): void {
       if (signal.aborted) finish()
       void task.then(finish, finish)
     })
+  }
+
+  /**
+   * Make the credit safety line effective before selection (#411).
+   *
+   * `localPoolMembers` is deliberately network-free, so a cold process used to
+   * see `credits: undefined` for every member and fail open. When a floor is set
+   * we first seed from the shared pool file, then fetch only missing/stale
+   * balances. A region-level in-flight promise and a one-minute throttle keep
+   * concurrent desktop/acp processes from stampeding the billing route.
+   */
+  const floorRefreshAt: Partial<Record<WorkBuddyRegion, number>> = {}
+  const floorRefreshInFlight: Partial<Record<WorkBuddyRegion, Promise<void>>> = {}
+  async function ensurePoolCredits(region: WorkBuddyRegion, signal?: AbortSignal): Promise<void> {
+    const prefs = poolPreferencesOf(current(), region)
+    if (!prefs.enabled || prefs.creditFloor <= 0 || signal?.aborted) return
+
+    const shared = await readPoolCredits(region)
+    const times = new Map(creditsSnapshotAt[region])
+    const snapshot = new Map(creditsSnapshot[region])
+    let seeded = false
+    for (const [accountId, reading] of Object.entries(shared)) {
+      if ((times.get(accountId) ?? 0) >= reading.atMs) continue
+      snapshot.set(accountId, reading.credits)
+      times.set(accountId, reading.atMs)
+      seeded = true
+    }
+    if (seeded) {
+      creditsSnapshot[region] = snapshot
+      creditsSnapshotAt[region] = times
+    }
+
+    const members = await localPoolMembers(region)
+    const missing = members.filter(member => member.credits === undefined)
+    if (missing.length === 0 || signal?.aborted) return
+
+    let task = floorRefreshInFlight[region]
+    if (task === undefined && Date.now() >= (floorRefreshAt[region] ?? 0)) {
+      floorRefreshAt[region] = Date.now() + 60_000
+      task = (async () => {
+        const readings = await Promise.all(missing.map(async member => {
+          const credential = await stacks[region].store.credentialForUse(member.account.id).catch(() => undefined)
+          if (credential === undefined) return undefined
+          const startedAtMs = Date.now()
+          const credits = await client.fetchCredits(credential).catch(() => undefined)
+          return credits === undefined
+            ? undefined
+            : { accountId: member.account.id, startedAtMs, total: credits.total, credits }
+        }))
+        const completed = readings.filter(reading => reading !== undefined)
+        await rememberPoolCredits(region, completed)
+        await reconcilePoolCredits(region, completed)
+      })().catch((error: unknown) => {
+        ctx.logger.warn('dsh-connect-workbuddy: pool credit-floor refresh failed', error)
+      }).finally(() => { delete floorRefreshInFlight[region] })
+      floorRefreshInFlight[region] = task
+    }
+    if (task === undefined || signal === undefined) return task
+    await new Promise<void>(resolve => {
+      const finish = (): void => {
+        signal.removeEventListener('abort', finish)
+        resolve()
+      }
+      signal.addEventListener('abort', finish, { once: true })
+      if (signal.aborted) finish()
+      void task.then(finish, finish)
+    })
+  }
+
+  /** Debounce post-request balance refreshes per account (#411). */
+  const postCreditRefreshTimers: Partial<Record<WorkBuddyRegion, Map<string, ReturnType<typeof setTimeout>>>> = {}
+  function schedulePoolCreditRefresh(region: WorkBuddyRegion, accountId: string): void {
+    if (poolPreferencesOf(current(), region).creditFloor <= 0 || accountId === '') return
+    const timers = postCreditRefreshTimers[region] ??= new Map()
+    if (timers.has(accountId)) return
+    const timer = setTimeout(() => {
+      timers.delete(accountId)
+      void (async () => {
+        const credential = await stacks[region].store.credentialForUse(accountId).catch(() => undefined)
+        if (credential === undefined) return
+        const startedAtMs = Date.now()
+        const credits = await client.fetchCredits(credential).catch(() => undefined)
+        if (credits === undefined) return
+        const reading = { accountId, startedAtMs, total: credits.total, credits }
+        await rememberPoolCredits(region, [reading])
+        await reconcilePoolCredits(region, [reading])
+      })().catch((error: unknown) => {
+        ctx.logger.warn('dsh-connect-workbuddy: post-request pool credit refresh failed', error)
+      })
+    }, 60_000)
+    timer.unref?.()
+    timers.set(accountId, timer)
   }
 
   /**
@@ -4801,36 +5226,43 @@ export function apply(ctx: Context, config: Config): void {
    * request still goes out (to the user's account when the pool is off, which is
    * the safe default).
    */
-  const applyPoolSelection = async (region: WorkBuddyRegion): Promise<void> => {
+  const applyPoolSelection = async (region: WorkBuddyRegion, signal?: AbortSignal): Promise<void> => {
     const store = stacks[region].store
     if (!poolPreferencesOf(current(), region).enabled) {
       store.setRotatedAccount(undefined)
       return
     }
+    // A floor without a balance is not a safety line. Seed/fetch before ranking
+    // so a cold desktop/acp process cannot fail open on every member (#411).
+    await ensurePoolCredits(region, signal)
+    if (signal?.aborted) return
+
     // WHO IS SERVING RIGHT NOW, so a tie cannot flip the pool (issue #347).
-    //
-    // This runs once per chat request, and the ranking it performs is otherwise
-    // a pure function of balances that the previous request CHANGED — so two
-    // accounts whose deadlines tie (which same-plan monthly allowances always
-    // do, resetting on calendar boundaries) take turns being "the one with more
-    // at risk". Read the override this same function wrote last time: that is
-    // the account that actually served, and it stays until a ranking that is
-    // NOT a tie says otherwise.
-    //
-    // Undefined on the very first request of a session/process, which is
-    // exactly when there is no incumbent to protect.
-    const incumbent = store.rotatedAccount()
+    // Prefer this process's override; a new process adopts the last shared
+    // decision so desktop/acp/headless do not all pick the same first account.
+    let incumbent = store.rotatedAccount()
+    if (incumbent === undefined) {
+      const shared = await readPoolRotation(region)
+      if (shared !== undefined && shared.accountId !== '' && Date.now() - shared.atMs <= CREDITS_SNAPSHOT_MS) {
+        incumbent = shared.accountId
+      }
+    }
+    const prefs = poolPreferencesOf(current(), region)
     const winner = rankPool(
       await localPoolMembers(region),
       Date.now(),
-      poolPreferencesOf(current(), region).orderAccountIds,
+      prefs.orderAccountIds,
       incumbent,
+      prefs.creditFloor,
     ).find(row => row.excludedBy === undefined)
     // Nobody usable is NOT "no account": clearing the override hands the REQUEST
     // to the saved selection, and the failure is then reported honestly instead of
     // being masked by a pool with nothing better to offer. (The card does not
     // present that fallback as healthy — see `servingAccountIsExcluded`.)
     store.setRotatedAccount(winner?.account.id)
+    if ((winner?.account.id ?? '') !== (incumbent ?? '')) {
+      void writePoolRotation(region, winner?.account.id ?? '', Date.now())
+    }
   }
 
   /**
@@ -4849,7 +5281,8 @@ export function apply(ctx: Context, config: Config): void {
     const credential = await stacks[region].store.current().catch(() => undefined)
     if (credential === undefined) return false
     const servingId = workbuddyAccountId(credential)
-    const row = rankPool(await localPoolMembers(region), Date.now(), poolPreferencesOf(current(), region).orderAccountIds)
+    const prefs = poolPreferencesOf(current(), region)
+    const row = rankPool(await localPoolMembers(region), Date.now(), prefs.orderAccountIds, undefined, prefs.creditFloor)
       .find(candidate => candidate.account.id === servingId)
     // Not a member at all (unchecked, or the pool is empty) means the pool has no
     // opinion, so it must not assert one.
@@ -4872,18 +5305,19 @@ export function apply(ctx: Context, config: Config): void {
     const store = stacks[region].store
     const accounts = await poolMemberAccounts(region)
     const recordedProbes = await readPoolProbes(region)
-    const creditReadings: { accountId: string, startedAtMs: number, total: number }[] = []
+    const creditReadings: { accountId: string, startedAtMs: number, total: number, credits: WorkBuddyPoolCredits }[] = []
     const rows = await Promise.all(accounts.map(async account => {
       const credential = await store.credentialForUse(account.id).catch(() => undefined)
       const startedAtMs = Date.now()
       const credits = credential === undefined
         ? undefined
         : await client.fetchCredits(credential).catch(() => undefined)
-      if (credits !== undefined) creditReadings.push({ accountId: account.id, startedAtMs, total: credits.total })
+      if (credits !== undefined) creditReadings.push({ accountId: account.id, startedAtMs, total: credits.total, credits })
       return {
         account: {
           id: account.id,
           accountName: account.accountName,
+          ...account.credentialOwner === undefined ? {} : { credentialOwner: account.credentialOwner },
           ...account.enterprise === true ? { enterprise: true } : {},
         },
         // Keep package deadlines in the snapshot used by request routing:
@@ -4891,6 +5325,7 @@ export function apply(ctx: Context, config: Config): void {
         // status still projects only the one-off expiry totals for display.
         ...credits === undefined ? {} : { credits },
         tokenExpiresAtMs: account.tokenExpiresAtMs,
+        ...account.credentialIssuedAtMs === undefined ? {} : { tokenIssuedAtMs: account.credentialIssuedAtMs },
       }
     }))
     // 签到或充值后的正余额可以提前解除旧的月度等待记录；查询失败或仍为零时保留。
@@ -4907,12 +5342,7 @@ export function apply(ctx: Context, config: Config): void {
     // pool pays for a credits reading — the card's poll and every batch test run
     // through it — so the snapshot is exactly as fresh as the numbers the user
     // is looking at.
-    creditsSnapshot[region] = new Map(
-      rows
-        .filter(row => row.credits !== undefined)
-        .map(row => [row.account.id, row.credits as WorkBuddyPoolCredits]),
-    )
-    creditsSnapshotAt[region] = Date.now()
+    await rememberPoolCredits(region, creditReadings)
     return rows.map(row => ({
       ...row,
       ...probes[row.account.id] === undefined ? {} : { probe: probes[row.account.id] as WorkBuddyPoolProbe },
@@ -4921,9 +5351,10 @@ export function apply(ctx: Context, config: Config): void {
 
   /**
    * The model a per-row test would use right now: the SAME resolution the
-   * batch route performs (`resolveTargetModel` over the region's displayed
-   * catalog and the saved preference — including a per-account override,
-   * issue #61), so a row test and a batch test never measure different models.
+   * batch route performs (`resolveProbeModel` over the region's displayed
+   * catalog, the saved preference and the observed model — including a
+   * per-account override, issue #61), so a row test and a batch test never
+   * measure different models.
    * Undefined mirrors the route's 409 states.
    */
   const regionTargetModel = (region: WorkBuddyRegion): string | undefined =>
@@ -4931,10 +5362,12 @@ export function apply(ctx: Context, config: Config): void {
     // one, but never over an explicit saved preference. The precedence lives in
     // `resolveProbeModel` so it can be tested without a live shim, catalog
     // refresh or credentials — see its doc for why each step is ordered so.
+    // `observedModelFor` (persisted-first) is the single source of that
+    // observation, shared with the card through the pool deps.
     resolveProbeModel(
       displayModels(current(), region),
       poolPreferencesOf(current(), region).targetModelId,
-      lastRequestModelByRegion[region],
+      observedModelFor(region),
     ).modelId
 
   /** One region's pool preferences, with the schema's defaults applied. */
@@ -4984,11 +5417,19 @@ export function apply(ctx: Context, config: Config): void {
       ...probeInputTokens === undefined ? {} : { probeInputTokens },
       memberAccountIds: pool?.memberAccountIds ?? [],
       orderAccountIds: pool?.orderAccountIds ?? [],
+      // #376: 0 (or absent on an older profile) disables the safety line.
+      creditFloor: pool?.creditFloor ?? 0,
       // `=== true`, not `?? false`: an older profile has no key at all, and an
       // absent answer must read as OFF — this switch authorises a real WRITE.
       autoCheckin: pool?.autoCheckin === true,
       growthRedeem: pool?.growthRedeem === true,
       growthActivity: pool?.growthActivity === true,
+      // `!== false`, not `=== true`: this switch is opt-OUT, so an absent key
+      // (an older profile, or one written before the field existed) must read as
+      // ON. Spelling it the other way would make the Host default it off while
+      // the card's own default says on — the exact Host/card skew the wire type
+      // documents.
+      refreshCredentials: pool?.refreshCredentials !== false,
     }
   }
 
@@ -5494,9 +5935,15 @@ export function apply(ctx: Context, config: Config): void {
 
   function growthEnabled(cap: GrowthCapability, region: WorkBuddyRegion): boolean {
     const prefs = poolPreferencesOf(current(), region)
-    // Redeem/activity are meaningful only for pooled accounts; the pool being
-    // OFF means no membership list was authorised, so nothing may be touched.
-    if (!prefs.enabled) return false
+    // #385: `enabled` is the ROUTING switch (who serves a request and how a
+    // failure fails over), NOT the authorization for automation. The member
+    // list (`memberAccountIds`) is saved and read independently of `enabled`
+    // —`poolMemberAccounts` never checks it. Gating these two auto switches
+    // on `enabled` made them silently never run while `autoCheckin` (which
+    // has no such gate) still did: the same card showed three switches on and
+    // only one working, with no explanation. Align with autoCheckin: the
+    // opt-in switch alone decides. An empty member list still means no target
+    // and no upstream call, so `enabled: false` + no members is a no-op.
     return cap === 'growth-redeem' ? prefs.growthRedeem : prefs.growthActivity
   }
 
@@ -5571,14 +6018,16 @@ export function apply(ctx: Context, config: Config): void {
         return
       }
       const rows = await runGrowthBatch(cap, region, targets)
-      // Every addressed account is settled for the day — including one whose
-      // upstream read failed. No backoff/lastError: the user asked for a stable
-      // "已兑换/已点亮" state, not a retry loop. Denominator is the real member
-      // count, never accumulated.
-      const folded = foldGrowthAttempt(state, rows.map(row => row.accountId), all.length, nowMs)
+      // #378: a skipped REDEEM (no tier unlocked yet because the activation
+      // tick has not landed) must NOT be filed as done — that burns the day's
+      // only automatic attempt. The next 30-minute tick retries it. Activity's
+      // skipped means already-active and stays settled. The card's displayed
+      // "已兑换/已点亮 X/Y" is unchanged: it reads only the settled set.
+      const settledIds = settledGrowthIds(rows, cap)
+      const folded = foldGrowthAttempt(state, settledIds, all.length, nowMs)
       growthState[key] = folded
       await writeGrowthState(cap, region, folded)
-      await markDoneToday(cap, region, rows.map(row => row.accountId))
+      await markDoneToday(cap, region, settledIds)
       scheduleGrowth(cap, region, GROWTH_IDLE_MS)
     } catch (error: unknown) {
       ctx.logger.warn(`dsh-connect-workbuddy: growth tick failed (${cap}/${region})`, error)
@@ -5624,6 +6073,130 @@ export function apply(ctx: Context, config: Config): void {
   function refreshGrowthSchedules(): void { syncGrowth() }
   refreshGrowthSchedules()
   ctx.effect(() => () => { stopGrowth() })
+
+  /* ----------------------------------------------------------------------
+   * Credential renewal: its own clock, as a peer of the three reward jobs.
+   *
+   * WHY NOT A SUB-STEP of check-in. The reward jobs all talk to APIs a consumer
+   * account owns, so they deliberately skip enterprise members (`enterprise` in
+   * `auth.ts` means "no consumer check-in"). Renewal answers a different
+   * question — "can this credential still be sent" — and every pool member needs
+   * that answer, enterprise included. Hanging it off check-in would have
+   * inherited the skip and let enterprise tokens expire in silence.
+   *
+   * WHY IT NEEDS ONE AT ALL. `credentialForUse` only runs when something else
+   * already needed a credential, so without a wake-up source the only refresh
+   * attempt lands in the final minutes before expiry. That is the whole defect:
+   * one upstream hiccup, or another client having rotated the refresh token
+   * first, then turns a healthy account into a permanent `credential-rejected`.
+   *
+   * WHY EVERY 30 MINUTES when the token lives 28 days. The interval is not what
+   * decides whether a refresh happens — `refreshMarginMsFor` decides that per
+   * account, and in the steady state a pass is a local file read that sends
+   * nothing. The interval only bounds how late a refresh can be, and 30 minutes
+   * matches the two reward heartbeats so the whole plugin wakes on one rhythm.
+   *
+   * The switch is per region and gates early renewal in the credential store
+   * too: turning it off stops the next on-use early refresh immediately, not
+   * only this timer. The timer still only covers pool members; the store gate
+   * covers every hand-out path for the region (see `needsRefresh` in auth.ts).
+   * -------------------------------------------------------------------- */
+  const credentialTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}
+  const credentialRunning: Partial<Record<WorkBuddyRegion, boolean>> = {}
+
+  /** The regions the renewal loop covers: both, like growth and unlike check-in. */
+  const CREDENTIAL_REGIONS: readonly WorkBuddyRegion[] = ['cn', 'global']
+  const CREDENTIAL_IDLE_MS = AUTO_CHECKIN_IDLE_MS
+
+  function credentialRefreshEnabled(region: WorkBuddyRegion): boolean {
+    // The opt-in switch alone decides, exactly as `growthEnabled` documents
+    // (#385): `pool.enabled` is the ROUTING switch, and gating automation on it
+    // is how the card once showed three switches on with only one working.
+    //
+    // A NON-EMPTY member list is required as well, and for a different reason: a
+    // pass over zero members provably does nothing, so arming a timer for it is a
+    // wake-up that can only re-arm itself. An empty list is a real state (a fresh
+    // profile, or the user unchecked everyone), and the settings-change hook
+    // re-syncs the moment it stops being empty.
+    const prefs = poolPreferencesOf(current(), region)
+    return prefs.refreshCredentials && prefs.memberAccountIds.length > 0
+  }
+
+  /**
+   * One pass over one region's pool members. Never throws.
+   *
+   * `credentialForUse` is the whole job: it reads the credential, asks
+   * `needsRefresh`, de-dupes a concurrent refresh of the same account and writes
+   * the result back. Nothing here looks at the outcome — a refresh that cannot
+   * succeed must not stop the rest of the pool, and `refreshNow` already leaves a
+   * usable unexpired token in place when it fails.
+   *
+   * Members only, and only renewable owners: plugin OAuth and legacy unknown
+   * sessions are renewed, while desktop and imported credentials stay read-only
+   * even when they are checked into the pool.
+   */
+  async function credentialRefreshTick(region: WorkBuddyRegion): Promise<void> {
+    if (credentialRunning[region] === true) return
+    credentialRunning[region] = true
+    try {
+      // Re-read the switch on EVERY tick, not once at `apply`: turning it off
+      // must stop the work, and the settings object is live.
+      if (!credentialRefreshEnabled(region)) return
+      for (const member of await poolMemberAccounts(region)) {
+        if (!isRenewableCredentialOwner(member.credentialOwner ?? 'unknown')) continue
+        await stacks[region].store.credentialForUse(member.id).catch(() => undefined)
+      }
+      scheduleCredentialRefresh(region, CREDENTIAL_IDLE_MS)
+    } catch (error: unknown) {
+      // A background pass that takes down `apply` (or a later tick) over one bad
+      // read would be worse than not having it. Re-armed here as well: a
+      // transient failure must not be the reason the feature stops for good.
+      ctx.logger.warn(`dsh-connect-workbuddy: credential renewal tick failed (${region})`, error)
+      if (credentialRefreshEnabled(region)) scheduleCredentialRefresh(region, CREDENTIAL_IDLE_MS)
+    } finally {
+      // Deliberately NOT the re-arm site. Re-arming in `finally` would also fire
+      // on the disabled early-return above, so a switched-off region would keep
+      // waking forever to discover it is still switched off — the spin the
+      // multiplier job already had to be fixed for. The two exit paths re-arm
+      // themselves, and `syncCredentialRefresh` owns the armed/disarmed state.
+      credentialRunning[region] = false
+    }
+  }
+
+  function scheduleCredentialRefresh(region: WorkBuddyRegion, delayMs: number): void {
+    const existing = credentialTimers[region]
+    if (existing !== undefined) clearTimeout(existing)
+    // `unref` for the same reason as the reward timers: a background job must
+    // never be the thing keeping the host process alive.
+    const timer = setTimeout(() => { void credentialRefreshTick(region) }, delayMs)
+    timer.unref?.()
+    credentialTimers[region] = timer
+  }
+
+  function syncCredentialRefresh(): void {
+    for (const region of CREDENTIAL_REGIONS) {
+      if (credentialRefreshEnabled(region)) {
+        if (credentialTimers[region] === undefined) scheduleCredentialRefresh(region, 0)
+        continue
+      }
+      const timer = credentialTimers[region]
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        delete credentialTimers[region]
+      }
+    }
+  }
+
+  function stopCredentialRefresh(): void {
+    for (const timer of Object.values(credentialTimers)) clearTimeout(timer)
+    for (const key of Object.keys(credentialTimers)) delete credentialTimers[key as WorkBuddyRegion]
+  }
+
+  // Live settings: turning the switch off must stop the next pass, not the one
+  // after it. Called once here and again from the settings-change path below.
+  function refreshCredentialSchedules(): void { syncCredentialRefresh() }
+  refreshCredentialSchedules()
+  ctx.effect(() => () => { stopCredentialRefresh() })
 
   // Settings registration (0.1.7+ only).
   // `SettingsForms` dropped `installSection` entirely and exposes
@@ -5708,6 +6281,9 @@ export function apply(ctx: Context, config: Config): void {
       // The two growth switches (issue #286) are volatile siblings; re-arm or
       // disarm their timers on the same update so a toggle takes effect at once.
       refreshGrowthSchedules()
+      // Credential renewal is a sibling too, with its own clock: same rule, the
+      // switch has to bite on the next write rather than at the next restart.
+      refreshCredentialSchedules()
       // The price-refresh switch and its interval are volatile siblings of the
       // same slot: turning either one changes when the next tick is armed.
       syncMultiplierRefresh()
@@ -5781,6 +6357,9 @@ export function apply(ctx: Context, config: Config): void {
             catalog: stacks[region].catalog,
             provider: WORKBUDDY_PROVIDERS[region],
             displayName: WORKBUDDY_PROVIDER_DISPLAY_NAMES[region],
+            // #387: read live so a saved budget takes effect on the next
+            // profile rebuild (a settings save refreshes the catalog).
+            imageRequestBudgetMiB: () => unwrapVolatile(current().imageRequestBudgetMiB) ?? 0,
             resolveAttachments: () => ctx.get('attachments'),
             resolveContextRescue: () => contextRescue,
             /**

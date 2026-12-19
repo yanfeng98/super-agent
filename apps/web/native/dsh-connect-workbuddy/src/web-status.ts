@@ -21,8 +21,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
-import { preferredAccountName } from './auth.ts'
+import { credentialOwnerOf, isReadOnlyCredentialError, preferredAccountName, WorkBuddyReadOnlyCredentialError } from './auth.ts'
 import type { WorkBuddyCredential, WorkBuddyCredentialStore } from './auth.ts'
+import type { WorkBuddyCredentialOwner } from './credential-owner.ts'
+import { isExpiredReadOnlyOwner } from './credential-owner.ts'
 import { isVaultAccountId } from './auth.ts'
 import { isDeviceId } from './device-id.ts'
 import { isDeviceMode } from './device-profile.ts'
@@ -46,7 +48,7 @@ import type { WorkBuddyCatalogDegradation, WorkBuddyCatalogRead } from './upstre
 import type { WorkBuddyBenefitView } from './benefits.ts'
 import { WORKBUDDY_BENEFIT_TITLES } from './benefits.ts'
 import { isCredentialRejectedError } from './upstream.ts'
-import { effectiveMembersOf, rankPool, resolveTargetModel } from './account-pool.ts'
+import { effectiveMembersOf, rankPool, resolveProbeModel } from './account-pool.ts'
 import { monthlyAtRiskOf, nextExpiryOf } from './credit-timing.ts'
 import type { WorkBuddyPoolMember, WorkBuddyPoolProbe } from './account-pool.ts'
 import type {
@@ -355,6 +357,8 @@ export interface WorkBuddyStatusRouteOptions {
    * GLOBAL; absent reads as OFF.
    */
   webSearchEnabled?(): boolean
+  /** Last host searchProvider takeover result (#400); absent means not attempted. */
+  webSearchTakeover?(): 'ok' | 'failed' | 'not-attempted'
   /**
    * How often the card should re-read this document, in milliseconds.
    *
@@ -645,6 +649,11 @@ export interface WorkBuddyPoolDeps {
      */
     orderAccountIds?: readonly string[]
     /**
+     * Credit safety line (#376): a known balance below this is excluded from
+     * serving. Optional so a Host that predates the setting reads it as OFF (0).
+     */
+    creditFloor?: number
+    /**
      * Whether the user asked for the automatic daily check-in (issue #191).
      *
      * Optional so a Host that predates the setting still satisfies this
@@ -656,6 +665,13 @@ export interface WorkBuddyPoolDeps {
     growthRedeem?: boolean
     /** Auto-light "active today" via ACP (issue #286, opt-in, both regions). */
     growthActivity?: boolean
+    /**
+     * Whether the plugin refreshes this region's logins early while they are close
+     * to expiring (opt-out). Optional on the contract so a caller that predates the
+     * setting satisfies this interface; its absence reads as ON, matching the
+     * schema's `default(true)`.
+     */
+    refreshCredentials?: boolean
   }
   /** One region's CHECKED accounts, plus their credits and last measurements. */
   members(region: WorkBuddyRegion): Promise<readonly WorkBuddyPoolMember[]>
@@ -778,8 +794,19 @@ export interface WorkBuddyPoolDeps {
   /**
    * Every local sign-in the pool does NOT cover, so the card can offer them to
    * check in. Absent means the card lists only pool members.
+   *
+   * The two credential timestamps travel with each row because the card draws a
+   * validity block for EVERY listed sign-in, not only for pool members: how
+   * long this login lasts is a property of the account, and it is the one fact
+   * an unchecked account still has.
    */
-  otherAccounts?(region: WorkBuddyRegion): Promise<readonly { id: string, accountName: string, enterprise?: boolean }[]>
+  otherAccounts?(region: WorkBuddyRegion): Promise<readonly {
+    id: string
+    accountName: string
+    enterprise?: boolean
+    tokenExpiresAtMs?: number
+    tokenIssuedAtMs?: number
+  }[]>
   /** The account currently billing traffic for the region, when known. */
   currentAccountId?(region: WorkBuddyRegion): Promise<string | undefined>
   /**
@@ -845,6 +872,23 @@ export interface WorkBuddyPoolDeps {
   ): Promise<readonly WorkBuddyPoolTestRow[]>
   /** The region's live catalog, used to resolve the free target model. */
   catalog?(region: WorkBuddyRegion): readonly WorkBuddyModelInfo[]
+  /**
+   * The model this region is FOLLOWING in automatic mode (issue #330).
+   *
+   * Supplied so every site that resolves the pool's target model — the card's
+   * "current model" line, the per-row test badge, and the batch test route —
+   * uses the SAME observed value as `regionTargetModel`. Without it those three
+   * called `resolveTargetModel`, which in automatic mode falls back to
+   * `pickFreeModel()` = the free model with the LARGEST context window. In the
+   * global region that is `deepseek-v4.1-flash` (1M) rather than the model the
+   * user is actually on, so the card claimed "no chats yet, a free model stands
+   * in" and a batch test measured every account on the wrong model.
+   *
+   * Optional so a Host that predates this contract still satisfies the
+   * interface; its absence then reads as "nothing observed", which reproduces
+   * the old automatic behaviour instead of breaking it.
+   */
+  observedModel?(region: WorkBuddyRegion): string | undefined
 }
 
 /** Redact token-like content before it crosses to the browser. */
@@ -1168,6 +1212,7 @@ function toWebAccount(account: {
   accountName: string
   domain: string
   source: 'desktop' | 'dsh'
+  credentialOwner?: WorkBuddyCredentialOwner
   tokenExpiresAtMs: number
   selected: boolean
   /** Credential belongs to an enterprise/education tenant (issue #129). */
@@ -1178,6 +1223,7 @@ function toWebAccount(account: {
     accountName: account.accountName,
     domain: account.domain,
     source: account.source,
+    credentialOwner: account.credentialOwner ?? (account.source === 'desktop' ? 'desktop' : 'unknown'),
     tokenExpiresAtMs: account.tokenExpiresAtMs,
     selected: account.selected,
     ...account.enterprise === true ? { enterprise: true } : {},
@@ -1491,6 +1537,7 @@ export async function workBuddyWebStatus(
   const sidebarPanelEnabled = deps.sidebarPanelEnabled?.() === true
   // GLOBAL like sidebarPanelEnabled; absent reads as OFF (schema default false).
   const webSearchEnabled = deps.webSearchEnabled?.() === true
+  const webSearchTakeover = deps.webSearchTakeover?.() ?? 'not-attempted'
   /**
    * The card's refresh cadence, resolved once per document.
    *
@@ -1562,6 +1609,7 @@ export async function workBuddyWebStatus(
       cliBridgeEnabled,
       sidebarPanelEnabled,
       webSearchEnabled,
+      webSearchTakeover,
       pollIntervalMs,
       cliBridgeModel,
       cliBridgeEffort,
@@ -1571,6 +1619,7 @@ export async function workBuddyWebStatus(
     }
   }
   let credential
+  let readOnlyExpiredError: WorkBuddyReadOnlyCredentialError | undefined
   try {
     // The first paint reads the credential that is ALREADY known locally.
     // `resolve()` is the right call for the full document — it makes sure the
@@ -1578,7 +1627,20 @@ export async function workBuddyWebStatus(
     // the network, and no token refresh may decide when the account list
     // appears. An expired token is fine here: the card only needs identity and
     // expiry to paint, and the follow-up full document still validates it.
-    credential = fast ? await store.current() : await store.resolve()
+    const currentCredential = typeof store.current === 'function' ? await store.current() : undefined
+    const currentOwner = currentCredential === undefined ? undefined : credentialOwnerOf(currentCredential)
+    if (!fast
+      && currentCredential !== undefined
+      && currentOwner !== undefined
+      && isExpiredReadOnlyOwner(currentOwner, currentCredential.expiresAtMs)) {
+      // Keep the signed-in shell, account list and pool available even when
+      // the saved read-only credential has expired. `resolve()` would throw,
+      // but the card must still let the user switch to a healthy account.
+      credential = currentCredential
+      readOnlyExpiredError = new WorkBuddyReadOnlyCredentialError(currentOwner === 'desktop' ? 'desktop' : 'import')
+    } else {
+      credential = fast ? currentCredential : await store.resolve()
+    }
     // With nothing known locally there is nothing to paint either; `resolve()`
     // then only classifies WHY (it makes no network call without a credential),
     // so the first paint still gets the same diagnosis as the full document.
@@ -1624,6 +1686,7 @@ export async function workBuddyWebStatus(
       cliBridgeEnabled,
       sidebarPanelEnabled,
       webSearchEnabled,
+      webSearchTakeover,
       pollIntervalMs,
       cliBridgeModel,
       cliBridgeEffort,
@@ -1660,6 +1723,7 @@ export async function workBuddyWebStatus(
     region,
     source: credential.source,
     tokenExpiresAtMs: credential.expiresAtMs,
+    ...credential.refreshExpiresAtMs === undefined ? {} : { refreshExpiresAtMs: credential.refreshExpiresAtMs },
     selectionExplicit,
     enabled,
     showCreditsInMainUi,
@@ -1671,6 +1735,7 @@ export async function workBuddyWebStatus(
     cliBridgeEnabled,
     sidebarPanelEnabled,
     webSearchEnabled,
+    webSearchTakeover,
     pollIntervalMs,
     cliBridgeModel,
     cliBridgeEffort,
@@ -1699,7 +1764,7 @@ export async function workBuddyWebStatus(
   }
   // The first paint carries no live figures at all: this is the await that used
   // to make the account list wait on a billing endpoint (issue #77).
-  const figures: WorkBuddyLiveFigures = fast
+  const figures: WorkBuddyLiveFigures = fast || readOnlyExpiredError !== undefined
     ? {}
     : await liveFigures(deps, region, credential, selected)
   // "· N 新模型": which ids of THIS region's roster this machine first saw inside
@@ -1747,6 +1812,7 @@ export async function workBuddyWebStatus(
       newModelIds: [...rosterSeen.newModelIds],
       ...rosterSeen.versionNote === undefined ? {} : { rosterSeenVersionNote: rosterSeen.versionNote },
     },
+    ...readOnlyExpiredError === undefined ? {} : { creditsError: readOnlyExpiredError.message },
     ...figures,
     ...multiplierSchedule,
     // The pool is assembled last and never allowed to fail the document: it is
@@ -1813,9 +1879,12 @@ async function workBuddyWebPool(
   // show an order the next request will not follow — and "被限流 / 当前使用" on
   // this screen are exactly the claims that would then read as wrong.
   const currentAccountId = await pool.currentAccountId?.(region)
-  const ranked = rankPool(members, nowMs, preferences.orderAccountIds, currentAccountId)
+  const ranked = rankPool(members, nowMs, preferences.orderAccountIds, currentAccountId, preferences.creditFloor ?? 0)
   const catalog = pool.catalog?.(region) ?? []
-  const target = resolveTargetModel(catalog, preferences.targetModelId)
+  // Automatic mode must follow the model actually in use, not the largest free
+  // one — the same resolution the per-row and batch test paths perform, so the
+  // "current model" line cannot disagree with what a test would spend credits on.
+  const target = resolveProbeModel(catalog, preferences.targetModelId, pool.observedModel?.(region))
   const byId = new Map(members.map(member => [member.account.id, member]))
   const rankedIds = new Set(ranked.map(row => row.account.id))
 
@@ -1848,7 +1917,14 @@ async function workBuddyWebPool(
     : await pool.benefits?.(region).catch(() => ({} as Record<string, readonly WorkBuddyBenefitView[]>))
       ?? {} as Record<string, readonly WorkBuddyBenefitView[]>
   const rows: readonly {
-    account: { id: string, accountName: string, enterprise?: boolean }
+    account: {
+      id: string
+      accountName: string
+      enterprise?: boolean
+      credentialOwner?: WorkBuddyCredentialOwner
+      tokenExpiresAtMs?: number
+      tokenIssuedAtMs?: number
+    }
     member: boolean
     ranked?: (typeof ranked)[number]
   }[] = [
@@ -1900,7 +1976,21 @@ async function workBuddyWebPool(
     return {
       accountId: account.id,
       accountName: account.accountName,
+      credentialOwner: measured?.account.credentialOwner ?? account.credentialOwner ?? 'unknown',
       ...account.enterprise === true ? { enterprise: true } : {},
+      // The credential's own validity, for the row's validity block. A member
+      // carries it on its pool record; an unchecked sign-in carried it on the
+      // account listing itself. NEITHER source is invented: an account the pool
+      // never opened has no readable credential, and its block is simply absent.
+      ...(() => {
+        const expiresAtMs = measured?.tokenExpiresAtMs ?? account.tokenExpiresAtMs
+        const issuedAtMs = measured?.tokenIssuedAtMs ?? account.tokenIssuedAtMs
+        if (expiresAtMs === undefined || expiresAtMs <= 0) return {}
+        return {
+          credentialExpiresAtMs: expiresAtMs,
+          ...issuedAtMs === undefined || issuedAtMs <= 0 ? {} : { credentialIssuedAtMs: issuedAtMs },
+        }
+      })(),
       ...measured?.credits === undefined ? {} : {
         credits: measured.credits.total,
         expiringSoon: measured.credits.expiringSoon,
@@ -1933,7 +2023,7 @@ async function workBuddyWebPool(
       // the card can show it next to the row it applies to instead of implying
       // one model for the whole table.
       ...(() => {
-        const perRow = resolveTargetModel(catalog, preferences.targetModelId)
+        const perRow = resolveProbeModel(catalog, preferences.targetModelId, pool.observedModel?.(region))
         return {
           ...perRow.modelId === undefined ? {} : { testModelId: perRow.modelId },
           testModelSource: perRow.source,
@@ -1967,6 +2057,9 @@ async function workBuddyWebPool(
 
   return {
     enabled: preferences.enabled,
+    // #376: the safety line, so the card's draft starts from the saved value.
+    ...preferences.creditFloor === undefined || preferences.creditFloor === 0
+      ? {} : { creditFloor: preferences.creditFloor },
     // Reported so the card can decide whether to render the check-in action at
     // all. The route still refuses the action for an unsupported region, so a
     // stale page cannot reach it by calling the endpoint directly.
@@ -1977,6 +2070,11 @@ async function workBuddyWebPool(
     ...preferences.autoCheckin !== true ? {} : { autoCheckin: true },
     ...preferences.growthRedeem !== true ? {} : { growthRedeem: true },
     ...preferences.growthActivity !== true ? {} : { growthActivity: true },
+    // EXPLICIT `false` MUST REACH THE CARD. The card reads
+    // `pool?.refreshCredentials !== false`, so omitting this field made a saved
+    // "off" look like the default ON and the switch snapped back after Save.
+    // Absent on an older Host still reads as ON on the card, matching opt-out.
+    refreshCredentials: preferences.refreshCredentials !== false,
     // Only when the runner has something to say. An object full of zeroes would
     // make "nothing has run" indistinguishable from "ran and found nothing to
     // do", and the card renders those differently.
@@ -2241,7 +2339,13 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
       }
       // Resolve the credential for THIS account, not the signed-in default: a
       // claim must never be redirected onto whichever account the pool prefers.
-      const credential = await deps.store(region).credentialFor(accountId)
+      let credential: WorkBuddyCredential | undefined
+      try {
+        credential = await deps.store(region).credentialForUse(accountId)
+      } catch (error: unknown) {
+        if (isReadOnlyCredentialError(error)) return json(res, 409, { error: error.message })
+        throw error
+      }
       if (credential === undefined) return json(res, 404, { error: 'no credential for this account' })
       // Upstream READ endpoints advertise campaigns to enterprise members even
       // though every WRITE answers `10001 企业账号不支持该操作`. Refuse here so a
@@ -2532,10 +2636,11 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
            * cannot name a target model the card is told to pick one before any
            * credits are spent. Every member is therefore measured on the SAME
            * model, which is what makes a green batch mean one thing. Resolution
-           * runs through `resolveTargetModel`, so a stale target is reported,
-           * never silently swapped for another model.
+           * runs through `resolveProbeModel`, so a stale target is reported and
+           * never silently swapped for another model, while automatic mode
+           * follows the model the user is actually on.
            */
-          const target = resolveTargetModel(catalog, preferences.targetModelId)
+          const target = resolveProbeModel(catalog, preferences.targetModelId, pool.observedModel?.(region))
           if (target.modelId === undefined) {
             // Two distinct causes, each with its own fix, and the card shows the
             // matching one. NOT a silent fallback to a paid model: the whole

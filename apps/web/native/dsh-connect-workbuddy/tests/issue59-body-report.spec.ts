@@ -130,6 +130,52 @@ describe('describing what a request body is made of', () => {
     expect(report?.messages[1]?.blocks).toEqual([])
   })
 
+  it('summarizes reasoning blocks without retaining their text (#392)', () => {
+    const report = describeBody(bodyOf([
+      { role: 'assistant', content: '', reasoning_content: '思考内容' },
+      { role: 'assistant', content: '', reasoning: 'abc', reasoning_text: 'de' },
+      { role: 'assistant', content: '', reasoning_content: '' },
+    ]), 'cn', 0)
+    expect(report?.reasoning).toEqual({ blocks: 3, chars: 9, messages: 2 })
+  })
+
+  it('counts mirrored reasoning aliases once while bodyBytes keeps the wire size (#390)', () => {
+    const body = bodyOf([
+      { role: 'assistant', content: '', reasoning_content: 'same thought', reasoning: 'same thought' },
+    ])
+    const report = describeBody(body, 'cn', 0)
+    expect(report?.reasoning).toEqual({ blocks: 1, chars: 12, messages: 1 })
+    expect(report?.messages[0]?.blocks).toEqual([{ type: 'reasoning', chars: 12, cjkChars: 0 }])
+    expect(report?.bodyBytes).toBe(Buffer.byteLength(body))
+  })
+
+  it('compares reasoning before and after plugin preparation (#392)', async () => {
+    const env = { [WORKBUDDY_BODY_REPORT_ENV]: directory }
+    const source = bodyOf([
+      { role: 'assistant', content: '', reasoning_content: 'first' },
+      { role: 'assistant', content: '', reasoning_content: 'second' },
+    ])
+    const prepared = bodyOf([
+      { role: 'assistant', content: '', reasoning_content: 'first' },
+    ])
+    await recordBodyReport('cn', prepared, { env, nowMs: 1000, sourceBodyJson: source })
+    const line = (await readFile(join(directory, 'cn.jsonl'), 'utf8')).trim()
+    const report = JSON.parse(line) as {
+      reasoning: { blocks: number, chars: number, messages: number }
+      reasoningBeforePrepare?: { blocks: number, chars: number, messages: number }
+    }
+    expect(report.reasoningBeforePrepare).toEqual({ blocks: 2, chars: 11, messages: 2 })
+    expect(report.reasoning).toEqual({ blocks: 1, chars: 5, messages: 1 })
+    expect(line).not.toContain('first')
+    expect(line).not.toContain('second')
+  })
+
+  it('omits the before-prepare summary when no source body was supplied', () => {
+    const report = describeBody(bodyOf([{ role: 'user', content: 'hi' }]), 'cn', 0)
+    expect(report?.reasoning).toEqual({ blocks: 0, chars: 0, messages: 0 })
+    expect(report).not.toHaveProperty('reasoningBeforePrepare')
+  })
+
   it('counts the tools array, which is re-sent on every request', () => {
     const report = describeBody(bodyOf([{ role: 'user', content: 'hi' }], {
       tools: [{ type: 'function', function: { name: 'grep', description: '搜索', parameters: { type: 'object' } } }],
@@ -216,6 +262,17 @@ describe('where the report goes, and when it does not', () => {
     // JSON Lines (not one file per request) because one turn makes many upstream
     // calls — one per tool step — and the LAST one is the interesting one.
     expect(JSON.parse(lines[1] as string).chars).toBeGreaterThan(JSON.parse(lines[0] as string).chars)
+  })
+
+  it('attaches response-side reasoning counts independently of token usage (#392)', async () => {
+    const env = { [WORKBUDDY_BODY_REPORT_ENV]: directory }
+    const attach = await recordBodyReport('cn', bodyOf([{ role: 'user', content: 'hi' }]), { env, nowMs: 1000 })
+    attach(undefined, { frames: 3, chars: 42 })
+    await vi.waitFor(async () => {
+      const line = (await readFile(join(directory, 'cn.jsonl'), 'utf8')).trim()
+      const report = JSON.parse(line) as { reasoningResponse?: { frames: number, chars: number } }
+      expect(report.reasoningResponse).toEqual({ frames: 3, chars: 42 })
+    })
   })
 
   it('is silent when disabled: no directory is created at all', async () => {

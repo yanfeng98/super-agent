@@ -99,15 +99,17 @@ README「Known Limitations and Deferred Work」逐字写着——
 > `MODEL_LABEL_PRIORITY`），**不引入任何联动**。详见
 > [`DSH-0.2.1-RC3-FOLLOWUP.md`](DSH-0.2.1-RC3-FOLLOWUP.md) §2.3。
 
-> **宿主面的边界写成了测试**：本插件认领的槽位是一个**封闭集合**（`conversation.input.right`、
-> `conversation.input.model.label`、`conversation.composer.dock`、`shell.quota-notice`、
-> `sidebar.panellist`、`main`），
+> **宿主面的边界写成了测试**：本插件认领的槽位是一个**封闭集合**（`settings.section`、`settings.section.icon`、
+> `conversation.input.right`、`conversation.input.model.label`、`conversation.composer.dock`、
+> `conversation.chat.assistant-actions`、`shell.quota-notice`、`sidebar.panellist`、`main`），
 > 由 [`tests/host-slot-surface.spec.ts`](../tests/host-slot-surface.spec.ts) 钉住。加新槽位
 > 不会自动算错，但那是一次**改变了「我们在哪个宿主面上」的判断**，所以它先在那里变红，
 > 提醒回头读 [`DSH-0.2.1-RC5-FOLLOWUP.md`](DSH-0.2.1-RC5-FOLLOWUP.md) §2.1——那里记着
 > rc.5 起 `conversation.chat.reasoning.body` 的 `rawText` / `text` 语义分离，以及
 > 「渲染 `text` 时不得重复做显示处理」这条约定。同一个文件还以**条件断言**表达它：
 > 源码一旦碰到那个槽，就必须读 `rawText`。
+>
+> 回复积分使用 `conversation.chat.assistant-actions` 的消息 ID 和会话 Chat 投影，按轮汇总已有用量。每次模型调用的上游扣费跟随 `assistant/message` 的用量字段落盘，因此刷新页面后仍可读取。
 >
 > `sidebar.panellist` / `main` 这两个座位是 **opt-in** 的（`Config.sidebarPanel`，默认
 > `false`，PR #188）：它们占的是**所有已安装 bundle 共用的全局座位**，所以默认不注册，
@@ -137,8 +139,8 @@ README「Known Limitations and Deferred Work」逐字写着——
    - 平台默认路径：`~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info`
    - 两种文档形态都支持：嵌套 `{"auth":{...},"account":{...}}` 与扁平 panel 形态
    - `expiryToMs()` 同时接受秒与毫秒
-   - **双凭据择新**：桌面端文件（只读）+ `$DSH_HOME/.workbuddy-auth.json`（持有刷新结果），取 `expiresAtMs` 较大者；桌面端文件永不写入
-   - 按需刷新：仅在 5 分钟余量内刷新，单飞去重；刷新失败但 token 未过期则继续用旧 token
+   - **按 owner 隔离**：插件扫码持有的 `plugin` 会话与来源未知的旧记录可续期（unknown 成功后转为 plugin）；桌面端与导入凭据只读，绝不拿它们的 refresh token 去上游轮换。桌面端文件永不写入
+   - **显式会话优先**：`plugin`/`import` 的 vault 条目优先于同一账号的桌面扫描；桌面端扫描只能更新 `desktop` 缓存。按需刷新使用 `min(5 天, 寿命 × 25%)` 余量并单飞去重；刷新失败但 token 未过期则继续用旧 token
 
 2. **上游协议**（`upstream.ts`）
    - chat：`POST {base}/v2/chat/completions`，base 由 `domain` 决定（`workbuddy.ai` → global，否则 cn → `copilot.tencent.com`）
@@ -268,6 +270,8 @@ Config:
 > **刷新时的判定（`imageDefaultFor`）**：只有核验为 `multimodal` 的才预勾选。`text` 不勾（文档说它读不了图）；`unknown` 也**不勾**——「不猜」正是这张表存在的理由，上游那枚布尔字段在这里不参与判定（否则又回到"报 true 就勾"的老路）。平台显式 `false` 保留一票否决，因此核验为多模态的模型也不会违逆平台的明确拒绝。
 >
 > **不做前缀/族匹配**：`glm-5.3` 是 `text` 而 `glm-5.3-flash` 是 `multimodal`，前缀规则必然错一个；`hy3` 是 `text` 而 `hy3-x` 无来源，不能用族关系把结论传下去；B 档的 `minimax-m3.1-flash` 同样不会把 `minimax-m3.1` 带上。表按**精确 id** 匹配，未列出的新模型一律 `unknown`。
+>
+> **唯一的例外：Hy4 全家族（用户 2026-12-09 明确要求）**：`hy4` 开头的 id 一律按 `multimodal` 预勾选——Hy4 GA 起全系引入视觉，用户（实测过名册）确认所有 Hy4 变体（含 flash、`preview`、`-x` 等）都能读图。这是有意打破上面的「不猜」，仅限 Hy4 这一族：新出现的 Hy4 变体自动预勾选，不再像 #255/#377 那样因为缺一条精确表项就以 `unknown` 默认不勾、让用户以为模型不支持图片。**Hy3 不受影响**（`hy3` 仍是文档确认的 `text`、`hy3-x` 仍 `unknown`），其它家族也不放宽。`imageDefaultFor` 必须经 `nativeModalityOf` 走这条规则（不能直接查精确表），平台显式 `false` 依旧一票否决。由 `tests/native-modality.spec.ts` 钉住。
 >
 > **本机实测影响面**（2026-10-30 用本机 CN 的 `cli` 名册 21 个重算，此前那节的 16 个是 2026-09-29 的名册）：
 >

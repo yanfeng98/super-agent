@@ -1,5 +1,244 @@
 # Changelog
 
+## 5.41.1 (2026-12-19)
+
+### Fixes
+
+- 凭据按来源隔离续期：桌面端与导入凭据只读，插件自有 OAuth 会话独立续期；旧版无 owner 记录在存在 live 桌面文件时迁移为 desktop/read-only，无 live 桌面文件时保留兼容续期。显式插件/导入会话优先于桌面扫描，刷新写回增加锁内代次校验，避免在途旧刷新覆盖新 OAuth 登录（#451 / PR #452）。
+- 修复账号池保存后开关回弹：Host 返回旧值时校验落盘结果，scope fallback 补验 `autoCheckin`；模型/区域整 slot 保存只向 Host 发送自有字段，避免浏览器陈旧 `pool` 覆盖权威配置（#455 / PR #461）。
+- 修复剩余时间与探测年龄在舍入进位处显示“约 60 分钟”“约 48 小时”：59.6 分钟改为约 1 小时，47.9 小时改为约 2 天，恢复时间与剩余时间保持一致（#454 / PR #460）。
+- 长模型名优先省略，避免在窄行中把右侧倍率徽章挤出宿主可见区域（PR #457）。
+
+## 5.41.0 (2026-12-17)
+
+### Changes
+
+- 生图与视频工具的完整说明书可选由运行时 skill `workbuddy-draw-image` / `workbuddy-draw-video` 按需承载，由新的顶层能力开关 `runtimeSkillGuides` 显式控制，**默认关闭**：关闭时两个工具保持旧版完整 description，模型始终能读到全部规则；显式开启且 `skills` 服务注册成功时，工具 schema 才切换为精简入口（生图 DSH 估算常驻约 2104 → 165 tokens，视频约 766 → 335 tokens），完整规则由宿主提供的 skill 加载工具读取。skills 服务缺席、注册失败或被卸载时自动回退旧版完整 description，旧宿主行为不变。能力开关交由部署方确认模型在所有 Agent scope 都能加载 runtime skill；插件不检查其他插件或工具的注册，避免按具体工具是否在场改变行为。
+- 压缩后的运行时 skill 正文保留全部行为规则：生图 5590 字符（原 7992，降约 30%，补回旧版「回复里翻译成中文」指令），视频 1860 字符（原 2323，降约 20%）；参数名称、类型、items、required 与校验逻辑全部不变，`imageToolEnabled` / `videoToolEnabled` 逐区授权与工具注册逻辑不变。生图与视频共用同一份 `optional-tool-surface.ts` 状态机与 `runtime-skill.ts` 注册底座，两边独立开关、互不影响。
+
+### Fixes
+
+- 修复 `@deepseek-ai/schemastery` 被当作生产依赖安装、导致 profile 副本遮蔽宿主版本的问题：改为仅 `peerDependencies + devDependencies`，同步 lockfile、安装文档与发布核对项，避免 `undo_doctor` 报 schemastery/cosmokit shadow 及宿主精确版本安装冲突（#447 / PR #449）。
+- 修复「自动刷新即将过期的登录」保存后弹回开启：Host 的账号池状态文档漏传 `refreshCredentials`，卡片因字段缺失按默认开启显示，导致已将 `false` 写入配置的账户看起来关不掉。现在状态文档显式返回真实的 `true`/`false`，保存后界面与落盘值一致。
+- 修复关闭「自动刷新即将过期的登录」后仍会提前刷新：该区开关关闭时，后台轮次以及聊天、读积分、探测、签到、测试等所有使用路径都不再刷新「距到期不足 5 天或寿命四分之一」窗口内仍然有效的凭据；真正过期的凭据在下次被使用时仍会按需刷新一次。开关按区域生效，覆盖手动选择的非池账号；CLI 诊断也不再提前刷新。默认值保持开启，两区互不影响；卡片提示文案同步说明开启与关闭的实际行为。
+
+## 5.40.3 (2026-12-17)
+
+### Fixes
+
+- 修复 5.40.2 的国际版积分回归：`CapacityUnit` 同时接受单数 `credit` 与复数 `credits`，国际版 Bonus Pack 不再被过滤；`point` 云服务资源点仍排除，单位缺失时的 `resource_points` 兜底与旧响应兼容语义保持不变（#441 / PR #442）。
+- 上游显式报告 `usage.credit=0` 时，回复页脚改为「上游报告 0 积分（实际扣费未确认）」，不再把报告值表述成确定的实际消耗；正数、部分结算与未报告语义不变（#435 / PR #443）。
+
+## 5.40.2 (2026-12-16)
+
+### Fixes
+
+- 积分读取只统计 `CapacityUnit=credits` 的账本，排除云服务资源点；`SubProductCode=resource_points` 在单位缺失时兜底排除，旧响应缺少两个判别字段时保持兼容。`total`、积分包、到期与重置提示均基于同一份仅积分行集，避免账号池排序、安全线和共享快照被资源点虚高（#427 / PR #433）。
+- 修复边缘 401 后凭据被永久隐藏：OAuth、refresh 与扫描写回成功替换凭据后解除该 vault 路径降级；vault-only 账号被降级时保留 last-resort 可见性；chat/probe 的 HTML 401 也通知 #404 observer。双方签发时间可比较且 vault 更新时，新凭据胜过陈旧 live 文件；导入凭据保留权威签发时间，同 token 重写不会误解除降级（#429 / PR #434）。
+- `selectionLost` 的 signed-out 分支新增现存账号重选入口，选择后走既有账号槽写入路径，不再提示用户从不存在的“上方列表”中选择（#430 / PR #434）。
+
+## 5.40.1 (2026-12-15)
+
+### Fixes
+
+- 修复模型在同一 turn 跨 step 看不到自己上一轮 reasoning 的问题：出站时把非空 `reasoning_content` 镜像到缺失的 `reasoning`，并在身份对齐后、思考剥离前恢复本插件自有路由上缺失的 `thinkingSignature`。显式空签名、已有 `reasoning` 值与 `dropAllThinking` 语义均保留；body-report 对镜像别名的相同文本去重，避免把兼容字段误报为 reasoning 增长（#390 / PR #426）。
+- 「未签到」从签到格移进积分单元格，排在积分数值之前（如 `未签到 2,573`）。5.40.0 在账号行插入凭证有效期列后，签到格与积分格之间隔了整整一列，「未签到」孤零零停在行中部；已签到的 ✔/🎁/⚡ 状态戳早就和积分同处一格，待签到提示也应在一起。未读取（`—`）与企业版（`不适用（企业版）`）提示仍留在签到格，国际版（无签到功能）不显示该提示。
+
+## 5.40.0 (2026-12-14)
+
+### Features
+
+- 账号行新增「凭证有效期」一栏（在账号名与积分之间）：第一行显示还剩天数、到期日期与一条随剩余比例缩短的进度条，第二行小字显示上次续期日期。此前每行只说明「现在能不能用」，登录还剩多久得去「诊断」栏翻；到期日临近时也无法一眼看出该重新登录哪个账号。
+- 剩余比例按 `expiresAt - 签发时间` 的真实寿命算，而不是拿固定天数猜——后者会在昨天刚登录的账号上画满格、在一个月前登录的账号上空格，正好相反。签发时间取凭据文档的 `lastRefreshTime`，该字段缺失时回退解析 access token 的 JWT `iat`，因此 vault 与 oauth 写入的凭据也有年龄可读。
+- 不足一天统一显示「今天到期」，不向上抹成「还剩 1 天」：2 小时后失效说成一整天会把读者对不上的时间当真。签发时间未知的记录只出文字、不画进度条，并写明「续期日期未知」——空格子会被读成渲染缺失，凭经验补一条又会凭空造出上游从未声明的寿命。
+
+### Fixes
+
+- 显式声明 `engines.dsh`，让 dsh-market 与宿主统一按同一范围判定兼容性，避免回退 peer 时受 prerelease  semver 悬崖影响（#419 / PR #420）。
+- Windows 自定义盘符安装且卸载项缺少 `InstallLocation` 时，注册表回退现在从 `UninstallString` 推导安装根，并逐个尝试所有 WorkBuddy 卸载项候选，避免被旧路径挡住（#423）。
+
+## 5.39.1 (2026-12-14)
+
+- 修复 `web.searchProvider` 接管被自身 `generation` 竞态回滚：重复 `syncSearch()` 不再取消进行中的成功写入，只在开关当前确实关闭时回滚（#413）。
+- 积分安全线支持冷启动与多进程：选号前从共享池文件播种并按需刷新缺失/陈旧余额，余额与轮换账号跨进程共享，结算后按账号 60 秒防抖刷新；快照时效改为逐账号时间戳（#411）。
+- #406 风控反馈已记录并关闭；用户已卸载，不催继续使用。
+
+## 5.39.0 (2026-12-13)
+
+- 宿主范围上界 `<0.3.0-0` → `<0.4.0-0`：`0.3.0-rc.1` 已在真机复核（peer 门禁、React 19 客户端、`SlotCore ./client`、pi-ai 1.10 基线），0.4 线仍未验证、继续明确拒绝。
+- 移除 `@deepseek-ai/dsh-client-ui-settings-plugins` 的全部引用：该包停在 `0.2.2-rc.5`，0.3 线不再发布；两处 `import type {}`、`dsh.client.inject`、peer/devDep 与 tsdown external 一并删除。
+- 依赖基线整体换到 `0.3.0-rc.1`（cordis 4.2.0、schemastery 3.20.0、pi-ai 1.10.0），客户端改为 React 19.3.1；0.3 的客户端 bundle 由 `window.__ModuleLoader__` 装载，测试用最小 loader 驱动真实 `SlotCore`。
+- `tests/dsh-line.spec.ts` 的宿主范围契据改为 0.4 上界，并区分「裸 semver」与宿主闸门的 `includePrerelease` 口径；全量 4288 项通过。
+
+## 5.38.17 (2026-12-12)
+
+- 刷新响应中的 `refreshExpiresIn` 现在写回 `refreshExpiresAtMs`，诊断页并列显示 refresh token 到期时间，避免 vault 永远保留登录时的旧值（#402）。
+- 边缘网关 401 只降级当前凭据文件：同账号有可用 vault 副本时自动回退，没有副本时仍保留原文件以显示 401；不把边缘 401 误判成凭据吊销（#404）。
+- web.searchProvider 接管标记升级为版本 2，记录 `applied` 状态；5.38.14/15 遗留的 version 1 标记在开关开启时不再于 disposer 误恢复（#400 补充）。
+
+## 5.38.16 (2026-12-12)
+
+- 修复 `web.searchProvider` 接管抛异常时留下陈旧标记、且用户看不到失败的问题；失败会清除标记并在卡片提示手动选择 WorkBuddy 搜索提供方（#400）。
+- 账号池「自动 — 跟随我聊天的模型」现在读取原始持久化偏好并跟随宿主当前选择；卡片、逐行徽标和批量测试统一使用 `resolveProbeModel`，不再错测最大免费模型（PR #401）。
+
+## 5.38.15 (2026-12-11)
+
+- 回复页脚显示 WorkBuddy 本轮实际消耗积分，来自上游回报的结算金额，包含同一轮已记录的多次模型请求。
+- WorkBuddy 5.13.0+ 的凭据目录迁移到 `~/.workbuddy/auth/`；Windows/macOS/WSL 现在优先读取新目录，避免继续使用旧目录里被吊销的冻结凭据（#397）。
+- 新增「自动刷新即将过期的登录」开关，与自动签到、兑换、成长同级；续期余量从写死的 5 分钟改为 `min(5 天, 寿命 × 25%)`，使"长期没人用"和"refresh token 已被别的客户端轮换"这两种情况不再静默变成死号。
+
+### 凭据续期独立成第二个后台任务：阈值按寿命取小，覆盖全部池成员
+
+**问题。** `refreshNow` 是唯一写凭据的地方，而触发它的 `credentialForUse` / `resolve` 只挂在"本来就要做的事"上——没有那件事就没有续期。判据里的余量写死 `5 * 60 * 1000`，意味着一个账号可能二十八天里只尝试刷新一次，且那一次落在到期前五分钟内：上游一次抖动，或另一个工具先轮换了 refresh token，都会把健康账号变成永久 `credential-rejected`，除重新登录外没有回头路。三条既有定时器都不碰凭据（签到只覆盖 CN 且要开关；成长任务当天做完就早退，不经过 `credentialForUse`；倍率刷新只读价格）。
+
+**为什么独立于签到。** 三个奖励任务都跳过企业账号——企业账号没有消费者版签到，`enterprise` 字段表达的就是这件事。续期回答的是另一个问题（"这份凭据还能不能发出去"），它需要覆盖每一个池成员。把续期挂在签到下会继承那个过滤，让企业账号的 token 在无人察觉的地方过期。因此两者是并列关系：卡片上是同级开关，代码里是各自的定时器表。
+
+**改动。**
+
+- 余量改为 `min(fixed, lifetime × 25%)`。上限 5 天是重试窗口；比例是对短寿命 token 的保护——固定 5 天在 28 天上合理，在小时级 token 上却恒成立，会把阈值变成"每次调用都刷"。`lastRefreshAtMs` 缺失时（外部导入、旧写入）退回固定上限，绝不产生 0（那等于"永不刷新"）。
+- `refreshNow` 补写 `lastRefreshAtMs`。这是该字段唯一的写入方，缺了它比例那一半对"插件自己刷新过的账号"永远是死代码。
+- 导入路径补签发时间来源，按权威性排序：记录自带的 `lastRefreshTime` → token 自己的 `iat` 声明 → `expiresAt - auth_raw.expiresIn`。文件 mtime 与 `createdAt` 都**不是**来源：前者是导出时刻，后者是账号入库时刻（实测与 `iat` 相差最多 8 天，且部分记录是占位值）。
+- 新增 `credentialTimers` / `credentialRunning`，30 分钟心跳覆盖两个区域，与两个奖励心跳同频。重挂只在自己的两个退出路径上（成功、以及抛错），**不放在 `finally`**：`finally` 也会走"开关已关"的早退分支，那样一个关掉的区域会永久醒来重新发现自己关着——倍率任务此前正是踩了这个坑。
+- 门控条件除开关外还要求成员名单非空：对零成员的轮次可证明什么都不做，为它挂定时器只是自我重挂。名单变空即自动解除武装。
+- 卡片上从"签到下的二级设置"改为同级开关，移除只为它存在的缩进样式，文案改为直接说它做什么而不是它和签到的关系。
+
+**验证。** 新增 `tests/credential-refresh-margin.spec.ts`（7 例）、`tests/credential-refresh-schedule.spec.ts`（10 例）、`tests/transfer.spec.ts` 的签发时间一节（5 例），全部做变异验证：去掉比例、默认值改回 5 分钟、缺值返回 0、去掉 `iat`、去掉 TTL 反推、去掉显式字段、不写回字段、挂回签到下、去掉成员数门控、重挂移进 `finally`、只覆盖 CN —— 十一处变异各自让对应测试变红。全量 `pnpm run check` 4276 项通过，PII clean。
+
+
+## 5.38.14 (2026-12-10)
+
+### reasoning 入站自检；保护手写 web.searchProvider；识图孪生路由积分读数（#392 / #394 / PR #395）
+
+**#392 — 入站 SSE reasoning 计数。** `WORKBUDDY_BODY_REPORT` 新增 `reasoningResponse: { frames, chars }`，只记上游响应里非空 `reasoning_content` / `reasoning` / `reasoning_text` 的帧数与字符数，不记正文。结合 `reasoningBeforePrepare` 与 `reasoning`，可三分定位：进入插件前缺失、插件准备阶段丢失、或出站完整但 pi-ai/宿主流解析缺失。报告点仍记录首个真实出站体；usage 与流计数独立附注到同一行，互不覆盖。
+
+**#394 — 不删用户手写的搜索 provider。** 新增插件自有接管标记，只在插件实际把 `web.searchProvider` 从别的值改成本插件 id 时落盘；已是本插件 id 时不夺取所有权。关闭/卸载只恢复有标记的接管，用户后来改成别的 provider 时尊重新值。标记只保存上一个 provider 决策，不保存完整 web 设置，避免把无关密钥落盘。
+
+**PR #395 — 识图孪生路由积分读数。** Vision Router 把会话切到 `<provider>-vision` 时，`selectedProviderOf()` 只剥一层 `-vision` 后缀，让积分读数回到源路由；不递归，避免制造 `-vision-vision`。
+
+**测试**：流计数、报告附注、接管决策/标记、孪生路由回归均补测试并做变异验证；全量 `pnpm run check` 4245 项通过，PII clean，CI 四个 job 全绿。
+
+## 5.38.13 (2026-12-10)
+
+### 静态回退目录按 live 快照重采；body 报告新增 reasoning 前后自检（#393 / #392）
+
+**#393 — 回退目录不再广告已下线模型。** 用插件自身 `fetchModels()` 重读 2026-12-10 两区 live 目录，复现旧快照中的 11 个退役 ID（CN 7 / global 4），并把 `FALLBACK_WORKBUDDY_MODELS` / `FALLBACK_WORKBUDDY_MODELS_GLOBAL` 更新为当前快照（CN 17 / global 37）。仍不存积分倍率，避免静态价格再次误导；成功刷新覆盖、路由排除、离线非空等原语义不变。新增快照回归测试，变异（把退役 ID 加回）使测试变红。
+
+**#392 — reasoning 丢失自检。** `WORKBUDDY_BODY_REPORT` 新增 `reasoning`（首个实际出站 body 的非空 reasoning 块数/字符数/消息数）与 `reasoningBeforePrepare`（插件改写前的宿主 body 摘要），并把报告点移到学习到的扰动/中性头之后，确保记录的是真正首发出站体。报告仍只含计数、不含正文；空字符串与字段缺失在摘要中仍同形，不过度解释。新增 body-report 与 shim 接线测试，两处均做变异验证。
+
+**#390** 的新对照已把网关因素基本排除；本次自检用于继续区分“进入插件前缺失”与“插件准备阶段丢失”，不凭猜测改 replay 逻辑。
+
+全量 `pnpm run check` 4238 项通过，PII clean，CI 四个 job 全绿。
+
+## 5.38.12 (2026-12-09)
+
+### 冷却过期后 `unavailable` / `failed` 不再显示过期失败文案（#389）
+
+账号池判定是对的：`unavailable` / `failed`（DNS ENOTFOUND 等传输失败）带 `TRANSPORT_COOLDOWN_MS` 自愈时钟，`exclusionOf` 在到期那刻就返回 undefined、账号回到候选池。但面板三处渲染（`availabilityLine` / `availabilityMark` / `stateTone`）的「冷却过期即静默」白名单只列了 `rate-limited` / `model-busy`，漏了这两个传输类 outcome——于是功能上早已恢复的账号，界面仍用现在时显示「连不上上游——上游没有给出可用答复」，且不带时间、无法看出是昨天的测量。
+
+三处统一补齐：过期后不给 verdict、不给 mark、点转灰（unknown）；仍在冷却中的行照常显示倒计时与警示色；额度耗尽 / 凭据拒绝等非自愈 verdict 不受影响（仍说出「需要充值 / 重新登录」）。
+
+**测试**：`tests/account-state.spec.ts` 新增 #389 用例（三处静默、冷却未过仍显示、点色），共 21 项；变异（把 unavailable 移出自愈集合）使该条变红。全量 `pnpm run check` 4233 项通过。
+
+## 5.38.11 (2026-12-09)
+
+### Hy4 全系列（含 flash）默认支持图片
+
+按用户明确要求，Hy4 家族所有变体（`hy4free` / `hy4std` / `hy4flash-free` / `hy4-preview*` / `hy4std-x` 等任何 `hy4` 开头的 id）默认预勾选图片。Hy4 GA 起全系引入视觉，此前核验表按「精确 id、不猜」只列了两个 GA id，新增的 flash 等变体会以 `unknown` 默认不勾、让用户以为模型不支持图片（#255/#377 同类）。现对**仅 Hy4 这一族**放宽为家族规则，经 `nativeModalityOf` 生效；`imageDefaultFor` 改走 `nativeModalityOf`（原先直接查精确表，会漏掉家族规则）。
+
+**范围严格限定**：Hy3 不受影响（`hy3` 仍为文档确认的 `text`、`hy3-x` 等仍 `unknown`），其它家族不放宽；平台显式 `supportsImages: false` 仍一票否决。更新了 `docs/DESIGN.md` 的核验表说明与 `tests/native-modality.spec.ts`。
+
+**测试**：13 项（含全 Hy4 家族 multimodal、Hy3 不变、平台否决）；变异（去掉家族规则）使该条变红。全量 `pnpm run check` 4232 项通过。
+
+## 5.38.10 (2026-12-08)
+
+### 模型选择提示文案改为描述语义（#377）
+
+问题二的规则本来是对的（不勾选=全部启用、勾选=只启用勾选中的），但原提示「全部取消后保存 = 恢复默认：所有模型可用…」从**操作动作**描述，「取消勾选」像个特殊手势，容易误解。报告者建议改为直接讲语义，采纳：
+
+> 默认所有模型启用；若勾选模型，则只启用勾选中的模型。上游上新模型也会自动启用。
+
+英文同步更新。纯文案改动，不动选号逻辑。
+
+## 5.38.9 (2026-12-08)
+
+### 图片请求预算可配置，让 `IMAGE_OFFLOAD_REQUIRED` 能触发（#387）
+
+`src/adapter.ts` 的 `REQUEST_IMAGE_BUDGETS` 刻意把图片预算钉在「无实际限制」（避免依赖升级静默收窄所有用户）。但报告者实测：同机 billion-context 的 8 MiB silent-direct 闸会在插件自己的图片超限信号发出前就拒掉请求——44 张内联图累计 14 MB，token 占用只有 23%（token 折叠救不了「文本小、图片大」），读图密集会话必然撞闸。注释里留的 TODO 正是「测到网关真实上限就把它填进去」。
+
+**不做的事**：不把某个用户本机的 8 MiB 闸写成全局常量——那会静默收窄所有没有这道闸的用户，与注释的设计意图冲突。**做的事**：新增配置 `imageRequestBudgetMiB`（默认 0 = 不覆盖，行为逐字节不变）。设为实测安全值（如 5）时，`imageBudgetsForMiB` 派生一组配套预算：`maxRequestImageBytes=5MiB`、`maxRequestImages=24`、`imageOffloadCountQuantum=6`、`requestImageBudgetCount=3`。除数 3 是验算过的——均摊 `floor(5242880/3/4)*3=1,310,718` 仍高于 1 MiB，让显式 per-image 上限继续生效（14/4 会把每图上限悄悄压到 274 KB / 983 KB）。配置是 volatile、读时生效，保存后 profile 在下次目录刷新时重建。
+
+**测试**：`tests/issue387-image-budget.spec.ts` 6 项（默认不覆盖、5 MiB 派生值、quantum≤maxImages、published profile 默认/覆盖、invalidate 后重建）；变异（让 0 也覆盖）使「默认逐字节不变」变红。全量 `pnpm run check` 4232 项通过。
+
+## 5.38.8 (2026-12-08)
+
+### 账号池新增「积分安全线」（#376）
+
+在账号池设置里填一个非负数值（如 50）：剩余积分低于此值的账号在选号时直接跳过，避免把某个号打到见底、触发上游给用户发短信提醒。`0`（默认）关闭。
+
+判定复用现有 10 分钟余额快照、不额外查余额；余额**读不到时不会排除**（无法归因就不下结论），每日重置后余额回升即在下个快照自动解除，不写 vault、不改探测结果。新增排除原因 `below-credit-floor`，卡片成员表显示「低于积分安全线」标签、池级错误合并计数；注册/保存/回读全链路打通（配置 schema → Host 偏好 → web 投影 → 草稿保存）。
+
+**保留现状**：全池低于线时仍走现有的 best-effort 回退（请求交给保存的账号照常发出），不硬中断——硬阻断是另一个取舍，未替用户决定。
+
+**测试**：`tests/issue376-credit-floor.spec.ts` 6 项（关闭/低于/达到/读不到不判死/选号跳过/全低于无候选）+ 保存往返测试；变异（去掉 rankPool 里的安全线判定）使 2 条变红。全量 `pnpm run check` 4226 项通过。
+
+## 5.38.7 (2026-12-08)
+
+### 池总开关关闭时，自动兑换 / 自动点亮不再静默失效（#385）
+
+卡片上三个自动开关（每天自动签到 / 自动兑换成长奖励 / 自动点亮今日活跃）读同一份 `poolPreferences`，但只有后两个多了一道 `if (!prefs.enabled) return false` 闸——于是 `pool.enabled: false` 时签到照跑、另外两个永远不排定时器，界面却显示三个都开着、无任何提示。
+
+而那道闸保护的东西并不存在：成员表 `memberAccountIds` 独立于 `enabled` 保存，`poolMemberAccounts()` 从不看 `enabled`，手动按钮在同配置下也能正常执行。去掉该闸，让兑换/点亮与签到走同一套门禁——只看各自的 opt-in 开关；过时的「池关闭=没有授权成员表」注释一并删除。安全性不变：`enabled: false` 且成员表为空时依然一个号都不碰。
+
+**测试**：`tests/issue385-growth-auto-without-pool-enabled.spec.ts` 2 项，变异（把闸加回去）使测试变红。全量 `pnpm run check` 4219 项通过。
+
+## 5.38.6 (2026-12-08)
+
+### WSL 下识别桌面端 5.12.x 版本化安装布局（#381/#382）
+
+桌面端 5.12.x 起安装根下的 `WorkBuddy.exe` 退化为 .NET 启动器，真 Electron 本体在 `versions/<版本>/WorkBuddy-app.exe`。#355 的版本化校正只按执行平台 `win32` 启用，而 WSL 的执行平台恒为 linux，于是发现流程拿到启动器：凭据解不出密钥（加密凭据不可用）、设备 SDK 找不到，界面表现为「未登录 / 没装桌面端」——这是 #334 拆开「执行平台 / 宿主环境」后剩下的同类残留。
+
+给版本化校正加可选路径形状参数（默认 `win32`，native/Windows 分支逐字节不变），WSL 宿主用 POSIX 形状调用（候选本身是 `/mnt/c/…`，用 `win32.join` 拼会变成不存在的 `\mnt\c\…`）；真本体排在启动器前、同一安装根只贡献一条；manifest 里的 `executable` 是 Windows 形态的**数据**，取文件名固定用 `win32.basename`（它认 `/`，POSIX basename 在 WSL 上会把整条 `C:\…\WorkBuddy-app.exe` 当文件名而匹配失败）。候选按进程缓存一次，probe 独立注入、不复用挂载表/Users 的测试注入点。
+
+**测试**：`tests/host-environment.spec.ts` 4 条新增用例（两条解析路线、扁平安装回归、未注入时旧行为逐字一致、候选只解析一次），变异（WSL 形状改回 `win32`）使 2 条变红。全量 `pnpm run check` 4217 项通过。
+
+## 5.38.5 (2026-12-07)
+
+### 测试到已下线模型不再清空账号池（#379）
+
+持久化的 `lastCatalog` 快照可能留着上游已下线的模型 id（如 hy3-x）。测试按钮选中它时，上游对每个账号都回业务码 `11102 service info not found`，旧逻辑把它落入普通 `client`（400 默认）→ `failed` → 全池账号被排除、卡片显示「无可用账号」；而正常会话走另一个在用的模型 id，完全无感。
+
+新增 `model_not_found` kind / `model-not-found` probe outcome：`exclusionOf` 对它返回 `undefined`（账号不排除、不冷却，与 `channel-rejected` 同等——这是模型/请求的问题，换账号无意义），`isFailoverWorthy` 排除它（真实会话打到下线模型时不再遍历账号池白花钱），卡片显示「该模型上游已下线（11102）——请换一个在用的测试模型，账号本身没问题」（warn 而非 bad）。真实 404 路由未命中仍归 `not-found`，不受影响。
+
+**测试**：`tests/issue379-retired-model.spec.ts` 4 项，变异（去掉 11102 按码分类）使 2 条变红。
+
+### 连签部分成功不再整行记 done（#380，#378 的补强）
+
+同一账号多个可领档位时，先领成功一个、再因临时错误失败，旧逻辑仍把整行标 `done`，剩余档位当天不再自动补领。`redeemGrowthAll` 现在部分成功返回 `failed`、保留已到账 credit 与成功档位、失败原因写进 message；下一轮重读上游只补领剩余档位，已成功的不会重复领取。2 条新测试串起全链路（写入序列 `7d → 14d（失败）→ 14d（重试成功）`），变异（部分成功无条件改回 done）使 2 条变红。
+
+全量 `pnpm run check` 4213 项通过。
+
+## 5.38.4 (2026-12-07)
+
+### 连签奖励不再因兑换 tick 抢跑而空跑一整天（#378）
+
+后台的 `growth-redeem` tick 与签到 / 点亮 tick 各自是独立 0ms 定时器，同一毫秒起跑；而连签的「今天」要靠点亮活跃才算数，所以兑换读 streak 时当天往往还没解锁、`skipped`。旧逻辑把 `skipped` / `failed` 一视同仁记进 `doneAccountIds`（`failures` 写死 0），于是空跑一次就把当天唯一自动机会废掉，之后每 30 分钟的 tick 都因 targets 为空早退——每逢档位解锁日（7/14/28 天）必犯，直到用户手点才领到。
+
+新增 `settledGrowthIds(rows, cap)`：只有真正达成的账号才进 done——`growth-redeem` 的 `skipped`（档位未解锁）与 `failed` 不记 done、留待下一拍重试；`growth-activity` 的 `skipped`（already active）仍记 done（已达成目的，不该反复试）。不需要强行串行 tick，时序问题被「下一拍重试」自然消化。卡片界面不变，仍只显示「已兑换/已点亮 X/Y」。
+
+**测试**：`tests/issue378-skip-not-done.spec.ts` 4 项，变异（把 skipped redeem 也算 settled）使测试变红。全量 `pnpm run check` 4207 项通过。
+
+## 5.38.3 (2026-12-06)
+
+### 视频工具接上参考素材与尾帧（#375）
+
+`workbuddy_draw_video` 现在除首帧 `image` 外，还收 `last_image`（尾帧）、`reference_images` / `reference_videos` / `reference_audios`。请求体照桌面端内置 CLI 的能力声明包装每项为 `{image_url}` / `{video_url}` / `{audio_url}`，提交到同一个 `POST /v2/videos/generations`。新增 `validateVideoReferences`：逐条校验每类张数、合计上限、能否混用、首尾帧支持、尾帧必须配首帧、首尾帧与素材互斥、参考音频需要视觉素材——不合声明就 `INVALID_ARGS`、一条请求都不发（提交即扣费，校验必须在发请求前完成）。参考图复用现有归一化（5 形态、单张 ≤8MB），视频/音频照桌面端处理。`aspect_ratio`：文生照旧、参考模式仅显式给才带并按目录校验、首尾帧模式不带。11 项测试，变异（删掉首尾帧互斥校验）使 2 条变红。
+
+### 诊断栏的空勾选显示与提示对齐（#377 问题二）
+
+上次为 #371 加的「全部取消后保存 = 恢复默认：所有模型可用」提示与诊断栏「已启用的模型 0」矛盾——空勾选的语义是全部可用（`deriveCatalog` 契约），但诊断直接印了原始字段长度。现在当保存勾选为空且目录非空时，诊断显示「全部模型（N）」，有显式勾选时仍显示实际数量。2 项测试，变异验证咬住。
+
+另：#366 的 401 系列问题已由报告者的对照实验完整收尾（剩余样本为零，13 个为桌面端换号吊销会话、5 个为 14018 额度耗尽），该 issue 关闭。
+
 ## 5.38.2 (2026-12-05)
 
 ### 渠道门救援成功后记住 system 头形态，不再每请求白付一次被拒往返（#374）

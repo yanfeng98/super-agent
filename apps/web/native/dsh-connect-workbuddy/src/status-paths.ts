@@ -13,6 +13,7 @@
  */
 
 import type { WorkBuddyBusyLevel } from './busy.ts'
+import type { WorkBuddyCredentialOwner } from './credential-owner.ts'
 import type { WorkBuddyPromo } from './promo.ts'
 import { parseUpstreamResetAt, redactUpstreamText } from './probe.ts'
 import type { WorkBuddyCatalogDegradation } from './upstream.ts'
@@ -317,6 +318,16 @@ export interface WorkBuddyTransferRecord {
   /** Access-token expiry in epoch MILLISECONDS, the sibling format's unit. */
   expiresAt?: number
   refreshExpiresAt?: number
+  /**
+   * The upstream issuance time, when the exporter tracks it.
+   *
+   * Not part of the shared contract — sibling exports omit it — so it is
+   * optional. When present it is the most direct answer to "how long is this
+   * token valid for", which the refresh-margin ratio needs; when absent the
+   * importer falls back to the token's own `iat` claim and then to
+   * `expiresAt - auth_raw.expiresIn`.
+   */
+  lastRefreshTime?: number
   /** The sibling tool's original credential document, preserved verbatim. */
   auth_raw?: unknown
 }
@@ -1377,6 +1388,8 @@ export interface WorkBuddyWebAccount {
   accountName: string
   domain: string
   source: 'desktop' | 'dsh'
+  /** Which session owns this credential; the card's owner tag reads this. */
+  credentialOwner?: WorkBuddyCredentialOwner
   tokenExpiresAtMs: number
   selected: boolean
   /**
@@ -1640,6 +1653,8 @@ export type WorkBuddyWebUsage =
      * schema's `default(false)`.
      */
     webSearchEnabled?: boolean
+    /** Last host searchProvider takeover result (#400); absent means not attempted. */
+    webSearchTakeover?: 'ok' | 'failed' | 'not-attempted'
     /**
      * How often the card should re-read this document, in milliseconds.
      *
@@ -1846,6 +1861,8 @@ export type WorkBuddyWebUsage =
      * schema's `default(false)`.
      */
     webSearchEnabled?: boolean
+    /** Last host searchProvider takeover result (#400); absent means not attempted. */
+    webSearchTakeover?: 'ok' | 'failed' | 'not-attempted'
     /**
      * How often the card should re-read this document, in milliseconds.
      *
@@ -1935,6 +1952,8 @@ export type WorkBuddyWebUsage =
     creditPosition?: WorkBuddyCreditPosition
     source?: 'desktop' | 'dsh'
     tokenExpiresAtMs: number
+    /** Refresh-token expiry, when known (#402); absent on older records. */
+    refreshExpiresAtMs?: number
     /** A saved per-region choice is in effect (false = following the app). */
     selectionExplicit: boolean
     accounts: readonly WorkBuddyWebAccount[]
@@ -2095,6 +2114,8 @@ export type WorkBuddyWebProbeOutcome =
    * accounts that cannot change a byte of their prompt (issues #87–#90).
    */
   | 'channel-rejected'
+  /** `11102 service info not found`: the tested model id is retired upstream (#379). */
+  | 'model-not-found'
   | 'unavailable'
   | 'not-found'
   | 'failed'
@@ -2167,6 +2188,7 @@ export interface WorkBuddyWebTpsAnswer {
 /** Why one account is currently out of the pool. */
 export type WorkBuddyWebPoolExclusion =
   | 'unusable'
+  | 'credential-expired'
   | 'rate-limited'
   /**
    * The MODEL this account was measured against is loaded, not the account.
@@ -2186,6 +2208,8 @@ export type WorkBuddyWebPoolExclusion =
    * refusal, another account can serve and this one should be benched.
    */
   | 'account-restricted'
+  /** Known balance below the user's credit safety line (#376). */
+  | 'below-credit-floor'
   | 'not-found'
   | 'unavailable'
   | 'failed'
@@ -2219,6 +2243,11 @@ export interface WorkBuddyWebBenefit {
 export interface WorkBuddyWebPoolAccount {
   accountId: string
   accountName: string
+  /**
+   * Which session owns this row's credential. ABSENT on legacy hosts that do
+   * not send it; the card then renders the tag as 未知.
+   */
+  credentialOwner?: WorkBuddyCredentialOwner
   /**
    * The credential belongs to an enterprise/education tenant (issues #124/#129).
    *
@@ -2341,6 +2370,23 @@ export interface WorkBuddyWebPoolAccount {
   testModelSource?: 'preferred' | 'free' | 'none' | 'stale' | 'observed'
   /** This row's saved override that the region no longer offers. */
   staleTestModelId?: string
+  /**
+   * When this account's stored credential expires, in epoch ms.
+   *
+   * ABSENT when the row resolves to no readable credential — an unchecked
+   * account the pool never opened, or a saved member whose sign-in is gone. The
+   * card then renders no validity block at all rather than a zero, which would
+   * read as "expired".
+   */
+  credentialExpiresAtMs?: number
+  /**
+   * When the upstream issued that credential, in epoch ms.
+   *
+   * The other half of the validity proportion: `expiresAtMs - issuedAtMs` is the
+   * lifetime the bar is drawn against. ABSENT whenever the documented field is
+   * missing, so the card must not treat the expiry alone as a full bar.
+   */
+  credentialIssuedAtMs?: number
 }
 
 /**
@@ -2440,6 +2486,8 @@ export interface WorkBuddyWebMultiplierRefresh {
 
 export interface WorkBuddyWebPool {
   enabled: boolean
+  /** Credit safety line (#376); absent/0 means the feature is off. */
+  creditFloor?: number
   /**
    * Whether this region offers the daily check-in at all.
    *
@@ -2460,6 +2508,21 @@ export interface WorkBuddyWebPool {
   growthRedeem?: boolean
   /** Auto-light "active today" via ACP (issue #286). Absent means OFF. */
   growthActivity?: boolean
+  /**
+   * Whether the plugin refreshes this region's logins EARLY while they are close
+   * to expiring. Opt-OUT: absent means ON.
+   *
+   * A deliberate departure from the three opt-in switches above because a pass
+   * with nothing due is a local read: no upstream request, no credit spent, and
+   * no change to which account serves a request. The background pass covers
+   * every renewable pool member (consumer and enterprise alike); desktop and
+   * imported credentials are read-only and skipped. Legacy unknown records are
+   * renewable and become plugin-owned on success. When `false`, still-valid
+   * renewable credentials inside the window are handed out unchanged; an
+   * already-expired renewable login is refreshed on demand the next time it is
+   * needed.
+   */
+  refreshCredentials?: boolean
   /**
    * What the automatic check-in has done today, when it is switched on.
    *
