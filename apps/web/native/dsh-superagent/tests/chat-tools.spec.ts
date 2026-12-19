@@ -45,6 +45,19 @@ it('records a request from the main Session as a local ticket and carries the pe
   expect(h.relays(h.runtime.masterId).filter(item => item.kind === 'follow_up')).toEqual([])
 })
 
+it('shows a Feishu ticket\'s question in the Web conversation with its source', async () => {
+  const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  await h.runTool(`worker-${ticket.id}`, 'orchestrator_report',
+    { state: 'progress', summary: 'Need a layout choice.', human_action: '窄屏用单列还是双列？' })
+  await h.runtime.idle()
+  // The question was posted to the Feishu chat, and the same body reaches the Web conversation as readable display text.
+  const asked = h.agents.get(h.runtime.masterId)!.steer.mock.calls
+    .map(([message]) => (message as { source: { kind?: string; form?: string; origin?: string; summary?: string } }).source)
+    .filter(source => source.summary === '窄屏用单列还是双列？')
+  expect(asked).toEqual([expect.objectContaining({ kind: 'dsh-superagent', form: 'relay', origin: 'feishu',
+    summary: '窄屏用单列还是双列？' })])
+})
+
 it('hands review notes and a failing check back to the worker from the main Session', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   await h.runTool(`worker-${ticket.id}`, 'orchestrator_report', { state: 'ready', summary: 'done' })

@@ -598,14 +598,14 @@ copy starts without machine configuration. Set `stateDir` in the profile's `cord
     **Repository**, which stay ordinary draft values saved with the executor block, and `src/client/directory-browser.tsx`
     supplies an in-panel browser for deployments whose composed picker serves the browse primitives rather than an OS chooser. The plugin injects `workingDirectory`;
     keep that row in the base profile when re-syncing.
-47. **A Ticket's question in the orchestration conversation.** A local or imported Ticket has no IM chat, so `reportRelay`
-    (src/app/notices.ts) now carries the worker's question as the relay's display provenance, and the Executor report
-    passes it through to `Sessions.relay` (src/app/tools/executor.ts): the Web chat shows the question as a message with
-    the Ticket's source instead of an opaque folded context row, while the model still reads the `worker_attention` JSON
-    and the panel keeps the archive copy. The display bound in `src/app/delivery.ts` rises to 1,000 characters, the
-    worker question limit, so a long question is not truncated in the chat. The Web client labels the `local` relay
-    origin (`packages/client/ui-chat/src/client/locale.ts`, `MessageItem.tsx`), which also names candidate cards from that
-    Source. A re-sync must keep this.
+47. **A Ticket's question in the orchestration conversation.** `reportRelay` (src/app/notices.ts) carries every worker's
+    question as the relay's display provenance, named with the Ticket's source, and the Executor report passes it through
+    to `Sessions.relay` (src/app/tools/executor.ts): the Web chat shows the question as a message with the Ticket's source
+    instead of an opaque folded context row, even when the same question was also posted to the Ticket's IM chat, while
+    the model still reads the `worker_attention` JSON and the panel keeps the archive copy. The display bound in
+    `src/app/delivery.ts` rises to 1,000 characters, the worker question limit, so a long question is not truncated in the chat.
+    The Web client labels the `local` and `feishu` relay origins (`packages/client/ui-chat/src/client/locale.ts`,
+    `MessageItem.tsx`), which also names candidate cards from those Sources. A re-sync must keep this.
 
 48. **Read-only repository clone for a design session.** `orchestrator_design_clone` (`src/app/design-repos.ts`, wired through
     `src/app/tools/executor.ts` and `src/app/runtime.ts`) lets a design session read a repository the request links,

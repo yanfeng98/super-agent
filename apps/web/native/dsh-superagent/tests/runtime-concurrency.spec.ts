@@ -976,7 +976,8 @@ describe('the Executor\'s parts', () => {
     const ticket = { id: 't1', title: 'Fix', updatedAt: '2026-09-01T00:00:00Z', attention: { id: 'a1', question: 'Which color?' }, assignments: [],
       mandate: { strength: 'explicit' }, origin: { triggerId: 'tr1' }, channels: [] } as unknown as Ticket
     expect(reportRelay(ticket, { state: 'progress', summary: 'halfway' })).toBeUndefined()
-    // A local Ticket's person is in the Web conversation, so the question itself travels as display text the chat renders.
+    // Every Ticket's person can read the question in the Web conversation as display text, whether or not it was
+    // also posted to an IM chat; the origin names the Ticket's source.
     expect(reportRelay({ ...ticket, channels: [{ source: 'local', thread: 'local:l1', address: {} }] } as unknown as Ticket,
       { state: 'blocked', summary: 'need input', question: 'Which color?' }))
       .toMatchObject({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"'),
@@ -984,10 +985,11 @@ describe('the Executor\'s parts', () => {
     // A Ticket with no IM chat, such as one imported from a handoff manifest, also has only the Web conversation.
     expect(reportRelay(ticket, { state: 'blocked', summary: 'need input', question: 'Which color?' }))
       .toMatchObject({ id: 'attention:t1:a1', display: { origin: 'local', summary: 'Which color?' } })
-    // An IM Ticket's question was posted to its own chat, so the relay stays model-facing only.
+    // An IM Ticket's question was posted to its own chat, and the Web conversation shows the same question body.
     expect(reportRelay({ ...ticket, channels: [{ source: 'feishu', thread: 'feishu:c', address: {} }] } as unknown as Ticket,
       { state: 'blocked', summary: 'need input', question: 'Which color?' }))
-      .toEqual({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"') })
+      .toMatchObject({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"'),
+        display: { origin: 'feishu', summary: 'Which color?' } })
     const ready = reportRelay({ ...ticket, attention: undefined } as unknown as Ticket, { state: 'ready', summary: 'Done',
       answers: 'tr9' })!
     expect(ready.id).toMatch(/^report:/)
