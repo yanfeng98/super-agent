@@ -3,12 +3,16 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { AgentOptions, Model, PreStepDecision } from './runtime-types.ts'
-import type { ModelChoice, ModelSelection } from './types.ts'
+import type {
+  FallbackChainActiveEntry, FallbackChainEntryPosition, FallbackSwitchEventData, ModelChoice, ModelSelection,
+} from './types.ts'
 import {
-  boundContextSummary, createUserMessage, isFallbackChainChoice, type ContextFormed,
+  boundContextSummary, createUserMessage, isFallbackChainChoice, type ContextFormed, type UserMessage,
 } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { FallbackChain, FallbackChainChoice, FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+import type {
+  FallbackChain, FallbackChainChoice, FallbackChainId, LlmFailure, ProviderRequestId, ReasoningEffortId,
+} from '@deepseek-ai/dsh-llm/types'
 import type { Session, EpochHeader } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { z } from 'zod'
@@ -23,6 +27,10 @@ export interface ModelSelectionProjectionState {
   readonly lastUsed: ModelSelection | null
   /** Later recorded selection not yet retired by a matching ordinary request header. */
   readonly pending: ModelChoice | null
+  /** Entry that took over by fallback in the current turn. */
+  readonly activeEntry: FallbackChainActiveEntry | null
+  /** Latest durable fallback switch recorded in the session. */
+  readonly latestSwitch: FallbackSwitchEventData | null
 }
 
 /**
@@ -124,36 +132,107 @@ function selectionOfHeader({ config, adapterDefaults }: EpochHeader): ModelSelec
   return toSelection(config.provider, config.model, adapterDefaults?.reasoningEffort === true ? undefined : config.reasoningEffort)
 }
 
+/** Detach one entry position from a recorded switch event. */
+function toEntryPosition(entry: Readonly<FallbackChainEntryPosition>): FallbackChainEntryPosition {
+  return {
+    index: entry.index,
+    selection: toSelection(entry.selection.provider, entry.selection.model, entry.selection.reasoningEffort),
+  }
+}
+
+/** Detach one recorded fallback switch and its failure facts. */
+function toSwitchData(data: Readonly<FallbackSwitchEventData>): FallbackSwitchEventData {
+  return {
+    chainId: data.chainId,
+    turn: data.turn,
+    step: data.step,
+    from: toEntryPosition(data.from),
+    to: toEntryPosition(data.to),
+    failure: data.failure,
+  }
+}
+
 const selectionObjectSchema = z.object({
   provider: z.string().min(1),
   model: z.string().min(1),
   reasoningEffort: z.string().min(1).transform(brandString<ReasoningEffortId>).exactOptional(),
 })
 
+const chainIdSchema = z.string().min(1).transform(brandString<FallbackChainId>)
+
 const chainChoiceSchema = z.object({
   kind: z.literal('fallback-chain'),
-  chainId: z.string().min(1).transform(brandString<FallbackChainId>),
+  chainId: chainIdSchema,
 })
 
 const choiceSchema = z.union([selectionObjectSchema, chainChoiceSchema])
 
+const entryPositionSchema = z.object({
+  index: z.number().int().nonnegative(),
+  selection: selectionObjectSchema,
+})
+
+const activeEntrySchema = z.object({
+  chainId: chainIdSchema,
+  index: z.number().int().nonnegative(),
+  selection: selectionObjectSchema,
+})
+
+const failureSchema: z.ZodType<LlmFailure> = z.object({
+  message: z.string(),
+  code: z.string().min(1),
+  status: z.number().int().exactOptional(),
+  providerRetryAfterMs: z.number().positive().exactOptional(),
+  requestId: z.string().min(1).transform(brandString<ProviderRequestId>).exactOptional(),
+  offloadImages: z.number().int().nonnegative().exactOptional(),
+})
+
+const switchDataSchema = z.object({
+  chainId: chainIdSchema,
+  turn: z.number().int().nonnegative(),
+  step: z.number().int().nonnegative(),
+  from: entryPositionSchema,
+  to: entryPositionSchema,
+  failure: failureSchema,
+})
+
 /**
- * Session selection fold: recorded selections become the selected choice, and
- * each request header records the concrete model the latest request used.
+ * Session selection fold: recorded selections become the selected choice, each
+ * request header records the concrete model the latest request used, and
+ * fallback switches expose the active entry and latest switch facts.
  */
 export const modelSelectionProjectionDefinition: Required<ProjectionDefinition<'modelSelection', ModelSelectionProjectionState>> = {
   key: 'modelSelection',
-  stateVersion: 4,
-  stateSchema: z.object({ lastUsed: selectionObjectSchema.nullable(), pending: choiceSchema.nullable() }),
-  init: () => ({ lastUsed: null, pending: null }),
+  stateVersion: 5,
+  stateSchema: z.object({
+    lastUsed: selectionObjectSchema.nullable(),
+    pending: choiceSchema.nullable(),
+    activeEntry: activeEntrySchema.nullable(),
+    latestSwitch: switchDataSchema.nullable(),
+  }),
+  init: () => ({ lastUsed: null, pending: null, activeEntry: null, latestSwitch: null }),
   apply: (state, event) => {
     if (event.type === 'model/selection') {
       const next: ModelChoice = event.data
-      return sameModelChoice(state.pending, next) ? state : { ...state, pending: next }
+      if (sameModelChoice(state.pending, next) && state.activeEntry === null) return state
+      return { ...state, pending: next, activeEntry: null }
     }
     if (event.type === 'model/chain-selection') {
       const next: FallbackChainChoice = { kind: 'fallback-chain', chainId: event.data.chainId }
-      return sameModelChoice(state.pending, next) ? state : { ...state, pending: next }
+      if (sameModelChoice(state.pending, next) && state.activeEntry === null) return state
+      return { ...state, pending: next, activeEntry: null }
+    }
+    if (event.type === 'model/fallback-switch') {
+      const latestSwitch = toSwitchData(event.data)
+      const activeEntry: FallbackChainActiveEntry = {
+        chainId: latestSwitch.chainId,
+        index: latestSwitch.to.index,
+        selection: latestSwitch.to.selection,
+      }
+      return { ...state, activeEntry, latestSwitch }
+    }
+    if (event.type === 'turn/start') {
+      return state.activeEntry === null ? state : { ...state, activeEntry: null }
     }
     if (event.type !== 'request/header') return state
     const lastUsed = selectionOfHeader(event.data.header)
@@ -163,12 +242,27 @@ export const modelSelectionProjectionDefinition: Required<ProjectionDefinition<'
       && sameModelSelection(state.pending, lastUsed)
       ? null
       : state.pending
-    if (sameModelSelection(state.lastUsed, lastUsed) && pending === state.pending) return state
-    return { lastUsed, pending }
+    const activeEntry = state.activeEntry !== null && sameRoute(state.activeEntry.selection, lastUsed)
+      ? state.activeEntry
+      : null
+    if (sameModelSelection(state.lastUsed, lastUsed) && pending === state.pending && activeEntry === state.activeEntry) {
+      return state
+    }
+    return { ...state, lastUsed, pending, activeEntry }
   },
   wire: {
-    viewSchema: z.object({ lastUsed: selectionObjectSchema.nullable(), next: choiceSchema.nullable() }),
-    view: state => ({ lastUsed: state.lastUsed, next: state.pending ?? state.lastUsed }),
+    viewSchema: z.object({
+      lastUsed: selectionObjectSchema.nullable(),
+      next: choiceSchema.nullable(),
+      activeEntry: activeEntrySchema.nullable(),
+      latestSwitch: switchDataSchema.nullable(),
+    }),
+    view: state => ({
+      lastUsed: state.lastUsed,
+      next: state.pending ?? state.lastUsed,
+      activeEntry: state.activeEntry,
+      latestSwitch: state.latestSwitch,
+    }),
   },
 }
 
@@ -210,11 +304,39 @@ export class AgentModel implements Model {
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'model-selection': { kind: 'model-selection' } & ContextFormed
+    /**
+     * One logged model-visible notice that a fallback chain switched models.
+     * @persistenceAttribution
+     */
+    'model-fallback': { kind: 'model-fallback' } & ContextFormed
   }
 }
 
 function routeLabel(route: ModelSelection, other: ModelSelection): string {
   return route.provider === other.provider ? route.model : `${route.provider}/${route.model}`
+}
+
+/**
+ * Build the model-visible context notice for one successful fallback switch.
+ * Its source identifies the fallback and its text names the previous and new models.
+ * @param previous - failed entry selection.
+ * @param selected - destination entry selection.
+ * @returns one user-role notice message.
+ */
+export function fallbackSwitchNotice(previous: ModelSelection, selected: ModelSelection): UserMessage {
+  const from = routeLabel(previous, selected)
+  const to = routeLabel(selected, previous)
+  return createUserMessage({
+    content: [{
+      type: 'text',
+      text: `[model fallback: ${from} is unavailable; the session continues with ${to}]`,
+    }],
+    source: {
+      kind: 'model-fallback',
+      form: 'notice',
+      summary: boundContextSummary(`${from} → ${to}`),
+    },
+  })
 }
 
 function modelSwitchNotice(previous: ModelSelection, selected: ModelSelection) {

@@ -2106,6 +2106,34 @@ describe('model-switch pressure', () => {
     const selected = { provider: 'missing', model: 'missing' }
     await expect(request(ctx, await conversation(ctx, 4), selected)).resolves.toEqual(selected)
   })
+
+  it('applies switch compaction for a fallback model-switch event before its retry request', async () => {
+    const { ctx, adapter } = harness()
+    const session = await conversation(fixtureCtx, 4, 'fixture '.repeat(80))
+    const previous = session.requestHeader()
+    const selected = { provider: 'small', model: 'small' }
+    const before = ctx.tokenMeter.measure(session).totalTokens
+    expect(before).toBeGreaterThan(1_000)
+
+    await agentEvents(ctx, agent(session, MODEL)).serial('agent/model-switch', {
+      turn: 5, step: 1, signal: SIGNAL, modelSelection: selected,
+    })
+
+    expect(adapter.lastOptions).toMatchObject({ provider: MODEL, model: MODEL, purpose: 'compaction' })
+    expect(ctx.tokenMeter.measure(session, { config: selected }).totalTokens).toBeLessThan(500)
+    expect(session.requestHeader()).toEqual(previous)
+    expect(session.snapshotEvents().filter(event => event.type === 'compaction/summary')).toHaveLength(1)
+  })
+
+  it('rejects a fallback switch whose destination capacity cannot be prepared', async () => {
+    const { ctx } = harness()
+    const session = await conversation(fixtureCtx, 4)
+    const switching = agentEvents(ctx, agent(session, MODEL)).serial('agent/model-switch', {
+      turn: 5, step: 1, signal: SIGNAL, modelSelection: { provider: 'missing', model: 'missing' },
+    })
+    await expect(switching).rejects.toMatchObject({ code: 'MODEL_SWITCH_COMPACTION_FAILED' })
+    expect(session.requestHeader()?.config.provider).toBe(MODEL)
+  })
 })
 
 describe('automatic listener and loader composition', () => {

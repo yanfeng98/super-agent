@@ -416,3 +416,13 @@
   height: 12px;
   color: var(--dsw-alias-label-tertiary);
 }
+
+.fallbackTag {
+  flex: 0 0 auto;
+}
+
+.chainEntry {
+  margin-left: 6px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+}

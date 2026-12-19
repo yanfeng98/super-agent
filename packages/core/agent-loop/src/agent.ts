@@ -11,6 +11,7 @@ import type {
   AgentOptions,
   AgentStatus,
   CancelOptions,
+  FallbackSwitchEventData,
   ModelChoice,
   ModelSelection,
   ModelSelectionProjectionState,
@@ -18,13 +19,17 @@ import type {
   PreStepDecision,
   RequestErrorAction,
 } from '@deepseek-ai/dsh-agent'
-import { AgentModel, agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent'
-import type { FallbackChain, FallbackChainId, GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
+import { AgentModel, agentEvents, assembleContextFor, fallbackSwitchNotice } from '@deepseek-ai/dsh-agent'
+import type {
+  FallbackChain, FallbackChainEntry, FallbackChainId, GenerateOptions, LlmCallConfig, LlmFailure, Message,
+  PreparedLlmCall,
+} from '@deepseek-ai/dsh-llm'
 import {
   LlmError,
   createAssistantMessage,
   createDeveloperMessage,
   errorChain,
+  isAvailabilityFailureCode,
   isFallbackChainChoice,
   markAgentLoopRequest,
 } from '@deepseek-ai/dsh-llm'
@@ -74,6 +79,39 @@ type PreparedStep =
     /** Entries the step declared; its tool batch and program calls execute only these. */
     toolStep: ToolStep
   }
+
+/** One exhausted availability attempt in the current turn's fallback walk. */
+interface FallbackAttemptRecord {
+  readonly entryIndex: number
+  readonly selection: ModelSelection
+  readonly failure: LlmFailure
+}
+
+/** Turn-scoped fallback-chain snapshot, active entry, and exhaustion history. */
+interface TurnChainState {
+  readonly turn: number
+  readonly chainId: FallbackChainId
+  readonly chain: FallbackChain
+  activeIndex: number
+  readonly attempts: FallbackAttemptRecord[]
+}
+
+/** Detach one resolved chain entry selection for the step and its request. */
+function selectionOfEntry(entry: FallbackChainEntry): ModelSelection {
+  return {
+    provider: entry.provider,
+    model: entry.model,
+    ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
+  }
+}
+
+/** Render one exhausted fallback chain as its structured error message. */
+function exhaustedChainMessage(chain: FallbackChain, attempts: readonly FallbackAttemptRecord[]): string {
+  const tried = attempts.map(attempt =>
+    `${attempt.selection.provider}/${attempt.selection.model} (${attempt.failure.code}: ${attempt.failure.message})`)
+  return `fallback chain "${chain.name}" (${String(chain.id)}) exhausted after ${String(attempts.length)} `
+    + `entries: ${tried.join('; ')}`
+}
 
 /** Remove adapter-derived values before plugins propose the next request config. */
 function requestProposal(header: EpochHeader): LlmCallConfig {
@@ -125,8 +163,8 @@ export class ReactLoopAgent implements Agent {
 
   /** Whether this loop instance has appended its initial/resume request anchor. */
   private requestHeaderLogged = false
-  /** Turn-scoped fallback-chain snapshot and active position; reset at each new turn. */
-  private turnChain: { readonly turn: number; readonly chainId: FallbackChainId; readonly chain: FallbackChain } | undefined
+  /** Turn-scoped fallback-chain snapshot, active position, and attempts; reset at each new turn. */
+  private turnChain: TurnChainState | undefined
   /** Surface generation at attachment or the preceding built request. */
   private requestSurfaceGeneration: number
   private readonly runtimeContext: RuntimeContextProjection
@@ -290,24 +328,25 @@ export class ReactLoopAgent implements Agent {
   /**
    * Resolve the next step's concrete selection. A fallback chain snapshots its
    * latest configuration on first use in a turn and starts from its first entry;
-   * later steps of the same turn reuse that snapshot so edits apply at the next turn.
+   * later steps of the same turn reuse that snapshot and active entry so edits
+   * apply at the next turn. Selecting an ordinary model clears the active
+   * fallback position for future recovery.
    * @param choice - recorded or options-sourced model choice.
    * @param turn - turn whose snapshot applies.
    * @returns the concrete provider, model, and optional effort for the step.
    */
   private resolveStepSelection(choice: Readonly<ModelChoice>, turn: number): ModelSelection {
     if (!isFallbackChainChoice(choice)) {
+      if (this.turnChain?.turn === turn) this.turnChain = undefined
       return {
         provider: choice.provider,
         model: choice.model,
         ...choice.reasoningEffort === undefined ? {} : { reasoningEffort: choice.reasoningEffort },
       }
     }
-    let chain: FallbackChain | undefined
-    if (this.turnChain?.turn === turn && this.turnChain.chainId === choice.chainId) {
-      chain = this.turnChain.chain
-    } else {
-      chain = this.loopCtx.llm.getFallbackChain(String(choice.chainId))
+    let chainState = this.turnChain
+    if (chainState?.turn !== turn || chainState.chainId !== choice.chainId) {
+      const chain = this.loopCtx.llm.getFallbackChain(String(choice.chainId))
       if (chain === undefined) {
         throw new Error(
           `agent "${this.id}": fallback chain "${String(choice.chainId)}" is not configured; `
@@ -317,18 +356,42 @@ export class ReactLoopAgent implements Agent {
       // Record an options-sourced chain choice once the current catalog resolves it;
       // an already recorded chain selection is a no-op.
       this.model.select(choice)
-      this.turnChain = { turn, chainId: choice.chainId, chain }
+      chainState = { turn, chainId: choice.chainId, chain, activeIndex: 0, attempts: [] }
+      this.turnChain = chainState
     }
-    const entry = chain.entries[0]
+    const entry = chainState.chain.entries[chainState.activeIndex]
     /* v8 ignore next -- configured chains are validated to contain entries */
     if (entry === undefined) {
       throw new Error(`agent "${this.id}": fallback chain "${String(choice.chainId)}" has no entries; configure the chain in Models settings`)
     }
-    return {
-      provider: entry.provider,
-      model: entry.model,
-      ...entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort },
-    }
+    return selectionOfEntry(entry)
+  }
+
+  /**
+   * Re-prepare a fallback destination before its retry request: resolve
+   * destination capabilities and tools, assemble the destination prompt, and run
+   * model-switch checks such as context-pressure compaction.
+   * @param turn - open turn containing the failed step.
+   * @param step - step whose retry switches destination.
+   * @param selection - destination entry selection.
+   * @param signal - turn abort signal.
+   * @returns the destination step assembly and tool entries.
+   */
+  private async prepareDestination(
+    turn: number,
+    step: number,
+    selection: Readonly<ModelSelection>,
+    signal: AbortSignal,
+  ): Promise<{ assembly: PromptAssembly; toolStep: ToolStep }> {
+    signal.throwIfAborted()
+    const toolStep = ToolStep.capture(this.loopCtx.tools, this)
+    const assembly = await this.loopCtx.systemPrompt.assemble({
+      ...assembleContextFor(this, signal), modelSelection: selection, toolStep,
+    })
+    signal.throwIfAborted()
+    await this.dispatch.serial('agent/model-switch', { turn, step, signal, modelSelection: selection })
+    signal.throwIfAborted()
+    return { assembly, toolStep }
   }
 
   private async preStep(target: InboxTarget, position: { turn: number; step: number }): Promise<PreparedStep> {
@@ -476,20 +539,30 @@ export class ReactLoopAgent implements Agent {
     const { turn, step, abort: { signal } } = this.phase
     signal.throwIfAborted()
 
-    const { assembly } = decision
+    let selection = decision.selection
+    let { assembly, toolStep } = decision
     let firstAttempt = true
+    let rePreparedSwitch = false
+    let pendingSwitch: {
+      readonly event: FallbackSwitchEventData
+      readonly notice: UserMessage
+      readonly chain: TurnChainState
+      readonly nextIndex: number
+      readonly attempt: FallbackAttemptRecord
+    } | undefined
     while (true) {
-      const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
+      const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal)
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
-        ...assembleContextFor(this, signal), modelSelection: decision.selection,
+        ...assembleContextFor(this, signal), modelSelection: selection,
       })
       const sections = renderContextSections(currentContext)
       const context = this.runtimeContext.project(sections)
       signal.throwIfAborted()
       const startsRequestSeries = firstAttempt && decision.startsRequestSeries === true
       let contextAdmitted = false
-      // A retry writes only the rebuild that an intervening compaction requires.
-      for (const { message, intent } of assembly.systemUpdates(!firstAttempt)) {
+      // A retry writes only the rebuild that an intervening compaction requires;
+      // a fallback switch commits its re-prepared destination assembly.
+      for (const { message, intent } of assembly.systemUpdates(rePreparedSwitch ? false : !firstAttempt)) {
         this.session.append('system/message', { turn, step, message }, intent)
       }
       if (firstAttempt) {
@@ -504,10 +577,20 @@ export class ReactLoopAgent implements Agent {
           }
         }
       }
+      if (pendingSwitch !== undefined) {
+        signal.throwIfAborted()
+        const switched = pendingSwitch
+        pendingSwitch = undefined
+        this.session.append('model/fallback-switch', switched.event)
+        this.session.append('user/message', switched.notice, { surfaceOp: 'append' })
+        switched.chain.activeIndex = switched.nextIndex
+        switched.chain.attempts.push(switched.attempt)
+      }
       if (context !== undefined && !contextAdmitted) {
         this.session.append('user/message', context, { surfaceOp: 'append' })
       }
       firstAttempt = false
+      rePreparedSwitch = false
       const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal)
       const live = new AssistantStreamAttempt(
         this.session.id,
@@ -577,6 +660,11 @@ export class ReactLoopAgent implements Agent {
             'assistant/attempt',
             () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
           )
+          const chainState = this.turnChain?.turn === turn ? this.turnChain : undefined
+          const currentChoice = this.model.current()
+          const chainActive = chainState !== undefined
+            && isFallbackChainChoice(currentChoice)
+            && currentChoice.chainId === chainState.chainId
           const action = await this.dispatch.waterfall(
             'agent/request-error', {
               turn,
@@ -585,14 +673,56 @@ export class ReactLoopAgent implements Agent {
               failure: finish.failure,
               retryPolicy: preparedCall?.retryPolicy,
               signal,
+              ...chainActive
+                ? {
+                  fallbackChain: {
+                    ...chainState.chain.retryLimit === undefined ? {} : { retryLimit: chainState.chain.retryLimit },
+                  },
+                }
+                : {},
             },
             () => Promise.resolve<RequestErrorAction>(undefined),
           )
           signal.throwIfAborted()
-          if (action?.kind !== 'retry') {
-            throw LlmError.fromFailure(finish.failure)
+          if (action?.kind === 'retry') continue
+          if (chainActive && isAvailabilityFailureCode(finish.failure.code)) {
+            const attempt: FallbackAttemptRecord = {
+              entryIndex: chainState.activeIndex,
+              selection,
+              failure: finish.failure,
+            }
+            const nextIndex = chainState.activeIndex + 1
+            const nextEntry = chainState.chain.entries[nextIndex]
+            if (nextEntry === undefined) {
+              throw LlmError.fromFailure({
+                code: 'FALLBACK_CHAIN_EXHAUSTED',
+                message: exhaustedChainMessage(chainState.chain, [...chainState.attempts, attempt]),
+              })
+            }
+            const destination = selectionOfEntry(nextEntry)
+            const prepared = await this.prepareDestination(turn, step, destination, signal)
+            signal.throwIfAborted()
+            pendingSwitch = {
+              chain: chainState,
+              nextIndex,
+              attempt,
+              event: {
+                chainId: chainState.chainId,
+                turn,
+                step,
+                from: { index: chainState.activeIndex, selection },
+                to: { index: nextIndex, selection: destination },
+                failure: finish.failure,
+              },
+              notice: fallbackSwitchNotice(selection, destination),
+            }
+            selection = destination
+            assembly = prepared.assembly
+            toolStep = prepared.toolStep
+            rePreparedSwitch = true
+            continue
           }
-          continue
+          throw LlmError.fromFailure(finish.failure)
         }
 
         const message = createAssistantMessage({
@@ -621,7 +751,7 @@ export class ReactLoopAgent implements Agent {
         try {
           const result = await this.loopCtx.tools.execute({
             calls: toolCalls, signal, agent: this, log: { turn, step },
-            maxParallelToolCalls, toolStep: decision.toolStep,
+            maxParallelToolCalls, toolStep,
           })
           for (const context of result.additionalContexts) {
             this.inbox.splice('next-step', this.inbox.nextStep.length, 0, [context])

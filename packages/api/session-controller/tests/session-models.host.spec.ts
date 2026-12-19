@@ -842,6 +842,7 @@ describe('Session fallback-chain model selection', () => {
     expect(saved.at(-1)).toEqual({ kind: 'fallback-chain', chainId: 'fast' })
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: null, next: { kind: 'fallback-chain', chainId: 'fast' },
+      activeEntry: null, latestSwitch: null,
     })
 
     const ordinary = expectValue(await remote.selectModel(request({

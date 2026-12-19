@@ -123,7 +123,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
       lastSelection = payload
       const result = await acceptSelection(payload)
       if (!result.ok) return result
-      projections.get(payload.sessionId)!.apply('modelSelection', { lastUsed: null, next: selected }, SessionSeq(seq))
+      projections.get(payload.sessionId)!.apply('modelSelection', { lastUsed: null, next: selected, activeEntry: null, latestSwitch: null }, SessionSeq(seq))
       return { ok: true as const, value: { selected: result.value.selected } }
     },
   }
@@ -132,7 +132,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
       calls.childSelect += 1
       lastSelection = payload
       const result = await acceptSelection(payload)
-      if (result.ok) projections.get(payload.childSessionId)!.apply('modelSelection', { lastUsed: null, next: selected }, SessionSeq(seq))
+      if (result.ok) projections.get(payload.childSessionId)!.apply('modelSelection', { lastUsed: null, next: selected, activeEntry: null, latestSwitch: null }, SessionSeq(seq))
       return result
     },
   }
@@ -198,7 +198,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
     const handle = createScope(ctx, id)
     scopes.set(id, handle.ctx)
     const projection = new ProjectionValueStore()
-    projection.apply('modelSelection', { lastUsed: null, next: null }, SessionSeq(0))
+    projection.apply('modelSelection', { lastUsed: null, next: null, activeEntry: null, latestSwitch: null }, SessionSeq(0))
     projections.set(id, projection)
     const binding = {
       sessionId: id,
@@ -462,6 +462,7 @@ describe('ui-model-selection dual entry', () => {
     b.setProjected(sid('s1'), {
       lastUsed: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
       next: { provider: 'deepseek-official', model: 'deepseek-v4-pro' },
+      activeEntry: null, latestSwitch: null,
     })
     expect(face.directory.getSnapshot()).toMatchObject({
       current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
@@ -520,7 +521,8 @@ describe('ui-model-selection dual entry', () => {
       const existing = b.ctx.modelDirectories.directoryFor(sid('existing'))
       await existing.load()
       b.setProjected(sid('existing'), { lastUsed: null,
-        next: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: brandString<ReasoningEffortId>('high') } })
+        next: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: brandString<ReasoningEffortId>('high') },
+        activeEntry: null, latestSwitch: null })
       b.setRoutable(false)
       b.remote.emit('settings/document-updated', ['llm-deepseek', 1])
       expect(existing.store.getSnapshot().retainedEffort).toBe('High')
@@ -568,7 +570,7 @@ describe('ui-model-selection dual entry', () => {
     b.mint('s1')
     const face = b.seat().inject!(sid('s1'))
     const intended = { provider: 'deepseek-official', model: 'unlisted' }
-    b.setProjected(sid('s1'), { lastUsed: intended, next: intended })
+    b.setProjected(sid('s1'), { lastUsed: intended, next: intended, activeEntry: null, latestSwitch: null })
     await vi.waitFor(() => { expect(face.directory.getSnapshot().status).toBe('ready') })
     expect(face.directory.getSnapshot().current).toEqual(intended)
     expect(b.blockOf('s1')).toBeUndefined()
@@ -591,6 +593,7 @@ describe('ui-model-selection dual entry', () => {
       expect(face.directory.getSnapshot().current).toBeNull()
       b.setProjected(sid('child'), {
         lastUsed: null, next: { provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: brandString<ReasoningEffortId>('max') },
+        activeEntry: null, latestSwitch: null,
       })
       const rows = await b.popup().options(projection('child'), new AbortController().signal)
       expect(face.available).toBe(true)
@@ -630,13 +633,13 @@ describe('ui-model-selection dual entry', () => {
       pending = face.select({ provider: 'deepseek-official', model: 'deepseek-v4-pro' })
       await entered.promise
       const newer = { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: brandString<ReasoningEffortId>('max') }
-      if (action === 'newer projection') b.setProjected(sid('child'), { lastUsed: newer, next: newer })
+      if (action === 'newer projection') b.setProjected(sid('child'), { lastUsed: newer, next: newer, activeEntry: null, latestSwitch: null })
       else if (action === 'reset') b.ctx.emit('connection/reset')
       else await scope.fiber.dispose()
       release.resolve(undefined)
       await pending
       expect(scope.projection.get('modelSelection')).toEqual(action === 'newer projection'
-        ? { lastUsed: newer, next: newer } : { lastUsed: null, next: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } })
+        ? { lastUsed: newer, next: newer, activeEntry: null, latestSwitch: null } : { lastUsed: null, next: { provider: 'deepseek-official', model: 'deepseek-v4-pro' }, activeEntry: null, latestSwitch: null })
       if (action === 'newer projection') expect(face.directory.getSnapshot().current).toEqual(newer)
       else expect(b.track).not.toHaveBeenCalled()
     } finally {
@@ -657,6 +660,7 @@ describe('ui-model-selection dual entry', () => {
       await face.select({ provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' })
       scope.projection.apply('modelSelection', {
         lastUsed: null, next: { provider: 'deepseek-official', model: 'deepseek-v4-pro' },
+        activeEntry: null, latestSwitch: null,
       }, SessionSeq(1))
       expect(face.directory.getSnapshot().current).toEqual({
         provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max',
@@ -796,6 +800,7 @@ describe('fallback-chain model choices', () => {
       b.setProjected(sid('gone'), {
         lastUsed: null,
         next: { kind: 'fallback-chain', chainId: brandString<FallbackChainId>('deleted') },
+        activeEntry: null, latestSwitch: null,
       })
       await vi.waitFor(() => {
         expect(goneFace.directory.getSnapshot()).toMatchObject({
@@ -813,4 +818,38 @@ describe('fallback-chain model choices', () => {
       await b.ctx.fiber.dispose()
     }
   })
+  it('exposes the active fallback entry after a switch and clears it on reset', async () => {
+    const b = await bench('en')
+    const scope = b.mint('s1')
+    try {
+      b.setChains([chain('fast', 'Fast chain')])
+      b.remote.emit('llm/adapters-updated', [])
+      const face = b.seat().inject!(sid('s1'))
+      await b.ctx.modelDirectories.directoryFor(sid('s1')).load()
+      const choice = { kind: 'fallback-chain' as const, chainId: brandString<FallbackChainId>('fast') }
+      const activeEntry = {
+        chainId: brandString<FallbackChainId>('fast'),
+        index: 1,
+        selection: { provider: 'external', model: 'deepseek-v4-flash' },
+      } as const
+      const latestSwitch = {
+        chainId: brandString<FallbackChainId>('fast'), turn: 1, step: 1,
+        from: { index: 0, selection: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } },
+        to: activeEntry,
+        failure: { message: 'busy', code: 'RATE_LIMIT' },
+      }
+      b.setProjected(sid('s1'), { lastUsed: activeEntry.selection, next: choice, activeEntry, latestSwitch })
+      await vi.waitFor(() => {
+        expect(face.directory.getSnapshot()).toMatchObject({ current: choice, activeEntry })
+      })
+      const options = await b.popup().options(projection('s1'), new AbortController().signal)
+      expect(options.find(option => option.active)?.id).toBe('chain/fast')
+
+      b.setProjected(sid('s1'), { lastUsed: activeEntry.selection, next: choice, activeEntry: null, latestSwitch })
+      await vi.waitFor(() => {
+        expect(face.directory.getSnapshot().activeEntry).toBeNull()
+      })
+    } finally { await scope.fiber.dispose(); await b.ctx.fiber.dispose() }
+  })
+
 })

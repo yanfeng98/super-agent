@@ -1,0 +1,30 @@
+# A selected fallback chain starts from the first entry; a zero per-entry retry
+# budget makes the first availability failure advance to the second entry in
+# the same turn.
+- id: llm
+  config:
+    fallbackChains:
+      - id: fast
+        name: Fast chain
+        retryLimit: 0
+        entries:
+          - provider: deepseek-official
+            model: deepseek-v4-flash
+          - provider: deepseek-official
+            model: deepseek-v4-pro
+
+- id: agent-default-model
+  config:
+    fallbackChain: fast
+
+- id: llm-replay
+  name: '@deepseek-ai/dsh-llm-replay'
+  config:
+    providers:
+      - id: deepseek-official
+        name: DeepSeek
+        models:
+          - id: deepseek-v4-flash
+            contextWindow: 1000000
+          - id: deepseek-v4-pro
+            contextWindow: 1000000

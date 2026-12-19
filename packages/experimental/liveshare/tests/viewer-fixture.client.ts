@@ -1583,6 +1583,8 @@ function projectionValuesOf(log: readonly SessionEvent[]): Record<string, unknow
 function modelSelectionProjectionOf(log: readonly SessionEvent[]): {
   lastUsed: ModelSelection | null
   next: ModelSelection | null
+  activeEntry: null
+  latestSwitch: null
 } {
   let lastUsed: ModelSelection | null = null
   let pending: ModelSelection | null = null
@@ -1601,7 +1603,7 @@ function modelSelectionProjectionOf(log: readonly SessionEvent[]): {
     }
     if (sameModelSelection(pending, lastUsed)) pending = null
   }
-  return { lastUsed, next: pending ?? lastUsed }
+  return { lastUsed, next: pending ?? lastUsed, activeEntry: null, latestSwitch: null }
 }
 
 function sameModelSelection(left: ModelSelection | null, right: ModelSelection | null): boolean {

@@ -23,6 +23,9 @@ export type ModelChain = ModelCatalog['chains'][number]
 /** A fallback-chain model choice. */
 export type FallbackChainChoice = Extract<ModelChoice, { kind: 'fallback-chain' }>
 
+/** Entry currently active by fallback in the Session's turn. */
+export type FallbackChainActiveEntry = NonNullable<ModelSelectionProjection['activeEntry']>
+
 /**
  * Whether a model choice selects a fallback chain.
  * @param choice - ordinary selection or fallback-chain choice.
@@ -44,6 +47,8 @@ export interface ModelDirectoryState {
   groups: readonly ModelProviderGroup[]
   /** Configured fallback chains from the last good load. */
   chains: readonly ModelChain[]
+  /** Entry that took over the selected chain by fallback this turn, when present. */
+  activeEntry: FallbackChainActiveEntry | null
   /** Provider-local failures from the last load; usable groups stay usable. */
   failures: readonly ModelCatalogFailure[]
   /** Lifecycle of the in-flight operation. */
@@ -74,7 +79,8 @@ function choiceLabel(choice: ModelChoice): string {
 export class ModelDirectory {
   /** The shared snapshot both entries render from (uSES-safe store). */
   readonly store: SnapshotStore<ModelDirectoryState> = createSnapshotStore<ModelDirectoryState>({
-    current: null, routable: null, groups: [], chains: [], failures: [], status: 'idle', pending: null, error: null,
+    current: null, routable: null, groups: [], chains: [], activeEntry: null, failures: [], status: 'idle', pending: null,
+    error: null,
   })
 
   /** Latest selection operation wins; an older response never overwrites a newer one. */
@@ -213,6 +219,7 @@ export class ModelDirectory {
         routable: null,
         groups: catalog.value?.groups ?? [],
         chains: catalog.value?.chains ?? [],
+        activeEntry: projected?.activeEntry ?? null,
         failures: catalog.value?.failures ?? [],
         status: catalog.status === 'error' ? 'error' : 'loading',
         pending: this.store.getSnapshot().pending,
@@ -231,6 +238,7 @@ export class ModelDirectory {
       routable,
       groups: catalog.value.groups,
       chains: catalog.value.chains,
+      activeEntry: projected.activeEntry,
       failures: catalog.value.failures,
       status: this.store.getSnapshot().status === 'selecting'
         ? 'selecting'

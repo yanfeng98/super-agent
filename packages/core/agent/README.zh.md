@@ -57,6 +57,8 @@ await handle.dispose()   // stops the loop, unregisters, removes the session, un
 
 要启用作用域内的切换提示，在 Agent setup 中调用 `dsh-agent` 的 `installModelSelection(agentCtx)`。作用域拥有监听器，并在释放时移除它。
 
+选中回退链时，若可用性失败耗尽当前条目的有限重试预算，循环会在重试前记录持久的 `model/fallback-switch` 事件，并追加一条由 `fallbackSwitchNotice` 生成的已记录 `model-fallback` 提示，点名之前的模型与新模型。`modelSelection` 投影暴露 `activeEntry` 与 `latestSwitch`；新回合、普通模型选择或切换到另一条链会清除当前生效条目，但保留最近一次切换记录。
+
 ### 驱动 agent 的对话
 
 句柄的方法把带标识的 user 角色消息路由进 agent 的收件箱。`followup()` 排队一条普通的下一个轮次提示词并唤醒驱动器；`steer()` 提交下一步输入并唤醒它；`inject()` 添加面向模型的上下文但不唤醒驱动器，因此它落在下一个被接纳的步骤中。`cancel(cause)` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；`whenIdle()` 会在整个 agent 达到完全停稳后完成。取消期间的队列写入失败仍会中止当前工作，并把错误传给调用方。
@@ -123,7 +125,7 @@ await handle.agent.whenIdle()
 | [`src/runtime-types.ts`](src/runtime-types.ts) | `Agent`、结构化 `Inbox`、`AgentStatus` 与 `agent/*` 事件声明 |
 | [`src/types.ts`](src/types.ts) | `AgentOptions`、取消原因与收件箱投影词汇 |
 | [`src/dispatch.ts`](src/dispatch.ts) | `agentEvents` 融合分发器与 `assembleContextFor(agent)` |
-| [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`、持久投影与 `installModelSelection` 切换提示 |
+| [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`、持久投影、`installModelSelection` 切换提示与 `fallbackSwitchNotice` |
 | [`src/continuation-fence.ts`](src/continuation-fence.ts) | `ContinuationFence`：续行驱动器共享的保留身份、领取跟踪、陈旧拒绝与被挤出消息恢复 |
 | [`src/consumed-work.ts`](src/consumed-work.ts) | `foldConsumedWork(events)` 报告已消费工作的结果。逐事件版本 `foldConsumedWorkForEvent(state, event)` 在轮次结束时释放该轮次编号 |
 | [`src/archive-admission.ts`](src/archive-admission.ts) | Workspace 注册表归档准入中的 `turn` 族：运行中的回合及其用户原因取消 |

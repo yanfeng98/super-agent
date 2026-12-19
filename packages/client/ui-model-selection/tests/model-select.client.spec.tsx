@@ -58,6 +58,7 @@ function state(overrides: Partial<ModelDirectoryState> = {}): ModelDirectoryStat
     }],
     failures: [],
     chains: [],
+    activeEntry: null,
     status: 'ready',
     pending: null,
     error: null,
@@ -1287,6 +1288,42 @@ describe('ModelSelect fallback chains', () => {
     const chainRow = screen.getByRole('menuitemradio', { name: 'Fast chain' })
     expect(chainRow.querySelector('[data-state="ongoing"]')).not.toBeNull()
     expect(chainRow.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('shows the active fallback entry and a fallback indication when a non-first entry took over', () => {
+    const fast = chain('fast', 'Fast chain')
+    const activeEntry = {
+      chainId: fast.id,
+      index: 1,
+      selection: { provider: 'external', model: 'deepseek-v4-flash' },
+    }
+    const directory = createSnapshotStore(state({
+      chains: [fast],
+      current: { kind: 'fallback-chain', chainId: fast.id },
+      groups: [{
+        id: 'external',
+        name: 'External Provider',
+        models: [{ id: 'deepseek-v4-flash', name: 'External Flash' }],
+      }],
+      activeEntry,
+    }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel}
+      locked={false} available directory={directory} load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} />)
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 Fast chain · External Flash' })
+    expect(trigger.textContent).toContain('Fast chain · External Flash')
+    expect(trigger.querySelector('[data-fallback-indicator]')?.textContent).toBe('已回退')
+    fireEvent.click(trigger)
+    expect(screen.getByRole('menuitem', { name: /^模型/ }).textContent).toContain('Fast chain · External Flash')
+    fireEvent.click(screen.getByRole('menuitem', { name: /^模型/ }))
+    const chainRow = screen.getByRole('menuitemradio', { name: /Fast chain/ })
+    expect(chainRow.textContent).toContain('已回退至 External Flash')
+    expect(trigger.getAttribute('aria-label')).toBe('选择模型，当前 Fast chain · External Flash')
+
+    // A reset to the first entry drops the fallback indication and shows the chain alone.
+    act(() => { directory.set(state({ chains: [fast], current: { kind: 'fallback-chain', chainId: fast.id }, activeEntry: null })) })
+    fireEvent.click(screen.getByRole('button', { name: '选择模型，当前 Fast chain' }))
+    expect(trigger.textContent).toBe('Fast chain')
+    expect(trigger.querySelector('[data-fallback-indicator]')).toBeNull()
   })
 
   it('reports a deleted saved chain as unavailable and lets an ordinary model replace it', async () => {

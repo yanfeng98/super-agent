@@ -180,6 +180,7 @@ describe('SessionController facade', () => {
     })
     expect(ctx.sessionProjections.getProjections(session).values.modelSelection).toEqual({
       lastUsed: { provider: 'fixture', model: 'fixture-model' }, next: { provider: 'fixture', model: 'fixture-model' },
+      activeEntry: null, latestSwitch: null,
     })
     const unowned = await createLiveSession(ctx, {
       id: brandString<SessionId>('controller-unowned'),
@@ -191,6 +192,7 @@ describe('SessionController facade', () => {
     })
     expect(ctx.sessionProjections.getProjections(unowned).values.modelSelection).toEqual({
       lastUsed: { provider: 'fixture', model: 'other-model' }, next: { provider: 'fixture', model: 'other-model' },
+      activeEntry: null, latestSwitch: null,
     })
 
     const abort = new AbortController()

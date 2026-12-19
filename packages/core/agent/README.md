@@ -57,6 +57,8 @@ Ordinary resume keeps the recorded choice. An entry point explicitly overriding 
 
 For scoped switch notices, call `installModelSelection(agentCtx)` from `dsh-agent` during Agent setup. The scope owns the listener and removes it on disposal.
 
+While a fallback chain is selected, an availability failure that spends the active entry's finite retry budget records a durable `model/fallback-switch` event before the retry and appends one logged `model-fallback` notice from `fallbackSwitchNotice` naming the previous and new models. The `modelSelection` projection exposes `activeEntry` and `latestSwitch`; a new turn, an ordinary selection, or another chain clears the active entry while retaining the latest switch.
+
 ### Drive an agent's conversation
 
 The handle's methods route identified user-role messages into the agent's inbox. `followup()` queues an ordinary next-turn prompt and wakes the driver; `steer()` submits next-step input and wakes it; `inject()` adds model-facing context without waking the driver, so it lands in the next admitted step. `cancel(cause)` aborts the active activity and, unless `keepInbox` is set, clears pending work; `whenIdle()` resolves after the whole agent reaches quiescence. A queue-write failure during cancellation still aborts active work and propagates to the caller.
@@ -123,7 +125,7 @@ Same-session continuation drivers reserve one automatic user message and must pr
 | [`src/runtime-types.ts`](src/runtime-types.ts) | `Agent`, structural `Inbox`, `AgentStatus`, and the `agent/*` event declarations |
 | [`src/types.ts`](src/types.ts) | `AgentOptions`, cancellation causes, and inbox projection vocabulary |
 | [`src/dispatch.ts`](src/dispatch.ts) | `agentEvents` fused dispatcher and `assembleContextFor(agent)` |
-| [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`, its durable projection, and `installModelSelection` switch notices |
+| [`src/model-selection.ts`](src/model-selection.ts) | `AgentModel`, its durable projection, `installModelSelection` switch notices, and `fallbackSwitchNotice` |
 | [`src/continuation-fence.ts`](src/continuation-fence.ts) | `ContinuationFence`: reservation identity, claim tracking, stale rejection, and displaced-message restoration shared by continuation drivers |
 | [`src/consumed-work.ts`](src/consumed-work.ts) | `foldConsumedWork(events)` reports the outcome of consumed work. Its incremental form `foldConsumedWorkForEvent(state, event)` retains turn numbers only until those turns close |
 | [`src/archive-admission.ts`](src/archive-admission.ts) | The `turn` family of the Workspace registry's archive admission: a running turn and its user-cause cancel |

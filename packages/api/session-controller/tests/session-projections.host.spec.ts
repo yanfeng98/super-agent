@@ -217,6 +217,7 @@ describe('session.history projections block', () => {
     expect(ctx.sessionProjections.getProjections(session).values.modelSelection).toEqual({
       lastUsed: { provider: 'p', model: 'used' },
       next: selected,
+      activeEntry: null, latestSwitch: null,
     })
 
     session.append('request/header', {
@@ -225,6 +226,7 @@ describe('session.history projections block', () => {
     expect(ctx.sessionProjections.getProjections(session).values.modelSelection).toEqual({
       lastUsed: selected,
       next: selected,
+      activeEntry: null, latestSwitch: null,
     })
   })
 
@@ -865,7 +867,7 @@ describe('Session control projection frames', () => {
       {
         // The first drive publishes every unit it sees for the first time, the constant imageLimits included.
         type: 'projection', sessionId: session.id, seq: 0, changes: [
-          { key: 'modelSelection', val: { lastUsed: null, next: null } },
+          { key: 'modelSelection', val: { lastUsed: null, next: null, activeEntry: null, latestSwitch: null } },
           { key: 'inbox', val: { 'next-turn': [], 'next-step': [] } },
           { key: 'test/last-user', val: { text: 'm0' } },
           { key: 'sessionListMetadata', val: { blank: true, lastPromptAt: 100 } },
@@ -910,7 +912,7 @@ describe('Session control projection frames', () => {
       done: false,
       value: {
         type: 'projection', seq: 0, changes: [
-          { key: 'modelSelection', val: { lastUsed: null, next: null } },
+          { key: 'modelSelection', val: { lastUsed: null, next: null, activeEntry: null, latestSwitch: null } },
           { key: 'inbox', val: { 'next-turn': [], 'next-step': [] } },
           { key: 'test/last-user', val: { text: 'm0' } },
           { key: 'sessionListMetadata', val: { blank: true, lastPromptAt: 100 } },

@@ -99,12 +99,12 @@ describe('modelSelection projection', () => {
   it('is registered and carries the plugin provider identities the browser reads', () => {
     const session = createSession('/work/original')
     const registry = context!.get('sessionProjections')!
-    const viewOf = (): { lastUsed: { provider: string } | null, next: { provider: string } | null } =>
-      registry.snapshot(session).values['modelSelection'] as { lastUsed: { provider: string } | null, next: { provider: string } | null }
+    const viewOf = (): { lastUsed: { provider: string } | null, next: { provider: string } | null, activeEntry: null, latestSwitch: null } =>
+      registry.snapshot(session).values['modelSelection'] as { lastUsed: { provider: string } | null, next: { provider: string } | null, activeEntry: null, latestSwitch: null }
 
     // Registered, and the wire fields the composer gate reads are present with
     // no selection yet.
-    expect(viewOf()).toEqual({ lastUsed: null, next: null })
+    expect(viewOf()).toEqual({ lastUsed: null, next: null, activeEntry: null, latestSwitch: null })
 
     for (const region of ['cn', 'global'] as const) {
       const provider = WorkBuddy.WORKBUDDY_PROVIDERS[region]

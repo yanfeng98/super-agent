@@ -1,0 +1,14 @@
+version: 1
+scenario: fallback-chain-switch
+profile: headless
+composition: default
+recording: authored
+header:
+  class: fallback-chain-switch
+  pin: true
+  systemPromptSource: model-switch-notice
+  toolSchemasSource: agent-instructions
+  changes: 1
+  promptChanges: 1
+replay:
+  override: true

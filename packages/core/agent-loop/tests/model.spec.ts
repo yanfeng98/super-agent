@@ -68,7 +68,7 @@ describe('Agent model ownership', () => {
     expect(second.agent.model.current()).toEqual(INITIAL)
     expect(second.agent.session.snapshotEvents()).toEqual([])
     expect(ctx.sessionProjections.getProjections(first.agent.session).values.modelSelection)
-      .toEqual({ lastUsed: null, next: SELECTED })
+      .toEqual({ lastUsed: null, next: SELECTED, activeEntry: null, latestSwitch: null })
   })
 
   it.each(['loop', 'root'] as const)('retains model selection until Agent cleanup finishes on %s disposal', async (owner) => {
@@ -99,7 +99,7 @@ describe('Agent model ownership', () => {
       expect(ctx.sessionProjections.getProjections(handle.agent.session).values.modelSelection).toBeUndefined()
       await ctx.plugin(AgentLoop, {})
       expect(ctx.sessionProjections.getProjections(handle.agent.session).values.modelSelection)
-        .toEqual({ lastUsed: null, next: SELECTED })
+        .toEqual({ lastUsed: null, next: SELECTED, activeEntry: null, latestSwitch: null })
     }
   })
 })

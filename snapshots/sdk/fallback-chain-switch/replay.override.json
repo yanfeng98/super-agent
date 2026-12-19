@@ -1,0 +1,52 @@
+{
+  "patches": [
+    {
+      "at": 0,
+      "entry": {
+        "kind": "throw",
+        "chunks": [],
+        "message": "provider rate limited the first entry",
+        "code": "RATE_LIMIT"
+      }
+    },
+    {
+      "at": 1,
+      "entry": {
+        "kind": "chunks",
+        "chunks": [
+          {
+            "type": "block-start",
+            "index": 0,
+            "blockType": "text"
+          },
+          {
+            "type": "text-delta",
+            "index": 0,
+            "text": "Fallback model answered."
+          },
+          {
+            "type": "block-end",
+            "index": 0,
+            "block": {
+              "type": "text",
+              "text": "Fallback model answered."
+            }
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "inputTokens": 12,
+              "outputTokens": 3
+            }
+          },
+          {
+            "type": "finish",
+            "reason": {
+              "kind": "stop"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

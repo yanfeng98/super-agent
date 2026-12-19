@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-agent/types
  */
 
-import type { FallbackChainChoice, FallbackChainId, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
+import type { FallbackChainChoice, FallbackChainId, LlmFailure, ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
 // Type-only: the Workspace registry's archive-admission family map this registry merges `turn` into.
 import type {} from '@deepseek-ai/dsh-workspace/types'
@@ -88,6 +88,40 @@ export interface ModelSelection {
 /** Complete durable model choice: an ordinary selection or a named fallback chain. */
 export type ModelChoice = ModelSelection | FallbackChainChoice
 
+/** One fallback-chain entry position together with its concrete model selection. */
+export interface FallbackChainEntryPosition {
+  /** Zero-based entry position in the chain snapshot. */
+  readonly index: number
+  /** Concrete provider, model, and optional effort selected for that entry. */
+  readonly selection: ModelSelection
+}
+
+/** Durable structured facts for one successful fallback-chain switch. */
+export interface FallbackSwitchEventData {
+  /** Stable identifier of the fallback chain that served the failed step. */
+  readonly chainId: FallbackChainId
+  /** Turn containing the failed step and its retry. */
+  readonly turn: number
+  /** Step containing the failed request attempt and its retry. */
+  readonly step: number
+  /** Entry that failed and its concrete selection. */
+  readonly from: FallbackChainEntryPosition
+  /** Destination entry taking over the step and its concrete selection. */
+  readonly to: FallbackChainEntryPosition
+  /** Normalized failure facts that exhausted the previous entry. */
+  readonly failure: LlmFailure
+}
+
+/** Active fallback entry selected for the current turn, when a fallback switch occurred. */
+export interface FallbackChainActiveEntry {
+  /** Stable identifier of the selected fallback chain. */
+  readonly chainId: FallbackChainId
+  /** Zero-based entry position taking over the current turn. */
+  readonly index: number
+  /** Concrete provider, model, and optional effort of that entry. */
+  readonly selection: ModelSelection
+}
+
 /** Client view of the durable model-selection fold. */
 export interface ModelSelectionProjection {
   /**
@@ -101,6 +135,13 @@ export interface ModelSelectionProjection {
    * null while the Agent's initial options supply the route.
    */
   readonly next: ModelChoice | null
+  /**
+   * Entry that took over by fallback in the current turn, or null before a
+   * switch, after a new turn starts, or after a manual selection change.
+   */
+  readonly activeEntry: FallbackChainActiveEntry | null
+  /** Latest durable fallback switch recorded in the session, or null before one. */
+  readonly latestSwitch: FallbackSwitchEventData | null
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
@@ -138,5 +179,12 @@ declare module '@deepseek-ai/dsh-session/types' {
       /** Stable identifier of the selected fallback chain. */
       chainId: FallbackChainId
     }
+    /**
+     * Durable structured record of one successful fallback switch: the chain,
+     * failed and destination entry positions with their concrete selections,
+     * the failure facts, and the turn and step position. Log-only:
+     * the paired model-visible notice is the context the model reads.
+     */
+    'model/fallback-switch': FallbackSwitchEventData
   }
 }

@@ -72,6 +72,7 @@ describe('Agent loop fallback-chain choices', () => {
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: { provider: 'alpha', model: 'first', reasoningEffort: HIGH },
       next: { kind: 'fallback-chain', chainId: FAST },
+      activeEntry: null, latestSwitch: null,
     })
 
     // Re-selecting the active chain is a no-op.
@@ -89,6 +90,7 @@ describe('Agent loop fallback-chain choices', () => {
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: { provider: 'beta', model: 'edited-first' },
       next: { kind: 'fallback-chain', chainId: FAST },
+      activeEntry: null, latestSwitch: null,
     })
 
     // Selecting an ordinary model ends the chain choice.
@@ -100,6 +102,7 @@ describe('Agent loop fallback-chain choices', () => {
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: { provider: 'alpha', model: 'ordinary' },
       next: { provider: 'alpha', model: 'ordinary' },
+      activeEntry: null, latestSwitch: null,
     })
   })
 
@@ -122,6 +125,7 @@ describe('Agent loop fallback-chain choices', () => {
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: { provider: 'alpha', model: 'first' },
       next: { kind: 'fallback-chain', chainId: FAST },
+      activeEntry: null, latestSwitch: null,
     })
   })
 
@@ -158,6 +162,7 @@ describe('Agent loop fallback-chain choices', () => {
     expect(ctx.sessionProjections.getProjections(agent.session).values.modelSelection).toEqual({
       lastUsed: { provider: 'alpha', model: 'first' },
       next: { kind: 'fallback-chain', chainId: FAST },
+      activeEntry: null, latestSwitch: null,
     })
   })
 })

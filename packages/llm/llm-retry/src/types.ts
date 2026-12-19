@@ -39,6 +39,8 @@ export type LlmRetryEventData =
     mode: 'always'
     policyKey: string
     retry: number
+    /** Finite chain-scoped limit capping an always-mode retry chain, when one applies. */
+    maxRetries?: number
     delayMs: number
     failure: LlmFailure
   }

@@ -29,6 +29,7 @@ export const LLM_FAILURE_CODES = {
   DUPLICATE_DIRECTORY: {},
   DUPLICATE_DISCOVERY: {},
   EMPTY_RESPONSE: { retryChoice: true },
+  FALLBACK_CHAIN_EXHAUSTED: {},
   FILES_API: {},
   IMAGE_OFFLOAD_REQUIRED: {},
   INVALID_ADAPTER: {},
@@ -99,6 +100,39 @@ const CONNECTION_FAILURE_SET: ReadonlySet<string> = new Set(CONNECTION_FAILURE_C
  */
 export function isConnectionFailureCode(code: string): boolean {
   return CONNECTION_FAILURE_SET.has(code)
+}
+
+const AVAILABILITY_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'RATE_LIMIT',
+  'QUOTA',
+  'ACCOUNT_QUOTA',
+  'SERVER',
+  'TIMEOUT',
+  'TRANSPORT',
+  'STREAM_CLOSED',
+  'HTTP_429',
+  'SERVICE_UNAVAILABLE',
+])
+
+/**
+ * Whether a failure is a service-availability failure that a fallback chain may
+ * retry on the next entry: rate limit, quota exhaustion, server failure,
+ * timeout, transport or stream loss, or a normalized HTTP 429/5xx status.
+ * @param code - stable failure code from a failed model request.
+ * @returns true when the failure belongs to the availability set.
+ */
+export function isAvailabilityFailureCode(code: string): boolean {
+  return AVAILABILITY_FAILURE_CODES.has(code) || /^HTTP_5\d\d$/u.test(code)
+}
+
+/**
+ * Whether a failure means the provider or account quota is exhausted, which
+ * advances a fallback chain without retrying the same entry.
+ * @param code - stable failure code from a failed model request.
+ * @returns true for quota exhaustion failures.
+ */
+export function isQuotaFailureCode(code: string): boolean {
+  return code === 'QUOTA' || code === 'ACCOUNT_QUOTA' || code === 'HTTP_402'
 }
 
 /** Canonical provider-neutral code for a model request rejected because its context window was exceeded. */

@@ -162,6 +162,10 @@ interface SdkAssertions {
 }
 
 const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
+  'fallback-chain-switch': {
+    expectedFinalResponse: 'Fallback model answered.',
+    patches: [fileURLToPath(new URL('./fallback-chain-switch/runtime.cordis.yml', import.meta.url))],
+  },
   'session-resume': {
     resume: {
       model: 'deepseek-v4-pro',

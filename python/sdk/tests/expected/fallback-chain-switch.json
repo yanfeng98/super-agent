@@ -1,0 +1,36 @@
+{
+  "final_response": "Fallback model answered.",
+  "finish_reason": "completed",
+  "reason": {
+    "kind": "completed"
+  },
+  "switch": {
+    "chainId": "fast",
+    "turn": 1,
+    "step": 1,
+    "from": {
+      "index": 0,
+      "selection": {
+        "provider": "deepseek-official",
+        "model": "deepseek-v4-flash"
+      }
+    },
+    "to": {
+      "index": 1,
+      "selection": {
+        "provider": "deepseek-official",
+        "model": "deepseek-v4-pro"
+      }
+    },
+    "failure": {
+      "message": "provider rate limited the first entry",
+      "code": "RATE_LIMIT"
+    }
+  },
+  "notice": {
+    "kind": "model-fallback",
+    "form": "notice",
+    "summary": "deepseek-v4-flash → deepseek-v4-pro"
+  },
+  "notice_text": "[model fallback: deepseek-v4-flash is unavailable; the session continues with deepseek-v4-pro]"
+}

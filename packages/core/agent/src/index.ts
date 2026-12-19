@@ -23,7 +23,7 @@ export * from './runtime-types.ts'
 export * from './types.ts'
 export {
   AgentModel, modelSelectionProjectionDefinition, installModelSelection, modelChoiceOfOptions, agentOptionsOfChoice,
-  resolveModelChoiceSelection,
+  fallbackSwitchNotice, resolveModelChoiceSelection,
 } from './model-selection.ts'
 export type { ModelSelectionProjectionState } from './model-selection.ts'
 export type * from './projection.ts'

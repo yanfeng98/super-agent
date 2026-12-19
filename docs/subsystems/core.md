@@ -212,7 +212,7 @@ interface AgentOptions {
 
 Step preparation requires `provider` and `model` before prompt assembly. The deprecated `agent/request` hook may change request controls but must preserve that route. An explicit `reasoningEffort` seeds the first request on that route; exact-model resolution validates it, while omission allows the adapter default to materialize. When present, `maxTokens` must be a positive safe integer and caps every conversation-model request; omission allows the exact-model adapter default to materialize before the request header, or otherwise leaves provider behavior unchanged. An agent-scoped `deployment:persona-prefix` prompt section may shadow the global default persona.
 
-`AgentLoop` registers `modelSelection` on `ctx.sessionProjections` and exposes selection operations through each `agent.model` instance. The fold includes inherited fork history. `model/selection` records a complete ordinary choice and `model/chain-selection` records a fallback-chain choice, both without entering model history. A matching request header clears an ordinary `pending` choice, while a chain choice stays selected across ordinary headers; the latest request remains `lastUsed` as the active concrete entry. Adapter-defaulted effort is omitted so later requests resolve the default again. `next` is the pending choice or `lastUsed`, and is null only before either a choice or a request is recorded; in that case `AgentOptions` supplies the route or `fallbackChain`. The [Agent model API](../../packages/core/agent/README.md) describes selection precedence and resume policy.
+`AgentLoop` registers `modelSelection` on `ctx.sessionProjections` and exposes selection operations through each `agent.model` instance. The fold includes inherited fork history. `model/selection` records a complete ordinary choice and `model/chain-selection` records a fallback-chain choice, both without entering model history. A matching request header clears an ordinary `pending` choice, while a chain choice stays selected across ordinary headers; the latest request remains `lastUsed` as the active concrete entry. `model/fallback-switch` records the chain, entry positions and selections, failure facts, and turn and step of a successful fallback switch without entering model history. Adapter-defaulted effort is omitted so later requests resolve the default again. `next` is the pending choice or `lastUsed`, and is null only before either a choice or a request is recorded; in that case `AgentOptions` supplies the route or `fallbackChain`. `activeEntry` is the switch destination while its turn remains current, cleared by a new turn, ordinary selection, or another chain; `latestSwitch` retains the latest durable switch record. The [Agent model API](../../packages/core/agent/README.md) describes selection precedence and resume policy.
 
 ```ts type-equiv
 /** Agent-owned access to the model choice for future steps. */
@@ -264,6 +264,10 @@ interface ModelSelectionProjectionState {
   readonly lastUsed: ModelSelection | null
   /** Later recorded selection not yet retired by a matching ordinary request header. */
   readonly pending: ModelChoice | null
+  /** Entry that took over by fallback in the current turn. */
+  readonly activeEntry: FallbackChainActiveEntry | null
+  /** Latest durable fallback switch recorded in the session. */
+  readonly latestSwitch: FallbackSwitchEventData | null
 }
 ```
 
@@ -281,6 +285,13 @@ interface ModelSelectionProjection {
    * null while the Agent's initial options supply the route.
    */
   readonly next: ModelChoice | null
+  /**
+   * Entry that took over by fallback in the current turn, or null before a
+   * switch, after a new turn starts, or after a manual selection change.
+   */
+  readonly activeEntry: FallbackChainActiveEntry | null
+  /** Latest durable fallback switch recorded in the session, or null before one. */
+  readonly latestSwitch: FallbackSwitchEventData | null
 }
 ```
 
@@ -999,6 +1010,34 @@ Types: [Scoped](scope.md) · [UserMessage](session.md)
 
 Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
 
+<a id="agentmodel-switch--serial"></a>
+
+#### `agent/model-switch` — serial
+
+Prepare a fallback switch for the destination entry before the loop retries the failed step: validate the destination route, refresh model-dependent prompt controls, and apply model-switch context-pressure and compaction rules. A throw ends the turn and does not advance to a further entry. Runs before the switch event, notice, and retry request.
+
+```ts cordis-catalog
+/**
+ * Prepare a fallback switch for the destination entry before the loop
+ * retries the failed step: validate the destination route, refresh
+ * model-dependent prompt controls, and apply model-switch context-pressure
+ * and compaction rules. A throw ends the turn and does not advance to a
+ * further entry. Runs before the switch event, notice, and retry request.
+ * @param payload.agent - the agent switching entries.
+ * @param payload.turn - the open turn.
+ * @param payload.step - the step whose failed request is retried.
+ * @param payload.signal - the turn abort signal.
+ * @param payload.modelSelection - destination entry selection.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode serial
+ */
+'agent/model-switch'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; signal: AbortSignal; modelSelection: Readonly<ModelSelection> }): Promise<void> | void
+```
+
+Types: [Scoped](scope.md)
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
 <a id="agentpre-step--waterfall"></a>
 
 #### `agent/pre-step` — waterfall
@@ -1014,7 +1053,9 @@ Reject a proposed step or replace the messages that enter it. Calling `next()` p
  * @param payload.turn - the turn that will own the step.
  * @param payload.step - the step proposed by the loop.
  * @param payload.signal - the current turn's cancellation signal.
- * @param payload.modelSelection - captured step selection, retained across retries; omitted effort uses adapter defaults.
+ * @param payload.modelSelection - captured step selection for this attempt;
+ *   a fallback switch re-prepares a destination selection whose retry keeps it,
+ *   and omitted effort uses adapter defaults.
  * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
  * @mode waterfall
  */
@@ -1029,14 +1070,17 @@ Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/s
 
 #### `agent/request-error` — waterfall
 
-Handle one failed model-request attempt before the loop retries or closes its step. A listener returns `{ kind: 'retry' }` without calling `next()` when it owns recovery, or calls `next()` to delegate. The default `undefined` leaves the failure terminal.
+Handle one failed model-request attempt before the loop retries or closes its step. A listener returns `{ kind: 'retry' }` without calling `next()` when it owns recovery, or calls `next()` to delegate. The default `undefined` leaves the failure terminal. While a selected fallback chain is active, `fallbackChain` carries its per-entry retry limit; availability failures use a finite budget capped by that limit and quota failures delegate immediately so the loop advances to the next entry.
 
 ```ts cordis-catalog
 /**
  * Handle one failed model-request attempt before the loop retries or closes
  * its step. A listener returns `{ kind: 'retry' }` without calling `next()`
  * when it owns recovery, or calls `next()` to delegate. The default
- * `undefined` leaves the failure terminal.
+ * `undefined` leaves the failure terminal. While a selected fallback chain
+ * is active, `fallbackChain` carries its per-entry retry limit; availability
+ * failures use a finite budget capped by that limit and quota failures
+ * delegate immediately so the loop advances to the next entry.
  * @param payload.agent - the agent whose request failed.
  * @param payload.turn - the turn containing the failed request.
  * @param payload.step - the step containing the failed request attempt.
@@ -1044,10 +1088,11 @@ Handle one failed model-request attempt before the loop retries or closes its st
  * @param payload.failure - serializable facts normalized at the final adapter boundary.
  * @param payload.retryPolicy - the policy of the adapter registration that served the failed request.
  * @param payload.signal - the turn abort signal.
+ * @param payload.fallbackChain - active fallback-chain scope when a chain request failed.
  * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
  * @mode waterfall
  */
-'agent/request-error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal }, next: () => Promise<RequestErrorAction>): Promise<RequestErrorAction>
+'agent/request-error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal; fallbackChain?: { readonly retryLimit?: number } }, next: () => Promise<RequestErrorAction>): Promise<RequestErrorAction>
 ```
 
 Types: [LlmFailure](llm-streaming.md) · [ResolvedRetryPolicy](llm-streaming.md) · [Scoped](scope.md)

@@ -10,7 +10,7 @@ import type { Context, Events } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
 import type { Agent, RequestErrorAction } from '@deepseek-ai/dsh-agent'
-import { isConnectionFailureCode } from '@deepseek-ai/dsh-llm'
+import { isAvailabilityFailureCode, isConnectionFailureCode, isQuotaFailureCode, resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
 import type {
   LlmFailure, ResolvedConnectionRetryPolicy, ResolvedNormalRetryPolicy, ResolvedRetryBackoff, ResolvedRetryPolicy,
 } from '@deepseek-ai/dsh-llm'
@@ -107,6 +107,9 @@ function connectionFor(policy: ResolvedRetryPolicy, code: string): ResolvedConne
   return policy.mode === 'normal' && isConnectionFailureCode(code) ? policy.connection : undefined
 }
 
+/** Normal finite limits used when an unbounded provider mode runs under a fallback chain. */
+const NORMAL_FINITE_LIMITS: ResolvedNormalRetryPolicy = resolveRetryPolicy(undefined, 'llm-retry fallback-chain normal limit') as ResolvedNormalRetryPolicy
+
 function cancellableDelay(delayMs: number, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return Promise.resolve(false)
   return new Promise((resolve) => {
@@ -152,7 +155,9 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     stateSchema: llmRetryStateSchema,
     init: () => ({}),
     apply: (state, event) => {
-      if (event.type === 'step/start' || event.type === 'turn/end') return {}
+      if (event.type === 'step/start' || event.type === 'turn/end'
+        || event.type === 'model/fallback-switch' || event.type === 'model/selection'
+        || event.type === 'model/chain-selection') return {}
       if (event.type !== 'llm/retry') return state
       const key = retryStateKey(event.data.provider, event.data.policyKey)
       const entry = state[key]
@@ -185,30 +190,18 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     signal: AbortSignal,
   ): Promise<RequestErrorAction> {
     const fusedSignal = AbortSignal.any([signal, lifetime.signal])
-    const eventData: LlmRetryEventData = policy.mode === 'normal'
-      ? {
-        retryId,
-        turn,
-        step,
-        provider,
-        mode: policy.mode,
-        policyKey,
-        retry,
-        ...maxRetries === undefined ? {} : { maxRetries },
-        delayMs,
-        failure,
-      }
-      : {
-        retryId,
-        turn,
-        step,
-        provider,
-        mode: policy.mode,
-        policyKey,
-        retry,
-        delayMs,
-        failure,
-      }
+    const eventData: LlmRetryEventData = {
+      retryId,
+      turn,
+      step,
+      provider,
+      mode: policy.mode,
+      policyKey,
+      retry,
+      ...maxRetries === undefined ? {} : { maxRetries },
+      delayMs,
+      failure,
+    }
     agent.session.append('llm/retry', eventData)
     if (!await cancellableDelay(delayMs, fusedSignal)) return
     agent.session.append('llm/retry-started', { retryId, turn, step, retry })
@@ -216,17 +209,22 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
   }
 
   async function recover(
-    { agent, turn, step, provider, failure, retryPolicy: policy, signal }: Parameters<Events['agent/request-error']>[0],
+    { agent, turn, step, provider, failure, retryPolicy: policy, signal, fallbackChain }: Parameters<Events['agent/request-error']>[0],
     next: () => Promise<RequestErrorAction>,
   ): Promise<RequestErrorAction> {
     if (policy === undefined) return next()
     const llmRetryProjectionHandle = await projectionReady
     if (signal.aborted || ctx.fiber.uid === null || lifetime.signal.aborted) return
+    const chainScoped = fallbackChain !== undefined
+    const availability = isAvailabilityFailureCode(failure.code)
+    if (chainScoped && availability && isQuotaFailureCode(failure.code)) return next()
+    let alwaysDownstream: DownstreamOutcome | undefined
     if (policy.mode === 'always') {
       const fusedSignal = AbortSignal.any([signal, lifetime.signal])
       // The loop and plugin lifetime stay open until delegated recovery settles.
       // An abort then wins before the decision or fallback can mutate later state.
       const downstream = await settleDownstream(next)
+      alwaysDownstream = downstream
       if (fusedSignal.aborted) return
       if (downstream.type === 'error') {
         ctx.logger.warn(
@@ -240,6 +238,13 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     } else if (!policy.retryableCodes.includes(failure.code)) {
       return next()
     }
+    // Always mode already settled its downstream recovery; reuse that outcome
+    // instead of invoking the waterfall's next callback twice.
+    const delegate = async (): Promise<RequestErrorAction> => {
+      if (alwaysDownstream === undefined) return next()
+      if (alwaysDownstream.type === 'error') throw alwaysDownstream.error
+      return alwaysDownstream.decision
+    }
 
     const connection = connectionFor(policy, failure.code)
     const policyKey = connection !== undefined && policy.mode === 'normal'
@@ -249,11 +254,34 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     const previous = retryState[retryStateKey(provider, policyKey)]
     const previousRetry = previous?.retry ?? 0
     // A connection chain has its own budget and backoff; an unbounded chain
-    // keeps reconnecting until success, cancellation, or disposal.
-    const maxRetries = connection === undefined
-      ? policy.mode === 'normal' ? policy.maxRetries : undefined
-      : connection.unbounded ? undefined : connection.maxRetries
-    if (maxRetries !== undefined && previousRetry >= maxRetries) return next()
+    // keeps reconnecting until success, cancellation, or disposal. A selected
+    // fallback chain gives availability failures a finite per-entry budget so
+    // the loop can advance: explicit chain limits cap finite policies, and
+    // unbounded provider modes use the chain limit or their normal finite limit.
+    let maxRetries: number | undefined
+    if (connection === undefined) {
+      if (policy.mode === 'normal') {
+        maxRetries = policy.maxRetries
+        if (chainScoped && availability && fallbackChain.retryLimit !== undefined) {
+          maxRetries = Math.min(maxRetries, fallbackChain.retryLimit)
+        }
+      } else if (chainScoped && availability) {
+        maxRetries = fallbackChain.retryLimit
+          ?? (isConnectionFailureCode(failure.code)
+            ? NORMAL_FINITE_LIMITS.connection.maxRetries
+            : NORMAL_FINITE_LIMITS.maxRetries)
+      }
+    } else if (connection.unbounded) {
+      if (chainScoped && availability) {
+        maxRetries = fallbackChain.retryLimit ?? connection.maxRetries
+      }
+    } else {
+      maxRetries = connection.maxRetries
+      if (chainScoped && availability && fallbackChain.retryLimit !== undefined) {
+        maxRetries = Math.min(maxRetries, fallbackChain.retryLimit)
+      }
+    }
+    if (maxRetries !== undefined && previousRetry >= maxRetries) return delegate()
     const retry = previousRetry + 1
     const retryId = previous?.retryId ?? brandString<RetryId>(randomUUID())
     const backoffPolicy: ResolvedRetryBackoff = connection ?? policy
@@ -264,7 +292,8 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
       if (failure.providerRetryAfterMs > backoffPolicy.maxDelayMs) {
         // Bounded chains honor the provider instruction by delegating; always
         // mode and unbounded connection chains keep reconnecting locally.
-        if (maxRetries !== undefined) return next()
+        const unboundedMode = policy.mode === 'always' || (connection !== undefined && connection.unbounded)
+        if (maxRetries !== undefined && !unboundedMode) return delegate()
         delayMs = localDelay(backoffPolicy, retry, random)
       } else {
         delayMs = failure.providerRetryAfterMs

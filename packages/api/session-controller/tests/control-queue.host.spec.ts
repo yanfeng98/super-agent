@@ -119,7 +119,7 @@ describe('Session control Inbox projection', () => {
         type: 'projection',
         seq: 0,
         changes: [
-          { key: 'modelSelection', val: { lastUsed: null, next: null } },
+          { key: 'modelSelection', val: { lastUsed: null, next: null, activeEntry: null, latestSwitch: null } },
           { key: 'inbox', val: { 'next-turn': [{ id: pending.id }], 'next-step': [] } },
         ],
       },

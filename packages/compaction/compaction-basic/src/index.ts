@@ -188,31 +188,42 @@ export class BasicCompactionEngine extends CompactionEngine {
       )
     }
 
+    // The step's route is fixed here, and the claimed input is still
+    // recoverable: a failure returns it to the queue instead of losing it
+    // behind `step/start`. The previous route summarizes the history. A
+    // fallback switch applies the same check before its retry request.
+    const prepareSwitch = async (
+      agent: Agent,
+      signal: AbortSignal,
+      modelSelection: Readonly<ModelSelection>,
+    ): Promise<boolean> => {
+      if (signal.aborted) return false
+      const switched = switchedHeader(agent.session.requestHeader(), modelSelection)
+      if (switched === undefined) return false
+      try {
+        const result = await this.compactPressure(agent, switched, signal, true)
+        if (result !== null) logResult(result, 'model switch')
+      } catch (error: unknown) {
+        signal.throwIfAborted()
+        const message = error instanceof Error ? error.message : String(error)
+        throw new LlmError(
+          `Cannot switch to ${modelSelection.provider}/${modelSelection.model}: context compaction failed: ${message}. `
+          + 'The previous request model is preserved; retry or select a model with a larger context window.',
+          'MODEL_SWITCH_COMPACTION_FAILED',
+          { cause: error },
+        )
+      }
+      return true
+    }
+    ctx.on('agent/model-switch', async ({ agent, signal, modelSelection }) => {
+      await prepareSwitch(agent, signal, modelSelection)
+    })
     ctx.on('agent/pre-step', async (
       { agent, signal, modelSelection },
       next,
     ): Promise<PreStepDecision> => {
       if (signal.aborted) return next()
-      const switched = switchedHeader(agent.session.requestHeader(), modelSelection)
-      if (switched !== undefined) {
-        // The step's route is fixed here, and the claimed input is still
-        // recoverable: a failure returns it to the queue instead of losing it
-        // behind `step/start`. The previous route summarizes the history.
-        try {
-          const result = await this.compactPressure(agent, switched, signal, true)
-          if (result !== null) logResult(result, 'model switch')
-        } catch (error: unknown) {
-          signal.throwIfAborted()
-          const message = error instanceof Error ? error.message : String(error)
-          throw new LlmError(
-            `Cannot switch to ${modelSelection.provider}/${modelSelection.model}: context compaction failed: ${message}. `
-            + 'The previous request model is preserved; retry or select a model with a larger context window.',
-            'MODEL_SWITCH_COMPACTION_FAILED',
-            { cause: error },
-          )
-        }
-        return next()
-      }
+      if (await prepareSwitch(agent, signal, modelSelection)) return next()
       try {
         const result = await this.compactIfNeeded(agent, 'pressure', signal)
         if (result !== null) logResult(result, 'step pressure')

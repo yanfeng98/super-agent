@@ -215,6 +215,19 @@ export function ModelSelect(
   const chainLabel = currentChain === null
     ? undefined
     : selectedChain?.name ?? t('trigger.chainUnavailable', { chain: String(currentChain.chainId) })
+  const activeEntry = currentChain === null || state.activeEntry === null
+    || String(state.activeEntry.chainId) !== String(currentChain.chainId)
+    ? null
+    : state.activeEntry
+  const activeEntryName = activeEntry === null
+    ? undefined
+    : state.groups.find(group => group.id === activeEntry.selection.provider)
+      ?.models.find(model => model.id === activeEntry.selection.model)?.name
+      ?? activeEntry.selection.model
+  const chainDisplayLabel = selectedChain !== undefined && activeEntryName !== undefined
+    ? t('chain.activeEntry', { chain: selectedChain.name, entry: activeEntryName })
+    : chainLabel
+  const chainFellBack = activeEntry !== null && activeEntry.index > 0
   const hidesOff = currentChoice !== undefined && OFF_HIDDEN_PROVIDERS.has(currentChoice.selection.provider)
   const effortChoices = useMemo<readonly EffortChoice[]>(() => {
     if (reasoning === undefined) return []
@@ -521,7 +534,7 @@ export function ModelSelect(
   const modelLabel = waiting
     ? t('trigger.loading')
     : currentChoice?.model.name
-      ?? chainLabel
+      ?? chainDisplayLabel
       ?? t('trigger.fallback')
   const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
   const hasSelectionLabel = currentChoice !== undefined || currentChain !== null
@@ -613,6 +626,11 @@ export function ModelSelect(
               ? <span data-chain-id={String(currentChain.chainId)}>{modelLabel}</span>
               : modelLabel}
         </span>
+        {currentChoice === undefined && chainFellBack && (
+          <span className={css.fallbackTag} data-fallback-indicator>
+            <Tag tone="warning">{t('chain.fallback')}</Tag>
+          </span>
+        )}
         {effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
         {busy
           ? <StateDot state="ongoing" />
@@ -785,6 +803,13 @@ export function ModelSelect(
                         >
                           <span className={css.optionCopy}>
                             <span className={css.modelName}>{chain.name}</span>
+                            {selected && activeEntryName !== undefined && (
+                              <span className={css.chainEntry} data-chain-active-entry>
+                                {chainFellBack
+                                  ? t('chain.fallbackEntry', { entry: activeEntryName })
+                                  : activeEntryName}
+                              </span>
+                            )}
                           </span>
                           <span className={css.check}>
                             {pending !== null && isFallbackChainChoice(pending)

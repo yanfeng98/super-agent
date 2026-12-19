@@ -352,7 +352,9 @@ declare module '@deepseek-ai/cordis' {
      * @param payload.turn - the turn that will own the step.
      * @param payload.step - the step proposed by the loop.
      * @param payload.signal - the current turn's cancellation signal.
-     * @param payload.modelSelection - captured step selection, retained across retries; omitted effort uses adapter defaults.
+     * @param payload.modelSelection - captured step selection for this attempt;
+     *   a fallback switch re-prepares a destination selection whose retry keeps it,
+     *   and omitted effort uses adapter defaults.
      * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
      * @mode waterfall
      */
@@ -384,7 +386,10 @@ declare module '@deepseek-ai/cordis' {
      * Handle one failed model-request attempt before the loop retries or closes
      * its step. A listener returns `{ kind: 'retry' }` without calling `next()`
      * when it owns recovery, or calls `next()` to delegate. The default
-     * `undefined` leaves the failure terminal.
+     * `undefined` leaves the failure terminal. While a selected fallback chain
+     * is active, `fallbackChain` carries its per-entry retry limit; availability
+     * failures use a finite budget capped by that limit and quota failures
+     * delegate immediately so the loop advances to the next entry.
      * @param payload.agent - the agent whose request failed.
      * @param payload.turn - the turn containing the failed request.
      * @param payload.step - the step containing the failed request attempt.
@@ -392,10 +397,26 @@ declare module '@deepseek-ai/cordis' {
      * @param payload.failure - serializable facts normalized at the final adapter boundary.
      * @param payload.retryPolicy - the policy of the adapter registration that served the failed request.
      * @param payload.signal - the turn abort signal.
+     * @param payload.fallbackChain - active fallback-chain scope when a chain request failed.
      * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
      * @mode waterfall
      */
-    'agent/request-error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal }, next: () => Promise<RequestErrorAction>): Promise<RequestErrorAction>
+    'agent/request-error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal; fallbackChain?: { readonly retryLimit?: number } }, next: () => Promise<RequestErrorAction>): Promise<RequestErrorAction>
+    /**
+     * Prepare a fallback switch for the destination entry before the loop
+     * retries the failed step: validate the destination route, refresh
+     * model-dependent prompt controls, and apply model-switch context-pressure
+     * and compaction rules. A throw ends the turn and does not advance to a
+     * further entry. Runs before the switch event, notice, and retry request.
+     * @param payload.agent - the agent switching entries.
+     * @param payload.turn - the open turn.
+     * @param payload.step - the step whose failed request is retried.
+     * @param payload.signal - the turn abort signal.
+     * @param payload.modelSelection - destination entry selection.
+     * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+     * @mode serial
+     */
+    'agent/model-switch'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; signal: AbortSignal; modelSelection: Readonly<ModelSelection> }): Promise<void> | void
     /**
      * Process-local assistant-stream publication. Chunk frames are transient;
      * the loop appends one final v2 `assistant/message` or `assistant/attempt`

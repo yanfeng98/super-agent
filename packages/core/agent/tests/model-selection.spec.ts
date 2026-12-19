@@ -83,7 +83,9 @@ describe('Session model selection', () => {
     expect(h.current()).toBeUndefined()
     h.agent.options.model = 'a0'
     expect(h.current()).toEqual(INITIAL)
-    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({ lastUsed: null, next: null })
+    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
+      lastUsed: null, next: null, activeEntry: null, latestSwitch: null,
+    })
 
     h.record(INITIAL)
     expect(h.session.snapshotEvents()).toMatchObject([{ type: 'model/selection', data: INITIAL }])
@@ -121,7 +123,7 @@ describe('Session model selection', () => {
     const restoredModel = new AgentModel(() => projection.stateOf(restored), restored, {})
     expect(restoredModel.current()).toEqual(selected)
     h.header(selected)
-    expect(h.state()).toEqual({ lastUsed: selected, pending: null })
+    expect(h.state()).toEqual({ lastUsed: selected, pending: null, activeEntry: null, latestSwitch: null })
     expect(h.current()).toEqual(selected)
     const state = h.state()
     h.header(selected)
@@ -133,9 +135,11 @@ describe('Session model selection', () => {
     const selected = { provider: 'beta', model: 'b1' }
     h.record(selected)
     h.header({ ...selected, reasoningEffort: brandString<ReasoningEffortId>('high') }, { reasoningEffort: true })
-    expect(h.state()).toEqual({ lastUsed: selected, pending: null })
+    expect(h.state()).toEqual({ lastUsed: selected, pending: null, activeEntry: null, latestSwitch: null })
     expect(h.current()).toEqual(selected)
-    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({ lastUsed: selected, next: selected })
+    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
+      lastUsed: selected, next: selected, activeEntry: null, latestSwitch: null,
+    })
     h.header({ ...selected, reasoningEffort: brandString<ReasoningEffortId>('low') })
     expect(h.current()).toEqual({ ...selected, reasoningEffort: 'low' })
   })
@@ -176,14 +180,16 @@ describe('Session model selection', () => {
     const fallback = { provider: 'child', model: 'initial' }
     const model = new AgentModel(() => projection.stateOf(child), child, fallback)
     expect(model.current()).toEqual(inheritedSelection)
-    expect(h.ctx.sessionProjections.getProjections(child).values.modelSelection).toEqual({ lastUsed: INITIAL, next: inheritedSelection })
+    expect(h.ctx.sessionProjections.getProjections(child).values.modelSelection).toEqual({
+      lastUsed: INITIAL, next: inheritedSelection, activeEntry: null, latestSwitch: null,
+    })
 
     const ownSelection = { provider: 'child', model: 'selected' }
     model.select(ownSelection)
     child.append('request/header', { header: { config: { provider: 'child', model: 'earlier' } }, reason: 'initial' })
     expect(model.current()).toEqual(ownSelection)
     expect(h.ctx.sessionProjections.getProjections(child).values.modelSelection).toEqual({
-      lastUsed: { provider: 'child', model: 'earlier' }, next: ownSelection,
+      lastUsed: { provider: 'child', model: 'earlier' }, next: ownSelection, activeEntry: null, latestSwitch: null,
     })
   })
 
@@ -220,7 +226,9 @@ describe('Session model selection', () => {
     // The current row seeds the fold, so only the events after its seq apply.
     expect(rows.modelSelection?.seq).toBe(checkpointSeq)
     const suffix = restoreCheckpoint(h.ctx, rows, log)
-    expect(complete.snapshot.values.modelSelection).toEqual({ lastUsed: ownSelection, next: ownSelection })
+    expect(complete.snapshot.values.modelSelection).toEqual({
+      lastUsed: ownSelection, next: ownSelection, activeEntry: null, latestSwitch: null,
+    })
     expect(old).toEqual(complete)
     expect(suffix).toEqual(complete)
     expect(model.current()).toEqual(ownSelection)
@@ -303,16 +311,16 @@ describe('Fallback-chain model choices', () => {
       type: 'model/chain-selection', data: { chainId: 'fast' },
     })
     expect(h.current()).toEqual(chain)
-    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: chain })
+    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: chain, activeEntry: null, latestSwitch: null })
     expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
-      lastUsed: INITIAL, next: chain,
+      lastUsed: INITIAL, next: chain, activeEntry: null, latestSwitch: null,
     })
     // Re-selecting the same chain is a no-op and an unrelated header keeps the choice.
     h.record(chain)
     h.header(first)
-    expect(h.state()).toEqual({ lastUsed: first, pending: chain })
+    expect(h.state()).toEqual({ lastUsed: first, pending: chain, activeEntry: null, latestSwitch: null })
     expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
-      lastUsed: first, next: chain,
+      lastUsed: first, next: chain, activeEntry: null, latestSwitch: null,
     })
     expect(h.current()).toEqual(chain)
 
@@ -327,14 +335,14 @@ describe('Fallback-chain model choices', () => {
     const restoredModel = new AgentModel(() => restoredProjection.stateOf(restored), restored, {})
     expect(restoredModel.current()).toEqual(chain)
     expect(modelSelectionProjectionDefinition.wire.view(restoredProjection.stateOf(restored))).toEqual({
-      lastUsed: first, next: chain,
+      lastUsed: first, next: chain, activeEntry: null, latestSwitch: null,
     })
 
     // Selecting an ordinary model ends the chain choice even when its route matches an entry.
     const ordinary = { provider: 'alpha', model: first.model, reasoningEffort: first.reasoningEffort }
     h.record(ordinary)
     expect(h.session.snapshotEvents().at(-1)).toMatchObject({ type: 'model/selection', data: ordinary })
-    expect(h.state()).toEqual({ lastUsed: first, pending: ordinary })
+    expect(h.state()).toEqual({ lastUsed: first, pending: ordinary, activeEntry: null, latestSwitch: null })
     expect(h.current()).toEqual(ordinary)
   })
 
@@ -342,11 +350,69 @@ describe('Fallback-chain model choices', () => {
     const h = await harness()
     h.record(INITIAL)
     h.header(INITIAL)
-    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: null })
+    expect(h.state()).toEqual({ lastUsed: INITIAL, pending: null, activeEntry: null, latestSwitch: null })
     h.record(chain)
     const state = h.state()
     h.session.append('model/chain-selection', { chainId: chain.chainId })
     h.session.append('user/message', INPUT, { surfaceOp: 'append' })
     expect(h.state()).toBe(state)
+  })
+
+  it('exposes the active fallback entry and latest switch across reload, reset, and manual selection', async () => {
+    const h = await harness()
+    h.record(chain)
+    h.header(first)
+    const second = { provider: 'beta', model: 'second', reasoningEffort: brandString<ReasoningEffortId>('low') }
+    const switchData = {
+      chainId: chain.chainId,
+      turn: 1,
+      step: 1,
+      from: { index: 0, selection: first },
+      to: { index: 1, selection: second },
+      failure: { message: 'busy', code: 'RATE_LIMIT' },
+    }
+    h.session.append('model/fallback-switch', switchData)
+    expect(h.ctx.sessionProjections.getProjections(h.session).values.modelSelection).toEqual({
+      lastUsed: first,
+      next: chain,
+      activeEntry: { chainId: 'fast', index: 1, selection: second },
+      latestSwitch: switchData,
+    })
+    h.header(second)
+    expect(h.state()).toEqual({
+      lastUsed: second,
+      pending: chain,
+      activeEntry: { chainId: 'fast', index: 1, selection: second },
+      latestSwitch: switchData,
+    })
+
+    // Reload from the durable log rebuilds the same active entry and latest switch view.
+    const restoredCtx = new Context()
+    onTestFinished(() => restoredCtx.fiber.dispose())
+    await restoredCtx.plugin(MemorySessionDataService)
+    const restored = await createUnpublishedSession(restoredCtx, {
+      id: brandString<SessionId>('switch-restored'), seed: h.session.snapshotEvents(),
+    })
+    const restoredProjection = await h.ctx.sessionProjections.register(modelSelectionProjectionDefinition)
+    expect(modelSelectionProjectionDefinition.wire.view(restoredProjection.stateOf(restored))).toEqual({
+      lastUsed: second,
+      next: chain,
+      activeEntry: { chainId: 'fast', index: 1, selection: second },
+      latestSwitch: switchData,
+    })
+
+    // A new turn clears the active fallback entry but retains the durable latest switch.
+    h.session.append('turn/start', { turn: 2 })
+    expect(h.state()).toEqual({
+      lastUsed: second,
+      pending: chain,
+      activeEntry: null,
+      latestSwitch: switchData,
+    })
+
+    // Another switch followed by a manual ordinary selection clears the active entry.
+    h.session.append('model/fallback-switch', switchData)
+    h.record({ provider: 'alpha', model: 'manual' })
+    expect(h.state()).toMatchObject({ activeEntry: null, latestSwitch: switchData })
   })
 })

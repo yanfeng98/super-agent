@@ -1,0 +1,30 @@
+# Give the SDK scenario a two-entry chain and select it on Agent creation. The
+# zero retry limit makes the first availability failure advance to the second
+# entry in the same turn before the retry request succeeds.
+- id: llm
+  config:
+    fallbackChains:
+      - id: fast
+        name: Fast chain
+        retryLimit: 0
+        entries:
+          - provider: deepseek-official
+            model: deepseek-v4-flash
+          - provider: deepseek-official
+            model: deepseek-v4-pro
+
+- insert:
+    - id: fallback-chain-driver
+      name: './fallback-chain-driver.mjs'
+
+- id: llm-replay
+  name: '@deepseek-ai/dsh-llm-replay'
+  config:
+    providers:
+      - id: deepseek-official
+        name: DeepSeek
+        models:
+          - id: deepseek-v4-flash
+            contextWindow: 1000000
+          - id: deepseek-v4-pro
+            contextWindow: 1000000
