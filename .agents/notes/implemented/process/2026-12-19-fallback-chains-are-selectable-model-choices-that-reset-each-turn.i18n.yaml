@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-19-fallback-chains-are-selectable-model-choices-that-reset-each-turn.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-19-fallback-chains-are-selectable-model-choices-that-reset-each-turn.md
+/agent-note-fallback-chains-are-selectable-model-choices-that-reset-each-turn:
+  en: 06eb7b9c1b1700eb
+  zh: f58549d0df97976a
+/agent-note-fallback-chains-are-selectable-model-choices-that-reset-each-turn/problem:
+  en: 3a6741313d64b549
+  zh: e8dfaa5e81ef8007
+/agent-note-fallback-chains-are-selectable-model-choices-that-reset-each-turn/decision:
+  en: c82c5195ffcf7ff5
+  zh: 682f53d872370b05
+/agent-note-fallback-chains-are-selectable-model-choices-that-reset-each-turn/alternatives-considered:
+  en: 6982a2bd268bdc18
+  zh: 65044cfc4ce64510
+/agent-note-fallback-chains-are-selectable-model-choices-that-reset-each-turn/consequences:
+  en: 445202f769a439d7
+  zh: 6e4b3858683c66aa
