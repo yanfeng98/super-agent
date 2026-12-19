@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-19-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-19-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies.md
+/agent-note-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies:
+  en: 078d0966f4ebcd09
+  zh: 5560f8e5a54b662e
+/agent-note-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies/problem:
+  en: 6cd4cc58a2293fa0
+  zh: 6184715131e67fd5
+/agent-note-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies/decision:
+  en: c269ef1a6f0df3cf
+  zh: ed5d597499973b9b
+/agent-note-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies/alternatives-considered:
+  en: af1eb5b457f5ae44
+  zh: d80d89f297cde727
+/agent-note-fallback-chains-bound-retries-and-take-precedence-over-unbounded-retry-policies/consequences:
+  en: 9f876a664c33cd73
+  zh: a406ed60a6f02dd1
