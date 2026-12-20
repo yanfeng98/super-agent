@@ -17,6 +17,7 @@ import CommandRuntime from '@deepseek-ai/dsh-commands'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+import PlanModeController from '@deepseek-ai/dsh-plan-mode'
 import UltraworkModeController, { resolveConfig, type UltraworkModeConfig } from '../src/index.ts'
 import { ULTRAWORK_DIRECTIVE } from '../src/directive.ts'
 import { ultraworkProjectionDefinition } from '../src/projection.ts'
@@ -67,6 +68,15 @@ async function setup(config?: UltraworkModeConfig): Promise<Context> {
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(UltraworkModeController, config)
+  return ctx
+}
+
+const COEXISTENCE_PLAN_SECTION = 'Test plan-mode instructions for coexistence.'
+
+/** Mount both modes in one context so the directive seam sees a real plan-mode read. */
+async function coexistenceSetup(): Promise<Context> {
+  const ctx = await setup()
+  await ctx.plugin(PlanModeController, { section: COEXISTENCE_PLAN_SECTION })
   return ctx
 }
 
@@ -253,6 +263,61 @@ describe('the assembled request', () => {
     expect(after.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
     expect(after.sections.find(section => section.name === 'ultrawork:status')?.text)
       .toBe('Ultrawork mode is inactive. The ultrawork directive no longer applies.')
+  })
+})
+
+describe('coexistence with plan mode', () => {
+  it('withholds ultrawork guidance while plan mode is active and restores it on exit', async () => {
+    const ctx = await coexistenceSetup()
+    const agent = await agentWithSession(ctx, 'coexist-agent')
+    ctx.ultraworkMode.set(agent, true)
+
+    const ultraworkOnly = await assembleFor(ctx, agent)
+    expect(ultraworkOnly.sections.find(section => section.name === 'ultrawork:directive')?.text)
+      .toBe(ULTRAWORK_DIRECTIVE)
+
+    ctx.planMode.set(agent, true)
+    const planned = await assembleFor(ctx, agent)
+    expect(planned.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
+    expect(planned.sections.find(section => section.name === 'ultrawork:status')?.text).toBe('')
+    expect(planned.sections.find(section => section.name === 'plan:policy')?.text)
+      .toContain(COEXISTENCE_PLAN_SECTION)
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: true })
+
+    ctx.planMode.set(agent, false)
+    const resumed = await assembleFor(ctx, agent)
+    expect(resumed.sections.find(section => section.name === 'ultrawork:directive')?.text)
+      .toBe(ULTRAWORK_DIRECTIVE)
+    expect(resumed.sections.find(section => section.name === 'ultrawork:status')?.text)
+      .toBe('Ultrawork mode is active. Follow the ultrawork directive.')
+  })
+
+  it('treats a pending plan-mode selection as active for directive suppression', async () => {
+    const ctx = await coexistenceSetup()
+    const agent = await agentWithSession(ctx, 'coexist-pending-agent')
+    ctx.ultraworkMode.set(agent, true)
+    openTurn(agent.session)
+    ctx.planMode.set(agent, true)
+
+    expect(ctx.planMode.get(agent)).toEqual({ active: false, pending: true })
+    const assembly = await assembleFor(ctx, agent)
+    expect(assembly.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
+    expect(assembly.sections.find(section => section.name === 'plan:policy')?.text)
+      .toContain(COEXISTENCE_PLAN_SECTION)
+  })
+
+  it('never places ultrawork and active plan guidance in one request', async () => {
+    const ctx = await coexistenceSetup()
+    const agent = await agentWithSession(ctx, 'coexist-no-conflict-agent')
+    ctx.ultraworkMode.set(agent, true)
+    ctx.planMode.set(agent, true)
+
+    const assembly = await assembleFor(ctx, agent)
+    const text = assembly.sections.map(section => section.text).join('\n')
+    expect(text).not.toContain('Follow the ultrawork directive')
+    expect(text).not.toContain('Keep working until the task is genuinely done')
+    expect(assembly.sections.find(section => section.name === 'plan:status')?.text)
+      .toBe('Plan mode is active. Follow the plan-mode instructions.')
   })
 })
 

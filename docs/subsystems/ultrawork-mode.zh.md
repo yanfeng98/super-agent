@@ -14,7 +14,7 @@
 
 ## 指令与命令
 
-规范指令正文位于包的 `src/directive.ts`，仅在模式激活时渲染为 `ultrawork:directive` [系统提示段落](system-prompt.zh.md)。可选的部署 `section` 会追加在该正文之后；无配置时正文保持不变，无效的 `section` 会在插件加载时失败（见[配置目录](../config-catalog.zh.md#deepseek-aidsh-ultrawork-mode)）。`ultrawork:status` 告诉模型指令何时生效或撤销。此处不引入其他模式交互。当 [`ctx.commands`](commands.zh.md) 被组合时，插件注册 `/ultrawork [off|message]`：不带参数选择激活或报告状态，精确参数 `off` 选择关闭并取消待生效进入，其他非空消息选择激活并通过 `agent.steer()` 将文本作为下一步的普通日志用户消息提交。命令输出不进入模型历史。
+规范指令正文位于包的 `src/directive.ts`，仅在模式激活时渲染为 `ultrawork:directive` [系统提示段落](system-prompt.zh.md)。可选的部署 `section` 会追加在该正文之后；无配置时正文保持不变，无效的 `section` 会在插件加载时失败（见[配置目录](../config-catalog.zh.md#deepseek-aidsh-ultrawork-mode)）。`ultrawork:status` 告诉模型指令何时生效或撤销。计划模式被选择或激活时，`ultrawork:directive` 与 `ultrawork:status` 都不渲染，避免同一请求中两种模式给出冲突指导；退出计划模式后恢复显示。自动续跑继续沿用既有的计划模式暂停。当 [`ctx.commands`](commands.zh.md) 被组合时，插件注册 `/ultrawork [off|message]`：不带参数选择激活或报告状态，精确参数 `off` 选择关闭并取消待生效进入，其他非空消息选择激活并通过 `agent.steer()` 将文本作为下一步的普通日志用户消息提交。命令输出不进入模型历史。
 
 ## 完成操作
 

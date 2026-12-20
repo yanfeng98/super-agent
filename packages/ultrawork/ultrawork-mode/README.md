@@ -78,7 +78,7 @@ The command child activates only when a commands service is composed. It maps ba
 
 ### The bundled directive
 
-The canonical directive body lives in [`src/directive.ts`](src/directive.ts) and is registered as the `ultrawork:directive` section only while the mode is active. `ultrawork:status` tells the model when the directive is in force or withdrawn. Deployment policy may append text after the bundled body but never replaces it.
+The canonical directive body lives in [`src/directive.ts`](src/directive.ts) and is registered as the `ultrawork:directive` section only while the mode is active and plan mode is not selected. `ultrawork:status` tells the model when the directive is in force or withdrawn and is withheld under plan mode too. Deployment policy may append text after the bundled body but never replaces it.
 
 ### Session projection unit
 
@@ -116,7 +116,7 @@ The package requires `ctx.sessionProjections` and awaits registration of the `ul
 
 #### What the model sees
 
-The active mode contributes `ultrawork:directive` with the canonical six-behavior body and the commit-authorization limit. A configured deployment section follows the bundled body. A separate `ultrawork:status` states whether the mode is active or inactive. Exiting withdraws the directive: the current assembly contributes no directive text, and the next request records that the earlier instructions no longer apply.
+The active mode contributes `ultrawork:directive` with the canonical six-behavior body and the commit-authorization limit. A configured deployment section follows the bundled body. A separate `ultrawork:status` states whether the mode is active or inactive. Plan mode suppresses both sections, so plan guidance is the only work-mode guidance in that request. Exiting withdraws the directive: the current assembly contributes no directive text, and the next request records that the earlier instructions no longer apply.
 
 ##### Bundled directive
 

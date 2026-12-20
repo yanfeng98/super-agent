@@ -21,6 +21,7 @@ import type { ContextFormed, UserMessage } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
+import type {} from '@deepseek-ai/dsh-plan-mode'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { ULTRAWORK_DIRECTIVE } from './directive.ts'
@@ -135,6 +136,7 @@ export class UltraworkModeController extends Service {
       order: ctx.systemPrompt.getSectionOrder('ULTRAWORK_DIRECTIVE'),
       text: (context) => {
         if (context.agent === undefined) return ''
+        if (this.planActive(context.agent)) return ''
         return this.selectedActive(context.agent.session) ? this.directiveText() : ''
       },
     })
@@ -145,6 +147,7 @@ export class UltraworkModeController extends Service {
       replacement: '',
       text: (context) => {
         if (context.agent === undefined) return ''
+        if (this.planActive(context.agent)) return ''
         const state = this.ultraworkState(context.agent.session)
         const pending = this.pendingIntents.get(context.agent.session)
         const active = pending?.active ?? state.active
@@ -271,6 +274,18 @@ export class UltraworkModeController extends Service {
 
   private hasOpenTurn(session: Session): boolean {
     return this.ctx.agents.turnBoundaryOf(session).openTurnStartSeq !== null
+  }
+
+  /**
+   * Whether plan mode owns the request, including a selection awaiting the
+   * next accepted step. Ultrawork guidance yields while plan mode is selected.
+   */
+  private planActive(agent: Agent): boolean {
+    const presets = this.ctx.get('agentPresets')
+    const plan = presets?.serviceFor(agent, 'planMode') ?? this.ctx.get('planMode')
+    if (plan === undefined) return false
+    const view = plan.get(agent)
+    return view.pending ?? view.active
   }
 
   private ultraworkState(session: Session): UltraworkUnitState {
