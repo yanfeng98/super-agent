@@ -16,6 +16,7 @@
     "src/commands.ts",
     "src/delete.ts",
     "src/edit.ts",
+    "src/fork-cut.ts",
     "src/control.ts",
     "src/history.ts",
     "src/history/controller.ts",
@@ -55,6 +56,9 @@
     },
     {
       "path": "../../core/session"
+    },
+    {
+      "path": "../../core/session-data"
     },
     {
       "path": "../../core/session-store"

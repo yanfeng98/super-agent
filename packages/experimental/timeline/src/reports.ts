@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import { resolveModelChoiceSelection } from '@deepseek-ai/dsh-agent'
+import type { Agent, ModelChoice, ModelSelection } from '@deepseek-ai/dsh-agent'
 import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
 import { newId, reportId } from './records.ts'
 import type { IntervalReport, StoredRequest } from './records.ts'
@@ -15,6 +14,18 @@ import { summarizeReport } from './summary.ts'
 import { activeRanges, mergeRanges, reportPeriods, reportRanges } from './periods.ts'
 
 type Outcome = { ok: true } | { ok: false; message: string }
+
+/** Resolve a model choice to the concrete route a report admits; a fallback chain uses its first entry. */
+function reportSelection(ctx: Context, choice: Readonly<ModelChoice>): ModelSelection | undefined {
+  if (!('kind' in choice)) return choice
+  const first = ctx.get('llm')?.getFallbackChain(String(choice.chainId))?.entries[0]
+  if (first === undefined) return undefined
+  return {
+    provider: first.provider,
+    model: first.model,
+    ...first.reasoningEffort === undefined ? {} : { reasoningEffort: first.reasoningEffort },
+  }
+}
 
 interface Snapshot {
   request: StoredRequest
@@ -311,9 +322,7 @@ export function installReports(ctx: Context, config: Config, storage: TimelineSt
           : undefined
         const admitted = snapshot ?? entry.rollupSnapshot
         const current = entry.agent.model.current()
-        const selection = current === undefined
-          ? undefined
-          : resolveModelChoiceSelection(current, id => ctx.get('llm')?.getFallbackChain(id))
+        const selection = current === undefined ? undefined : reportSelection(ctx, current)
         const route = admitted === undefined || selection === undefined
           ? admitted
           : {

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-skill-game-studio",
   "description": "DSH game development workflows and a pinned upstream reference",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0-rc.4",
   "publishConfig": {
     "access": "public"
   },

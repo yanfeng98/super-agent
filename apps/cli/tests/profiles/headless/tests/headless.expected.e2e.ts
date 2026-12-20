@@ -53,19 +53,6 @@ const headlessReasoningExpected = join(goldensDir, 'headless-profile', 'reasonin
 const headlessFailureExpected = join(goldensDir, 'headless-profile', 'stderr.expected.txt')
 const refreshing = process.env.DSH_SNAPSHOT === 'refresh'
 
-/**
- * The fork appends its runtime context and skill catalog to the first message it delivers, and the
- * subagent relay adds its closing notice; none of them is part of the content a scenario names.
- */
-function relayedContent(content: unknown): unknown {
-  return Array.isArray(content)
-    ? content.filter(block => !(typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'text'
-      && typeof (block as { text?: unknown }).text === 'string'
-      && ((block as { text: string }).text.startsWith('<system-reminder>')
-        || (block as { text: string }).text.startsWith('Your final answer is delivered automatically'))))
-    : content
-}
-
 /** The shipped base bundle's title output cap, which marks a title request's `max_tokens`. */
 const TITLE_MAX_TOKENS = 4096
 
@@ -1129,7 +1116,7 @@ describe('headless stream-json snapshots', () => {
       configPath: teamConfigPath,
       binArgs: [
         teamConfigPath,
-        '请先运行 workflow 检查，再使用 Agent Teams 把调研和实现拆给两个 teammate，等待完成后汇总。',
+        '请使用 Agent Teams 把调研和实现拆给两个 teammate，等待完成后汇总。',
       ],
       tsconfigPath,
       processTimeoutMs: 60_000,
@@ -1142,24 +1129,6 @@ describe('headless stream-json snapshots', () => {
         const parent = logs.find(log => typeof log.header.parentSession !== 'string')
         if (parent === undefined) throw new Error('Agent Teams snapshot did not persist its Lead')
         const rows = parseJsonl(parent.content)
-        const workflowTask = [
-          { type: 'text', text: 'Agent lead sent a message: ' },
-          { type: 'text', text: 'TEAM_WORKFLOW_CHILD' },
-        ]
-        const workflowChild = logs.find(log => parseJsonl(log.content).some(row => row.type === 'user/message'
-          && JSON.stringify(relayedContent((row.data as JsonObject).content)) === JSON.stringify(workflowTask)))
-        if (workflowChild === undefined) throw new Error('Team profile did not persist its workflow child')
-        const workflowRows = parseJsonl(workflowChild.content)
-        expect(workflowRows.find(row => row.type === 'subagent/descriptor')?.data)
-          .toMatchObject({ mode: 'continuable', provider: 'spawn' })
-        expect(workflowRows.filter(row => row.type === 'user/message'
-          && ((row.data as JsonObject).source as JsonObject).kind === 'agent-message').map((row) => {
-          const data = row.data as JsonObject
-          return { ...data, content: relayedContent(data.content) }
-        })).toEqual([expect.objectContaining({
-          content: workflowTask,
-          source: { kind: 'agent-message', form: 'relay', senderSessionId: parent.header.id },
-        })])
         const teammates = rows.filter(row => row.type === 'subagent/catalog')
           .flatMap(row => typeof (row.data as JsonObject).label === 'string' && ((row.data as JsonObject).label as string).startsWith('Own deterministic ') ? [(row.data as JsonObject).label as string] : [])
         const tasks = rows.filter(row => row.type === 'team/task')
@@ -1210,7 +1179,7 @@ describe('headless stream-json snapshots', () => {
           return (JSON.parse(data.arguments) as JsonObject).action === 'complete'
         })
         const identities = logs.flatMap((log) => {
-          if (log === parent || log === workflowChild) return []
+          if (log === parent) return []
           const initial = parseJsonl(log.content).find(row => row.type === 'user/message'
             && ((row.data as JsonObject).source as JsonObject).kind === 'agent-message')
           if (initial === undefined) throw new Error('Teammate Session has no initial task')
@@ -1257,7 +1226,6 @@ describe('headless stream-json snapshots', () => {
         }
         projection = {
           sessions: logs.length,
-          workflowStopReason: (rows.find(row => row.type === 'tool-workflow/run-end')?.data as JsonObject)?.stopReason,
           identities,
           teammates: [...teammates].sort(),
           tasks: latestTasks.map(task => ({
@@ -1283,7 +1251,7 @@ describe('headless stream-json snapshots', () => {
     expect(result.stderr).toBe('')
     expect(parseJsonl(result.stdout).at(-1)).toMatchObject({
       type: 'result',
-      output: 'TEAM_WORKFLOW_OK: both teammates and dependent tasks completed.',
+      output: 'TEAM_TASKS_OK: both teammates and dependent tasks completed.',
     })
     expect(projection).toMatchInlineSnapshot(`
       {
@@ -1291,20 +1259,20 @@ describe('headless stream-json snapshots', () => {
         "deliveredMessages": 0,
         "identities": [
           "You are a subagent delegated by agent "lead".
-      Your name is "agent-2".
+      Your name is "agent-1".
       The root agent of your collaboration tree is "lead".
 
       To message other agents, use send_message({ agent: "<agent-name>", message: "..." }).
       Use list_agents({}) to find your collaborator agents and their names.",
           "You are a subagent delegated by agent "lead".
-      Your name is "agent-3".
+      Your name is "agent-2".
       The root agent of your collaboration tree is "lead".
 
       To message other agents, use send_message({ agent: "<agent-name>", message: "..." }).
       Use list_agents({}) to find your collaborator agents and their names.",
         ],
         "queuedMessages": 0,
-        "sessions": 4,
+        "sessions": 3,
         "steerEvidence": {
           "completedAfterMessage": true,
           "enteredOpenTurn": true,
@@ -1328,7 +1296,6 @@ describe('headless stream-json snapshots', () => {
           "Own deterministic research.",
         ],
         "waited": true,
-        "workflowStopReason": "completed",
       }
     `)
   }, 75_000)

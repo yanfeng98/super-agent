@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-memory",
   "description": "Workspace memory management page, sidebar entry, and dedicated memory context blocks",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0-rc.4",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",

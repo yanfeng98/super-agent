@@ -1,5 +1,3 @@
-import * as root from '@deepseek-ai/dsh-client-ui-slots'
-
 /**
  * Resolve the REAL `SlotCore` across DSH host lines.
  *
@@ -34,7 +32,7 @@ if (host.__dshClientModules === undefined) {
   }
 }
 
-const runtime: Record<string, unknown> = { ...root }
+const runtime: Record<string, unknown> = {}
 if (typeof runtime['SlotCore'] !== 'function') {
   // In this workspace the vitest config aliases the `./client` subpath to the
   // package's client SOURCE entry, so the dynamic import returns the module
@@ -50,4 +48,4 @@ if (typeof runtime['SlotCore'] !== 'function') {
   throw new Error('neither @deepseek-ai/dsh-client-ui-slots nor its ./client entry exports SlotCore')
 }
 
-export const SlotCore = runtime['SlotCore'] as typeof import('@deepseek-ai/dsh-client-ui-slots').SlotCore
+export const SlotCore = runtime['SlotCore'] as typeof import('@deepseek-ai/dsh-client-ui-slots/client').SlotCore

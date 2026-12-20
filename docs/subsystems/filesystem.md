@@ -356,6 +356,8 @@ interface FileReadOutcome {
   totalLines: number
   /** Whether selected output hit the byte cap. */
   truncatedByBytes?: true
+  /** When true, lines carry `LINE#HASH|` anchors accepted by `hashline_edit`. */
+  anchors?: boolean
 }
 ```
 

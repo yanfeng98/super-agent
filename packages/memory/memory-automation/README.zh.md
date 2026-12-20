@@ -7,7 +7,7 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## 摘要
+## 概述
 
 `dsh-memory-automation` 把工作区记忆的自动反思、已结束回合事实抽取与梦境整理实现为持久内部任务，并运行每个会话的只读召回旁路，把已提交笔记的词法候选转成有界、带来源的提醒。内部 worker 只通过封闭工具编辑隔离的 Markdown 草稿，父进程校验并自动提交已接受的变更。召回判断者使用封闭只读工具集，由父进程复核提醒，且只在活跃会话的安全边界投递。失败会退避或可见降级，且绝不让主任务失败。
 
@@ -18,7 +18,7 @@ kind: "package-reference"
 - [进一步探索](#further-exploration)
 - [Model Experience](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
-- [开发注记](#dev-note)
+- [开发备注](#dev-note)
 
 -----
 
@@ -230,7 +230,7 @@ worker 收到固定系统提示，说明原子持久事实抽取、向已有笔�
 - **普通工具循环 worker** — 内部 worker 由配置的步骤、工具调用、输出 token 和尝试期限约束，而不是独立沙箱进程。
 
 <a id="dev-note"></a>
-### Dev Note
+### 开发备注
 
 <details>
 <summary>维护者工作上下文 — 点击展开</summary>

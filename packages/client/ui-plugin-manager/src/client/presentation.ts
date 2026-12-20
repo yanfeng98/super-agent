@@ -164,23 +164,6 @@ export function domainLabelKey(domain: DomainBadge | undefined): PluginManagerLo
   return domain === undefined ? undefined : DOMAIN_LABEL_KEYS[domain]
 }
 
-/**
- * Split the optional bundles each page shows into its capability-family section and the rest.
- *
- * The main list holds the always-listed bundles plus the held-back ones the profile enabled, so its integrated
- * section reads that pinning. The More page holds every eligible bundle including the held-back ones, so passing its
- * list here yields a family section that never loses a bundle the main list withholds.
- * @param bundles - the bundles one page shows, already in display order.
- * @returns the family bundles first, then the remaining ones, each keeping the order it arrived in.
- */
-export function splitIntegrated<T extends { readonly name: string }>(
-  bundles: readonly T[],
-): { integrated: T[]; rest: T[] } {
-  return {
-    integrated: bundles.filter(bundle => DOMAIN_BUNDLES.has(bundle.name)),
-    rest: bundles.filter(bundle => !DOMAIN_BUNDLES.has(bundle.name)),
-  }
-}
 
 /**
  * Resolve a bundle row's plugin metadata, using its full module specifier as the final title fallback.

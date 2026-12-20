@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-craft-anything",
   "description": "Mounts the craft-anything MCP server (evidence-backed investigation of shipped software through on-demand toolsets) from the Rust workspace vendored at native/craft-anything",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0-rc.4",
   "publishConfig": {
     "access": "public"
   },
