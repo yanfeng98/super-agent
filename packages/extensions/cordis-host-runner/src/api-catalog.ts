@@ -6557,6 +6557,31 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'ultraworkMode',
+    summary: '`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command.',
+    description: '`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent.',
+    methods: [
+      {
+        signature: 'get(agent: Agent): { active: boolean; pending?: boolean }',
+        description: 'Read the logged ultrawork state and any selected state awaiting the next accepted in-turn pre-step.',
+        parameters: [{ name: 'agent', description: 'The agent to read.' }],
+        returns: 'Current visible state plus a pending flag when a switch awaits.',
+      },
+      {
+        signature: 'status(agent: Agent): UltraworkStatus',
+        description: 'Read the status the bare `/ultrawork` command reports.',
+        parameters: [{ name: 'agent', description: 'The agent to read.' }],
+        returns: 'The visible mode and whether a switch is pending.',
+      },
+      {
+        signature: 'set(agent: Agent, active: boolean): \'committed\' | \'queued\' | \'cancelled\' | \'noop\'',
+        description: 'Select whether ultrawork mode should be active. Between turns the method appends the change immediately because no in-turn pre-step will run until another prompt starts a turn. During an open turn the selection remains pending until the next accepted in-turn pre-step. Repeated selection of the current or already-pending state is a no-op.',
+        parameters: [{ name: 'agent', description: 'The agent to switch.' }, { name: 'active', description: 'Whether ultrawork mode should be active.' }],
+        returns: 'what happened: `committed`, `queued`, `cancelled`, or `noop`.',
+      },
+    ],
+  },
+  {
     key: 'upstreamSkills',
     summary: 'Holds what CLI app plugins register: for each plugin, the entry skill and the download of the upstream files it indexes.',
     description: 'Holds what CLI app plugins register: for each plugin, the entry skill and the download of the upstream files it indexes.',
@@ -14814,6 +14839,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'UiRenderResult',
     declaration: 'export type UiRenderResult = UiNode;',
+  },
+  {
+    name: 'UltraworkStatus',
+    declaration: 'export interface UltraworkStatus {\n    active: boolean;\n    pending: boolean;\n}',
   },
   {
     name: 'UpdateBundleOptions',

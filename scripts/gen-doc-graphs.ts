@@ -847,6 +847,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns the logged persistent mode, the process-local run and its budget, the policy/status/budget model context, /persistent and the bounded wait and completion actions.',
   },
   {
+    key: 'ultraworkMode',
+    pkg: 'ultrawork-mode',
+    title: 'Ultrawork work mode',
+    mode: 'core',
+    note: 'Owns the logged ultrawork/mode state, flushes user selections at step boundaries, renders the bundled directive, and registers /ultrawork.',
+  },
+  {
     key: 'memory',
     pkg: 'memory',
     title: 'Workspace memory repository',

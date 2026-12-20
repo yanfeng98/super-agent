@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "深度工作模式",
+    "description": "通过 /ultrawork 进入的可选按 agent 深度工作模式，捆绑工作契约指令并记录状态。"
+  }
+}

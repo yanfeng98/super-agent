@@ -1,0 +1,85 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/ultrawork/ultrawork-mode/README.md
+/:
+  en: 4c79e043ff637318
+  zh: 2f3d070f43dac5b6
+/deepseek-ai-dsh-ultrawork-mode:
+  en: b03e0dfb7ca45b5e
+  zh: 38b6ae4cd44380fe
+/deepseek-ai-dsh-ultrawork-mode/summary:
+  en: f24d204077363994
+  zh: f964520c7f5e7292
+/deepseek-ai-dsh-ultrawork-mode/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 9f0336825ccdaacd
+/deepseek-ai-dsh-ultrawork-mode/use-this-package:
+  en: b728621a6029291d
+  zh: fc3f921c664c60b2
+/deepseek-ai-dsh-ultrawork-mode/use-this-package/when-to-choose-it:
+  en: 7e0fd91e26af49ba
+  zh: e204b186db7c0290
+/deepseek-ai-dsh-ultrawork-mode/use-this-package/observing-mode-state:
+  en: 6fae1c5c4a0b0a42
+  zh: eceb671c07f9a135
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation:
+  en: 42b15ac6321706aa
+  zh: c8011788e17a2cd6
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/design-philosophy:
+  en: c47d259209b58f23
+  zh: dd55a9318ffb1d2f
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/durable-state-and-step-boundary-appends:
+  en: 61be91f8f86e5d3f
+  zh: 3795521eafd84c39
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/the-ultrawork-command:
+  en: 44ea571dd35edaa3
+  zh: 6fdea65e13777fe1
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/the-bundled-directive:
+  en: bf0e09335ccfb740
+  zh: 5b5ffe6521ad0fee
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/session-projection-unit:
+  en: 2bbe0fbbbd6e7ec0
+  zh: 3fef879f1c133d9c
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/source-map:
+  en: f12c2ddd3ed353bf
+  zh: e0d2f1b5a7a2cc18
+/deepseek-ai-dsh-ultrawork-mode/further-exploration:
+  en: 90785cdda6f03bf0
+  zh: ce2d91d54f3a8001
+/deepseek-ai-dsh-ultrawork-mode/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt:
+  en: 2ec67954ff10634c
+  zh: 4cc3560df152066f
+/deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/what-the-model-sees:
+  en: 8b81bfef25f49c9c
+  zh: fdccec37180ffd88
+/deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/what-the-model-sees/bundled-directive:
+  en: aaa208a500a0e027
+  zh: ae6f0c4fe8228f30
+/deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/token-effect:
+  en: 469cdf352a15ae70
+  zh: 943aff6453348e0e
+/deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/kv-cache-effect:
+  en: 013691a13443df9d
+  zh: d972cb0af4098503
+/deepseek-ai-dsh-ultrawork-mode/model-experience/human-command:
+  en: 4d1ec2182c2ac7ec
+  zh: 8344fd26c9d47279
+/deepseek-ai-dsh-ultrawork-mode/model-experience/human-command/what-the-model-sees:
+  en: c498b319ccd186a9
+  zh: 0d797ed332acc215
+/deepseek-ai-dsh-ultrawork-mode/model-experience/human-command/token-effect:
+  en: 6daa9627fca0e9a7
+  zh: 03f64d5b333426ec
+/deepseek-ai-dsh-ultrawork-mode/model-experience/human-command/kv-cache-effect:
+  en: 3cf4e0d600011a17
+  zh: bb1e253298be35eb
+/deepseek-ai-dsh-ultrawork-mode/known-limitations-and-deferred-work:
+  en: 8a870b12690f4d4a
+  zh: f953c6061617a2df
+/deepseek-ai-dsh-ultrawork-mode/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 1499f90e25f08424

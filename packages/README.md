@@ -64,6 +64,7 @@ Every package lives in exactly one group; new packages join existing groups, and
 | [`todo/`](todo/README.md) | The model-facing `todo_write` tool and opt-in stale-list update reminders |
 | [`persistent/`](persistent/README.md) | Persistent continuation mode: a logged opt-in session mode with a bounded run, a direct command, bounded wait/completion actions and an automatic continuation driver |
 | [`plan/`](plan/README.md) | Plan collaboration state with a direct entry command and reviewed exit |
+| [`ultrawork/`](ultrawork/README.md) | Opt-in per-agent thorough work mode entered with `/ultrawork`, with a bundled directive and logged state |
 | [`preset/`](preset/README.md) | Per-session agent composition from preset `cordis.yml` files |
 | [`guard/`](guard/README.md) | Loop-hygiene guards: advisory repeat-call reminders, the `tools/execute` deadline enforcer, and tool failure-recovery advice |
 | [`bundle/`](bundle/README.md) | Installable `dsh --profile` patch layers |

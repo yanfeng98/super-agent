@@ -266,6 +266,8 @@ flowchart LR
   svc_planMode["ctx.planMode<br/>Plan collaboration state"]
   pkg_persistent_mode["persistent-mode"]
   svc_persistentMode["ctx.persistentMode<br/>Persistent continuation state"]
+  pkg_ultrawork_mode["ultrawork-mode"]
+  svc_ultraworkMode["ctx.ultraworkMode<br/>Ultrawork work mode"]
   pkg_memory["memory"]
   svc_memory["ctx.memory<br/>Workspace memory repository"]
   pkg_memory_automation["memory-automation"]
@@ -596,6 +598,7 @@ flowchart LR
   pkg_tool_subagent --> svc_subagentModelSelection
   pkg_tools --> svc_tools
   pkg_typert_registry --> svc_typert
+  pkg_ultrawork_mode --> svc_ultraworkMode
   pkg_upstream_skills --> svc_upstreamSkills
   pkg_user_approval --> svc_approval
   pkg_user_questions --> svc_userQuestions
@@ -917,6 +920,7 @@ flowchart LR
 | `ctx.userQuestions` | `seam` | [`user-questions`](../packages/interaction/user-questions) | - | [`tool-ask-user`](../packages/interaction/tool-ask-user) | - | UI 前端提供当前生效的人工回答提供方；tool-ask-user 在提供方无关的 ask() promise 上暂停工具调用。 |
 | `ctx.planMode` | `core` | [`plan-mode`](../packages/plan/plan-mode) | - | - | - | 折叠已记录的计划／模式状态，在轮次边界刷新用户选择，渲染由部署方拥有的指导信息，注册 /plan，并在状态转换期间保持计划退出 schema 稳定。 |
 | `ctx.persistentMode` | `core` | [`persistent-mode`](../packages/persistent/persistent-mode) | - | - | - | 拥有已记录的持久模式、进程内运行及其预算、策略／状态／预算模型上下文、/persistent 以及有界的等待与完成动作。 |
+| `ctx.ultraworkMode` | `core` | [`ultrawork-mode`](../packages/ultrawork/ultrawork-mode) | - | - | - | 拥有已记录的 ultrawork/mode 状态，在步骤边界冲刷用户选择，渲染捆绑指令，并注册 /ultrawork。 |
 | `ctx.memory` | `service` | [`memory`](../packages/memory/memory) | - | [`memory-automation`](../packages/memory/memory-automation), [`memory-session`](../packages/memory/memory-session) | - | 拥有每个身份私有的 Markdown 与 Git 记忆仓库、已提交 HEAD 的笔记操作、投影编译以及脱敏凭据渲染。 |
 | `ctx.memoryAutomation` | `service` | [`memory-automation`](../packages/memory/memory-automation) | - | [`memory-session`](../packages/memory/memory-session) | - | 运行持久的反思、已结算回合的事实提取、梦境整理与召回任务、隔离的草稿 worker、父级校验与自动提交。 |
 | `ctx.agentPresets` | `core` | [`agent-preset-registry`](../packages/preset/agent-preset-registry) | - | - | - | 立即挂载 YAML 声明的 preset 版本，把 Agent 和冷读取绑定到作用域内的贡献，并保留已替换的版本，直到最后一个使用者释放它。 |

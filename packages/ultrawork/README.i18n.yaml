@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/ultrawork/README.md
+/:
+  en: 87742d0d458196f3
+  zh: 92c1c6b9990aa43a
+/ultrawork-ultrawork-work-mode:
+  en: 5bb9db9c2c70f692
+  zh: 5598a71127a4ab3d
+/ultrawork-ultrawork-work-mode/summary:
+  en: 31578cb0b4d7c871
+  zh: 5e1193c9b32244e7
+/ultrawork-ultrawork-work-mode/table-of-contents:
+  en: 1eb35b015a6c423f
+  zh: a8a3dceee2c9e943
+/ultrawork-ultrawork-work-mode/packages:
+  en: cd9728cf7c968ed2
+  zh: 512ccebfecd2886a
+/ultrawork-ultrawork-work-mode/related-documentation:
+  en: c884fb04222140b8
+  zh: 73b22e420a232660
+/ultrawork-ultrawork-work-mode/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 7fd2e8f7320a224d

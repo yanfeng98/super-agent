@@ -264,6 +264,8 @@ flowchart LR
   svc_planMode["ctx.planMode<br/>Plan collaboration state"]
   pkg_persistent_mode["persistent-mode"]
   svc_persistentMode["ctx.persistentMode<br/>Persistent continuation state"]
+  pkg_ultrawork_mode["ultrawork-mode"]
+  svc_ultraworkMode["ctx.ultraworkMode<br/>Ultrawork work mode"]
   pkg_memory["memory"]
   svc_memory["ctx.memory<br/>Workspace memory repository"]
   pkg_memory_automation["memory-automation"]
@@ -594,6 +596,7 @@ flowchart LR
   pkg_tool_subagent --> svc_subagentModelSelection
   pkg_tools --> svc_tools
   pkg_typert_registry --> svc_typert
+  pkg_ultrawork_mode --> svc_ultraworkMode
   pkg_upstream_skills --> svc_upstreamSkills
   pkg_user_approval --> svc_approval
   pkg_user_questions --> svc_userQuestions
@@ -915,6 +918,7 @@ flowchart LR
 | `ctx.userQuestions` | `seam` | [`user-questions`](../packages/interaction/user-questions) | - | [`tool-ask-user`](../packages/interaction/tool-ask-user) | - | UI front ends provide the active human-answer provider; tool-ask-user pauses a tool call on the provider-neutral ask() promise. |
 | `ctx.planMode` | `core` | [`plan-mode`](../packages/plan/plan-mode) | - | - | - | Folds logged plan/mode state, flushes user selections at turn boundaries, renders deployment-owned guidance, registers /plan, and keeps the plan-exit schema stable across transitions. |
 | `ctx.persistentMode` | `core` | [`persistent-mode`](../packages/persistent/persistent-mode) | - | - | - | Owns the logged persistent mode, the process-local run and its budget, the policy/status/budget model context, /persistent and the bounded wait and completion actions. |
+| `ctx.ultraworkMode` | `core` | [`ultrawork-mode`](../packages/ultrawork/ultrawork-mode) | - | - | - | Owns the logged ultrawork/mode state, flushes user selections at step boundaries, renders the bundled directive, and registers /ultrawork. |
 | `ctx.memory` | `service` | [`memory`](../packages/memory/memory) | - | [`memory-automation`](../packages/memory/memory-automation), [`memory-session`](../packages/memory/memory-session) | - | Owns per-identity user-private Markdown-plus-Git memory repositories, committed-HEAD note operations, projection compilation, and credential-masked rendering. |
 | `ctx.memoryAutomation` | `service` | [`memory-automation`](../packages/memory/memory-automation) | - | [`memory-session`](../packages/memory/memory-session) | - | Runs durable reflection, settled-turn facts extraction, dream consolidation and recall jobs, isolated draft workers, parent validation, and auto-commit. |
 | `ctx.agentPresets` | `core` | [`agent-preset-registry`](../packages/preset/agent-preset-registry) | - | - | - | Eagerly mounts YAML-declared preset revisions, binds Agents and cold readers to scoped contributions, and retains retired revisions until their last user releases them. |

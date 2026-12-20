@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for ultrawork-mode.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/subsystems/ultrawork-mode.md
+/ultrawork-mode:
+  en: 24af02e0cb901e60
+  zh: d980ac713ecbd745
+/ultrawork-mode/logged-state-and-recovery:
+  en: fca80205f1f4e691
+  zh: 2fc7735c30b277ae
+/ultrawork-mode/the-directive-and-the-command:
+  en: 2612a1a0897062bb
+  zh: 715f9366373768c8
+/ultrawork-mode/the-service:
+  en: dde268961039facb
+  zh: b79ef56ab1cbcef4

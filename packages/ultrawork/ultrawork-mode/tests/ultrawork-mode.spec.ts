@@ -1,0 +1,314 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import {
+  createUnpublishedSession, MemorySessionDataService,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { SESSION_FORMAT_VERSION, type SessionEvent, type SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
+import type { Session } from '@deepseek-ai/dsh-session-store'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import AgentRegistry, { agentEvents, type Agent, type SessionStartSource } from '@deepseek-ai/dsh-agent'
+import CommandRuntime from '@deepseek-ai/dsh-commands'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { createScope } from '@deepseek-ai/dsh-scope'
+import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+import UltraworkModeController, {
+  ULTRAWORK_DIRECTIVE, ultraworkProjectionDefinition,
+} from '../src/index.ts'
+import type { UltraworkUnitState } from '../src/types.ts'
+
+/** Fold the log with the projection unit's own fold, as replay does. */
+function foldUltrawork(events: readonly SessionEvent[], end = events.length): UltraworkUnitState {
+  let state = ultraworkProjectionDefinition.init()
+  let index = 0
+  for (const event of events) {
+    if (index >= end) break
+    index++
+    state = ultraworkProjectionDefinition.apply(state, event)
+  }
+  return state
+}
+
+async function mountProjectionSeam(ctx: Context): Promise<void> {
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(AgentRegistry)
+}
+
+async function setup(): Promise<Context> {
+  const ctx = new Context()
+  await mountProjectionSeam(ctx)
+  await ctx.plugin(SystemPrompt)
+  await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
+  await ctx.plugin(UltraworkModeController)
+  return ctx
+}
+
+async function agentWithSession(
+  ctx: Context,
+  id = 'agent-1',
+  { active, owner, logged = active === undefined ? [] : [active], source = 'startup' }: {
+    active?: boolean
+    owner?: Agent
+    /** States logged before creation, as a resumed, forked or compacted log carries them. */
+    logged?: readonly boolean[]
+    source?: SessionStartSource
+  } = {},
+): Promise<Agent & { session: Session }> {
+  const session = await createUnpublishedSession(ctx, {
+    id: brandString<SessionId>(id), ...owner === undefined ? {} : {
+      header: {
+        version: SESSION_FORMAT_VERSION, id: brandString<SessionId>(id), createdAt: 0,
+        isSeeded: false, origin: 'subagent', parentSession: owner.id,
+      },
+    },
+  })
+  const agent = {
+    id: brandString<SessionId>(id),
+    session,
+    options: {},
+    inject(message: UserMessage) {
+      session.append('user/message', message, { surfaceOp: 'append' })
+    },
+  } as Agent & { session: Session }
+  let scoped!: Context
+  await ctx.plugin(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, {
+    inject: ['tools'],
+  }))
+  ;(agent as { ctx?: Context }).ctx = scoped
+  for (const value of logged) session.append('ultrawork/mode', { active: value })
+  const agents = ctx.get('agents')
+  if (agents === undefined) {
+    await ctx.serial('agent/created', { agent, source })
+  } else {
+    agents.enter(agent)
+    await agents.announce(agent, source)
+  }
+  return agent
+}
+
+async function assembleFor(ctx: Context, agent: Agent) {
+  return ctx.systemPrompt.assemble({ agent, scope: agent, toolStep: ToolStep.capture(ctx.tools, agent) })
+}
+
+async function boundary(ctx: Context, agent: Agent & { session: Session }, type: 'pre-step' | 'step-start'): Promise<void> {
+  const events = agentEvents(ctx, agent)
+  const message = createUserMessage({
+    content: [{ type: 'text', text: 'boundary probe' }],
+    source: { kind: 'user' },
+  })
+  const decision = await events.waterfall(
+    'agent/pre-step',
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages: [message], turn: 1, step: 1, signal: new AbortController().signal },
+    () => Promise.resolve({ kind: 'enter' as const, messages: [message] }),
+  )
+  if (decision.kind === 'enter') {
+    for (const extra of decision.messages.slice(1)) {
+      agent.session.append('user/message', extra, { surfaceOp: 'append' })
+    }
+  }
+  if (type === 'step-start') {
+    const event = agent.session.append('step/start', { turn: 1, step: 1 })
+    ctx.emit('session/event', agent.session, event)
+  }
+}
+
+function openTurn(session: Session, turn = 0): void {
+  session.append('turn/start', { turn })
+}
+
+function closeTurn(session: Session, turn = 0): void {
+  session.append('turn/end', { turn, reason: { kind: 'completed' } })
+}
+
+function commandTexts(session: Session): string[] {
+  return session.snapshotEvents()
+    .filter(event => event.type === 'user/message' && event.data.source.kind !== 'user')
+    .map(event => (event.data as { content: { type: string; text?: string }[] }).content.map(block => block.text ?? '').join(''))
+}
+
+describe('ultrawork projection fold', () => {
+  it('folds an empty log to inactive and takes the last ultrawork/mode otherwise', async () => {
+    const session = await createUnpublishedSession(await (async () => {
+      const ctx = new Context()
+      await ctx.plugin(MemorySessionDataService)
+      return ctx
+    })(), { id: brandString<SessionId>('fold') })
+    expect(foldUltrawork(session.snapshotEvents()).active).toBe(false)
+    session.append('ultrawork/mode', { active: true })
+    session.append('ultrawork/mode', { active: false })
+    session.append('ultrawork/mode', { active: true })
+    expect(foldUltrawork(session.snapshotEvents()).active).toBe(true)
+    expect(foldUltrawork(session.snapshotEvents()).entered).toBe(true)
+  })
+
+  it('derives pending from an unsettled /ultrawork command and clears it on the mode event', async () => {
+    // Command lifecycle events are log-only; build them through the real registry.
+    const ctx = await setup()
+    await ctx.plugin(CommandRuntime)
+    await new Promise(resolve => setImmediate(resolve))
+    const agent = await agentWithSession(ctx, 'fold-command-agent')
+    openTurn(agent.session)
+    await ctx.commands.execute(agent, '/ultrawork', [], new AbortController().signal)
+    const settled = foldUltrawork(agent.session.snapshotEvents())
+    expect(settled.wanted).toBe(true)
+    expect(ultraworkProjectionDefinition.wire.view(settled)).toEqual({ active: false, pending: true })
+    await boundary(ctx, agent, 'step-start')
+    expect(foldUltrawork(agent.session.snapshotEvents()).active).toBe(true)
+    expect(ultraworkProjectionDefinition.wire.view(foldUltrawork(agent.session.snapshotEvents())))
+      .toEqual({ active: true, pending: false })
+  })
+})
+
+describe('ctx.ultraworkMode: selection and step boundary', () => {
+  it('commits between turns and queues during an open turn', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'idle-agent')
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: false })
+    expect(ctx.ultraworkMode.set(agent, true)).toBe('committed')
+    expect(foldUltrawork(agent.session.snapshotEvents()).active).toBe(true)
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: true })
+    expect(ctx.ultraworkMode.set(agent, false)).toBe('committed')
+
+    openTurn(agent.session)
+    expect(ctx.ultraworkMode.set(agent, true)).toBe('queued')
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: false, pending: true })
+    expect(ctx.ultraworkMode.set(agent, true)).toBe('noop')
+    await boundary(ctx, agent, 'pre-step')
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: true })
+    expect(commandTexts(agent.session)).toContain('The user switched this session to ultrawork mode.')
+  })
+
+  it('cancels a pending switch that returns to the logged state without appending', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'cancel-agent')
+    openTurn(agent.session)
+    expect(ctx.ultraworkMode.set(agent, true)).toBe('queued')
+    closeTurn(agent.session)
+    expect(ctx.ultraworkMode.set(agent, false)).toBe('cancelled')
+    expect(agent.session.snapshotEvents().some(event => event.type === 'ultrawork/mode')).toBe(false)
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: false })
+  })
+
+  it('recovers the logged value on resume, fork and compaction', async () => {
+    for (const source of ['resume', 'startup', 'compact'] as const) {
+      const ctx = await setup()
+      const agent = await agentWithSession(ctx, `recover-${source}`, { logged: [true], source })
+      expect(ctx.ultraworkMode.get(agent)).toEqual({ active: true })
+      expect((await assembleFor(ctx, agent)).sections.find(section => section.name === 'ultrawork:directive')?.text)
+        .toBe(ULTRAWORK_DIRECTIVE)
+    }
+  })
+})
+
+describe('the assembled request', () => {
+  it('carries the canonical directive only while the mode is active', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'assembly-agent')
+    const before = await assembleFor(ctx, agent)
+    expect(before.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
+
+    ctx.ultraworkMode.set(agent, true)
+    const active = await assembleFor(ctx, agent)
+    expect(active.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe(ULTRAWORK_DIRECTIVE)
+    expect(active.sections.find(section => section.name === 'ultrawork:status')?.text)
+      .toBe('Ultrawork mode is active. Follow the ultrawork directive.')
+
+    ctx.ultraworkMode.set(agent, false)
+    const after = await assembleFor(ctx, agent)
+    expect(after.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
+    expect(after.sections.find(section => section.name === 'ultrawork:status')?.text)
+      .toBe('Ultrawork mode is inactive. The ultrawork directive no longer applies.')
+  })
+})
+
+describe('/ultrawork', () => {
+  async function commandContext(): Promise<Context> {
+    const ctx = await setup()
+    await ctx.plugin(CommandRuntime)
+    await new Promise(resolve => setImmediate(resolve))
+    return ctx
+  }
+
+  const signal = new AbortController().signal
+
+  it('bare command enables, then reports status once active', async () => {
+    const ctx = await commandContext()
+    const agent = await agentWithSession(ctx, 'bare-agent')
+    expect((await ctx.commands.execute(agent, '/ultrawork', [], signal))?.result).toEqual({
+      kind: 'success',
+      text: 'Ultrawork mode on. Use /ultrawork off to leave.',
+    })
+    expect(foldUltrawork(agent.session.snapshotEvents()).active).toBe(true)
+    expect((await ctx.commands.execute(agent, '/ultrawork', [], signal))?.result).toEqual({
+      kind: 'success',
+      text: 'Ultrawork mode: on.',
+    })
+  })
+
+  it('off disables and cancels a pending entry', async () => {
+    const ctx = await commandContext()
+    const inactive = await agentWithSession(ctx, 'inactive-off')
+    expect((await ctx.commands.execute(inactive, '/ultrawork off', [], signal))?.result).toEqual({
+      kind: 'success', text: 'Ultrawork mode is already inactive.',
+    })
+
+    const entering = await agentWithSession(ctx, 'entering-off')
+    openTurn(entering.session)
+    await ctx.commands.execute(entering, '/ultrawork', [], signal)
+    expect((await ctx.commands.execute(entering, '/ultrawork off', [], signal))?.result).toEqual({
+      kind: 'success', text: 'Ultrawork mode entry cancelled.',
+    })
+    expect(ctx.ultraworkMode.get(entering)).toEqual({ active: false, pending: false })
+    await boundary(ctx, entering, 'step-start')
+    expect(entering.session.snapshotEvents().some(event => event.type === 'ultrawork/mode')).toBe(false)
+
+    const active = await agentWithSession(ctx, 'active-off', { active: true })
+    openTurn(active.session)
+    expect((await ctx.commands.execute(active, '/ultrawork off', [], signal))?.result).toEqual({
+      kind: 'success', text: 'Turning ultrawork mode off from the next step.',
+    })
+    await boundary(ctx, active, 'step-start')
+    expect(ctx.ultraworkMode.get(active)).toEqual({ active: false })
+  })
+
+  it('a message enables the mode and steers the text as the next ordinary user input', async () => {
+    const ctx = await commandContext()
+    const agent = await agentWithSession(ctx, 'message-agent')
+    const steer = vi.fn<(message: UserMessage) => void>()
+    Object.assign(agent, { steer })
+    expect((await ctx.commands.execute(agent, '/ultrawork   draft the migration  ', [], signal))?.result)
+      .toEqual({
+        kind: 'success',
+        text: 'Ultrawork mode on; your message starts the next request under its directive.',
+      })
+    expect(steer).toHaveBeenCalledOnce()
+    const message = steer.mock.calls[0]?.[0]
+    expect(message?.id).toBeTypeOf('string')
+    expect(message).toMatchObject({
+      role: 'user',
+      content: [{ type: 'text', text: 'draft the migration' }],
+      source: { kind: 'user' },
+    })
+    expect(ctx.ultraworkMode.get(agent)).toEqual({ active: true })
+  })
+
+  it('keeps command output out of the session log', async () => {
+    const ctx = await commandContext()
+    const agent = await agentWithSession(ctx, 'no-history-agent')
+    await ctx.commands.execute(agent, '/ultrawork', [], signal)
+    const log = agent.session.snapshotEvents()
+    const texts = log.flatMap(event => event.type === 'user/message'
+      ? event.data.content.filter(block => block.type === 'text').map(block => block.text)
+      : [])
+    expect(texts).not.toContain('Ultrawork mode on. Use /ultrawork off to leave.')
+    // The only user-authored message is the mode-switch narration.
+    expect(commandTexts(agent.session)).toEqual(['The user switched this session to ultrawork mode.'])
+    expect(log.some(event => event.type === 'command/run' && event.data.name === 'ultrawork')).toBe(true)
+    expect(log.some(event => event.type === 'command/done')).toBe(true)
+  })
+})
