@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-20-ultrawork-mode-keeps-the-human-authorization-gate-for-commits.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-20-ultrawork-mode-keeps-the-human-authorization-gate-for-commits.md
+/agent-note-ultrawork-mode-keeps-the-human-authorization-gate-for-commits:
+  en: cabbc6796833b73f
+  zh: bd4f2d5f1e6bd68d
+/agent-note-ultrawork-mode-keeps-the-human-authorization-gate-for-commits/problem:
+  en: db4863f634ab330d
+  zh: cf70984faca2b94d
+/agent-note-ultrawork-mode-keeps-the-human-authorization-gate-for-commits/decision:
+  en: 3e1e7767b316143f
+  zh: 68d960b733533905
+/agent-note-ultrawork-mode-keeps-the-human-authorization-gate-for-commits/alternatives-considered:
+  en: c9ab1db3e730e151
+  zh: 1e30c06d4f2b4b20
+/agent-note-ultrawork-mode-keeps-the-human-authorization-gate-for-commits/consequences:
+  en: eb3d388b672365f2
+  zh: bc98a09eec9b206f
