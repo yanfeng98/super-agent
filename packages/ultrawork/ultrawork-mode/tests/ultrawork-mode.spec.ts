@@ -95,6 +95,14 @@ async function assembleFor(ctx: Context, agent: Agent) {
   return ctx.systemPrompt.assemble({ agent, scope: agent, toolStep: ToolStep.capture(ctx.tools, agent) })
 }
 
+async function activeDirective(): Promise<string> {
+  const ctx = await setup()
+  const agent = await agentWithSession(ctx, 'directive-agent')
+  ctx.ultraworkMode.set(agent, true)
+  const assembly = await assembleFor(ctx, agent)
+  return assembly.sections.find(section => section.name === 'ultrawork:directive')?.text ?? ''
+}
+
 async function boundary(ctx: Context, agent: Agent & { session: Session }, type: 'pre-step' | 'step-start'): Promise<void> {
   const events = agentEvents(ctx, agent)
   const message = createUserMessage({
@@ -223,6 +231,73 @@ describe('the assembled request', () => {
     expect(after.sections.find(section => section.name === 'ultrawork:directive')?.text).toBe('')
     expect(after.sections.find(section => section.name === 'ultrawork:status')?.text)
       .toBe('Ultrawork mode is inactive. The ultrawork directive no longer applies.')
+  })
+})
+
+describe('the bundled directive', () => {
+  it('binds the six behaviors into the model-visible text', async () => {
+    const text = await activeDirective()
+    expect(text).toBe(ULTRAWORK_DIRECTIVE)
+    for (const phrase of [
+      'Read the codebase before editing',
+      'Keep detailed todos',
+      'Delegate independent work',
+      'in-process subagent tool',
+      'superagent Ticket handoff',
+      'Prove every step on the real surface',
+      'A green test suite alone does not count as done',
+      'Prepare each verified increment as a commit proposal carrying its evidence',
+      'Do not commit on your own',
+      'Keep working until the task is genuinely done',
+    ]) {
+      expect(text, `missing directive behavior: ${phrase}`).toContain(phrase)
+    }
+  })
+
+  it('states the approval limit, no new authority and unchanged routing', async () => {
+    const text = await activeDirective()
+    for (const phrase of [
+      "Every commit still requires the person's explicit approval",
+      'grants no new authority',
+      'Sandbox mode, approval policy, tool access, workspace scope and model routing stay unchanged',
+    ]) {
+      expect(text, `missing directive limit: ${phrase}`).toContain(phrase)
+    }
+  })
+
+  it('has no keyword detection, tiering or upstream-model-specific variant', async () => {
+    const text = await activeDirective()
+    expect(text).toBe(ULTRAWORK_DIRECTIVE)
+    for (const forbidden of [
+      /\bkeyword\b/i,
+      /\bulw\b/i,
+      /\btier(?:ing|ed|s)?\b/i,
+      /\b(?:light|heavy|lightweight)\b/i,
+      /oh-my-openagent/i,
+      /\bupstream\b/i,
+      /\b(?:model|provider)[\s-]?specific\b/i,
+    ]) {
+      expect(text).not.toMatch(forbidden)
+    }
+  })
+})
+
+describe('commit authorization', () => {
+  it('withholds autonomous commit in the active directive', async () => {
+    const text = await activeDirective()
+    expect(text).toBe(ULTRAWORK_DIRECTIVE)
+    expect(text).toMatch(/Prepare each verified increment as a commit proposal[^\n]*Do not commit on your own/)
+    expect(text).toContain("Every commit still requires the person's explicit approval")
+  })
+
+  it('adds no commit capability when the mode is activated', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'commit-authorization')
+    const toolsBefore = ctx.tools.getAll(agent).map(tool => tool.name).sort()
+    ctx.ultraworkMode.set(agent, true)
+    expect(ctx.tools.getAll(agent).map(tool => tool.name).sort()).toEqual(toolsBefore)
+    expect(agent.session.snapshotEvents().map(event => event.type))
+      .toEqual(['ultrawork/mode', 'user/message'])
   })
 })
 
