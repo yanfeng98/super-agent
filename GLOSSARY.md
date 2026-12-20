@@ -247,3 +247,23 @@ _Avoid_: fallback model, step
 A model-request failure that makes a model route temporarily unable to serve a request: rate limiting, quota exhaustion, server failure, timeout, or network and stream loss. Configuration, authentication, capability, context, content, tool, and cancellation failures are not availability failures and never trigger fallback.
 模型路由暂时无法服务请求而导致的模型请求失败，包括限流、配额耗尽、服务故障、超时以及网络或断流。配置、鉴权、模型能力、上下文、内容、工具和用户取消类失败不属于可用性故障，不会触发回退。
 _Avoid_: provider error, retryable error
+
+**Ultrawork mode** (ultrawork 工作模式):
+An opt-in, per-agent work mode entered with a command, whose active state is logged and whose directive tells the main agent to read the codebase before editing, keep detailed todos, delegate through the existing subagent and Ticket handoff, prove each step on the real surface, prepare each verified increment as a commit proposal for approval, and keep working until the task is genuinely done. It grants no new authority and changes no model routing.
+一种通过命令进入的按 agent 选择加入的工作模式：激活状态记录在会话日志中，其指令要求主 agent 先读代码再修改、维护详细待办、通过现有子代理与 Ticket 交接委派、在真实界面或命令上证明每一步、把每个已验证增量整理为待批准的提交提案，并在任务真正完成前不停止。它不授予新权限，也不改变模型路由。
+_Avoid_: ultrawork session, deep work mode, autopilot
+
+**Ultrawork directive** (ultrawork 指令):
+The bundled guidance section included in a model request only while ultrawork mode is active and not suppressed by plan mode. Deployment configuration may append policy text to it but cannot replace its canonical body.
+仅在 ultrawork 工作模式激活且未被计划模式抑制时、包含进模型请求的随包指导段落。部署配置可以追加策略文本，但不能替换其规范正文。
+_Avoid_: ultrawork prompt, mode prompt, system prompt
+
+**Ultrawork completion** (ultrawork 完成):
+The agent's explicit declaration through the mode's completion action that no further authorized and useful work remains; unlike a persistent completion declaration, it turns ultrawork mode off rather than ending only a run.
+Agent 通过该模式的完成操作明确声明已无进一步获得授权且有价值的后续工作；与持久续跑的完成声明不同，它关闭 ultrawork 工作模式，而不只是结束一次运行。
+_Avoid_: done, finish, completion declaration
+
+**Verified increment** (已验证增量):
+A unit of work whose changed behavior has been exercised on its real surface with captured evidence and whose covering tests still pass, prepared as a commit proposal for the person's approval while ultrawork mode is active.
+在 ultrawork 工作模式激活时，一项其变更行为已在真实界面用捕获的证据执行、覆盖它的测试仍然通过、并整理成待本人批准的提交提案的工作单元。
+_Avoid_: checkpoint, partial commit, green build
