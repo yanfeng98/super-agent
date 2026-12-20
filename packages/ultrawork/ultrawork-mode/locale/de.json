@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "ultrawork-mode"
+    "title": "ultrawork-mode",
+    "description": "Optionaler pro-Agent-Arbeitsmodus, der über /ultrawork aktiviert wird, die Anweisungen des Arbeitsvertrags bündelt und den Zustand protokolliert."
   }
 }

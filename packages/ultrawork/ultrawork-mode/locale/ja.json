@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "ultrawork-mode"
+    "title": "ultrawork-mode",
+    "description": "/ultrawork で有効にするエージェント単位の任意の作業モード。作業契約の指示をまとめ、状態を記録します。"
   }
 }

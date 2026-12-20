@@ -25,6 +25,7 @@ import type {} from '@deepseek-ai/dsh-plan-mode'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { ULTRAWORK_DIRECTIVE } from './directive.ts'
+import { resolveConfig } from './config.ts'
 import { ultraworkProjectionDefinition } from './projection.ts'
 import { UltraworkModeError } from './error.ts'
 import { ULTRAWORK_DONE } from './names.ts'
@@ -62,31 +63,6 @@ export { UltraworkModeError, type UltraworkModeErrorCode } from './error.ts'
 export interface UltraworkModeConfig {
   /** Text appended after the bundled directive while ultrawork mode is active. */
   section: string
-}
-
-/**
- * Validate optional deployment-owned guidance. Without a config the bundled
- * directive stands alone; a supplied config must carry exactly one non-blank
- * string `section`. A missing, blank, non-string or unknown key fails at plugin
- * load rather than being ignored.
- *
- * @param config - raw plugin config, or `undefined` when none is configured.
- * @returns the validated config, or `undefined` when none was supplied.
- */
-export function resolveConfig(config: UltraworkModeConfig | undefined): UltraworkModeConfig | undefined {
-  if (config === undefined) return undefined
-  const section = (config as Partial<UltraworkModeConfig>).section
-  if (typeof section !== 'string') {
-    throw new Error('UltraworkModeConfig needs a string `section`')
-  }
-  if (section.trim() === '') {
-    throw new Error('UltraworkModeConfig needs a non-empty `section`')
-  }
-  const unknown = Object.keys(config).filter(key => key !== 'section')
-  if (unknown.length > 0) {
-    throw new Error(`UltraworkModeConfig has unknown key(s) ${unknown.join(', ')} — config is { section }`)
-  }
-  return { section }
 }
 
 /** The view the bare command and client carriers read. */

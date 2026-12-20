@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "ultrawork-mode"
+    "title": "ultrawork-mode",
+    "description": "Optional per-agent work mode entered with /ultrawork that bundles the work-contract directive and logs its state."
   }
 }

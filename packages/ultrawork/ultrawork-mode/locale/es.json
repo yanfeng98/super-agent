@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "ultrawork-mode"
+    "title": "ultrawork-mode",
+    "description": "Modo de trabajo opcional por agente que se activa con /ultrawork, agrupa la directiva del contrato de trabajo y registra el estado."
   }
 }
