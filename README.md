@@ -67,6 +67,7 @@ pnpm dsh web
 - **MCP 工具**：随 `dsh-web-app` 挂载，但工具目录只加进 `standard` preset 的 agent；`minimal`/`ptc` 看不到这些工具。
 - **技能**：`eng-*` 与 `/eng-to-superagent` 随 `dsh-base` 挂载，所以每个以 base 为基础的 profile（`web`、`headless`、`acp`、`sdk`、`sdk-preset`）的 `/` 菜单里都有；three.js 相关能力随 `dsh-web-app` 挂载，只在 Web 与 Desktop profile 里出现。
 - **可选安装**：默认不挂载，需要手动执行 `dsh plugin --profile <名称> add <包名>`。
+- **核心**：随 `dsh-base` 挂载，所有以 base 为基础的 profile（`web`、`headless`、`acp`、`sdk`、`sdk-preset`）都有，不需要 `dsh plugin add`。
 
 | 功能 | 类别 | 是什么 | 详细文档 |
 |---|---|---|---|
@@ -89,7 +90,14 @@ pnpm dsh web
 | Markdown 表格收窄 | 客户端 | 4 列及以上表格收进正文列换行，只有各列 100px 下限装不下时才在表格内部横向滚动 | [包说明](packages/client/ui-primitives/README.zh.md) · [Agent Note](.agents/notes/implemented/bug-fix/2026-11-15-markdown-tables-fit-the-column.md) |
 | 提供商登录入口 | 客户端 | 没有密钥可填但 Host 提供登录流程的路由（当前为 `openai-codex`）显示登录按钮，凭据写入本地凭据存储 | [用户指南](docs/user/guide/providers.zh.md) · [包说明](packages/client/ui-settings-models/README.zh.md) |
 | 模型目录 | 模型 | `@earendil-works/pi-ai` 1.9.0 的目录里筛出 12 条路由、187 个模型，另 30 条路由被移除 | [目录变更](docs/upgrade-guide/v0.2.2-rc.3/llm-pi-ai-removed-providers/guide.zh.md) · [包说明](packages/llm/llm-pi-ai/README.zh.md) |
+| 委派类别提示词 | 核心 | `subagent` 委派工具的可选 `category` 参数：9 个内置类别把任务风格提示词追加到子智能体初始提示，模型、工具与权限不变；仅 spawn 后端提供 | [包说明](packages/subagent/tool-subagent/README.zh.md) · [子系统页](docs/subsystems/subagent.zh.md) |
+| 模型回退链 | 核心 | 设置页「模型」里配置具名回退链，当前档因可用性故障失败并耗尽预算后切到下一档；回退链与普通模型一样可选为会话或默认模型 | [用户指南](docs/user/guide/providers.zh.md) · [包说明](packages/llm/llm/README.zh.md) |
+| Kibitzer 跨会话记忆 | 应用 | 用户私有的跨会话记忆仓库、显式记忆工具、写入提醒与主动召回旁路；提醒作为带来源的已记录上下文投递 | [包说明](packages/memory/memory/README.zh.md) · [子系统页](docs/subsystems/memory.zh.md) |
+| 编辑可靠性 | 核心 | 默认开启 `hashline_edit` 行锚点编辑，配工具参数修复与失败后的纠正提示；过期锚点会被拒绝 | [升级指南](docs/upgrade-guide/v0.3.0-rc.2/hashline-edit-default/guide.zh.md) · [包说明](packages/fs/tool-fs/README.zh.md) |
+| ultrawork 工作模式 | 核心 | `/ultrawork` 打开逐 agent 的日志态工作模式：委派独立工作、在真实界面证明每个增量，提交仍需本人批准 | [包说明](packages/ultrawork/ultrawork-mode/README.zh.md) · [子系统页](docs/subsystems/ultrawork-mode.zh.md) |
 | Game Studio | 技能 · 可选安装 | 把 DSH 变成游戏工作室：19 条工作流、3 个工具、可委派的角色，以及 76 条引擎/学科/类型/发行实现配方，默认关闭；插件页里带「游戏」标记，与本 harness 自带的能力区分开 | [使用指南](docs/user/guide/game-studio.zh.md) · [技能包](packages/skill/skill-game-studio/README.zh.md) |
+
+表中委派类别提示词、模型回退链、Kibitzer 跨会话记忆与 ultrawork 工作模式取自 [oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) 的公开设计，按 DSH 的扩展点重写：不引入它的关键词注入、模型路由与自动提交，提交授权门仍由本人掌握；编辑可靠性与它们同期集成，改进行锚点编辑、工具参数修复与失败后的纠正提示。
 
 四个 MCP 服务各有随包技能（`dsh-rust-anything`、`dsh-fast-anything`、`dsh-rea`、`dsh-craft-anything`），在 `standard` 会话里已经挂好，说一句「把这个模块重写成 Rust」或「分析这个应用里的搜索是怎么实现的」就会命中。它们的 CLI 由 `pnpm run build` 现场编译到各自的 `bin/` 下，终端里可以直接用同一套命令。这些 CLI 会以你的用户身份执行目标项目的代码（`fast_enable` 还会改写调用点，`rea` 会采集运行时数据），所以只在副本上使用，并避免把生产凭据放进环境。
 
