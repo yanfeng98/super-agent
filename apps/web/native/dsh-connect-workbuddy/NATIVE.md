@@ -44,7 +44,7 @@ The fork's Web application composition mounts the row: `@deepseek-ai/dsh-web-app
 
 ## Upstream drift review
 
-Upstream declares DSH `0.1.7-rc.1` through the `0.3.x` line (`<0.4.0-0`); this fork tracks a later `0.3.0-rc.2` line. Upstream 5.39.0 already adapted to the 0.3.0-rc.1 host line (React 19.3, `SlotCore` on `./client`, `@deepseek-ai/dsh-client-ui-settings-plugins` retired, pi-ai 1.9), which is why several earlier fork deltas dropped out in this sync. Each sync therefore starts with a drift review of the seams this copy binds to, and the delta list records what had to change and why:
+Upstream declares DSH `0.1.7-rc.1` through the `0.3.x` line (`<0.4.0-0`); this fork tracks a later `0.3.0-rc.4` line. Upstream 5.39.0 already adapted to the 0.3.0-rc.1 host line (React 19.3, `SlotCore` on `./client`, `@deepseek-ai/dsh-client-ui-settings-plugins` retired, pi-ai 1.9), which is why several earlier fork deltas dropped out in this sync. Each sync therefore starts with a drift review of the seams this copy binds to, and the delta list records what had to change and why:
 
 - **Settings:** `settings.section` and `settings.section.icon` from `@deepseek-ai/dsh-client-ui-settings`; the `workbuddy` settings namespace and its saved descriptors.
 - **Slots:** the client slot names and priorities pinned by `tests/client-surfaces.spec.ts` (settings section, composer credit reading, model label, quota notice, sidebar row, plus upstream's turn-credits footer).
