@@ -26,6 +26,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`, `ctx.tools`, `ctx.ptcRuntime`, `ctx.systemPrompt` | `tool/call`, `one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`, `tool/result` | - | A PTC root registry exposes only run_code to the model and declares the other tools its scope offers in a generated TypeScript SDK. Program bindings enter the shared guarded tool pipeline in submission order; concurrency-safe bodies overlap up to maxParallelSubCalls, and nested results remain linked to the outer program. The resolved timeout and maxSubCallsPerMinute set the total call allowance; exceeding it terminates the program. |
 | `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agents`, `ctx.userQuestions (execution time, opportunistic)` | `tool/call`, `plan/mode inactive on an approved review`, `tool/result` | - | exit_plan_mode stays in the model-facing schema while planning is inactive so transitions add no tool-catalog churn on top of the plan-policy change. Its execute path rejects calls outside plan mode; in plan mode it presents the plan over the user-questions seam (approve / keep planning with feedback), and approval logs plan mode inactive at the step boundary. |
 | `@deepseek-ai/dsh-persistent-mode` | `persistent_done`, `persistent_wait` | `ctx.tools`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.agents` | `persistent/mode`, `user/message persistent-mode notices`, `tool/call`, `tool/result` | - | persistent_wait and persistent_done are disclosed from the first mode activation for the rest of the Session, so the declared tool set stays stable across mode transitions; calls outside a live run fail with typed PERSISTENT_NOT_ACTIVE or PERSISTENT_RUN_INACTIVE codes. |
+| `@deepseek-ai/dsh-ultrawork-mode` | `ultrawork_done` | `ctx.tools`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.agents` | `ultrawork/mode`, `tool/call`, `tool/result` | - | ultrawork_done is disclosed from the first mode entry for the rest of the Session, so the declared tool set stays stable across mode transitions; a call while active turns the mode off and logs ultrawork/mode inactive, while a call outside an active mode fails with the typed ULTRAWORK_NOT_ACTIVE code. |
 | `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | - | The bash tool is the model-facing consumer of the bash executor seam. With a job registry composed every call registers with the generic `ctx.jobs` runtime as it starts, collected/stopped through the `job_*` tools from `@deepseek-ai/dsh-tool-jobs`; without one, or with `enableRunInBackground: false`, the tool registers a foreground-only schema without the `run_in_background` parameter. |
 | `@deepseek-ai/dsh-tool-document` | `document_convert`, `document_recalculate`, `document_render` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents`, `ctx.officeKit`, `ctx.attachments and ctx.llm for document_render` | `tool/call`, `tool/result with rendered image attachments`, `temporary converted files in the Office kit output store` | - | Declared to an Agent from the step after it successfully loads an Office skill, and kept while the previous request header declares an Office tool. Admitted calls fail with the Office service's unavailable error when LibreOffice Kit is not installed. |
 | `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented after a successful final result`, `tool/result` | - | Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards. |
@@ -985,6 +986,25 @@ Wait for a bounded interval while external work advances, instead of polling tig
 Source: [`packages/persistent/persistent-mode/src/index.ts`](../packages/persistent/persistent-mode/src/index.ts)
 
 persistent_wait and persistent_done are disclosed from the first mode activation for the rest of the Session, so the declared tool set stays stable across mode transitions; calls outside a live run fail with typed PERSISTENT_NOT_ACTIVE or PERSISTENT_RUN_INACTIVE codes.
+
+<a id="deepseek-aidsh-ultrawork-mode"></a>
+
+## `@deepseek-ai/dsh-ultrawork-mode`
+
+### `ultrawork_done`
+
+Declare that no further authorized, useful work remains in ultrawork mode. It turns ultrawork mode off, so the bundled directive no longer applies from the next accepted step; the person can re-enter with /ultrawork. It grants no authority and changes no permissions.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/ultrawork/ultrawork-mode/src/index.ts`](../packages/ultrawork/ultrawork-mode/src/index.ts)
+
+ultrawork_done is disclosed from the first mode entry for the rest of the Session, so the declared tool set stays stable across mode transitions; a call while active turns the mode off and logs ultrawork/mode inactive, while a call outside an active mode fails with the typed ULTRAWORK_NOT_ACTIVE code.
 
 <a id="deepseek-aidsh-tool-bash"></a>
 

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-深度工作模式是通过 `/ultrawork` 进入的按 agent 可选工作模式。模式激活时，每个模型请求都携带一段捆绑指令，把先读代码、维护详细待办、使用现有委派、留存真实验证证据、提交带证据的提交提案、完成才停这六项行为绑定成一份工作契约。用 `/ultrawork off` 退出，用不带参数的 `/ultrawork` 报告状态。进入、退出与状态按 agent 记录在会话日志中，可在恢复、分叉与压缩后还原。该模式不授予新权限：沙箱、审批、工具、工作区范围与模型路由均不变，提交仍需本人批准。
+深度工作模式是通过 `/ultrawork` 进入的按 agent 可选工作模式。模式激活时，每个模型请求都携带一段捆绑指令，把先读代码、维护详细待办、使用现有委派、留存真实验证证据、提交带证据的提交提案、完成才停这六项行为绑定成一份工作契约。用 `/ultrawork off` 或 agent 的 `ultrawork_done` 操作退出，用不带参数的 `/ultrawork` 报告状态。进入、退出与状态按 agent 记录在会话日志中，可在恢复、分叉与压缩后还原。该模式不授予新权限：沙箱、审批、工具、工作区范围与模型路由均不变，提交仍需本人批准。
 
 ## 目录
 
@@ -55,6 +55,10 @@ kind: "package-reference"
 
 命令子服务仅在命令服务被组合时激活。不带参数的 `/ultrawork` 选择激活或报告状态，精确参数 `off` 选择关闭且不产生模型输入，其他非空参数选择激活并通过 `agent.steer()` 将修剪后的文本作为下一步的普通日志用户消息提交。命令输出不进入模型历史。具体分支处理见 [`src/index.ts`](src/index.ts)。
 
+### 完成操作
+
+`ultrawork_done` 从首次进入模式起披露，并在会话余下时间保留在工具目录中，之后的模式切换不会再增加或移除工具声明。模式激活时调用会按与 `/ultrawork off` 相同的步骤边界规则选择关闭，并记录 `ultrawork/mode { active: false }`；工具结果本身叙述这次退出，因此不追加用户切换提示。模式未激活时调用会以 `UltraworkModeError` `ULTRAWORK_NOT_ACTIVE` 失败且不改变状态。稳定的面向模型名称存放于 [`src/names.ts`](src/names.ts)。
+
 ### 捆绑指令
 
 规范指令正文唯一存放于 [`src/directive.ts`](src/directive.ts)，仅在模式激活时注册为 `ultrawork:directive` 段落。`ultrawork:status` 告诉模型指令何时生效或已撤销。退出会撤销指令：当前组装不再贡献指令正文，下一个请求会记录此前指令不再适用。
@@ -67,7 +71,8 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口：`ctx.ultraworkMode` 服务、提示段落与 `/ultrawork` 命令 |
+| [`src/index.ts`](src/index.ts) | 插件入口：`ctx.ultraworkMode` 服务、提示段落、`/ultrawork` 命令与 `ultrawork_done` 操作 |
+| [`src/names.ts`](src/names.ts) | 稳定的面向模型完成操作名称 |
 | [`src/directive.ts`](src/directive.ts) | 唯一的规范捆绑指令正文 |
 | [`src/types.ts`](src/types.ts) | `ultrawork` 投影键声明与线值 |
 | [`src/projection.ts`](src/projection.ts) | 折叠命令生命周期与模式事件的投影单元 |
@@ -132,6 +137,20 @@ Ultrawork mode grants no new authority. Sandbox mode, approval policy, tool acce
 #### KV Cache 影响
 
 用户内容与切换提示追加在既有对话前缀之后。模式切换追加系统状态更新，不重写已保留的指令前缀。
+
+### 完成操作
+
+#### 模型看到的内容
+
+从首次进入起，`ultrawork_done` 在会话余下时间保留于工具声明中，包括模式关闭之后。成功调用会关闭模式：回合进行中时变更在下一个被接受的回合内步骤追加，工具结果本身报告这次退出。模式未激活时调用返回带类型错误 `ULTRAWORK_NOT_ACTIVE`，且不改变模式。
+
+#### Token 影响
+
+工具声明在首次进入时添加一次且永不撤回；之后的模式切换只增加简短状态更新。
+
+#### KV Cache 影响
+
+工具声明一旦披露便留在请求前缀中，因此退出模式不会使其失效。
 
 ## 已知限制与延后工作
 

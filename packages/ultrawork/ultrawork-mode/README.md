@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Ultrawork mode is an opt-in, per-agent work mode entered with `/ultrawork`. While it is active, each model request carries one bundled directive binding codebase reading, detailed todos, existing delegation, real-surface evidence, evidence-carrying commit proposals, and completion-only stopping into a single working contract. Use `/ultrawork off` to leave, or bare `/ultrawork` to report its state. Entry, exit and state are logged per agent and recover across resume, fork and compaction. The mode grants no new authority: sandbox, approval, tools, workspace scope and model routing stay unchanged, and every commit still requires the person's approval.
+Ultrawork mode is an opt-in, per-agent work mode entered with `/ultrawork`. While it is active, each model request carries one bundled directive binding codebase reading, detailed todos, existing delegation, real-surface evidence, evidence-carrying commit proposals, and completion-only stopping into a single working contract. Use `/ultrawork off` or the agent's `ultrawork_done` action to leave, or bare `/ultrawork` to report its state. Entry, exit and state are logged per agent and recover across resume, fork and compaction. The mode grants no new authority: sandbox, approval, tools, workspace scope and model routing stay unchanged, and every commit still requires the person's approval.
 
 ## Table of Contents
 
@@ -55,6 +55,10 @@ The package persists one log-only whole-value event, `ultrawork/mode`, and the l
 
 The command child activates only when a commands service is composed. It maps bare `/ultrawork` to active or a status report, the exact argument `off` to inactive without model input, and any other non-empty argument to active plus the trimmed text submitted through `agent.steer()` as the next step's ordinary logged user message. Command output stays outside model history. The exact branch handling is in [`src/index.ts`](src/index.ts).
 
+### The completion action
+
+`ultrawork_done` is disclosed from the first mode entry and kept in the tool catalog for the rest of the Session, so later mode transitions add no tool declarations or removals. A call while the mode is active selects inactive through the same step-boundary rule as `/ultrawork off` and logs `ultrawork/mode { active: false }`; the tool result narrates the exit, so no user-switch notice is appended. A call while the mode is inactive fails with `UltraworkModeError` `ULTRAWORK_NOT_ACTIVE` and changes no state. Its stable model-facing name lives in [`src/names.ts`](src/names.ts).
+
 ### The bundled directive
 
 The canonical directive body lives in [`src/directive.ts`](src/directive.ts) and is registered as the `ultrawork:directive` section only while the mode is active. `ultrawork:status` tells the model when the directive is in force or withdrawn. Deployment policy may append text after the bundled body but never replaces it.
@@ -67,7 +71,8 @@ The package requires `ctx.sessionProjections` and awaits registration of the `ul
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry: the `ctx.ultraworkMode` service, prompt sections and `/ultrawork` command |
+| [`src/index.ts`](src/index.ts) | Plugin entry: the `ctx.ultraworkMode` service, prompt sections, `/ultrawork` command and `ultrawork_done` action |
+| [`src/names.ts`](src/names.ts) | The stable model-facing completion-action name |
 | [`src/directive.ts`](src/directive.ts) | The one canonical bundled directive body |
 | [`src/types.ts`](src/types.ts) | The `ultrawork` projection-key declaration and wire value |
 | [`src/projection.ts`](src/projection.ts) | The projection unit folding command lifecycle and mode events |
@@ -132,6 +137,20 @@ The optional message costs the same history tokens as submitting that content se
 #### KV Cache effect
 
 User content and switch notices append after the existing conversation prefix. Mode transitions append system status updates without rewriting the retained instruction prefix.
+
+### Completion action
+
+#### What the model sees
+
+From the first entry onward, `ultrawork_done` stays in the tool declarations for the rest of the Session, including after the mode is switched off. A successful call turns the mode off: the change is appended at the next accepted in-turn step when a turn is open, and the tool result reports the exit. Calling it outside an active mode returns a typed `ULTRAWORK_NOT_ACTIVE` error and leaves the mode untouched.
+
+#### Token effect
+
+The tool declaration is added once at first entry and never withdrawn; later mode changes add only the short status update.
+
+#### KV Cache effect
+
+The declared tool block stays in the request prefix once disclosed, so mode exits do not invalidate it.
 
 ## Known Limitations and Deferred Work
 

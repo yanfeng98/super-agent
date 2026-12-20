@@ -3,14 +3,17 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/ultrawork-mode.md
 /ultrawork-mode:
-  en: 24af02e0cb901e60
-  zh: d980ac713ecbd745
+  en: d812d3dbce17a80f
+  zh: 0f181b741831a317
 /ultrawork-mode/logged-state-and-recovery:
   en: fca80205f1f4e691
   zh: 2fc7735c30b277ae
 /ultrawork-mode/the-directive-and-the-command:
   en: 2612a1a0897062bb
   zh: 715f9366373768c8
+/ultrawork-mode/the-completion-action:
+  en: c7ba38aea90fcaa4
+  zh: c5a18be895565070
 /ultrawork-mode/the-service:
-  en: dde268961039facb
-  zh: b79ef56ab1cbcef4
+  en: e1043959613a5244
+  zh: 83baa88d481e8cca

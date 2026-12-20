@@ -6559,7 +6559,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'ultraworkMode',
     summary: '`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command.',
-    description: '`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent.',
+    description: '`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent. It also owns the `ultrawork_done` completion action.',
     methods: [
       {
         signature: 'get(agent: Agent): { active: boolean; pending?: boolean }',

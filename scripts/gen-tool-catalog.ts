@@ -41,6 +41,7 @@ import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, St
 import UserQuestionService from '@deepseek-ai/dsh-user-questions'
 import PlanModeController from '@deepseek-ai/dsh-plan-mode'
 import PersistentModeController from '@deepseek-ai/dsh-persistent-mode'
+import UltraworkModeController from '@deepseek-ai/dsh-ultrawork-mode'
 import WebRuntime from '@deepseek-ai/dsh-web'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
 import * as WebDeepSeekApi from '@deepseek-ai/dsh-web-deepseek-api'
@@ -368,6 +369,19 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'persistent_wait and persistent_done are disclosed from the first mode activation for the rest of the Session, so the declared tool set stays stable across mode transitions; calls outside a live run fail with typed PERSISTENT_NOT_ACTIVE or PERSISTENT_RUN_INACTIVE codes.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-ultrawork-mode',
+    dir: 'ultrawork-mode',
+    source: 'packages/ultrawork/ultrawork-mode/src/index.ts',
+    requires: ['ctx.tools', 'ctx.systemPrompt', 'ctx.sessionProjections', 'ctx.agents'],
+    writes: ['ultrawork/mode', 'tool/call', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(UltraworkModeController)
+    },
+    note:
+      'ultrawork_done is disclosed from the first mode entry for the rest of the Session, so the declared tool set stays stable across mode transitions; a call while active turns the mode off and logs ultrawork/mode inactive, while a call outside an active mode fails with the typed ULTRAWORK_NOT_ACTIVE code.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-bash',

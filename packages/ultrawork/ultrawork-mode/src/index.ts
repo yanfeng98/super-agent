@@ -6,6 +6,8 @@
  * A selection made between turns commits immediately; one made during an open
  * turn settles at the next accepted in-turn pre-step. Command output stays
  * outside model history, and the mode grants no new authority.
+ * The `ultrawork_done` action is disclosed from the first entry for the rest
+ * of the Session; it exits the mode and fails with a typed error outside it.
  *
  * @module @deepseek-ai/dsh-ultrawork-mode
  */
@@ -13,15 +15,18 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
+import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed, UserMessage } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands'
+import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { ULTRAWORK_DIRECTIVE } from './directive.ts'
 import { ultraworkProjectionDefinition } from './projection.ts'
 import { UltraworkModeError } from './error.ts'
+import { ULTRAWORK_DONE } from './names.ts'
 import { statusReport, statusText } from './prompt.ts'
 import type { UltraworkUnitState } from './types.ts'
 
@@ -66,11 +71,15 @@ export interface UltraworkStatus {
  * the `/ultrawork` command. Agent prompt assembly fails while the projection
  * reader is not ready; callers must await plugin activation before running an
  * agent.
+ * It also owns the `ultrawork_done` completion action.
  */
 export class UltraworkModeController extends Service {
-  static inject = ['systemPrompt', 'sessionProjections', 'agents']
+  static inject = ['tools', 'systemPrompt', 'sessionProjections', 'agents']
 
   private ultraworkProjectionHandle: ProjectionHandle<UltraworkUnitState> | undefined
+
+  /** Per-Agent denials hiding the completion action until the mode is selected or entered. */
+  private readonly actionRestrictions = new WeakMap<Agent, () => void>()
 
   /**
    * Latest selection per session awaiting the next accepted in-turn pre-step.
@@ -110,6 +119,11 @@ export class UltraworkModeController extends Service {
     })
     this.ultraworkProjectionHandle = await ctx.sessionProjections.register(ultraworkProjectionDefinition)
 
+    // The action is registered once in every scope so the tool catalog is
+    // stable; a per-Agent restriction hides it until that Agent first selects
+    // or enters the mode.
+    ctx.effect(() => ctx.tools.register(this.doneTool()), 'dsh-ultrawork-mode: completion action')
+
     // Pre-step is outside Session.append publication, so it can append the
     // log-only mode event inside an open turn without re-entering the session.
     // A failed append remains pending for a later accepted in-turn pre-step,
@@ -127,10 +141,20 @@ export class UltraworkModeController extends Service {
         ctx.logger.warn('dsh-ultrawork-mode: failed to append selected mode at step start: %o', error)
         return decision
       }
+      this.offerAction(agent)
       return narration === undefined
         ? decision
         : { ...decision, messages: [...decision.messages, narration] }
     })
+
+    ctx.on('agent/created', ({ agent }) => { this.offerAction(agent) })
+    ctx.on('session/event', (session, event) => {
+      if (event.type !== 'agent-preset/selected') return
+      const agent = ctx.agents.get(session.id)
+      if (agent !== undefined) this.offerAction(agent)
+    })
+    // Agents created before this service loaded receive no creation event.
+    for (const agent of ctx.agents.list()) this.offerAction(agent)
 
     // The command child activates only when a command registry is composed.
     ctx.inject(['commands'], (commandCtx) => {
@@ -258,24 +282,37 @@ export class UltraworkModeController extends Service {
    * @returns what happened: `committed`, `queued`, `cancelled`, or `noop`.
    */
   set(agent: Agent, active: boolean): 'committed' | 'queued' | 'cancelled' | 'noop' {
+    return this.select(agent, active, true)
+  }
+
+  /** Apply a selection, optionally suppressing the user-switch notice. */
+  private select(
+    agent: Agent,
+    active: boolean,
+    narrate: boolean,
+  ): 'committed' | 'queued' | 'cancelled' | 'noop' {
     const session = agent.session
     const pending = this.pendingIntents.get(session)
     const target = pending?.active ?? this.loggedActive(session)
-    if (active === target) return 'noop'
-    if (this.hasOpenTurn(session)) {
-      this.pendingIntents.set(session, { active, narrate: true })
-      return this.loggedActive(session) === active ? 'cancelled' : 'queued'
-    }
-    // No open turn: commit now. Delete only after append succeeds so a
-    // failed durable write leaves the selection retryable, not dropped.
-    if (active === this.loggedActive(session)) {
+    let outcome: 'committed' | 'queued' | 'cancelled' | 'noop'
+    if (active === target) {
+      outcome = 'noop'
+    } else if (this.hasOpenTurn(session)) {
+      this.pendingIntents.set(session, { active, narrate })
+      outcome = this.loggedActive(session) === active ? 'cancelled' : 'queued'
+    } else if (active === this.loggedActive(session)) {
       this.pendingIntents.delete(session)
-      return 'cancelled'
+      outcome = 'cancelled'
+    } else {
+      // Append before deleting the pending intent so a failed durable write
+      // leaves the selection retryable, not dropped.
+      session.append('ultrawork/mode', { active })
+      this.pendingIntents.delete(session)
+      if (narrate) agent.inject(this.narration(active))
+      outcome = 'committed'
     }
-    session.append('ultrawork/mode', { active })
-    this.pendingIntents.delete(session)
-    agent.inject(this.narration(active))
-    return 'committed'
+    this.offerAction(agent)
+    return outcome
   }
 
   /** Commit a pending transition and return its notice for user selections. */
@@ -302,6 +339,76 @@ export class UltraworkModeController extends Service {
     return createUserMessage({
       content: [{ type: 'text', text }],
       source: { kind: 'ultrawork-mode', form: 'notice', summary: text },
+    })
+  }
+
+  /**
+   * Declare completion through the model-facing action: exit ultrawork mode.
+   * A call outside an active mode fails with a typed error and changes nothing.
+   * The exit follows the same step-boundary rule as `/ultrawork off`; the tool
+   * result narrates it, so no user-switch notice is appended.
+   *
+   * @param agent The agent declaring completion.
+   * @returns what happened to the selected mode.
+   */
+  private declareDone(agent: Agent): 'committed' | 'queued' | 'cancelled' | 'noop' {
+    if (!this.selectedActive(agent.session)) {
+      throw new UltraworkModeError(
+        `${ULTRAWORK_DONE} requires an active ultrawork mode`,
+        'ULTRAWORK_NOT_ACTIVE',
+      )
+    }
+    return this.select(agent, false, false)
+  }
+
+  /** Disclose the completion action once the mode is selected or entered; withdraw a cancelled first entry. */
+  private offerAction(agent: Agent): void {
+    const offered = this.selectedActive(agent.session) || this.ultraworkState(agent.session).entered
+    const restriction = this.actionRestrictions.get(agent)
+    if (offered) {
+      if (restriction === undefined) return
+      this.actionRestrictions.delete(agent)
+      restriction()
+      return
+    }
+    if (restriction !== undefined) return
+    this.actionRestrictions.set(agent, agent.ctx.tools.restrict({ deny: [ULTRAWORK_DONE] }))
+  }
+
+  /** The explicit completion action; it turns ultrawork mode off. */
+  private doneTool(): ReturnType<typeof defineTool> {
+    return defineTool({
+      name: ULTRAWORK_DONE,
+      host: 'independent',
+      description: 'Declare that no further authorized, useful work remains in ultrawork mode. '
+        + 'It turns ultrawork mode off, so the bundled directive no longer applies from the next accepted step; '
+        + 'the person can re-enter with /ultrawork. It grants no authority and changes no permissions.',
+      parameters: {},
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            modeActive: { type: 'boolean', required: true },
+            pending: { type: 'boolean', required: true },
+          },
+        },
+        render: (_args, value) => [{
+          type: 'text',
+          text: value.pending
+            ? 'Ultrawork mode is off from the next step; the directive no longer applies then.'
+            : 'Ultrawork mode is off; the directive no longer applies.',
+        }],
+      },
+      execute: (_args, exec) => {
+        const agent = exec.agent
+        if (agent === undefined) throw new ToolContextUnavailableError(`${ULTRAWORK_DONE} requires a calling agent`)
+        const outcome = this.declareDone(agent)
+        return Promise.resolve({
+          modeActive: this.selectedActive(agent.session),
+          pending: outcome === 'queued',
+        })
+      },
     })
   }
 }

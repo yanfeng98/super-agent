@@ -7,8 +7,10 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, type SessionEvent, type SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session-store'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
+import ToolRuntime, { type ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import AgentRegistry, { agentEvents, type Agent, type SessionStartSource } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
@@ -18,7 +20,27 @@ import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import UltraworkModeController from '../src/index.ts'
 import { ULTRAWORK_DIRECTIVE } from '../src/directive.ts'
 import { ultraworkProjectionDefinition } from '../src/projection.ts'
+import { ULTRAWORK_DONE } from '../src/names.ts'
 import type { UltraworkUnitState } from '../src/types.ts'
+
+let callCounter = 0
+
+/** Execute ultrawork_done through the real tool pipeline. */
+function call(ctx: Context, agent?: Agent, args: unknown = {}): Promise<ToolExecutionResult> {
+  return executeToolFixture(ctx, {
+    callId: brandString<ToolCallId>(`call-done-${++callCounter}`),
+    name: ULTRAWORK_DONE,
+    arguments: args,
+    signal: new AbortController().signal,
+    ...agent === undefined ? {} : { agent },
+  })
+}
+
+function modeEvents(session: Session): { active: boolean }[] {
+  return session.snapshotEvents()
+    .filter(event => event.type === 'ultrawork/mode')
+    .map(event => event.data)
+}
 
 /** Fold the log with the projection unit's own fold, as replay does. */
 function foldUltrawork(events: readonly SessionEvent[], end = events.length): UltraworkUnitState {
@@ -295,7 +317,9 @@ describe('commit authorization', () => {
     const agent = await agentWithSession(ctx, 'commit-authorization')
     const toolsBefore = ctx.tools.getAll(agent).map(tool => tool.name).sort()
     ctx.ultraworkMode.set(agent, true)
-    expect(ctx.tools.getAll(agent).map(tool => tool.name).sort()).toEqual(toolsBefore)
+    // First entry discloses only the completion action, never a commit tool.
+    expect(ctx.tools.getAll(agent).map(tool => tool.name).sort())
+      .toEqual([...toolsBefore, ULTRAWORK_DONE].sort())
     expect(agent.session.snapshotEvents().map(event => event.type))
       .toEqual(['ultrawork/mode', 'user/message'])
   })
@@ -391,5 +415,98 @@ describe('/ultrawork', () => {
 describe('ultrawork/mode persistence', () => {
   it('is admitted by the session read vocabulary so logged state survives reload', () => {
     expect(KNOWN_SESSION_EVENT_TYPES.has('ultrawork/mode')).toBe(true)
+  })
+})
+
+describe('ultrawork_done', () => {
+  const disclosed = (ctx: Context, agent: Agent): boolean =>
+    ctx.tools.getAll(agent).some(tool => tool.name === ULTRAWORK_DONE)
+
+  it('is disclosed from first entry and kept after the mode exits', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-latched')
+    expect(disclosed(ctx, agent)).toBe(false)
+    ctx.ultraworkMode.set(agent, true)
+    expect(disclosed(ctx, agent)).toBe(true)
+    ctx.ultraworkMode.set(agent, false)
+    expect(disclosed(ctx, agent)).toBe(true)
+  })
+
+  it('withdraws a first entry cancelled before it commits', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-cancelled')
+    openTurn(agent.session)
+    expect(ctx.ultraworkMode.set(agent, true)).toBe('queued')
+    expect(disclosed(ctx, agent)).toBe(true)
+    expect(ctx.ultraworkMode.set(agent, false)).toBe('cancelled')
+    expect(disclosed(ctx, agent)).toBe(false)
+  })
+
+  it('recovers disclosure for a resumed session that had entered', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-resume', { logged: [true], source: 'resume' })
+    expect(disclosed(ctx, agent)).toBe(true)
+  })
+
+  it('fails with a typed error and no state change outside an active mode', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-inactive', { logged: [true] })
+    ctx.ultraworkMode.set(agent, false)
+    const before = modeEvents(agent.session)
+    const result = await call(ctx, agent)
+    expect(result.isError ? result.error.info : undefined).toEqual({
+      name: 'UltraworkModeError', code: 'ULTRAWORK_NOT_ACTIVE',
+    })
+    expect(modeEvents(agent.session)).toEqual(before)
+    expect(ctx.ultraworkMode.status(agent)).toEqual({ active: false, pending: false })
+  })
+
+  it('turns the mode off and logs the exit when called while active', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-active', { active: true })
+    const result = await call(ctx, agent)
+    expect(result.isError).toBe(false)
+    expect(result.isError ? undefined : result.value).toEqual({ modeActive: false, pending: false })
+    expect(modeEvents(agent.session).at(-1)).toEqual({ active: false })
+    expect(ctx.ultraworkMode.status(agent)).toEqual({ active: false, pending: false })
+    // The tool result narrates the exit, so no user-switch notice is appended.
+    expect(commandTexts(agent.session)).toEqual([])
+  })
+
+  it('queues the exit to the next accepted step when the turn is open', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'done-open', { active: true })
+    openTurn(agent.session)
+    const result = await call(ctx, agent)
+    expect(result.isError ? undefined : result.value).toEqual({ modeActive: false, pending: true })
+    expect(modeEvents(agent.session).at(-1)).toEqual({ active: true })
+    expect(ctx.ultraworkMode.status(agent)).toEqual({ active: false, pending: true })
+    await boundary(ctx, agent, 'pre-step')
+    expect(modeEvents(agent.session).at(-1)).toEqual({ active: false })
+    expect(ctx.ultraworkMode.status(agent)).toEqual({ active: false, pending: false })
+    expect(commandTexts(agent.session)).toEqual([])
+  })
+
+  it('reports the exited mode through the command and status section', async () => {
+    const ctx = await setup()
+    await ctx.plugin(CommandRuntime)
+    await new Promise(resolve => setImmediate(resolve))
+    const agent = await agentWithSession(ctx, 'done-command', { active: true })
+    const signal = new AbortController().signal
+    expect((await call(ctx, agent)).isError).toBe(false)
+    expect((await ctx.commands.execute(agent, '/ultrawork off', [], signal))?.result).toEqual({
+      kind: 'success', text: 'Ultrawork mode is already inactive.',
+    })
+    const assembled = await assembleFor(ctx, agent)
+    expect(assembled.sections.find(section => section.name === 'ultrawork:status')?.text)
+      .toBe('Ultrawork mode is inactive. The ultrawork directive no longer applies.')
+  })
+
+  it('fails with a typed context error when no agent is calling', async () => {
+    const ctx = await setup()
+    const result = await call(ctx)
+    expect(result.isError ? result.error.info : undefined).toEqual({
+      name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE',
+    })
   })
 })

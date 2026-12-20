@@ -2,7 +2,7 @@
 
 [English](ultrawork-mode.md) | 中文
 
-深度工作模式是由 [dsh-ultrawork-mode](../../packages/ultrawork/ultrawork-mode) 提供的按 agent 可选工作模式（`ctx.ultraworkMode`、`UltraworkModeController`）。模式激活时，每个模型请求都携带一段捆绑指令；该模式不授予新权限，提交仍需本人批准。`/ultrawork` 是人工入口。
+深度工作模式是由 [dsh-ultrawork-mode](../../packages/ultrawork/ultrawork-mode) 提供的按 agent 可选工作模式（`ctx.ultraworkMode`、`UltraworkModeController`）。模式激活时，每个模型请求都携带一段捆绑指令；该模式不授予新权限，提交仍需本人批准。`/ultrawork` 是人工入口，`ultrawork_done` 是 agent 的完成操作。
 
 源码：[`packages/ultrawork/ultrawork-mode/src/index.ts`](../../packages/ultrawork/ultrawork-mode/src/index.ts)
 
@@ -16,9 +16,13 @@
 
 规范指令正文位于包的 `src/directive.ts`，仅在模式激活时渲染为 `ultrawork:directive` [系统提示段落](system-prompt.zh.md)。`ultrawork:status` 告诉模型指令何时生效或撤销。此处不引入其他模式交互。当 [`ctx.commands`](commands.zh.md) 被组合时，插件注册 `/ultrawork [off|message]`：不带参数选择激活或报告状态，精确参数 `off` 选择关闭并取消待生效进入，其他非空消息选择激活并通过 `agent.steer()` 将文本作为下一步的普通日志用户消息提交。命令输出不进入模型历史。
 
+## 完成操作
+
+面向模型的 `ultrawork_done` 操作在每个作用域注册一次，从首次进入模式起披露，并在会话余下时间保留；首次进入时解除的按 Agent 拒绝限制让它在更早的请求中不出现，而之后的切换不会造成工具声明变动。已经进入模式的恢复、分叉或压缩会话会立即披露该操作。模式激活时调用会按与 `/ultrawork off` 相同的步骤边界规则选择关闭，并记录 `ultrawork/mode { active: false }`；工具结果自带叙述，因此不追加用户切换消息。模式未激活时调用以 `UltraworkModeError` `ULTRAWORK_NOT_ACTIVE` 失败且不改变状态。[`exit_plan_mode`](plan.zh.md) 与 [`persistent_done`](persistent-mode.zh.md) 使用相同的渐进式披露；与持久续跑的完成声明不同，ultrawork 完成会关闭模式。
+
 ## 服务
 
-`ctx.ultraworkMode` 拥有已记录模式，在步骤开始时应用并叙述所选状态，并拥有两个提示段落与 `/ultrawork` 命令。读取器不可用时，提示组装以 `UltraworkModeError` `ULTRAWORK_STATE_UNAVAILABLE` 失败；调用方必须在运行 agent 前等待插件激活。
+`ctx.ultraworkMode` 拥有已记录模式，在步骤开始时应用并叙述所选状态，并拥有两个提示段落、`/ultrawork` 命令与 `ultrawork_done` 操作。读取器不可用时，提示组装以 `UltraworkModeError` `ULTRAWORK_STATE_UNAVAILABLE` 失败；调用方必须在运行 agent 前等待插件激活。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -32,7 +36,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.ultraworkMode` — `UltraworkModeController`
 
-`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent.
+`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent. It also owns the `ultrawork_done` completion action.
 
 ```ts cordis-catalog
 /**

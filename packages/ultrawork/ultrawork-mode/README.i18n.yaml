@@ -9,8 +9,8 @@
   en: b03e0dfb7ca45b5e
   zh: 38b6ae4cd44380fe
 /deepseek-ai-dsh-ultrawork-mode/summary:
-  en: f24d204077363994
-  zh: f964520c7f5e7292
+  en: eb126d1a565c4a3f
+  zh: 1c15f18fc54c4659
 /deepseek-ai-dsh-ultrawork-mode/table-of-contents:
   en: d152484eb41ac6b4
   zh: 9f0336825ccdaacd
@@ -35,6 +35,9 @@
 /deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/the-ultrawork-command:
   en: 44ea571dd35edaa3
   zh: 6fdea65e13777fe1
+/deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/the-completion-action:
+  en: e3673d535f2dc306
+  zh: e853c70e4aad43ba
 /deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/the-bundled-directive:
   en: bf0e09335ccfb740
   zh: 5b5ffe6521ad0fee
@@ -42,8 +45,8 @@
   en: 2bbe0fbbbd6e7ec0
   zh: 3fef879f1c133d9c
 /deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/source-map:
-  en: f12c2ddd3ed353bf
-  zh: e0d2f1b5a7a2cc18
+  en: 7060e40b8da976ee
+  zh: 7cfcf23db4eaae46
 /deepseek-ai-dsh-ultrawork-mode/further-exploration:
   en: 90785cdda6f03bf0
   zh: ce2d91d54f3a8001
@@ -77,6 +80,18 @@
 /deepseek-ai-dsh-ultrawork-mode/model-experience/human-command/kv-cache-effect:
   en: 3cf4e0d600011a17
   zh: bb1e253298be35eb
+/deepseek-ai-dsh-ultrawork-mode/model-experience/completion-action:
+  en: 0e783bd3020b82fb
+  zh: 5a297d68cb408825
+/deepseek-ai-dsh-ultrawork-mode/model-experience/completion-action/what-the-model-sees:
+  en: 78b1ef10d4f9d133
+  zh: e9f86add2bcce1b9
+/deepseek-ai-dsh-ultrawork-mode/model-experience/completion-action/token-effect:
+  en: b04bad79a409313e
+  zh: ad0d576f5207cb53
+/deepseek-ai-dsh-ultrawork-mode/model-experience/completion-action/kv-cache-effect:
+  en: 220fcb12186a1f1f
+  zh: 521a9c0c3edc074d
 /deepseek-ai-dsh-ultrawork-mode/known-limitations-and-deferred-work:
   en: 8a870b12690f4d4a
   zh: f953c6061617a2df

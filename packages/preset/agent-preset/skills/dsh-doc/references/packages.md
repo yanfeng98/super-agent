@@ -627,6 +627,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-typert-loader` | yes | Loader integration for generated Typert package contributions |
 
+## ultrawork
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-ultrawork-mode` | no | Logged per-agent ultrawork mode with a bundled directive, a direct command, and status reporting |
+
 ## web
 
 | Package | Config | Description |

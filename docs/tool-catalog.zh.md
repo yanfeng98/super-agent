@@ -30,6 +30,7 @@
 | `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`、`ctx.tools`、`ctx.ptcRuntime`、`ctx.systemPrompt` | `tool/call`、`one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`、`tool/result` | - | PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中声明其作用域提供的其他工具。程序绑定按提交顺序进入共享的受守卫工具流水线；并行安全的函数体最多重叠 maxParallelSubCalls 个，嵌套结果保持与外层程序关联。最终超时时间与 maxSubCallsPerMinute 决定调用总额度；超限会终止程序。 |
 | `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`、`ctx.systemPrompt`、`ctx.agents`、`ctx.userQuestions (execution time, opportunistic)` | `tool/call`、`plan/mode inactive on an approved review`、`tool/result` | - | 规划未激活时，exit_plan_mode 仍保留在面向模型的 schema 中，这样状态转换不会在规划策略变更之外额外造成工具目录变动。其执行路径会拒绝规划模式之外的调用；在规划模式下，它通过用户交互 seam 提交计划（批准／根据反馈继续规划），批准后会在步骤边界记录规划模式已停用。 |
 | `@deepseek-ai/dsh-persistent-mode` | `persistent_done`, `persistent_wait` | `ctx.tools`、`ctx.systemPrompt`、`ctx.sessionProjections`、`ctx.agents` | `persistent/mode`、`user/message persistent-mode notices`、`tool/call`、`tool/result` | - | persistent_wait 与 persistent_done 从模式首次激活起在本次会话余下部分披露，因此声明的工具集在模式切换间保持稳定；运行之外的调用以类型化 PERSISTENT_NOT_ACTIVE 或 PERSISTENT_RUN_INACTIVE 代码失败。 |
+| `@deepseek-ai/dsh-ultrawork-mode` | `ultrawork_done` | `ctx.tools`、`ctx.systemPrompt`、`ctx.sessionProjections`、`ctx.agents` | `ultrawork/mode`、`tool/call`、`tool/result` | - | ultrawork_done 从首次进入模式起在会话余下部分披露，因此声明的工具集在模式切换间保持稳定；激活时调用会关闭模式并记录 ultrawork/mode 已停用，模式未激活时调用以类型化 ULTRAWORK_NOT_ACTIVE 代码失败。 |
 | `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | - | bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。 |
 | `@deepseek-ai/dsh-tool-document` | `document_convert`、`document_recalculate`、`document_render` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.agents`、`ctx.officeKit`、`ctx.attachments and ctx.llm for document_render` | `tool/call`、`tool/result with rendered image attachments`、`temporary converted files in the Office kit output store` | - | Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；上一次请求头已声明 Office 工具时继续保留。未安装 LibreOffice Kit 时，已声明工具的调用以 Office 服务的 unavailable 错误失败。 |
 | `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`、`ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented 在成功的最终结果之后`, `tool/result` | - | 交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。 |
@@ -989,6 +990,25 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 来源：[`packages/persistent/persistent-mode/src/index.ts`](../packages/persistent/persistent-mode/src/index.ts)
 
 persistent_wait 与 persistent_done 从模式首次激活起在本次会话余下部分披露，因此声明的工具集在模式切换间保持稳定；运行之外的调用以类型化 PERSISTENT_NOT_ACTIVE 或 PERSISTENT_RUN_INACTIVE 代码失败。
+
+<a id="deepseek-aidsh-ultrawork-mode"></a>
+
+## `@deepseek-ai/dsh-ultrawork-mode`
+
+### `ultrawork_done`
+
+声明 ultrawork 模式中已没有进一步获授权且有用的工作。它会关闭 ultrawork 模式，使捆绑指令从下一个被接受的步骤起不再适用；本人可以用 `/ultrawork` 重新进入。它不授予权限，也不改变任何许可。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+来源：[`packages/ultrawork/ultrawork-mode/src/index.ts`](../packages/ultrawork/ultrawork-mode/src/index.ts)
+
+ultrawork_done 从首次进入模式起在会话余下部分披露，因此声明的工具集在模式切换间保持稳定；激活时调用会关闭模式并记录 ultrawork/mode 已停用，模式未激活时调用以类型化 ULTRAWORK_NOT_ACTIVE 代码失败。
 
 <a id="deepseek-aidsh-tool-bash"></a>
 

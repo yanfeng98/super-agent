@@ -2,7 +2,7 @@
 
 English | [中文](ultrawork-mode.zh.md)
 
-Ultrawork mode is an opt-in, per-agent work mode owned by [dsh-ultrawork-mode](../../packages/ultrawork/ultrawork-mode) (`ctx.ultraworkMode`, `UltraworkModeController`). While it is active, each model request carries one bundled directive; the mode grants no new authority, and commits still require the person's approval. `/ultrawork` is the human entry point.
+Ultrawork mode is an opt-in, per-agent work mode owned by [dsh-ultrawork-mode](../../packages/ultrawork/ultrawork-mode) (`ctx.ultraworkMode`, `UltraworkModeController`). While it is active, each model request carries one bundled directive; the mode grants no new authority, and commits still require the person's approval. `/ultrawork` is the human entry point and `ultrawork_done` is the agent's completion action.
 
 Source: [`packages/ultrawork/ultrawork-mode/src/index.ts`](../../packages/ultrawork/ultrawork-mode/src/index.ts)
 
@@ -16,9 +16,13 @@ A switch commits immediately when no turn is open; during an open turn it stays 
 
 The canonical directive body lives in the package's `src/directive.ts` and is rendered as the `ultrawork:directive` [system-prompt section](system-prompt.md) only while the mode is active. `ultrawork:status` tells the model when the directive is in force or withdrawn. No other mode interaction is introduced here. When [`ctx.commands`](commands.md) is composed, the plugin registers `/ultrawork [off|message]`: bare `/ultrawork` selects the mode or reports status, the exact argument `off` selects inactive and cancels a pending entry, and any other non-empty message selects the mode and submits the text through `agent.steer()` as the next step's ordinary logged user message. Command output stays outside model history.
 
+## The completion action
+
+The `ultrawork_done` model-facing action is registered once for every scope and disclosed from the first mode entry onward, then kept for the rest of the Session; a per-Agent deny restriction that is lifted at first entry keeps it out of earlier requests without churning the declared tool set on later transitions. A resumed, forked or compacted Session that already entered the mode discloses it immediately. Calling it while the mode is active selects inactive under the same step-boundary rule as `/ultrawork off` and logs `ultrawork/mode { active: false }`; the tool result carries the notice, so no user-switch message is appended. A call while the mode is inactive fails with `UltraworkModeError` `ULTRAWORK_NOT_ACTIVE` and changes no state. [`exit_plan_mode`](plan.md) and [`persistent_done`](persistent-mode.md) use the same progressive disclosure; unlike the persistent completion declaration, ultrawork completion turns the mode off.
+
 ## The service
 
-`ctx.ultraworkMode` owns the logged mode, applies and narrates selected state at step start, and owns the two prompt sections and the `/ultrawork` command. Agent prompt assembly fails with `UltraworkModeError` `ULTRAWORK_STATE_UNAVAILABLE` while the projection reader is unavailable; callers must await plugin activation before running an agent.
+`ctx.ultraworkMode` owns the logged mode, applies and narrates selected state at step start, and owns the two prompt sections, the `/ultrawork` command and the `ultrawork_done` action. Agent prompt assembly fails with `UltraworkModeError` `ULTRAWORK_STATE_UNAVAILABLE` while the projection reader is unavailable; callers must await plugin activation before running an agent.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -32,7 +36,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.ultraworkMode` — `UltraworkModeController`
 
-`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent.
+`ctx.ultraworkMode`: owns logged ultrawork state, applies and narrates the selected state at step start, and owns the `ultrawork:directive` section and the `/ultrawork` command. Agent prompt assembly fails while the projection reader is not ready; callers must await plugin activation before running an agent. It also owns the `ultrawork_done` completion action.
 
 ```ts cordis-catalog
 /**

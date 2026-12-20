@@ -15,6 +15,9 @@
       "path": "../../../vendor/cordis"
     },
     {
+      "path": "../../util/brand"
+    },
+    {
       "path": "../../util/error"
     },
     {
@@ -30,7 +33,16 @@
       "path": "../../core/system-prompt"
     },
     {
+      "path": "../../core/tools"
+    },
+    {
+      "path": "../../llm/llm"
+    },
+    {
       "path": "../../interaction/commands"
+    },
+    {
+      "path": "../../preset/agent-preset-registry"
     },
     {
       "path": "../../session/session-projection"
