@@ -272,3 +272,28 @@ _Avoid_: checkpoint, partial commit, green build
 The message the host sends into the orchestration session when a Ticket ends, carrying that Ticket's complete result as its body so the person can read the outcome where they coordinate work instead of in the Ticket's own conversation. It keeps a pointer to the Ticket's stored result for deeper reading. It does not authorize a merge or import.
 工单结束时宿主发进编排会话的消息，正文携带该工单的完整结果，让人在协调工作的地方就能读到结果，而不必进入工单自己的对话。它保留指向工单已存结果的指针供深入阅读，但不授权合并或导入。
 _Avoid_: worker report, summary, notification
+
+**Workflow run** (工作流运行):
+One phase of work the main agent submits as a declarative dependency-ordered graph of nodes through the workflow tool and drives to completion. It has a stable key for idempotent re-start, executes ready nodes in parallel waves as their dependencies clear, is journaled as log-only session events, and is resumed with completed nodes' results reused. It grants no new authority and makes no commit.
+主 agent 通过工作流工具提交、并驱动完成的一个阶段的工作：以稳定的定义键支持幂等重启，就绪节点按依赖清除后并行成波执行，运行状态以仅日志会话事件记录，恢复时复用已完成节点的结果。它不授予新权限，也不产生提交。
+_Avoid_: workflow job, DAG run, task graph
+
+**Workflow node** (工作流节点):
+One unit of child-agent work inside a workflow run, carrying a self-contained prompt, a delegation category, optional dependency edges naming nodes that must finish first, and an optional label. It is delegated to an in-process spawn subagent and counts as done only after the main agent verifies its deliverable through a real check.
+工作流运行中的一个子 agent 工作单元，携带自包含的提示词、一个委派类别、指明必须先完成的节点的可选依赖边，以及可选标签。它被委派给进程内 spawn 子代理，只有主 agent 用真实检查验收其产物后才算完成。
+_Avoid_: task, step, job
+
+**Dependency edge** (依赖边):
+The relation on a workflow node, declared by its dependsOn list of node ids, stating which nodes must finish before that node can start. It orders execution and carries no data; data travels through workflow handoff files. A cycle or a reference to a missing node is rejected before the run starts.
+工作流节点上的一种关系，由该节点的 dependsOn 节点 id 列表声明，指明哪些节点必须先完成它才能开始。它只决定执行顺序、不携带数据；数据经工作流交接文件传递。环或指向不存在节点的引用会在运行开始前被拒绝。
+_Avoid_: dependsOn field, link, arrow
+
+**Wave** (波次):
+The set of workflow nodes that become runnable together once their dependency edges have cleared and are delegated in parallel in the same batch. A run advances wave by wave, each finished wave unlocking the nodes that waited only on it, up to the configured concurrency cap.
+依赖边全部清除后同时变为可运行、并在同一批中并行委派的一组工作流节点。一次运行逐波推进，每完成一波就解锁只等待它的那些节点，并受配置的并发上限约束。
+_Avoid_: phase, stage, batch
+
+**Workflow handoff file** (工作流交接文件):
+A file one workflow node writes and a downstream node reads to pass data between them, named by the upstream node's prompt and read by the downstream node's prompt. Dependency edges substitute nothing into prompts, so this file is how work products move along the graph. Distinct from a Handoff manifest, which is the handoff YAML.
+由一个工作流节点写出、下游节点读取以在两者间传递数据的文件：上游节点提示词命名它，下游节点提示词读取它。依赖边不向提示词注入任何内容，因此该文件是工作产物沿图传递的方式。它不同于作为交接 YAML 的交接清单。
+_Avoid_: handoff file, Handoff manifest, artifact
