@@ -4,7 +4,7 @@ import {
   createUnpublishedSession, MemorySessionDataService,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { SESSION_FORMAT_VERSION, type SessionEvent, type SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
+import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, type SessionEvent, type SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session-store'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -15,9 +15,9 @@ import CommandRuntime from '@deepseek-ai/dsh-commands'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
-import UltraworkModeController, {
-  ULTRAWORK_DIRECTIVE, ultraworkProjectionDefinition,
-} from '../src/index.ts'
+import UltraworkModeController from '../src/index.ts'
+import { ULTRAWORK_DIRECTIVE } from '../src/directive.ts'
+import { ultraworkProjectionDefinition } from '../src/projection.ts'
 import type { UltraworkUnitState } from '../src/types.ts'
 
 /** Fold the log with the projection unit's own fold, as replay does. */
@@ -385,5 +385,11 @@ describe('/ultrawork', () => {
     expect(commandTexts(agent.session)).toEqual(['The user switched this session to ultrawork mode.'])
     expect(log.some(event => event.type === 'command/run' && event.data.name === 'ultrawork')).toBe(true)
     expect(log.some(event => event.type === 'command/done')).toBe(true)
+  })
+})
+
+describe('ultrawork/mode persistence', () => {
+  it('is admitted by the session read vocabulary so logged state survives reload', () => {
+    expect(KNOWN_SESSION_EVENT_TYPES.has('ultrawork/mode')).toBe(true)
   })
 })

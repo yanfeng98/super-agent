@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { LOADER_SMOKE_TEST_TIMEOUT_MS, runLoaderSmoke } from '@deepseek-ai/dsh-loader-smoke'
-import { ULTRAWORK_DIRECTIVE } from '../src/index.ts'
+import { ULTRAWORK_DIRECTIVE } from '../src/directive.ts'
 
 const binScript = fileURLToPath(new URL(
   '../../../test-support/loader-smoke/tests/fixtures/headless-driver.ts',

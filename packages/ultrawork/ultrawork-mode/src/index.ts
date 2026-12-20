@@ -50,9 +50,7 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export type * from './types.ts'
-export { ULTRAWORK_DIRECTIVE } from './directive.ts'
 export { UltraworkModeError, type UltraworkModeErrorCode } from './error.ts'
-export { ultraworkProjectionDefinition } from './projection.ts'
 
 /** The view the bare command and client carriers read. */
 export interface UltraworkStatus {
