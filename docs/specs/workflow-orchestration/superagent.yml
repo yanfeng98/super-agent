@@ -1,0 +1,57 @@
+feature: workflow-orchestration
+spec: docs/specs/workflow-orchestration/spec.md
+tickets:
+  - key: workflow-foundation
+    title: "工作流基础与单节点运行"
+    worktree_name: workflow-foundation
+    depends_on: []
+    acceptance:
+      - "启用可选 bundle 后 workflow 工具与 /workflow 命令可用，禁用时不存在"
+      - "define 在启动前拒绝重复节点 id、未知类别、悬空 dependsOn 与依赖环"
+      - "start 按稳定键幂等启动；单节点委派给 in-process spawn 子代理，类别指导出现在子代理初始提示词且模型不变"
+      - "运行与节点状态记为仅日志会话事件并折叠进投影，snapshot 报告状态，状态不进入模型对话"
+      - "主 agent 用真实检查验收节点产物后才算完成，验收前不产生任何 commit 工具调用"
+      - "本人才能决定的问题（范围、花费、不可逆）通过必答问题在依赖运行启动前询问"
+  - key: dependency-waves
+    title: "依赖有序的并行波次"
+    worktree_name: dependency-waves
+    depends_on: [workflow-foundation]
+    acceptance:
+      - "dependsOn 只决定执行顺序、不向提示词注入数据"
+      - "独立节点在同一波并行启动，依赖节点等待其前置节点完成后才启动"
+      - "并发节点数受可配置上限约束（默认 4，并受现有子代理容量限制），超出上限的节点排队而非失败"
+      - "下游节点能读到上游节点按约定写入的工作流交接文件"
+  - key: worktree-isolation
+    title: "写节点工作树隔离"
+    worktree_name: worktree-isolation
+    depends_on: [dependency-waves]
+    acceptance:
+      - "每个写文件的节点从固定本地提交创建独立 worktree，只读节点不创建 worktree"
+      - "写节点的改动不触达源检出目录，并发写节点互不冲突"
+      - "workspace-write 边界跟随节点所在 worktree"
+      - "主 agent 汇总结果，完成后不自动合并分支、不自动提交，提交仍需本人批准"
+  - key: retry-and-cancel
+    title: "重试与取消"
+    worktree_name: retry-and-cancel
+    depends_on: [dependency-waves]
+    acceptance:
+      - "retry 对失败或取消的节点（或指定子集，可带改后提示词）重新尝试，并复用已完成节点的结果"
+      - "对已完成节点或仍在运行的运行调用 retry 被类型化拒绝，已跳过节点仅在同批含失败祖先时可重试"
+      - "cancel 带原因停止运行，原因记入日志，停止后运行不再推进"
+  - key: send-and-amend
+    title: "纠正与增补"
+    worktree_name: send-and-amend
+    depends_on: [retry-and-cancel]
+    acceptance:
+      - "send 就地纠正运行中的节点子代理，带上下文复活仍驻留的已完成节点，对不可续的节点类型化拒绝"
+      - "amend 按节点指纹 diff：未变节点保留缓存结果，只重跑变更或新增节点及其传递依赖"
+      - "仅改 load_skills 的重跑不重跑任何节点，改运行中节点被拒绝"
+  - key: journal-resume
+    title: "日志与恢复"
+    worktree_name: journal-resume
+    depends_on: [retry-and-cancel]
+    acceptance:
+      - "会话中途死亡时运行暂停，重启后恢复并复用已完成节点结果，不重做已完成工作"
+      - "start 以相同键与定义返回已存在运行（reused），不复制新运行；attach 重绑自有运行中"
+      - "snapshot 为一次性状态读取，状态可从投影在恢复、分叉与压缩后还原"
+      - "全部运行与节点状态不进入模型对话记录"
