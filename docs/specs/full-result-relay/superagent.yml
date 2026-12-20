@@ -1,0 +1,26 @@
+feature: full-result-relay
+spec: docs/specs/full-result-relay/spec.md
+tickets:
+  - key: full-result-core
+    title: Full result relay core
+    worktree_name: full-result-relay-core
+    depends_on: []
+    acceptance:
+      - A finished Ticket's result relay in the orchestration session carries the complete result text as its message body, with no 600-character cut-off.
+      - The relay retains a pointer to the Ticket's stored result for deeper reading.
+      - Routine progress reports remain internal and are not relayed in full.
+      - "The 合并 and 按清单做 replies still merge and import with unchanged semantics, and an unavailable handoff still produces a clear answer."
+  - key: design-result-summary
+    title: Design result handoff summary
+    worktree_name: design-result-handoff
+    depends_on: [full-result-core]
+    acceptance:
+      - "A finished design Ticket's result relay body includes the spec key points, the slice list in dependency order, the frontier, and the 合并/按清单做 next steps."
+      - The full design result is readable in the orchestration session without opening the design Ticket's own conversation.
+  - key: implementation-result-diff
+    title: Implementation result changed files and diff
+    worktree_name: implementation-result-diff
+    depends_on: [full-result-core]
+    acceptance:
+      - A finished implementation Ticket's result relay body includes the full report, the changed files, and a diff summary.
+      - The full implementation result is readable in the orchestration session without opening the Ticket's own conversation.
