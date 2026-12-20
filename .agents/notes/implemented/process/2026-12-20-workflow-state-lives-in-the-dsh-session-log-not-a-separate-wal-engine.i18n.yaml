@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-20-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-20-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine.md
+/agent-note-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine:
+  en: a4653a6624cf9912
+  zh: 086397a42464bff7
+/agent-note-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine/problem:
+  en: 5e0292d22e426a4d
+  zh: 76dcc831f90aaa07
+/agent-note-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine/decision:
+  en: 47d830f7b6f55fdc
+  zh: dbe1a3a8c5849baf
+/agent-note-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine/alternatives-considered:
+  en: 359e1ec745ea5a77
+  zh: b9eec8bb6fac7f33
+/agent-note-workflow-state-lives-in-the-dsh-session-log-not-a-separate-wal-engine/consequences:
+  en: 623c048c561e7f0d
+  zh: a0b705362dd6610d
