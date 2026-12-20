@@ -267,3 +267,8 @@ _Avoid_: done, finish, completion declaration
 A unit of work whose changed behavior has been exercised on its real surface with captured evidence and whose covering tests still pass, prepared as a commit proposal for the person's approval while ultrawork mode is active.
 在 ultrawork 工作模式激活时，一项其变更行为已在真实界面用捕获的证据执行、覆盖它的测试仍然通过、并整理成待本人批准的提交提案的工作单元。
 _Avoid_: checkpoint, partial commit, green build
+
+**Result relay** (结果回灌):
+The message the host sends into the orchestration session when a Ticket ends, carrying that Ticket's complete result as its body so the person can read the outcome where they coordinate work instead of in the Ticket's own conversation. It keeps a pointer to the Ticket's stored result for deeper reading. It does not authorize a merge or import.
+工单结束时宿主发进编排会话的消息，正文携带该工单的完整结果，让人在协调工作的地方就能读到结果，而不必进入工单自己的对话。它保留指向工单已存结果的指针供深入阅读，但不授权合并或导入。
+_Avoid_: worker report, summary, notification
