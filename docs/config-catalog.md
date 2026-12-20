@@ -6819,6 +6819,23 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-typert-loader -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-ultrawork-mode -->
+<a id="deepseek-aidsh-ultrawork-mode"></a>
+
+## `@deepseek-ai/dsh-ultrawork-mode`
+
+- `inject`: `tools` · `systemPrompt` · `sessionProjections` · `agents`
+- `source`: [`packages/ultrawork/ultrawork-mode/src/index.ts`](../packages/ultrawork/ultrawork-mode/src/index.ts)
+
+```ts config-catalog
+/** Deployment-owned ultrawork guidance. */
+export interface UltraworkModeConfig {
+  /** Text appended after the bundled directive while ultrawork mode is active. */
+  section: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-ultrawork-mode -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-upstream-skills -->
 <a id="deepseek-aidsh-upstream-skills"></a>
 
@@ -7313,7 +7330,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-tool-session-control` | `tools` · `sessionController` · `workspaceRegistry` | [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |
 | `@deepseek-ai/dsh-tools` | `systemPrompt` | [`packages/core/tools/src/index.ts`](../packages/core/tools/src/index.ts) |
-| `@deepseek-ai/dsh-ultrawork-mode` | `tools` · `systemPrompt` · `sessionProjections` · `agents` | [`packages/ultrawork/ultrawork-mode/src/index.ts`](../packages/ultrawork/ultrawork-mode/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->

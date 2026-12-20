@@ -57,6 +57,37 @@ declare module '@deepseek-ai/cordis' {
 export type * from './types.ts'
 export { UltraworkModeError, type UltraworkModeErrorCode } from './error.ts'
 
+/** Deployment-owned ultrawork guidance. */
+export interface UltraworkModeConfig {
+  /** Text appended after the bundled directive while ultrawork mode is active. */
+  section: string
+}
+
+/**
+ * Validate optional deployment-owned guidance. Without a config the bundled
+ * directive stands alone; a supplied config must carry exactly one non-blank
+ * string `section`. A missing, blank, non-string or unknown key fails at plugin
+ * load rather than being ignored.
+ *
+ * @param config - raw plugin config, or `undefined` when none is configured.
+ * @returns the validated config, or `undefined` when none was supplied.
+ */
+export function resolveConfig(config: UltraworkModeConfig | undefined): UltraworkModeConfig | undefined {
+  if (config === undefined) return undefined
+  const section = (config as Partial<UltraworkModeConfig>).section
+  if (typeof section !== 'string') {
+    throw new Error('UltraworkModeConfig needs a string `section`')
+  }
+  if (section.trim() === '') {
+    throw new Error('UltraworkModeConfig needs a non-empty `section`')
+  }
+  const unknown = Object.keys(config).filter(key => key !== 'section')
+  if (unknown.length > 0) {
+    throw new Error(`UltraworkModeConfig has unknown key(s) ${unknown.join(', ')} — config is { section }`)
+  }
+  return { section }
+}
+
 /** The view the bare command and client carriers read. */
 export interface UltraworkStatus {
   /** The mode in force, including a pending switch. */
@@ -81,6 +112,9 @@ export class UltraworkModeController extends Service {
   /** Per-Agent denials hiding the completion action until the mode is selected or entered. */
   private readonly actionRestrictions = new WeakMap<Agent, () => void>()
 
+  /** Validated deployment guidance appended after the bundled directive. */
+  private readonly section: string | undefined
+
   /**
    * Latest selection per session awaiting the next accepted in-turn pre-step.
    * `narrate` is true for user selections and false for transitions whose own
@@ -88,8 +122,9 @@ export class UltraworkModeController extends Service {
    */
   private readonly pendingIntents = new WeakMap<Session, { active: boolean; narrate: boolean }>()
 
-  constructor(ctx: Context) {
+  constructor(ctx: Context, config?: UltraworkModeConfig) {
     super(ctx, 'ultraworkMode')
+    this.section = resolveConfig(config)?.section
   }
 
   protected async [Service.init](): Promise<void> {
@@ -100,7 +135,7 @@ export class UltraworkModeController extends Service {
       order: ctx.systemPrompt.getSectionOrder('ULTRAWORK_DIRECTIVE'),
       text: (context) => {
         if (context.agent === undefined) return ''
-        return this.selectedActive(context.agent.session) ? ULTRAWORK_DIRECTIVE : ''
+        return this.selectedActive(context.agent.session) ? this.directiveText() : ''
       },
     })
     ctx.systemPrompt.section({
@@ -216,6 +251,13 @@ export class UltraworkModeController extends Service {
         },
       })
     })
+  }
+
+  /** The bundled directive followed by any validated deployment guidance. */
+  private directiveText(): string {
+    return this.section === undefined
+      ? ULTRAWORK_DIRECTIVE
+      : `${ULTRAWORK_DIRECTIVE}\n\n${this.section}`
   }
 
   private loggedActive(session: Session): boolean {

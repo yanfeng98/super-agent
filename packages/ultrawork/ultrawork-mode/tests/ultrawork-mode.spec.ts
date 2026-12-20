@@ -17,7 +17,7 @@ import CommandRuntime from '@deepseek-ai/dsh-commands'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
-import UltraworkModeController from '../src/index.ts'
+import UltraworkModeController, { resolveConfig, type UltraworkModeConfig } from '../src/index.ts'
 import { ULTRAWORK_DIRECTIVE } from '../src/directive.ts'
 import { ultraworkProjectionDefinition } from '../src/projection.ts'
 import { ULTRAWORK_DONE } from '../src/names.ts'
@@ -60,13 +60,13 @@ async function mountProjectionSeam(ctx: Context): Promise<void> {
   await ctx.plugin(AgentRegistry)
 }
 
-async function setup(): Promise<Context> {
+async function setup(config?: UltraworkModeConfig): Promise<Context> {
   const ctx = new Context()
   await mountProjectionSeam(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(UltraworkModeController)
+  await ctx.plugin(UltraworkModeController, config)
   return ctx
 }
 
@@ -301,6 +301,60 @@ describe('the bundled directive', () => {
     ]) {
       expect(text).not.toMatch(forbidden)
     }
+  })
+})
+
+describe('deployment policy', () => {
+  const section = 'Site policy: cite the evidence for every changed behavior.'
+
+  it('accepts no config and rejects missing, blank, non-string and unknown keys', () => {
+    expect(resolveConfig(undefined)).toBeUndefined()
+    expect(() => resolveConfig({} as UltraworkModeConfig))
+      .toThrow('needs a string `section`')
+    expect(() => resolveConfig({ section: 5 } as unknown as UltraworkModeConfig))
+      .toThrow('needs a string `section`')
+    expect(() => resolveConfig({ section: '   ' }))
+      .toThrow('needs a non-empty `section`')
+    expect(() => resolveConfig({ section, tools: ['read'] } as unknown as UltraworkModeConfig))
+      .toThrow('unknown key(s) tools — config is { section }')
+  })
+
+  it('returns a detached resolved config', () => {
+    const config = { section }
+    const resolved = resolveConfig(config)
+    expect(resolved).toEqual(config)
+    expect(resolved).not.toBe(config)
+  })
+
+  it('fails at plugin load for an invalid config', async () => {
+    const ctx = new Context()
+    await mountProjectionSeam(ctx)
+    await ctx.plugin(SystemPrompt)
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    await expect(ctx.plugin(UltraworkModeController, {} as UltraworkModeConfig))
+      .rejects.toThrow('needs a string `section`')
+  })
+
+  it('appends the configured section after the bundled directive while the mode is active', async () => {
+    const ctx = await setup({ section })
+    const agent = await agentWithSession(ctx, 'policy-agent')
+    const directive = (assembly: Awaited<ReturnType<typeof assembleFor>>) =>
+      assembly.sections.find(item => item.name === 'ultrawork:directive')?.text
+
+    expect(directive(await assembleFor(ctx, agent))).toBe('')
+    ctx.ultraworkMode.set(agent, true)
+    expect(directive(await assembleFor(ctx, agent))).toBe(`${ULTRAWORK_DIRECTIVE}\n\n${section}`)
+    ctx.ultraworkMode.set(agent, false)
+    expect(directive(await assembleFor(ctx, agent))).toBe('')
+  })
+
+  it('keeps the bundled directive unchanged without configuration', async () => {
+    const ctx = await setup()
+    const agent = await agentWithSession(ctx, 'no-policy-agent')
+    ctx.ultraworkMode.set(agent, true)
+    expect((await assembleFor(ctx, agent)).sections.find(item => item.name === 'ultrawork:directive')?.text)
+      .toBe(ULTRAWORK_DIRECTIVE)
   })
 })
 

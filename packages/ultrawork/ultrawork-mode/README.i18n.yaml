@@ -20,6 +20,9 @@
 /deepseek-ai-dsh-ultrawork-mode/use-this-package/when-to-choose-it:
   en: 7e0fd91e26af49ba
   zh: e204b186db7c0290
+/deepseek-ai-dsh-ultrawork-mode/use-this-package/optional-configuration:
+  en: 1cad8bbf6f1c1c74
+  zh: 0c16a9da6f30c796
 /deepseek-ai-dsh-ultrawork-mode/use-this-package/observing-mode-state:
   en: 6fae1c5c4a0b0a42
   zh: eceb671c07f9a135
@@ -45,8 +48,8 @@
   en: 2bbe0fbbbd6e7ec0
   zh: 3fef879f1c133d9c
 /deepseek-ai-dsh-ultrawork-mode/understand-the-implementation/source-map:
-  en: 7060e40b8da976ee
-  zh: 7cfcf23db4eaae46
+  en: 37fc1cc198d81250
+  zh: 3bf29fbc47f3cd42
 /deepseek-ai-dsh-ultrawork-mode/further-exploration:
   en: 90785cdda6f03bf0
   zh: ce2d91d54f3a8001
@@ -57,8 +60,8 @@
   en: 2ec67954ff10634c
   zh: 4cc3560df152066f
 /deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/what-the-model-sees:
-  en: 8b81bfef25f49c9c
-  zh: fdccec37180ffd88
+  en: cc8549ff99788fa9
+  zh: 43fa181d496b9a46
 /deepseek-ai-dsh-ultrawork-mode/model-experience/ultrawork-directive-system-prompt/what-the-model-sees/bundled-directive:
   en: aaa208a500a0e027
   zh: ae6f0c4fe8228f30

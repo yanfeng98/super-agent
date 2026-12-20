@@ -31,6 +31,23 @@ Type `/ultrawork` to enter ultrawork mode, or `/ultrawork <message>` to enter wi
 
 Choose ultrawork mode for a hard task where you want one command to establish the working contract instead of restating it in every prompt. It does not restrict the agent: every tool stays callable, so use sandbox mode and approval prompts when you need enforced limits. Skip it when the agent should act on simple requests without the extra directive.
 
+### Optional configuration
+
+Ultrawork mode works without configuration. To append site-specific policy after the bundled directive, set exactly one `section` value; a missing, blank, non-string or unknown key fails at load.
+
+```yaml
+- name: '@deepseek-ai/dsh-ultrawork-mode'
+  config:
+    section: |
+      Always cite the source of a changed behavior.
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `section` | none | Text appended after the bundled directive while the mode is active |
+
+The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-ultrawork-mode) is the exhaustive source for every accepted field and its JSDoc.
+
 ### Observing mode state
 
 Interfaces can read the logged state and whether a change you requested still waits for the next accepted step. The state survives restarts and is the same in every tab. Command output is shown to you but is not submitted as a user message to the model.
@@ -71,7 +88,7 @@ The package requires `ctx.sessionProjections` and awaits registration of the `ul
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry: the `ctx.ultraworkMode` service, prompt sections, `/ultrawork` command and `ultrawork_done` action |
+| [`src/index.ts`](src/index.ts) | Plugin entry: config validation, the `ctx.ultraworkMode` service, prompt sections, `/ultrawork` command and `ultrawork_done` action |
 | [`src/names.ts`](src/names.ts) | The stable model-facing completion-action name |
 | [`src/directive.ts`](src/directive.ts) | The one canonical bundled directive body |
 | [`src/types.ts`](src/types.ts) | The `ultrawork` projection-key declaration and wire value |
@@ -99,7 +116,7 @@ The package requires `ctx.sessionProjections` and awaits registration of the `ul
 
 #### What the model sees
 
-The active mode contributes `ultrawork:directive` with the canonical six-behavior body and the commit-authorization limit. A separate `ultrawork:status` states whether the mode is active or inactive. Exiting withdraws the directive: the current assembly contributes no directive text, and the next request records that the earlier instructions no longer apply.
+The active mode contributes `ultrawork:directive` with the canonical six-behavior body and the commit-authorization limit. A configured deployment section follows the bundled body. A separate `ultrawork:status` states whether the mode is active or inactive. Exiting withdraws the directive: the current assembly contributes no directive text, and the next request records that the earlier instructions no longer apply.
 
 ##### Bundled directive
 

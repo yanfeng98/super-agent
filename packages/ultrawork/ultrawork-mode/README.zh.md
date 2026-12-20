@@ -31,6 +31,23 @@ kind: "package-reference"
 
 面对困难任务、希望用一条命令确立工作契约而非每条提示都重述时，选择深度工作模式。它不限制 agent：所有工具仍可调用，需要强制约束时请另行配置沙箱与审批。简单请求无需额外指令时不必使用。
 
+### 可选配置
+
+深度工作模式无需配置即可工作。若要在捆绑指令之后追加站点专属策略，只需设置一个 `section` 值；缺失、空白、非字符串或未知键会在加载时失败。
+
+```yaml
+- name: '@deepseek-ai/dsh-ultrawork-mode'
+  config:
+    section: |
+      Always cite the source of a changed behavior.
+```
+
+| 字段 | 默认值 | 含义 |
+|---|---|---|
+| `section` | 无 | 模式激活时追加在捆绑指令之后的文本 |
+
+生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-ultrawork-mode)是每个可接受字段及其 JSDoc 的完整来源。
+
 ### 观察模式状态
 
 界面可以读取已记录的状态，以及你所请求的变更是否仍在等待下一个被接受的步骤。状态在重启后保留，在所有标签页中一致。命令输出会展示给你，但不会作为用户消息提交给模型。
@@ -71,7 +88,7 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口：`ctx.ultraworkMode` 服务、提示段落、`/ultrawork` 命令与 `ultrawork_done` 操作 |
+| [`src/index.ts`](src/index.ts) | 插件入口：配置校验、`ctx.ultraworkMode` 服务、提示段落、`/ultrawork` 命令与 `ultrawork_done` 操作 |
 | [`src/names.ts`](src/names.ts) | 稳定的面向模型完成操作名称 |
 | [`src/directive.ts`](src/directive.ts) | 唯一的规范捆绑指令正文 |
 | [`src/types.ts`](src/types.ts) | `ultrawork` 投影键声明与线值 |
@@ -99,7 +116,7 @@ kind: "package-reference"
 
 #### 模型看到的内容
 
-模式激活时贡献 `ultrawork:directive`，包含六项行为的规范正文与提交授权限制。独立的 `ultrawork:status` 说明模式是激活还是关闭。退出会撤销指令：当前组装不贡献指令正文，下一个请求记录此前指令不再适用。
+模式激活时贡献 `ultrawork:directive`，包含六项行为的规范正文与提交授权限制；若已配置部署策略，其文本会追加在规范正文之后。独立的 `ultrawork:status` 说明模式是激活还是关闭。退出会撤销指令：当前组装不贡献指令正文，下一个请求记录此前指令不再适用。
 
 ##### 捆绑指令
 
