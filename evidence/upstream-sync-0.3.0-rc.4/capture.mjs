@@ -88,8 +88,15 @@ try {
   }
   const versionText = await page.locator('[data-copy-version]').allInnerTexts()
 
+  // The Settings trigger sits in the sidebar footer's Account menu.
+  const accountMenu = page.getByRole('button', { name: 'Account menu' }).first()
+  if (await accountMenu.count()) { await accountMenu.click(); await wait(600) }
   const settingsButton = page.getByRole('button', { name: /^(Settings|设置)$/ }).first()
-  await settingsButton.click()
+  if (await settingsButton.count()) { await settingsButton.click(); await wait(500) }
+  else {
+    const settingsItem = page.getByRole('menuitem', { name: /^(Settings|设置)$/ }).first()
+    if (await settingsItem.count()) { await settingsItem.click(); await wait(500) }
+  }
   await page.getByRole('dialog').first().waitFor({ timeout: 15000 })
   await wait(1200)
   await page.screenshot({ path: join(outDir, `${label}-settings.png`) })
