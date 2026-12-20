@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-20-deliver-full-ticket-results-into-the-orchestration-session.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-20-deliver-full-ticket-results-into-the-orchestration-session.md
+/agent-note-deliver-full-ticket-results-into-the-orchestration-session:
+  en: b9ce8df0c545b3f6
+  zh: effdfb58492db764
+/agent-note-deliver-full-ticket-results-into-the-orchestration-session/problem:
+  en: 9df6e5780868b434
+  zh: f467422a1d39b004
+/agent-note-deliver-full-ticket-results-into-the-orchestration-session/decision:
+  en: 8cae1e5b10f88a79
+  zh: 1744005a1267179f
+/agent-note-deliver-full-ticket-results-into-the-orchestration-session/alternatives-considered:
+  en: 32ae35d40f8e1c36
+  zh: 2231284fc82520b9
+/agent-note-deliver-full-ticket-results-into-the-orchestration-session/consequences:
+  en: 26f6469cfd41ea4e
+  zh: 22bad508d3ef0926
