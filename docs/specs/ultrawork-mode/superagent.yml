@@ -1,0 +1,50 @@
+feature: ultrawork-mode
+spec: docs/specs/ultrawork-mode/spec.md
+tickets:
+  - key: mode-command
+    title: "模式命令与日志态"
+    worktree_name: ultrawork-mode-command
+    depends_on: []
+    acceptance:
+      - "开启后 bare `/ultrawork` 报告激活状态"
+      - "`/ultrawork off` 关闭并取消待生效切换"
+      - "`/ultrawork <message>` 开启后该消息成为下一条普通日志用户输入"
+      - "模式状态为按 agent 的日志态值，resume、fork 与压缩后可恢复"
+      - "模式激活时组装后的模型请求含基线 ultrawork 指令段落，关闭后消失"
+      - "命令输出不进入模型历史"
+  - key: directive-behaviors
+    title: "捆绑指令的六项行为"
+    worktree_name: ultrawork-directive
+    depends_on: [mode-command]
+    acceptance:
+      - "激活时的模型请求可见先读代码、详细待办、现有子代理/Ticket 委派、真实界面证据、已验证增量提交提案、完成才停六项行为"
+      - "指令写明提交需本人批准、模式不授予新权限且不改变模型路由"
+      - "指令不含关键词检测、轻重分层或上游模型专属变体"
+      - "指令正文只有一份规范来源，提示词与测试共用"
+      - "测试表明未经批准不发生提交"
+  - key: completion-action
+    title: "ultrawork_done 完成动作"
+    worktree_name: ultrawork-completion
+    depends_on: [mode-command]
+    acceptance:
+      - "`ultrawork_done` 从首次进入模式起披露，会话余下时间工具目录保持稳定"
+      - "模式激活时调用该动作会关闭模式并记入日志"
+      - "模式未激活时调用以带类型错误失败且不改变状态"
+      - "命令状态反映模式已退出"
+  - key: deployment-policy
+    title: "部署策略追加"
+    worktree_name: ultrawork-policy
+    depends_on: [directive-behaviors]
+    acceptance:
+      - "配置的 section 文本在模式激活时追加在捆绑指令之后"
+      - "缺失、空白、非字符串或未知配置键在插件加载时失败"
+      - "无配置时捆绑指令保持不变"
+  - key: mode-coexistence
+    title: "与现有模式共存"
+    worktree_name: ultrawork-coexistence
+    depends_on: [directive-behaviors]
+    acceptance:
+      - "计划模式激活且 ultrawork 开启时组装后的请求不含 ultrawork 指令"
+      - "退出计划模式后 ultrawork 仍激活时指令恢复"
+      - "计划模式激活时持久续跑不启动新回合"
+      - "同一请求不同时出现互相冲突的 ultrawork 与计划指导"
