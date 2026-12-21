@@ -3182,7 +3182,7 @@ Enabled through the Change requests & worktrees bundle on Web and Desktop; other
 
 ### `workflow`
 
-Drive one dependency-ordered workflow run for a phase of a large job. `define` validates a graph of self-contained node prompts and delegation categories before anything starts. `start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child's initial prompt, and changes no model, provider, effort, or permissions. A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node's worktree. A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. `retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; `cancel` stops a running run and records your reason. This tool never commits or merges; every commit still requires the person's explicit approval.
+Drive one dependency-ordered workflow run for a phase of a large job. `define` validates a graph of self-contained node prompts and delegation categories before anything starts. `start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child's initial prompt, and changes no model, provider, effort, or permissions. A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node's worktree. A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. `retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; `cancel` stops a running run and records your reason. `send` steers a running node child in place or wakes a finished resident child with its prior result as context, and refuses a child that cannot be continued. `amend` accepts a revised definition, re-runs changed or added nodes and their transitive dependents while keeping unchanged completed results, and ignores skill-only edits. This tool never commits or merges; every commit still requires the person's explicit approval.
 
 ```json
 {
@@ -3190,19 +3190,21 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
   "properties": {
     "action": {
       "type": "string",
-      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason.",
+      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.",
       "enum": [
         "define",
         "start",
         "snapshot",
         "verify",
         "retry",
-        "cancel"
+        "cancel",
+        "send",
+        "amend"
       ]
     },
     "definition": {
       "type": "object",
-      "description": "The workflow definition. Required for `define` and `start`.",
+      "description": "The workflow definition. Required for `define`, `start`, and `amend`.",
       "additionalProperties": false,
       "properties": {
         "key": {
@@ -3257,6 +3259,13 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
               "label": {
                 "type": "string",
                 "description": "Optional short label for status and child naming."
+              },
+              "load_skills": {
+                "type": "array",
+                "description": "Optional skill names recorded on the node. Skill-only edits are excluded from node fingerprints, so `amend` does not re-run a node for a change to this field alone.",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -3321,7 +3330,7 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
     },
     "runId": {
       "type": "string",
-      "description": "Run id for `snapshot`, `verify`, `retry`, and `cancel`, returned by `start`."
+      "description": "Run id for `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`."
     },
     "nodeIds": {
       "type": "array",
@@ -3355,6 +3364,14 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
     "reason": {
       "type": "string",
       "description": "Required non-empty reason for `cancel`, recorded in the run log."
+    },
+    "nodeId": {
+      "type": "string",
+      "description": "Node id to steer or revive with `send`."
+    },
+    "message": {
+      "type": "string",
+      "description": "Required non-empty correction or context to deliver to the node child with `send`."
     },
     "key": {
       "type": "string",
@@ -3395,7 +3412,7 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
 
 Source: [`packages/experimental/workflow/src/index.ts`](../packages/experimental/workflow/src/index.ts)
 
-Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. Run and node state is log-only and never enters model history; no commit is made automatically.
+Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. `send` and `amend` recover a run without restarting unchanged work. Run and node state is log-only and never enters model history; no commit is made automatically.
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 

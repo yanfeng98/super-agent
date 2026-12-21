@@ -136,4 +136,14 @@ describe('definition helpers', () => {
     expect(definitionFingerprint(reordered)).toBe(definitionFingerprint(reorderedAgain))
     expect(definitionFingerprint(base)).not.toBe(definitionFingerprint(reordered))
   })
+
+  it('normalizes load_skills but excludes it from the fingerprint', () => {
+    const base = validateDefinition({ ...valid(), nodes: [node('a')] })
+    const withSkills = validateDefinition({
+      ...valid(),
+      nodes: [{ ...node('a'), load_skills: ['migration-review'] }],
+    })
+    expect(withSkills.nodes[0]?.loadSkills).toEqual(['migration-review'])
+    expect(definitionFingerprint(withSkills)).toBe(definitionFingerprint(base))
+  })
 })

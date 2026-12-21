@@ -13,20 +13,20 @@ import {
 } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { WorkflowRuntime } from './service.ts'
 
-const WORKFLOW_ACTIONS = ['define', 'start', 'snapshot', 'verify', 'retry', 'cancel'] as const
+const WORKFLOW_ACTIONS = ['define', 'start', 'snapshot', 'verify', 'retry', 'cancel', 'send', 'amend'] as const
 
-/** Tool surface: definition, run id, verification, retry, and cancellation arguments. */
+/** Tool surface: definition, run id, verification, recovery, and steering arguments. */
 const PARAMETERS = {
   action: {
     type: 'string',
     required: true,
     enum: [...WORKFLOW_ACTIONS],
-    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason.',
+    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.',
   },
   definition: {
     type: 'object',
     additionalProperties: false,
-    description: 'The workflow definition. Required for `define` and `start`.',
+    description: 'The workflow definition. Required for `define`, `start`, and `amend`.',
     properties: {
       key: {
         type: 'string',
@@ -63,6 +63,11 @@ const PARAMETERS = {
               items: { type: 'string' },
             },
             label: { type: 'string', description: 'Optional short label for status and child naming.' },
+            load_skills: {
+              type: 'array',
+              description: 'Optional skill names recorded on the node. Skill-only edits are excluded from node fingerprints, so `amend` does not re-run a node for a change to this field alone.',
+              items: { type: 'string' },
+            },
           },
         },
       },
@@ -93,7 +98,7 @@ const PARAMETERS = {
       },
     },
   },
-  runId: { type: 'string', description: 'Run id for `snapshot`, `verify`, `retry`, and `cancel`, returned by `start`.' },
+  runId: { type: 'string', description: 'Run id for `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`.' },
   nodeIds: { type: 'array', description: 'Optional node-id subset for `retry`. Omit it to retry every failed or cancelled node.', items: { type: 'string' } },
   prompts: {
     type: 'array',
@@ -108,6 +113,8 @@ const PARAMETERS = {
     },
   },
   reason: { type: 'string', description: 'Required non-empty reason for `cancel`, recorded in the run log.' },
+  nodeId: { type: 'string', description: 'Node id to steer or revive with `send`.' },
+  message: { type: 'string', description: 'Required non-empty correction or context to deliver to the node child with `send`.' },
   key: { type: 'string', description: 'Definition key to read the latest run with `snapshot` when no runId is given.' },
   nodes: {
     type: 'array',
@@ -140,6 +147,10 @@ const OUTPUT_SCHEMA = {
     decisions: { type: 'array', items: { type: 'string' } },
     found: { type: 'boolean' },
     reason: { type: 'string' },
+    nodeId: { type: 'string' },
+    changedNodes: { type: 'array', items: { type: 'string' } },
+    messageId: { type: 'string' },
+    revived: { type: 'boolean' },
     nodes: {
       type: 'array',
       items: {
@@ -163,6 +174,8 @@ const DESCRIPTION = 'Drive one dependency-ordered workflow run for a phase of a 
   + 'A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node\'s worktree. '
   + 'A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. '
   + '`retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; `cancel` stops a running run and records your reason. '
+  + '`send` steers a running node child in place or wakes a finished resident child with its prior result as context, and refuses a child that cannot be continued. '
+  + '`amend` accepts a revised definition, re-runs changed or added nodes and their transitive dependents while keeping unchanged completed results, and ignores skill-only edits. '
   + 'This tool never commits or merges; every commit still requires the person\'s explicit approval.'
 
 /**
@@ -189,6 +202,8 @@ export function defineWorkflowTool(runtime: WorkflowRuntime, toolName: string): 
         case 'verify': return await runtime.verify(args, exec.agent, exec.signal)
         case 'retry': return await runtime.retry(args, exec.agent, exec.signal)
         case 'cancel': return runtime.cancel(args, exec.agent)
+        case 'send': return await runtime.send(args, exec.agent, exec.signal)
+        case 'amend': return await runtime.amend(args, exec.agent, exec.signal)
         default: throw new ToolArgsError([`unsupported workflow action: ${String(args.action)}`])
       }
     },

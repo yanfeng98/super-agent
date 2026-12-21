@@ -48,6 +48,8 @@ export interface WorkflowNodeDefinition {
   readonly dependsOn?: readonly string[] | undefined
   /** Optional human-readable label. */
   readonly label?: string | undefined
+  /** Optional skill names recorded on the definition; excluded from scheduling fingerprints. */
+  readonly loadSkills?: readonly string[] | undefined
 }
 
 /** A validated workflow definition supplied to `define` and `start`. */

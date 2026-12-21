@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type { CreatedWorktree } from '@deepseek-ai/dsh-experimental-worktree'
 import { ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
@@ -17,7 +17,7 @@ import { composeDelegationPrompt, resolveDelegationCategory } from '@deepseek-ai
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
 import type {} from '@deepseek-ai/dsh-user-questions'
 import { SubagentError, type SubagentActivation } from '@deepseek-ai/dsh-subagent'
-import { definitionFingerprint, initialNodeStates, validateDefinition } from './definition.ts'
+import { definitionFingerprint, initialNodeStates, nodeFingerprint, validateDefinition } from './definition.ts'
 import { WorkflowError } from './error.ts'
 import { workflowProjectionDefinition } from './projection.ts'
 import {
@@ -80,6 +80,14 @@ export interface WorkflowActionResult {
   readonly found?: boolean
   /** Reason supplied to `cancel`, echoed for the caller. */
   readonly reason?: string
+  /** Node id targeted by `send`. */
+  readonly nodeId?: string
+  /** Node ids re-run by `amend`. */
+  readonly changedNodes?: string[]
+  /** Accepted inbox message id returned by `send`. */
+  readonly messageId?: string
+  /** Whether `send` woke a finished node's still-resident child. */
+  readonly revived?: boolean
 }
 
 /** Resolve the calling agent's session or throw a typed tool-context failure. */
@@ -165,6 +173,8 @@ export class WorkflowRuntime {
   private worktreeChain: Promise<void> = Promise.resolve()
   /** Live children by run and node; cancel stops them and results settle them. */
   private readonly activations = new Map<string, TrackedNode>()
+  /** Child session ids retained after settlement so `send` can revive still-resident children. */
+  private readonly childIds = new Map<string, SessionId>()
   /** Edited prompts by run and node, applied by retry and used by the next delegation. */
   private readonly prompts = new Map<string, string>()
   /** Set on bundle unload so late child results cannot write to a disposed runtime. */
@@ -181,6 +191,7 @@ export class WorkflowRuntime {
     this.ctx.effect(() => () => {
       this.disposed = true
       this.activations.clear()
+      this.childIds.clear()
       this.prompts.clear()
     }, 'workflow.runtime.dispose()')
   }
@@ -360,6 +371,7 @@ export class WorkflowRuntime {
         const running: WorkflowNodeState = { ...state, status: 'running', childName: started.name }
         session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: running })
         this.activations.set(key, tracked)
+        this.childIds.set(key, started.childId)
         void this.observeResult(run.runId, node.id, tracked)
         current = this.stateOf(session).runs[run.runId] ?? run
       } catch (error) {
@@ -677,6 +689,158 @@ export class WorkflowRuntime {
     const next: WorkflowRunState = { ...run, nodes, status: 'cancelled', updatedAt: Date.now() }
     session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
     return { ...runResult('cancel', next), reason }
+  }
+
+  /** Current definition of a run, with edited retry prompts applied. */
+  private definitionOf(runId: string): WorkflowDefinition | undefined {
+    const definition = this.definitions.get(runId)
+    if (definition === undefined || this.prompts.size === 0) return definition
+    return {
+      ...definition,
+      nodes: definition.nodes.map((node) => {
+        const prompt = this.prompts.get(nodeKey(runId, node.id))
+        return prompt === undefined ? node : { ...node, prompt }
+      }),
+    }
+  }
+
+  /** Whether a subagent refusal means the child cannot take another message. */
+  private isNotContinuable(code: string): boolean {
+    return code === 'NOT_CONTINUABLE' || code === 'NOT_RESUMABLE'
+      || code === 'CONTINUATION_UNAVAILABLE' || code === 'INPUT_CLOSED'
+  }
+
+  /**
+   * Steer a running node's child, or wake a finished node's still-resident
+   * child with its prior result as context. A child that cannot be continued
+   * is refused with a typed code; no node is restarted by this action.
+   * @param args - untrusted `send` arguments.
+   * @param agent - calling agent whose Session owns the run.
+   * @param signal - caller cancellation before inbox acceptance.
+   * @returns the accepted message identity and whether a finished child woke.
+   */
+  async send(args: unknown, agent: Agent | undefined, signal: AbortSignal): Promise<WorkflowActionResult> {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
+    const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
+    if (typeof input.runId !== 'string') throw new WorkflowError('send requires a runId', 'RUN_NOT_FOUND')
+    const run = this.stateOf(session).runs[input.runId]
+    if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    if (typeof input.nodeId !== 'string' || input.nodeId.trim() === '') {
+      throw new ToolArgsError(['`send.nodeId` must be a non-empty string'])
+    }
+    if (typeof input.message !== 'string' || input.message.trim() === '') {
+      throw new ToolArgsError(['`send.message` must be a non-empty string'])
+    }
+    const node = run.nodes.find(entry => entry.id === input.nodeId)
+    if (node === undefined) throw new WorkflowError(`unknown node "${input.nodeId}"`, 'NODE_NOT_FOUND')
+    const childId = this.childIds.get(nodeKey(run.runId, node.id))
+    if (childId === undefined) {
+      throw new WorkflowError(`node "${node.id}" has no child that can be continued`, 'NODE_NOT_CONTINUABLE')
+    }
+    const revived = node.status !== 'running'
+    let text = input.message
+    if (revived && node.result !== undefined) {
+      text = `Context from your previous result:\n${node.result}\n\nCorrection: ${input.message}`
+    }
+    let messageId: string
+    try {
+      messageId = await this.ctx.subagents.sendMessage(agent, childId, [{ type: 'text', text }] as ContentBlock[], { signal })
+    } catch (error) {
+      signal.throwIfAborted()
+      if (error instanceof SubagentError && this.isNotContinuable(error.code)) {
+        throw new WorkflowError(
+          `node "${node.id}" cannot be continued: ${error.message}`, 'NODE_NOT_CONTINUABLE', { cause: error },
+        )
+      }
+      throw error
+    }
+    return { ...runResult('send', run), nodeId: node.id, messageId, ...revived ? { revived: true } : {} }
+  }
+
+  /**
+   * Re-run changed or added nodes and their transitive dependents, keeping
+   * unchanged completed results. Skill-only edits are excluded from node
+   * fingerprints, so they update the definition without re-running work; a
+   * node that is still running cannot be changed.
+   * @param args - untrusted `amend` arguments.
+   * @param agent - calling agent whose Session owns the run.
+   * @param signal - caller cancellation for the amended wave.
+   * @returns the run snapshot and the ids selected to re-run.
+   */
+  async amend(args: unknown, agent: Agent | undefined, signal: AbortSignal): Promise<WorkflowActionResult> {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
+    const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
+    if (typeof input.runId !== 'string') throw new WorkflowError('amend requires a runId', 'RUN_NOT_FOUND')
+    const run = this.stateOf(session).runs[input.runId]
+    if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    const definition = validateDefinition(input.definition)
+    const previous = this.definitionOf(run.runId)
+    if (previous === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+
+    const priorNodes = new Map(previous.nodes.map(node => [node.id, node]))
+    const states = new Map(run.nodes.map(node => [node.id, node]))
+    const rerun = new Set<string>()
+    for (const node of definition.nodes) {
+      const prior = priorNodes.get(node.id)
+      if (prior === undefined || nodeFingerprint(prior) !== nodeFingerprint(node)) rerun.add(node.id)
+    }
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const node of definition.nodes) {
+        if (rerun.has(node.id)) continue
+        if ((node.dependsOn ?? []).some(id => rerun.has(id))) {
+          rerun.add(node.id)
+          grew = true
+        }
+      }
+    }
+    for (const id of rerun) {
+      if (states.get(id)?.status === 'running') {
+        throw new WorkflowError(`node "${id}" is still running`, 'NODE_STILL_RUNNING')
+      }
+    }
+    const kept = new Set(definition.nodes.map(node => node.id))
+    for (const node of run.nodes) {
+      if (!kept.has(node.id) && node.status === 'running') {
+        throw new WorkflowError(`node "${node.id}" is still running`, 'NODE_STILL_RUNNING')
+      }
+    }
+
+    const initial = new Map(initialNodeStates(definition).map(node => [node.id, node]))
+    const nodes = definition.nodes.map((node) => {
+      const pending = initial.get(node.id)
+      if (pending === undefined) throw new WorkflowError(`node "${node.id}" has no initial state`, 'NODE_NOT_FOUND')
+      if (rerun.has(node.id)) return pending
+      return states.get(node.id) ?? pending
+    })
+    for (const node of nodes) {
+      if (rerun.has(node.id)) {
+        session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node })
+      }
+    }
+    const fingerprint = definitionFingerprint(definition)
+    const next: WorkflowRunState = {
+      ...run,
+      name: definition.name,
+      fingerprint,
+      nodes,
+      status: rerun.size === 0 ? run.status : 'running',
+      updatedAt: Date.now(),
+      ...definition.decisions === undefined ? {} : { decisions: definition.decisions },
+    }
+    this.definitions.set(run.runId, definition)
+    for (const id of rerun) this.prompts.delete(nodeKey(run.runId, id))
+    if (rerun.size > 0 || fingerprint !== run.fingerprint || next.name !== run.name) {
+      session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
+    }
+    if (rerun.size > 0) await this.schedule(next, session, agent, signal)
+    return {
+      ...runResult('amend', this.stateOf(session).runs[run.runId] ?? next),
+      changedNodes: [...rerun],
+    }
   }
 
   /**

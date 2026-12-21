@@ -3188,26 +3188,28 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 ### `workflow`
 
-驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。`retry` 重新尝试失败或取消的节点（也可指定子集并附带改后提示词）并复用已完成结果；`cancel` 停止运行并记录原因。本工具从不提交或合并，每次提交仍需本人明确批准。
+驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。`retry` 重新尝试失败或取消的节点（也可指定子集并附带改后提示词）并复用已完成结果；`cancel` 停止运行并记录原因。`send` 就地纠正运行中的节点子代理，或带其先前结果作为上下文唤醒已完成但仍驻留的子代理；不可续的子代理会被类型化拒绝。`amend` 接受修订后的定义，重跑变更或新增节点及其传递依赖并保留未变节点的缓存结果，忽略仅技能变更。本工具从不提交或合并，每次提交仍需本人明确批准。
 ```json
 {
   "type": "object",
   "properties": {
     "action": {
       "type": "string",
-      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason.",
+      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.",
       "enum": [
         "define",
         "start",
         "snapshot",
         "verify",
         "retry",
-        "cancel"
+        "cancel",
+        "send",
+        "amend"
       ]
     },
     "definition": {
       "type": "object",
-      "description": "The workflow definition. Required for `define` and `start`.",
+      "description": "The workflow definition. Required for `define`, `start`, and `amend`.",
       "additionalProperties": false,
       "properties": {
         "key": {
@@ -3262,6 +3264,13 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
               "label": {
                 "type": "string",
                 "description": "Optional short label for status and child naming."
+              },
+              "load_skills": {
+                "type": "array",
+                "description": "Optional skill names recorded on the node. Skill-only edits are excluded from node fingerprints, so `amend` does not re-run a node for a change to this field alone.",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -3326,7 +3335,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     },
     "runId": {
       "type": "string",
-      "description": "Run id for `snapshot`, `verify`, `retry`, and `cancel`, returned by `start`."
+      "description": "Run id for `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`."
     },
     "nodeIds": {
       "type": "array",
@@ -3360,6 +3369,14 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     "reason": {
       "type": "string",
       "description": "Required non-empty reason for `cancel`, recorded in the run log."
+    },
+    "nodeId": {
+      "type": "string",
+      "description": "Node id to steer or revive with `send`."
+    },
+    "message": {
+      "type": "string",
+      "description": "Required non-empty correction or context to deliver to the node child with `send`."
     },
     "key": {
       "type": "string",
@@ -3400,7 +3417,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 来源： [`packages/experimental/workflow/src/index.ts`](../packages/experimental/workflow/src/index.ts)
 
-Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. Run and node state is log-only and never enters model history; no commit is made automatically.
+Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. `send` and `amend` recover a run without restarting unchanged work. Run and node state is log-only and never enters model history; no commit is made automatically.
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 

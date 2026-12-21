@@ -120,6 +120,22 @@ function readNode(value: unknown, index: number, violations: string[]): Workflow
   const label = value.label === undefined
     ? undefined
     : readString(value.label, `${prefix}.label`, violations)
+  let loadSkills: string[] | undefined
+  if (value.load_skills !== undefined) {
+    if (!Array.isArray(value.load_skills)) {
+      violations.push(`\`${prefix}.load_skills\` must be an array of non-empty skill names`)
+    } else {
+      const skills: string[] = []
+      value.load_skills.forEach((skill: unknown, index: number) => {
+        if (typeof skill !== 'string' || skill.trim() === '') {
+          violations.push(`\`${prefix}.load_skills[${index}]\` must be a non-empty string`)
+        } else {
+          skills.push(skill)
+        }
+      })
+      loadSkills = skills
+    }
+  }
   if (id === undefined || prompt === undefined) return undefined
   return {
     id,
@@ -128,6 +144,7 @@ function readNode(value: unknown, index: number, violations: string[]): Workflow
     ...writesFiles === true ? { writesFiles: true } : {},
     ...dependsOn.length === 0 ? {} : { dependsOn },
     ...label === undefined ? {} : { label },
+    ...loadSkills === undefined ? {} : { loadSkills },
   }
 }
 
@@ -219,18 +236,28 @@ export function initialNodeStates(definition: WorkflowDefinition): readonly Work
 }
 
 /**
- * Stable fingerprint of a definition for change detection in later recovery actions.
- * @param definition - a validated definition.
- * @returns a deterministic string over all scheduling-relevant fields.
+ * Stable fingerprint of one node's scheduling-relevant definition fields.
+ * Skill names are excluded so a skill-only edit does not count as a node change.
+ * @param node - a validated node definition.
+ * @returns a deterministic string over the fields that change scheduling.
  */
-export function definitionFingerprint(definition: WorkflowDefinition): string {
-  const nodes = definition.nodes.map(node => JSON.stringify([
+export function nodeFingerprint(node: WorkflowNodeDefinition): string {
+  return JSON.stringify([
     node.id,
     node.prompt,
     node.category ?? null,
     node.writesFiles ?? false,
     [...node.dependsOn ?? []].sort(),
     node.label ?? null,
-  ]))
+  ])
+}
+
+/**
+ * Stable fingerprint of a definition for change detection in later recovery actions.
+ * @param definition - a validated definition.
+ * @returns a deterministic string over all scheduling-relevant fields.
+ */
+export function definitionFingerprint(definition: WorkflowDefinition): string {
+  const nodes = definition.nodes.map(nodeFingerprint)
   return JSON.stringify([definition.key, definition.name, nodes])
 }

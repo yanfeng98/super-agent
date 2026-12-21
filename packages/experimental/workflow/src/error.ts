@@ -18,6 +18,7 @@ export type WorkflowErrorCode =
   | 'NODE_ALREADY_COMPLETED'
   | 'NODE_STILL_RUNNING'
   | 'NODE_SKIPPED'
+  | 'NODE_NOT_CONTINUABLE'
   | 'NOTHING_TO_RETRY'
 
 /** A typed workflow domain failure carrying a stable machine code. */
