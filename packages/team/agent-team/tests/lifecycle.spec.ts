@@ -17,7 +17,7 @@ import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
 import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/working-directory-fixture.ts'
 import { MockAdapter } from '../../../core/agent-loop/tests/mock-adapter.ts'
-import TeamService from '../src/index.ts'
+import TeamService, { TeamBoundaryError } from '../src/index.ts'
 import { teamProjectionDefinition, type TeamProjectionState } from '../src/projection.ts'
 
 const SIGNAL = new AbortController().signal
@@ -143,6 +143,23 @@ describe('Team lifecycle and shutdown handshake', () => {
     const descendants = await ctx.subagents.listDescendants(lead.id)
     expect(descendants.filter(entry => entry.kind === 'child').map(entry => entry.path)).toEqual(['agent-1', 'agent-2'])
     expect(replay(lead).definition?.name).toBe('alpha')
+  })
+
+  it('enforces the bound definition limits after createTeam seeds the members', async () => {
+    const { ctx, lead, home } = await setup()
+    writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({ members: [], boundaries: { maxParallel: 1 } }))
+
+    await ctx.agentTeams.createTeam(lead, { name: 'alpha' })
+    const first = await ctx.agentTeams.createTask(lead, { subject: 'first', description: 'takes the slot' })
+    const second = await ctx.agentTeams.createTask(lead, { subject: 'second', description: 'waits for a slot' })
+    await ctx.agentTeams.updateTask(lead, {
+      taskId: first.id, expectedRevision: first.revision, action: 'claim',
+    })
+
+    await expect(ctx.agentTeams.updateTask(lead, {
+      taskId: second.id, expectedRevision: second.revision, action: 'claim',
+    })).rejects.toBeInstanceOf(TeamBoundaryError)
+    expect(ctx.agentTeams.getTask(lead, second.id)).toMatchObject({ status: 'pending', revision: 1 })
   })
 
   it('allows shutdown only after all tasks are terminal, then turns Team mode off while retaining tasks and subagents', async () => {
