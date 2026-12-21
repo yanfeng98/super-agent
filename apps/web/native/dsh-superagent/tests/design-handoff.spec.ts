@@ -338,7 +338,18 @@ describe('design handoff', () => {
     await host!.runtime.idle()
     const relayed = host!.relays(host!.runtime.masterId).find(item => item.kind === 'worker_report'
       && (item.ticket as { ticket_id: string }).ticket_id === ticket.id)
-    expect(relayed?.summary).toBe(handoff.conclusion)
+    const body = String(relayed?.summary)
+    expect(body).toContain('design finished')
+    expect(body).toContain(SPEC)
+    expect(body).toContain('Key points:')
+    expect(body).toContain('- A broken target is reported.')
+    expect(body).toContain('Slices in dependency order:')
+    expect(body).toContain('1. detect — Detect broken targets')
+    expect(body).toContain('2. cli — Add the command line')
+    expect(body).toContain('Frontier: `detect`')
+    expect(body).toContain(handoff.conclusion)
+    expect(body).toContain('回复「合并」')
+    expect(body).toContain('回复「按清单做」')
 
     // A different wording is ordinary conversation: it creates no implementation Ticket and imports nothing.
     host!.userMessage('做吧')

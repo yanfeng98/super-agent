@@ -630,7 +630,7 @@ These messages are steered into the main Session's turn:
 | --- | --- |
 | Candidate | Batch Trigger cards, Thread, `related_tickets`, `tickets_total`, `delivered_to`, referenced Tickets the text names, `handed_back` reasons and the next action |
 | `follow_up` | One message as its Executor sees it, `replies_to`, receiving Tickets, and the reminder that Executors decide it while the main Session may only stop work |
-| `worker_report` | Ticket card, originating Trigger, state and the complete result text as its body, with a read pointer to the Ticket's stored result |
+| `worker_report` | Ticket card, originating Trigger, state and the complete result text as its body, with a read pointer to the Ticket's stored result; a finished design Ticket's body also carries the artifact summary (spec path and key points, slices in dependency order, frontier, 合并 / 按清单做 next steps) drawn from the host-written manifest |
 | `worker_attention` | Ticket card carrying the question |
 
 Other notices are injected without waking the main Session: `ticket_ended`, `settings_saved`, prompt saves, Trigger requeues, dropped Subscriptions and context follows. A settings notice names the block, changed paths and `read: settings/<block>`. The main Session receives no redundant notice for a save, requeue, unsubscribe or attach it performed itself.

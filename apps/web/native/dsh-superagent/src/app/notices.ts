@@ -155,11 +155,39 @@ export function followupRelay(message: { trigger_id: string },
   return { id: `followup:${message.trigger_id}`, text: JSON.stringify({ kind: 'follow_up', ...message, delivered_to: tickets,
     note: FOLLOWUP_NOTE }), ...display ? { display } : {} }
 }
-/** Formats a worker report relay for the main Session, carrying the complete result text with a pointer to the Ticket's stored result; `replyTo` names the human question trigger it answers. */
+/**
+ * The artifact summary a finished design Ticket adds to its delivered result, drawn from the host-written manifest and
+ * handoff: the spec path, the spec's key points, the slices in dependency order, the frontier, and the exact next steps.
+ * @param ticket - The finished design Ticket, whose handoff the host derived from the manifest it wrote.
+ * @returns The summary text, or `undefined` for a Ticket with no completed design handoff.
+ */
+function designArtifactSummary(ticket: Ticket): string | undefined {
+  const design = ticket.design
+  const handoff = design?.handoff
+  if (!handoff) return undefined
+  const manifest = design?.manifest
+  const entries = new Map(manifest?.tickets.map(entry => [entry.key, entry]) ?? [])
+  const keyPoints = manifest?.tickets.flatMap(entry => entry.acceptance) ?? []
+  return [
+    `Design artifacts · feature \`${handoff.feature}\`:`,
+    `Spec: ${design?.spec?.path ?? `docs/specs/${handoff.feature}/spec.md`}`,
+    ...keyPoints.length ? ['Key points:', ...keyPoints.map(point => `- ${point}`)] : [],
+    'Slices in dependency order:',
+    ...handoff.slices.map((slice, index) => {
+      const entry = entries.get(slice)
+      return `${index + 1}. ${slice}${entry ? ` — ${entry.title}` : ''}`
+    }),
+    `Frontier: \`${handoff.frontier}\``,
+    `Next steps: ${handoff.conclusion}`,
+  ].join('\n')
+}
+/** Formats a worker report relay for the main Session, carrying the complete result text with a pointer to the Ticket's stored result; a finished design Ticket's body also carries its artifact summary; `replyTo` names the human question trigger it answers. */
 export function resultRelay(ticket: Ticket, state: string, text: string, replyTo?: string): Relay {
   const id = key('worker-result', ticket.id, ticket.updatedAt, text)
+  const artifacts = designArtifactSummary(ticket)
+  const body = artifacts ? [text, artifacts].filter(Boolean).join('\n\n') : text
   const report = { kind: 'worker_report', ticket: brief(ticket), ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {},
-    state, ...replyTo ? { answer_to: replyTo } : {}, summary: text, read: `ticket/${ticket.id}/result` }
+    state, ...replyTo ? { answer_to: replyTo } : {}, summary: body, read: `ticket/${ticket.id}/result` }
   return { id: `report:${id}`, text: JSON.stringify(report) }
 }
 /**
@@ -167,12 +195,12 @@ export function resultRelay(ticket: Ticket, state: string, text: string, replyTo
  * `worker_attention` relay, and a result, blocker, end, or answer to a question produces a `worker_report` relay, while
  * routine `progress` reports without `answers` stay internal. Every question carries its full text as display
  * provenance with the Ticket's source as origin, so the Web conversation shows what the person is being asked even
- * when the same question was posted to the Ticket's IM chat.
- * @param summary - The result summary to relay instead of the report's, such as a design Ticket's computed handoff line.
+ * when the same question was posted to the Ticket's IM chat. A finished design Ticket's result body also carries the
+ * artifact summary built from the host-written manifest, so the handoff line reaches the orchestration Session alongside
+ * the complete report and the slice plan.
  * @returns The steering `Relay`, or `undefined` when the report is not relayed to the main Session.
  */
-export function reportRelay(ticket: Ticket, report: Pick<WorkerReport, 'state' | 'summary' | 'question' | 'answers'>,
-  summary = report.summary): Relay | undefined {
+export function reportRelay(ticket: Ticket, report: Pick<WorkerReport, 'state' | 'summary' | 'question' | 'answers'>): Relay | undefined {
   const asked = report.question ? ticket.attention : undefined
   if (asked) {
     const origin = ticket.channels.find(channel => channel.source !== 'local')?.source ?? 'local'
@@ -181,5 +209,5 @@ export function reportRelay(ticket: Ticket, report: Pick<WorkerReport, 'state' |
       display: { origin, summary: asked.question } }
   }
   if (report.state === 'progress' && !report.answers) return undefined
-  return resultRelay(ticket, report.state, summary, report.answers)
+  return resultRelay(ticket, report.state, report.summary, report.answers)
 }

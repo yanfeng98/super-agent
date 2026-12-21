@@ -584,7 +584,14 @@ describe.skipIf(process.platform === 'win32')('design chain end-to-end drill', (
     await host.runtime.idle()
     const relayed = host.relays(host.runtime.masterId).find(item => item.kind === 'worker_report'
       && (item.ticket as { ticket_id: string }).ticket_id === opened.id)
-    expect(relayed?.summary).toBe(handoff.conclusion)
+    const body = String(relayed?.summary)
+    expect(body).toContain('design finished')
+    expect(body).toContain(SPEC)
+    expect(body).toContain('Slices in dependency order:')
+    expect(body).toContain('Frontier: `link-scan`')
+    expect(body).toContain(handoff.conclusion)
+    expect(body).toContain('回复「合并」')
+    expect(body).toContain('回复「按清单做」')
     expect(host.runtime.pendingMerges().waiting.map(item => item.title)).not.toContain(ticket(opened.id).title)
     record.step('The host derived the conclusion from the manifest it wrote, not from the report text, and stated it in '
       + 'the orchestration Session. The design Ticket ended `completed` and is not on the ordinary merge worklist.')

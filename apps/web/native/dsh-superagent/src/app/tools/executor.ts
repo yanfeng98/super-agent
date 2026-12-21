@@ -221,7 +221,7 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
             updated.design = { ...updated.design, handoff }
             host.store.tickets.save(updated)
           }
-          const relay = reportRelay(updated, report, handoff?.conclusion)
+          const relay = reportRelay(updated, report)
           if (relay) host.sessions.relay(relay.id, relay.text, relay.display)
           // The person sees the exact line even when the main Session only acknowledges the result.
           if (handoff) host.sessions.notify(...receiptNotice({ design_handoff: { ticket_id: ticketId, conclusion: handoff.conclusion } },

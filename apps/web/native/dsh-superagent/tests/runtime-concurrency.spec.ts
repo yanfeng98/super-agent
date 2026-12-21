@@ -998,4 +998,31 @@ describe('the Executor\'s parts', () => {
     expect(body).toMatchObject({ kind: 'worker_report', ticket: { ticket_id: 't1' }, trigger_id: 'tr1', state: 'ready', answer_to: 'tr9', summary: long, read: 'ticket/t1/result' })
     expect(body).not.toHaveProperty('chars')
   })
+  it('adds a finished design Ticket\'s artifact summary to its complete result body', () => {
+    const conclusion = '设计完成：共 2 个切片，最先能做的是 `core`；回复「合并」把设计产物并入 main，再回复「按清单做」开始。'
+    const ticket = { id: 'd1', title: 'Design', updatedAt: '2026-12-21T00:00:00Z', assignments: [],
+      mandate: { strength: 'explicit' }, origin: {}, channels: [],
+      design: { question: '设计：重构 relay。', at: '2026-12-21T00:00:00Z', feature: 'relay',
+        spec: { path: 'docs/specs/relay/spec.md', at: '2026-12-21T00:00:00Z' },
+        manifest: { path: 'docs/specs/relay/superagent.yml', feature: 'relay', at: '2026-12-21T00:00:00Z', tickets: [
+          { key: 'core', title: 'Core', worktreeName: 'relay-core', dependsOn: [], acceptance: ['The core relays.'] },
+          { key: 'summary', title: 'Summary', worktreeName: 'relay-summary', dependsOn: ['core'], acceptance: ['The summary relays.'] },
+        ] },
+        handoff: { feature: 'relay', manifest: 'docs/specs/relay/superagent.yml', slices: ['core', 'summary'],
+          frontier: 'core', conclusion, concludedAt: '2026-12-21T00:00:00Z' } } } as unknown as Ticket
+    const long = 'Design result. ' + 'Key point. '.repeat(100)
+    const relay = reportRelay(ticket, { state: 'ready', summary: long })!
+    const body = JSON.parse(relay.text) as Record<string, unknown>
+    expect(body).toMatchObject({ kind: 'worker_report', state: 'ready', read: 'ticket/d1/result' })
+    const summary = String(body.summary)
+    expect(summary).toContain(long)
+    expect(summary).toContain('docs/specs/relay/spec.md')
+    expect(summary).toContain('Key points:')
+    expect(summary).toContain('- The core relays.')
+    expect(summary).toContain('- The summary relays.')
+    expect(summary).toContain('Slices in dependency order:')
+    expect(summary.indexOf('1. core')).toBeLessThan(summary.indexOf('2. summary'))
+    expect(summary).toContain('Frontier: `core`')
+    expect(summary).toContain(conclusion)
+  })
 })
