@@ -1,0 +1,18 @@
+/**
+ * Expected workflow failures. Each carries a stable machine code so tool
+ * results keep their class through the registry and replay.
+ *
+ * @module @deepseek-ai/dsh-workflow/error
+ */
+
+import { HarnessError } from '@deepseek-ai/dsh-error'
+
+/** Stable failure classes callers can route on. */
+export type WorkflowErrorCode =
+  | 'DECISION_UNANSWERED'
+  | 'RUN_NOT_FOUND'
+  | 'NODE_NOT_FOUND'
+  | 'NOTHING_TO_VERIFY'
+
+/** A typed workflow domain failure carrying a stable machine code. */
+export class WorkflowError extends HarnessError {}

@@ -267,6 +267,7 @@
     { "path": "./packages/experimental/sandbox-policy-git" },
     { "path": "./packages/experimental/worktree" },
     { "path": "./packages/experimental/tool-worktree" },
+    { "path": "./packages/experimental/workflow" },
     { "path": "./packages/experimental/exec-host" },
     { "path": "./packages/experimental/exec-host-local" },
     { "path": "./packages/experimental/exec-host-ssh-config" },

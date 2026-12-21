@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workflow orchestration",
+    "description": "Run a dependency-ordered set of tasks in parallel through subagents, verify each result with a real check, and keep every commit under your approval.",
+    "detail": "docs/DETAIL.md"
+  }
+}

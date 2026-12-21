@@ -120,7 +120,8 @@
     "@deepseek-ai/dsh-office-frame-forwarding-bundle": "workspace:*",
     "@deepseek-ai/dsh-session-auto-resume": "workspace:*",
     "@deepseek-ai/dsh-client-ui-exec-host": "workspace:*",
-    "@deepseek-ai/dsh-skill-game-studio": "workspace:*"
+    "@deepseek-ai/dsh-skill-game-studio": "workspace:*",
+    "@deepseek-ai/dsh-workflow": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-brand": "workspace:*",

@@ -1,0 +1,18 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M11 9L19 18L11 27" stroke="url(#workflow-edges)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M19 18H27" stroke="url(#workflow-edges)" stroke-width="2.5" stroke-linecap="round" />
+  <circle cx="9" cy="9" r="4" fill="#86B8F5" />
+  <circle cx="9" cy="27" r="4" fill="#5269E1" />
+  <circle cx="20" cy="18" r="3.5" fill="#51CFDB" />
+  <circle cx="29" cy="18" r="3.5" fill="url(#workflow-done)" />
+  <defs>
+    <linearGradient id="workflow-edges" x1="9" y1="9" x2="29" y2="27" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#86B8F5" />
+      <stop offset="1" stop-color="#108792" />
+    </linearGradient>
+    <linearGradient id="workflow-done" x1="26" y1="15" x2="32" y2="21" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#51CFDB" />
+      <stop offset="1" stop-color="#108792" />
+    </linearGradient>
+  </defs>
+</svg>

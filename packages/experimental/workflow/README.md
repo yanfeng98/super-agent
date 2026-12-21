@@ -1,0 +1,77 @@
+---
+description: "Opt-in dependency-ordered workflow runs through one action tool and a status command, with log-only state and a human commit gate."
+kind: "package-bundle"
+---
+
+# @deepseek-ai/dsh-workflow
+
+English | [中文](README.zh.md)
+
+## Summary
+
+Run one phase of a large job as a dependency-ordered graph of self-contained tasks, delegated to in-process subagents and verified by real checks before the run counts as done. The capability ships as an opt-in bundle because it depends on the experimental worktree service.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Dev Note](#dev-note)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+Enable the Workflow orchestration bundle in the Plugins page. Profiles without the Web application may select `@deepseek-ai/dsh-workflow` in `dsh.profile.bundles`; the patch loads the experimental worktree runtime and this plugin together. Turning the bundle off unmounts the workflow tool and the `/workflow` command without changing any stored Session.
+
+The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, and an optional `label`. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified.
+
+Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves.
+
+When a definition declares `decisions`, `start` asks each person-only question from the main Session before any dependent node runs. A timed-out, skipped, or unavailable answer is not an answer and stops the run.
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
+
+[`cordis.patch.yml`](cordis.patch.yml) inserts the worktree runtime row and this plugin row. [`src/index.ts`](src/index.ts) registers the tool and the command on the calling fiber, so bundle removal unmounts both. Runtime state is appended as log-only `workflow/run` and `workflow/node` Session events and folded by a host-only projection; the service reads that projection and never puts state in model history. The command result is rendered by the dispatching UI and its lifecycle events are log-only.
+
+The runtime never issues a commit. Verification is a tool-level contract: the main agent performs a real test, build, or artifact check and records it through `verify`. Every commit proposal still requires the person's approval.
+
+<a id="further-exploration"></a>
+## Further Exploration
+
+- `packages/session/session-projection/README.md` — the fold and checkpoint contract.
+- `.agents/skills/agent-experience/SKILL.md` — the tool-design rules behind prompt-only categories.
+
+<a id="dev-note"></a>
+## Dev Note
+
+None.
+
+<a id="model-experience"></a>
+## Model Experience
+
+### Workflow tool
+
+#### What the model sees
+
+The tool has one `action` discriminator and a bounded structured result. Its description states that a node report is a claim and that verification and the human commit gate are required.
+
+#### Token effect
+
+The schema has a fixed cost while the bundle is mounted. Each call appends its arguments and a bounded result to ordinary tool history; run and node state is logged separately and does not enter the model request.
+
+#### KV Cache effect
+
+Unchanged tool schemas retain their request prefix. Calls append after prior history.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- This foundation slice delegates ready nodes but does not yet schedule dependent waves; that arrives in the dependency-waves slice.
+- Write-node worktree isolation, recovery verbs, and the live Web DAG viewer arrive in later slices.
+- Run state is scoped to one Session; no cross-Session viewer is available.

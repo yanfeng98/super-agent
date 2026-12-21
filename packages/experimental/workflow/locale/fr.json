@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Orchestration de flux de travail",
+    "description": "Exécutez en parallèle des tâches ordonnées par dépendances via des sous-agents, vérifiez chaque résultat par un contrôle réel et gardez chaque validation sous votre approbation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

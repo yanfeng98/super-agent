@@ -36,6 +36,7 @@ import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as ToolSessionControl from '@deepseek-ai/dsh-tool-session-control'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
+import * as Workflow from '@deepseek-ai/dsh-workflow'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
 import UserQuestionService from '@deepseek-ai/dsh-user-questions'
@@ -810,6 +811,21 @@ const TOOL_PACKAGES: ToolPackage[] = [
       await ctx.plugin(ToolWorktree)
     },
     note: 'Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-workflow',
+    dir: 'workflow',
+    source: 'packages/experimental/workflow/src/index.ts',
+    requires: ['ctx.tools', 'ctx.commands', 'ctx.subagents', 'ctx.sessionProjections', 'ctx.userQuestions', 'ctx.worktrees (bundle gate)', 'a calling Agent'],
+    writes: ['tool/call', 'workflow/run', 'workflow/node', 'tool/result'],
+    async mount(ctx) {
+      ctx.provide('commands', { register: () => () => {} })
+      ctx.provide('worktrees', {})
+      await ctx.plugin(UserQuestionService)
+      await ctx.plugin(SubagentRuntime)
+      await ctx.plugin(Workflow)
+    },
+    note: 'Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent\'s real check before the run counts as done. Run and node state is log-only and never enters model history; no commit is made automatically.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-workspace-dependencies',

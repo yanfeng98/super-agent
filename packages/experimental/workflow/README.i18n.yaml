@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/workflow/README.md
+/:
+  en: a0f4bf5c71ffb2c5
+  zh: 2f0211867af715ae
+/deepseek-ai-dsh-workflow:
+  en: 70c368ada96eb4be
+  zh: 198f281cb83f50f9
+/deepseek-ai-dsh-workflow/summary:
+  en: e9ceb66bdae04e8d
+  zh: 6d676cfb81a545b1
+/deepseek-ai-dsh-workflow/table-of-contents:
+  en: 07f3642294ee905d
+  zh: 34e603def1644340
+/deepseek-ai-dsh-workflow/use-this-package:
+  en: 6fdfdb42ebcbe4aa
+  zh: b48ebce40f3d4272
+/deepseek-ai-dsh-workflow/understand-the-implementation:
+  en: 3cb3ae5bfdbbe6ed
+  zh: 2a243a164d27a1ca
+/deepseek-ai-dsh-workflow/further-exploration:
+  en: b4daa58897e5e053
+  zh: 87ff7534abc3a3dd
+/deepseek-ai-dsh-workflow/dev-note:
+  en: f3c698886ef928a7
+  zh: eaac63c14c20b932
+/deepseek-ai-dsh-workflow/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-workflow/model-experience/workflow-tool:
+  en: 1fb6d3d218515888
+  zh: a039807dda199944
+/deepseek-ai-dsh-workflow/model-experience/workflow-tool/what-the-model-sees:
+  en: 3c22726a07c9e884
+  zh: f8004c400804a7da
+/deepseek-ai-dsh-workflow/model-experience/workflow-tool/token-effect:
+  en: 46bd31e2fff0db9e
+  zh: 21eee96e93138fdb
+/deepseek-ai-dsh-workflow/model-experience/workflow-tool/kv-cache-effect:
+  en: 20ca0b517c1f0d89
+  zh: 33c3dfaaacd2bd00
+/deepseek-ai-dsh-workflow/known-limitations-and-deferred-work:
+  en: 47345ba563a80107
+  zh: 593887520012f642

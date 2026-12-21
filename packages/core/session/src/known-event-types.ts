@@ -87,6 +87,8 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'ultrawork/mode',
   'user/message',
   'web/deepseek-search-llm-request',
+  'workflow/node',
+  'workflow/run',
   'working-directory/change',
   'workspace-root/change',
   'workspace/changes',

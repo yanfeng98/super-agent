@@ -7102,6 +7102,29 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-wecom -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workflow -->
+<a id="deepseek-aidsh-workflow"></a>
+
+## `@deepseek-ai/dsh-workflow`
+
+- `inject`: `tools` · `commands` · `subagents` · `sessionProjections` · `userQuestions` · `worktrees`
+- `source`: [`packages/experimental/workflow/src/index.ts`](../packages/experimental/workflow/src/index.ts)
+
+```ts config-catalog
+/** Operator configuration of the workflow bundle. */
+export interface Config {
+  /** `ctx.subagents` provider for node children; the in-process spawn provider by default. */
+  readonly provider?: string
+  /** Model-visible tool name. */
+  readonly toolName?: string
+  /** Slash command name. */
+  readonly commandName?: string
+  /** Maximum concurrent nodes; excess nodes queue instead of failing. */
+  readonly maxActiveNodes?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-workflow -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-working-directory -->
 <a id="deepseek-aidsh-working-directory"></a>
 

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workflow-Orchestrierung",
+    "description": "Führen Sie abhängigkeitsgeordnete Aufgaben parallel durch Subagenten aus, prüfen Sie jedes Ergebnis mit einer echten Kontrolle und behalten Sie jeden Commit unter Ihrer Zustimmung.",
+    "detail": "docs/DETAIL.md"
+  }
+}

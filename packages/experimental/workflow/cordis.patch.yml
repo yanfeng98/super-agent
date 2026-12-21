@@ -1,0 +1,5 @@
+- insert:
+    - id: worktree
+      name: '@deepseek-ai/dsh-experimental-worktree'
+    - id: workflow
+      name: '@deepseek-ai/dsh-workflow'

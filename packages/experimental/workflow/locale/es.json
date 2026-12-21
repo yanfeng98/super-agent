@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Orquestación de flujos de trabajo",
+    "description": "Ejecuta en paralelo tareas ordenadas por dependencias mediante subagentes, verifica cada resultado con una comprobación real y mantiene cada confirmación bajo tu aprobación.",
+    "detail": "docs/DETAIL.md"
+  }
+}

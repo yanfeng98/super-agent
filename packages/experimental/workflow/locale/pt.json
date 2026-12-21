@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Orquestração de fluxos de trabalho",
+    "description": "Execute tarefas ordenadas por dependências em paralelo por subagentes, verifique cada resultado com uma checagem real e mantenha cada commit sob sua aprovação.",
+    "detail": "docs/DETAIL.md"
+  }
+}

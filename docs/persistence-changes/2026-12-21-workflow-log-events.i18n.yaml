@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-21-workflow-log-events.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-21-workflow-log-events.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-12-21-workflow-log-events:
+  en: 6952c3465514a48d
+  zh: 785d96b7450be7d5
+/2026-12-21-workflow-log-events/summary:
+  en: 486de1174f608e3e
+  zh: 3961a1087e58b338
+/2026-12-21-workflow-log-events/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-21-workflow-log-events/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-21-workflow-log-events/compatibility:
+  en: 21b849e5032216bd
+  zh: c901a61aa5a2b2fd
+/2026-12-21-workflow-log-events/verification:
+  en: 8ab864c48cb49128
+  zh: 30a50d2c4bade6a3
+/2026-12-21-workflow-log-events/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

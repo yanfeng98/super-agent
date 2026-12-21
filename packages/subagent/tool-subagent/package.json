@@ -22,6 +22,10 @@
       "types": "./lib/types/model-selection-settings.d.ts",
       "default": "./lib/model-selection-settings.js"
     },
+    "./category": {
+      "types": "./lib/types/category.d.ts",
+      "default": "./lib/category.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",

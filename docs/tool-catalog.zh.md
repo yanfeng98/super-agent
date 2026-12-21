@@ -57,6 +57,7 @@
 | `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | 四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准 subagent 委派和控制工具之外增加任务板指导。标准 subagent 控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。 |
 | `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`、`owning Agent session` | `tool/call`、`todo/write`、`tool/result` | - | todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。 |
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
+| `@deepseek-ai/dsh-workflow` | `workflow` | `ctx.tools`, `ctx.commands`, `ctx.subagents`, `ctx.sessionProjections`, `ctx.userQuestions`, `ctx.worktrees (bundle gate)`, `a calling Agent` | `tool/call`, `workflow/run`, `workflow/node`, `tool/result` | - | 通过可选的工作流编排组合包启用。`define` 在启动前校验依赖有序的节点图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理并只追加提示词级类别指导；`snapshot` 读取投影状态；`verify` 记录主代理的真实检查后运行才算完成。运行与节点状态仅写入日志、不进入模型历史；系统不自动提交。 |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 
@@ -3180,6 +3181,188 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 来源：[`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
 
 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。
+
+<a id="deepseek-aidsh-workflow"></a>
+
+## `@deepseek-ai/dsh-workflow`
+
+### `workflow`
+
+驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。本工具从不提交，每次提交仍需本人明确批准。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes.",
+      "enum": [
+        "define",
+        "start",
+        "snapshot",
+        "verify"
+      ]
+    },
+    "definition": {
+      "type": "object",
+      "description": "The workflow definition. Required for `define` and `start`.",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Stable key for this definition. Starting the same key and definition again reuses the run instead of forking a duplicate."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable name of the run."
+        },
+        "nodes": {
+          "type": "array",
+          "description": "Nodes of one phase. Each prompt must be self-contained; data travels through named workflow handoff files, not through dependency edges.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique id within this definition."
+              },
+              "prompt": {
+                "type": "string",
+                "description": "Complete self-contained task for this node, in English."
+              },
+              "category": {
+                "type": "string",
+                "description": "可选的任务类型。选择后，对应类别的固定工作指导会追加到子任务的初始任务提示词；不改变子任务的模型、工具、preset 或权限。省略此参数时不追加任何类别指导。\n\n- `system-design`（系统设计）：整体架构设计、模块边界与跨来源的广泛排障；需要时直接修改并验证，要求只出方案时不动文件。\n- `creative`（创意构思）：需要跳出常规、探索非常规方向和新颖表达的创意任务。\n- `deep-analysis`（深入分析）：单一目标、且改动前必须先厘清机制与依赖的分析或实现任务。\n- `quick-task`（快速小改）：单文件修改、拼写修正、配置调整等轻量、机械的任务。\n- `hard-reasoning`（高难推理）：真正困难、重逻辑或复杂架构判断的问题；只给目标，不给步骤。\n- `general-complex`（通用复杂）：不适合任何专门类别、但工作量较大的通用任务。\n- `general-simple`（通用轻量）：不适合任何专门类别、工作量中等的通用任务；不确定时默认选它。\n- `ui-design`（界面视觉）：前端界面、交互、视觉样式、设计系统与动效任务；先分析现有设计系统，再做并在渲染结果上检查。\n- `writing`（文档写作）：文档、README、说明文与技术写作；要求清晰、自然、面向读者。\n\n按任务匹配一个类别。只有任务明确属于某一专门类别时才选它；不确定时选 `general-simple`；任务跨系统或模块、工作量明显较大时选 `general-complex`；没有类别能提供有用指导时省略 `category`。",
+                "enum": [
+                  "system-design",
+                  "creative",
+                  "deep-analysis",
+                  "quick-task",
+                  "hard-reasoning",
+                  "general-complex",
+                  "general-simple",
+                  "ui-design",
+                  "writing"
+                ]
+              },
+              "dependsOn": {
+                "type": "array",
+                "description": "Ids of nodes that must be verified before this one starts. An edge orders work and carries no data.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "label": {
+                "type": "string",
+                "description": "Optional short label for status and child naming."
+              }
+            },
+            "required": [
+              "id",
+              "prompt"
+            ]
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "description": "Questions only the person can decide — scope, spend, or irreversible steps. `start` asks them from the main session before any dependent node runs; a missing answer stops the run.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable question id echoed in the answer."
+              },
+              "question": {
+                "type": "string",
+                "description": "The specific decision to ask."
+              },
+              "header": {
+                "type": "string",
+                "description": "Optional short heading."
+              },
+              "options": {
+                "type": "array",
+                "description": "Optional choices; omit for a free-text answer.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "description": "Short option label."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "One sentence on the tradeoff."
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "question"
+            ]
+          }
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "nodes"
+      ]
+    },
+    "runId": {
+      "type": "string",
+      "description": "Run id for `snapshot` and `verify`, returned by `start`."
+    },
+    "key": {
+      "type": "string",
+      "description": "Definition key to read the latest run with `snapshot` when no runId is given."
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Verification items for `verify`: one per node whose deliverable you checked.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Node id whose deliverable was checked."
+          },
+          "evidence": {
+            "type": "string",
+            "description": "The real check you performed and its outcome, such as a test or build command."
+          },
+          "result": {
+            "type": "string",
+            "description": "The checked result of the node, replacing its bare report."
+          }
+        },
+        "required": [
+          "id",
+          "evidence"
+        ]
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+来源： [`packages/experimental/workflow/src/index.ts`](../packages/experimental/workflow/src/index.ts)
+
+Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. Run and node state is log-only and never enters model history; no commit is made automatically.
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 

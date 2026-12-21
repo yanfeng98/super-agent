@@ -1,0 +1,77 @@
+---
+description: "通过单一动作工具与状态命令实现可选的依赖有序工作流运行，状态只写入日志，提交仍由人批准。"
+kind: "package-bundle"
+---
+
+# @deepseek-ai/dsh-workflow
+
+[English](README.md) | 中文
+
+## 概述
+
+把大型任务的一个阶段表达为依赖有序的子任务图，交给进程内子代理并行执行，并用真实检查验收后才算完成。该能力依赖实验性工作树服务，因此以可选 bundle 交付。
+
+## 目录
+
+- [使用本包](#use-this-package)
+- [理解实现](#understand-the-implementation)
+- [延伸阅读](#further-exploration)
+- [开发备注](#dev-note)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+
+-----
+
+<a id="use-this-package"></a>
+## 使用本包
+
+在插件页面启用「工作流编排」bundle。没有 Web 应用的 profile 可以在 `dsh.profile.bundles` 中选择 `@deepseek-ai/dsh-workflow`；补丁会同时加载实验性工作树运行时和本插件。关闭该 bundle 会卸载 workflow 工具与 `/workflow` 命令，但不会改动任何已保存的会话。
+
+模型通过 `workflow` 工具传入 `action`。`define` 校验由稳定 `key`、人类可读的 `name` 以及节点组成的定义；每个节点包含 `id`、自包含的英文 `prompt`、委派 `category`、可选的 `dependsOn` 与可选的 `label`。`start` 按 key 幂等：相同 key 与定义复用已有运行，定义变化则启动新运行。`snapshot` 按运行 id 或 key 读取状态。`verify` 记录主代理执行的真实检查，并在所有节点验收后才把运行标记为完成。
+
+每个节点委派给进程内 spawn 子代理。类别只把固定指导追加到子代理初始提示词，不改变模型、提供方、推理强度、工具、preset 或权限。依赖边只决定顺序、不携带数据：节点自行读写约定的工作流交接文件。
+
+当定义声明 `decisions` 时，`start` 会先在主会话中询问每个只有本人能决定的问题，再启动依赖节点。超时、跳过或不可用的回答都不算回答，并会停止运行。
+
+<a id="understand-the-implementation"></a>
+## 理解实现
+
+[`cordis.patch.yml`](cordis.patch.yml) 插入工作树运行时行和本插件行。[`src/index.ts`](src/index.ts) 在调用 fiber 上注册工具与命令，因此卸载 bundle 会同时移除两者。运行时状态作为仅日志的 `workflow/run` 与 `workflow/node` 会话事件追加，并由仅主机投影折叠；服务读取该投影，状态从不进入模型历史。命令结果由分发界面渲染，其生命周期事件也是仅日志的。
+
+运行时从不提交。验收是工具级契约：主代理执行真实的测试、构建或产物检查，并通过 `verify` 记录；每次提交提案仍需本人批准。
+
+<a id="further-exploration"></a>
+## 延伸阅读
+
+- `packages/session/session-projection/README.md` — 折叠与检查点契约（英文）。
+- `docs/specs/workflow-orchestration/spec.md` — 完整行为与切片计划（英文）。
+
+<a id="dev-note"></a>
+## 开发备注
+
+无。
+
+<a id="model-experience"></a>
+## 模型体验
+
+### workflow 工具
+
+#### 模型看到的内容
+
+工具只有一个 `action` 判别字段和受限的结构化结果。其描述声明节点报告只是声明，验收与人工提交门槛是必需的。
+
+#### token 影响
+
+bundle 挂载期间 schema 产生固定开销。每次调用把参数与受限结果追加到普通工具历史；运行与节点状态单独记录，不进入模型请求。
+
+#### KV Cache 影响
+
+schema 未变时保留请求前缀。调用追加在既有历史之后。
+
+## 已知限制与后续工作
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- 基础切片只委派就绪节点，尚未调度依赖波次；该能力在依赖波次切片交付。
+- 写节点工作树隔离、恢复动作与实时 Web DAG 视图将在后续切片交付。
+- 运行状态限定在单个会话内，没有跨会话查看器。
