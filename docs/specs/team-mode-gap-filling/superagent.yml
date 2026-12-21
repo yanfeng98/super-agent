@@ -1,0 +1,52 @@
+feature: team-mode-gap-filling
+spec: docs/specs/team-mode-gap-filling/spec.md
+tickets:
+  - key: team-definition-loading
+    title: Load and validate named team definitions
+    worktree_name: team-definition-loading
+    depends_on: []
+    acceptance:
+      - A valid named definition can be loaded from the user scope and its resolved member specifications and boundaries are readable by the Team service.
+      - A project-scoped definition of the same name overrides the user-scoped one.
+      - An invalid definition fails at load with the offending key named, instead of being silently skipped.
+  - key: team-lifecycle-shutdown
+    title: Add team lifecycle tools and shutdown handshake
+    worktree_name: team-lifecycle-shutdown
+    depends_on: [team-definition-loading]
+    acceptance:
+      - A lead can create a team bound to a definition and seed members into the current session tree through the existing subagent tools, without a second membership authority.
+      - "team_create, team_shutdown_request, team_approve_shutdown, team_reject_shutdown, team_status and team_list are available only while Team mode is enabled; no team_delete is added."
+      - "Shutdown is allowed only after all tasks are terminal; on full member approval the tree's Team mode returns to off while tasks and subagents are retained."
+      - A rejected request or a non-responsive member leaves Team mode on and lets the lead request shutdown again.
+  - key: team-boundaries
+    title: Enforce team-level configurable boundaries
+    worktree_name: team-boundaries
+    depends_on: [team-definition-loading]
+    acceptance:
+      - A named definition can declare maxMembers, maxParallel, wallClockMs, maxTurnsPerMember, maxMessageBytes and maxUnreadBytes, each validated at load.
+      - Breaching a boundary at runtime reports a typed error naming the boundary, rather than reusing an id or silently continuing.
+      - baseDir and pollInterval are not accepted as boundary keys.
+  - key: lead-broadcast
+    title: Add lead-only team broadcast
+    worktree_name: lead-broadcast
+    depends_on: [team-lifecycle-shutdown]
+    acceptance:
+      - "A lead can call team_broadcast to send one message to every live, reachable member of the current tree at once, excluding the sender."
+      - "A non-lead cannot invoke team_broadcast."
+      - The broadcast is fire-and-forget and is recorded as a log-only event in the lead's session log.
+  - key: team-diagnostics
+    title: Expose team diagnostics and fail loud on invalid definitions
+    worktree_name: team-diagnostics
+    depends_on: [team-definition-loading, team-boundaries]
+    acceptance:
+      - Loading an invalid named definition fails loudly at startup with the reason stated.
+      - "team_status reports the bound definition, the resolved boundary values and whether the team is active."
+      - No new CLI doctor command is added for this work.
+  - key: team-policy-shutdown-contract
+    title: Add the shutdown contract to team policy
+    worktree_name: team-policy-contract
+    depends_on: [team-lifecycle-shutdown]
+    acceptance:
+      - The team:policy section instructs the lead to run the shutdown sequence after all tasks are terminal and members to approve or reject.
+      - "The section states that members are created with subagent and subagent_fork while tasks and lifecycle use team_* tools, with no delegate_task-style substitute."
+      - The section states it is coordination guidance, not a confinement gate, and a prompt snapshot shows the new text for the lead and every descendant.
