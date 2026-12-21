@@ -13,7 +13,7 @@ import {
 } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { WorkflowRuntime } from './service.ts'
 
-const WORKFLOW_ACTIONS = ['define', 'start', 'snapshot', 'verify', 'retry', 'cancel', 'send', 'amend'] as const
+const WORKFLOW_ACTIONS = ['define', 'start', 'attach', 'snapshot', 'verify', 'retry', 'cancel', 'send', 'amend'] as const
 
 /** Tool surface: definition, run id, verification, recovery, and steering arguments. */
 const PARAMETERS = {
@@ -21,12 +21,12 @@ const PARAMETERS = {
     type: 'string',
     required: true,
     enum: [...WORKFLOW_ACTIONS],
-    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.',
+    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `attach` rebinds to one of this session\'s live runs and resumes unfinished work; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.',
   },
   definition: {
     type: 'object',
     additionalProperties: false,
-    description: 'The workflow definition. Required for `define`, `start`, and `amend`.',
+    description: 'The workflow definition. Required for `define`, `start`, and `amend`; optional for `attach`, where it must match the run being rebound.',
     properties: {
       key: {
         type: 'string',
@@ -98,7 +98,7 @@ const PARAMETERS = {
       },
     },
   },
-  runId: { type: 'string', description: 'Run id for `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`.' },
+  runId: { type: 'string', description: 'Run id for `attach`, `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`.' },
   nodeIds: { type: 'array', description: 'Optional node-id subset for `retry`. Omit it to retry every failed or cancelled node.', items: { type: 'string' } },
   prompts: {
     type: 'array',
@@ -115,7 +115,7 @@ const PARAMETERS = {
   reason: { type: 'string', description: 'Required non-empty reason for `cancel`, recorded in the run log.' },
   nodeId: { type: 'string', description: 'Node id to steer or revive with `send`.' },
   message: { type: 'string', description: 'Required non-empty correction or context to deliver to the node child with `send`.' },
-  key: { type: 'string', description: 'Definition key to read the latest run with `snapshot` when no runId is given.' },
+  key: { type: 'string', description: 'Definition key to read the latest run with `attach` or `snapshot` when no runId is given.' },
   nodes: {
     type: 'array',
     description: 'Verification items for `verify`: one per node whose deliverable you checked.',
@@ -171,6 +171,7 @@ const OUTPUT_SCHEMA = {
 const DESCRIPTION = 'Drive one dependency-ordered workflow run for a phase of a large job. '
   + '`define` validates a graph of self-contained node prompts and delegation categories before anything starts. '
   + '`start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child\'s initial prompt, and changes no model, provider, effort, or permissions. '
+  + 'A run interrupted by a session restart pauses; `start` with the same key and definition or `attach` resumes it and reuses completed node results. '
   + 'A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node\'s worktree. '
   + 'A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. '
   + '`retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; `cancel` stops a running run and records your reason. '
@@ -198,6 +199,7 @@ export function defineWorkflowTool(runtime: WorkflowRuntime, toolName: string): 
       switch (args.action) {
         case 'define': return runtime.define(args.definition)
         case 'start': return runtime.startRun(args, exec.agent, exec.signal)
+        case 'attach': return await runtime.attach(args, exec.agent, exec.signal)
         case 'snapshot': return runtime.snapshot(args, exec.agent)
         case 'verify': return await runtime.verify(args, exec.agent, exec.signal)
         case 'retry': return await runtime.retry(args, exec.agent, exec.signal)

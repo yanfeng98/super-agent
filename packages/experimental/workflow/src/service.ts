@@ -128,6 +128,11 @@ function restatus(node: WorkflowNodeState, status: WorkflowNodeStatus): Workflow
   }
 }
 
+/** Whether a run is live and can be rebound after an interruption. */
+function isLiveRun(run: WorkflowRunState): boolean {
+  return run.status === 'running' || run.status === 'paused'
+}
+
 /** Stable key for one node's live activation and edited prompt. */
 function nodeKey(runId: string, nodeId: string): string {
   return `${runId}:${nodeId}`
@@ -177,6 +182,8 @@ export class WorkflowRuntime {
   private readonly childIds = new Map<string, SessionId>()
   /** Edited prompts by run and node, applied by retry and used by the next delegation. */
   private readonly prompts = new Map<string, string>()
+  /** Sessions with a run this runtime may still drive; paused on unload. */
+  private readonly liveSessions = new Set<Session>()
   /** Set on bundle unload so late child results cannot write to a disposed runtime. */
   private disposed = false
   /**
@@ -188,8 +195,30 @@ export class WorkflowRuntime {
   /** Await projection registration before the tool or command is exposed. */
   async start(): Promise<void> {
     this.handle = await this.ctx.sessionProjections.register(workflowProjectionDefinition)
+    this.ctx.on('session/event', (session, event) => {
+      if (event.type !== 'turn/end' || event.data.reason.kind !== 'aborted'
+        || event.data.reason.reason.kind !== 'disposed') return
+      // Defer past the append publication; a session cannot be appended to
+      // reentrantly from an observer of its own event.
+      queueMicrotask(() => {
+        if (this.disposed) return
+        try {
+          this.pauseRuns(session)
+        } catch (_closed) {
+          // A Session disposed before the pause cannot accept the run event.
+        }
+      })
+    })
     this.ctx.effect(() => () => {
+      for (const session of this.liveSessions) {
+        try {
+          this.pauseRuns(session)
+        } catch (_closed) {
+          // A Session already disposed cannot accept the pause events.
+        }
+      }
       this.disposed = true
+      this.liveSessions.clear()
       this.activations.clear()
       this.childIds.clear()
       this.prompts.clear()
@@ -254,6 +283,10 @@ export class WorkflowRuntime {
     if (existingId !== undefined) {
       const existing = state.runs[existingId]
       if (existing !== undefined && existing.fingerprint === fingerprint) {
+        if (isLiveRun(existing)) {
+          const resumed = await this.resumeRun(existing, definition, session, agent, signal)
+          return runResult('start', resumed, true)
+        }
         return runResult('start', existing, true)
       }
     }
@@ -271,9 +304,70 @@ export class WorkflowRuntime {
       ...definition.decisions === undefined ? {} : { decisions: definition.decisions },
     }
     this.definitions.set(run.runId, definition)
+    this.liveSessions.add(session)
     session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run })
     await this.schedule(run, session, agent, signal)
     return runResult('start', this.stateOf(session).runs[run.runId] ?? run, false)
+  }
+
+  /**
+   * Resume a live run from projected state. Interrupted nodes return to
+   * pending; completed nodes keep their verified results and are never
+   * delegated again. A run already driven by this runtime stays untouched.
+   */
+  private async resumeRun(
+    run: WorkflowRunState, definition: WorkflowDefinition, session: Session, agent: Agent, signal: AbortSignal,
+  ): Promise<WorkflowRunState> {
+    const owned = this.definitions.has(run.runId)
+    this.definitions.set(run.runId, definition)
+    this.liveSessions.add(session)
+    const nodes = run.nodes.map((node) => {
+      if (node.status !== 'running') return node
+      // A child that merely finished still owns its node until verification;
+      // only a paused or unowned run has interrupted work to re-delegate.
+      if (owned && run.status !== 'paused') return node
+      return restatus(node, 'pending')
+    })
+    if (run.status === 'running' && nodes.every((node, index) => node === run.nodes[index])) return run
+    nodes.forEach((node, index) => {
+      if (node === run.nodes[index]) return
+      session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node })
+    })
+    const next: WorkflowRunState = { ...run, nodes, status: 'running', updatedAt: Date.now() }
+    session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
+    await this.schedule(next, session, agent, signal)
+    return this.stateOf(session).runs[run.runId] ?? next
+  }
+
+  /**
+   * Pause every running run in a session whose turn was interrupted by
+   * disposal. Interrupted children are stopped and their nodes return to
+   * pending, so a resumed run re-delegates only unfinished work.
+   */
+  private pauseRuns(session: Session): void {
+    const state = this.stateOf(session)
+    for (const run of Object.values(state.runs)) {
+      if (run.status !== 'running') continue
+      for (const node of run.nodes) {
+        if (node.status !== 'running') continue
+        const tracked = this.activations.get(nodeKey(run.runId, node.id))
+        if (tracked === undefined) continue
+        try {
+          this.ctx.subagents.interrupt(tracked.activation.childId, { kind: 'ancestor', agent: tracked.agent })
+        } catch (_alreadySettled) {
+          // A child that already settled needs no signal.
+        }
+      }
+      const nodes = run.nodes.map((node) => {
+        if (node.status !== 'running') return node
+        const paused = restatus(node, 'pending')
+        session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: paused })
+        this.activations.delete(nodeKey(run.runId, node.id))
+        return paused
+      })
+      const paused: WorkflowRunState = { ...run, nodes, status: 'paused', updatedAt: Date.now() }
+      session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: paused })
+    }
   }
 
   /** Ask every person-only decision from the root Session before dependent work starts. */
@@ -425,6 +519,7 @@ export class WorkflowRuntime {
   private async observeResult(runId: string, nodeId: string, tracked: TrackedNode): Promise<void> {
     let status: 'failed' | 'cancelled' | undefined
     let error = ''
+    let current = false
     try {
       const result = await tracked.activation.result
       if (result.stopReason !== 'completed') {
@@ -435,9 +530,11 @@ export class WorkflowRuntime {
       status = 'failed'
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
-      this.activations.delete(nodeKey(runId, nodeId))
+      current = this.activations.get(nodeKey(runId, nodeId)) === tracked
+      if (current) this.activations.delete(nodeKey(runId, nodeId))
     }
-    if (status !== undefined && !this.disposed) this.recordNodeFailure(runId, nodeId, status, error, tracked)
+    // A child interrupted by a pause or replaced by a retry no longer owns its node.
+    if (status !== undefined && !this.disposed && current) this.recordNodeFailure(runId, nodeId, status, error, tracked)
   }
 
   /** Fail one node, skip its unfinished dependents, and settle the run when no work remains. */
@@ -499,6 +596,39 @@ export class WorkflowRuntime {
     return run === undefined
       ? { action: 'snapshot', found: false }
       : { ...runResult('snapshot', run), found: true }
+  }
+
+  /**
+   * Rebind the calling Session to a live run and resume it when a definition
+   * is available. A supplied definition must match the run's fingerprint.
+   * @param args - untrusted `attach` arguments.
+   * @param agent - calling agent whose Session owns the run.
+   * @param signal - caller cancellation for the resumed wave.
+   * @returns the rebound run snapshot.
+   */
+  async attach(args: unknown, agent: Agent | undefined, signal: AbortSignal): Promise<WorkflowActionResult> {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
+    const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
+    const state = this.stateOf(session)
+    const runId = typeof input.runId === 'string'
+      ? input.runId
+      : typeof input.key === 'string' ? state.byKey[input.key] : undefined
+    if (runId === undefined) throw new WorkflowError('attach requires a runId', 'RUN_NOT_FOUND')
+    const run = state.runs[runId]
+    if (run === undefined) throw new WorkflowError(`unknown run "${runId}"`, 'RUN_NOT_FOUND')
+    if (!isLiveRun(run)) throw new WorkflowError(`run "${runId}" is not live`, 'RUN_NOT_LIVE')
+    let definition = this.definitions.get(runId)
+    if (input.definition !== undefined) {
+      const supplied = validateDefinition(input.definition)
+      if (definitionFingerprint(supplied) !== run.fingerprint) {
+        throw new WorkflowError(`definition does not match run "${runId}"`, 'DEFINITION_MISMATCH')
+      }
+      definition = supplied
+    }
+    if (definition === undefined) return runResult('attach', run)
+    const resumed = await this.resumeRun(run, definition, session, agent, signal)
+    return runResult('attach', resumed)
   }
 
   /**

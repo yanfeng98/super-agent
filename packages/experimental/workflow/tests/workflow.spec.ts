@@ -27,7 +27,7 @@ describe('workflow bundle surface', () => {
     const schema = fixture.ctx.tools.getAll().find(tool => tool.name === 'workflow')
     expect((schema?.parameters.properties as Record<string, unknown> | undefined)?.action).toMatchObject({
       type: 'string',
-      enum: ['define', 'start', 'snapshot', 'verify', 'retry', 'cancel', 'send', 'amend'],
+      enum: ['define', 'start', 'attach', 'snapshot', 'verify', 'retry', 'cancel', 'send', 'amend'],
     })
     expect(fixture.commands.registered.map(command => command.name)).toContain('workflow')
     expect(fixture.commands.registered.find(command => command.name === 'workflow')?.recordInput).toBe(false)

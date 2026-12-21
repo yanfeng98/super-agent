@@ -3188,17 +3188,18 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 ### `workflow`
 
-驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。`retry` 重新尝试失败或取消的节点（也可指定子集并附带改后提示词）并复用已完成结果；`cancel` 停止运行并记录原因。`send` 就地纠正运行中的节点子代理，或带其先前结果作为上下文唤醒已完成但仍驻留的子代理；不可续的子代理会被类型化拒绝。`amend` 接受修订后的定义，重跑变更或新增节点及其传递依赖并保留未变节点的缓存结果，忽略仅技能变更。本工具从不提交或合并，每次提交仍需本人明确批准。
+驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。会话重启中断的运行会暂停；使用相同 key 与定义的 `start` 或带运行 id 的 `attach` 可恢复该运行并复用已完成节点的结果。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。`retry` 重新尝试失败或取消的节点（也可指定子集并附带改后提示词）并复用已完成结果；`cancel` 停止运行并记录原因。`send` 就地纠正运行中的节点子代理，或带其先前结果作为上下文唤醒已完成但仍驻留的子代理；不可续的子代理会被类型化拒绝。`amend` 接受修订后的定义，重跑变更或新增节点及其传递依赖并保留未变节点的缓存结果，忽略仅技能变更。本工具从不提交或合并，每次提交仍需本人明确批准。
 ```json
 {
   "type": "object",
   "properties": {
     "action": {
       "type": "string",
-      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.",
+      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `attach` rebinds to one of this session's live runs and resumes unfinished work; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason; `send` steers a node child in place or revives a finished resident child with its prior result as context; `amend` re-runs changed or added nodes and their dependents while keeping unchanged completed results.",
       "enum": [
         "define",
         "start",
+        "attach",
         "snapshot",
         "verify",
         "retry",
@@ -3209,7 +3210,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     },
     "definition": {
       "type": "object",
-      "description": "The workflow definition. Required for `define`, `start`, and `amend`.",
+      "description": "The workflow definition. Required for `define`, `start`, and `amend`; optional for `attach`, where it must match the run being rebound.",
       "additionalProperties": false,
       "properties": {
         "key": {
@@ -3335,7 +3336,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     },
     "runId": {
       "type": "string",
-      "description": "Run id for `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`."
+      "description": "Run id for `attach`, `snapshot`, `verify`, `retry`, `cancel`, `send`, and `amend`, returned by `start`."
     },
     "nodeIds": {
       "type": "array",
@@ -3380,7 +3381,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     },
     "key": {
       "type": "string",
-      "description": "Definition key to read the latest run with `snapshot` when no runId is given."
+      "description": "Definition key to read the latest run with `attach` or `snapshot` when no runId is given."
     },
     "nodes": {
       "type": "array",

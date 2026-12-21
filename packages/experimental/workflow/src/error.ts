@@ -11,6 +11,8 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
 export type WorkflowErrorCode =
   | 'DECISION_UNANSWERED'
   | 'RUN_NOT_FOUND'
+  | 'RUN_NOT_LIVE'
+  | 'DEFINITION_MISMATCH'
   | 'NODE_NOT_FOUND'
   | 'NOTHING_TO_VERIFY'
   | 'RUN_STILL_RUNNING'

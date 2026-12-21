@@ -5,6 +5,7 @@ import {
   EMPTY_WORKFLOW_STATE,
   WORKFLOW_EVENT_VERSION,
   type WorkflowNodeState,
+  type WorkflowProjectionState,
   type WorkflowRunState,
 } from '../src/types.ts'
 import { workflowProjectionDefinition } from '../src/projection.ts'
@@ -84,5 +85,44 @@ describe('workflow projection', () => {
     expect(workflowProjectionDefinition.stateSchema.parse(EMPTY_WORKFLOW_STATE)).toEqual(EMPTY_WORKFLOW_STATE)
     expect(() => workflowProjectionDefinition.stateSchema.parse({ runs: {}, byKey: 1 })).toThrow()
     expect(workflowProjectionDefinition.stateVersion).toBe(1)
+  })
+})
+
+describe('workflow projection restoration', () => {
+  const done = node({ status: 'completed', verified: true, result: 'done' })
+  const events: SessionEvent[] = [
+    runEvent(run({ nodes: [node(), node({ id: 'b', dependsOn: ['a'] })] })),
+    nodeEvent('run-1', node({ status: 'running', childName: 'agent-1' })),
+    nodeEvent('run-1', done),
+    runEvent(run({ status: 'paused', nodes: [done, node({ id: 'b', dependsOn: ['a'] })] })),
+    runEvent(run({ status: 'running', nodes: [done, node({ id: 'b', dependsOn: ['a'] })] })),
+  ]
+
+  const fold = (items: readonly SessionEvent[]): WorkflowProjectionState => {
+    let state: WorkflowProjectionState = EMPTY_WORKFLOW_STATE
+    for (const event of items) state = workflowProjectionDefinition.apply(state, event)
+    return state
+  }
+
+  it('restores the same state after fork and compaction markers', () => {
+    const full = fold(events)
+    const marked = fold([
+      events[0]!,
+      event('session/end-seed', { inherited: true }),
+      events[1]!,
+      event('compaction/summary', { shadowedSeqs: [1] }),
+      ...events.slice(2),
+    ])
+    expect(marked).toEqual(full)
+    expect(full.runs['run-1']?.status).toBe('running')
+    expect(full.runs['run-1']?.nodes[0]?.result).toBe('done')
+  })
+
+  it('matches full replay from a checkpoint prefix plus its suffix', () => {
+    const cut = 3
+    const checkpoint = fold(events.slice(0, cut))
+    let replayed: WorkflowProjectionState = checkpoint
+    for (const event of events.slice(cut)) replayed = workflowProjectionDefinition.apply(replayed, event)
+    expect(replayed).toEqual(fold(events))
   })
 })
