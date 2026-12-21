@@ -297,3 +297,23 @@ _Avoid_: phase, stage, batch
 A file one workflow node writes and a downstream node reads to pass data between them, named by the upstream node's prompt and read by the downstream node's prompt. Dependency edges substitute nothing into prompts, so this file is how work products move along the graph. Distinct from a Handoff manifest, which is the handoff YAML.
 由一个工作流节点写出、下游节点读取以在两者间传递数据的文件：上游节点提示词命名它，下游节点提示词读取它。依赖边不向提示词注入任何内容，因此该文件是工作产物沿图传递的方式。它不同于作为交接 YAML 的交接清单。
 _Avoid_: handoff file, Handoff manifest, artifact
+
+**Named team definition** (命名团队定义):
+A user- or project-scoped, named configuration that fixes a team's member specifications and boundaries so the same team can be reused across sessions. It seeds members into a Team-enabled session tree but is not a source of membership authority: the live session tree remains the only membership authority. A project-scoped definition takes precedence over a user-scoped one of the same name.
+按用户或项目作用域存放的具名配置，固定一支团队的成员规格与边界，使同一支团队可跨会话复用。它只向启用 Team 的会话树 seed 成员，不构成成员权威；实时会话树仍是唯一的成员权威。同名的项目级定义优先于用户级定义。
+_Avoid_: team template, team profile, roster
+
+**Team boundary** (团队边界):
+A declared, validated limit on a team's membership count, concurrency, wall-clock time, per-member turns, or message sizes. Boundaries are checked when the definition is loaded and reported as typed errors when breached at runtime.
+对团队人数、并行度、墙钟时间、每成员回合数或消息大小所做的、经校验的声明式限制。边界在定义加载时校验，运行时越界报 typed 错误。
+_Avoid_: team quota, team limit, cap
+
+**Team broadcast** (团队广播):
+A message a Team Lead sends to every live, reachable member of the current team tree at once, excluding the sender. It is fire-and-forget and is recorded in the Lead's session log.
+团队负责人一次性发给当前团队树内所有在线可达成员（不含发送者）的消息。它是 fire-and-forget，并记录在负责人的会话日志中。
+_Avoid_: team announcement, group message, notify all
+
+**Team shutdown handshake** (团队关闭握手):
+The cooperative sequence that ends a team after all its tasks reach a terminal state: the Lead requests shutdown, members approve or reject, and on full approval the tree's Team mode returns to off while tasks and subagents are retained.
+在所有任务进入终态后结束一支团队的协作序列：负责人请求关闭，成员批准或拒绝，全部批准后该树的 Team 模式置回关闭并保留任务与子代理。
+_Avoid_: team teardown, team disposal, team stop
