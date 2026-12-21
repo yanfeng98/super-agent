@@ -3188,7 +3188,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 ### `workflow`
 
-驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。本工具从不提交，每次提交仍需本人明确批准。
+驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。本工具从不提交或合并，每次提交仍需本人明确批准。
 
 ```json
 {
@@ -3246,6 +3246,10 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
                   "ui-design",
                   "writing"
                 ]
+              },
+              "writesFiles": {
+                "type": "boolean",
+                "description": "Set true when this node writes files. Its changes run in an isolated worktree created from a pinned local commit, so parallel write nodes cannot collide and the source checkout is untouched. Omit for read-only nodes, which need no worktree."
               },
               "dependsOn": {
                 "type": "array",

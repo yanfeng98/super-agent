@@ -3182,7 +3182,7 @@ Enabled through the Change requests & worktrees bundle on Web and Desktop; other
 
 ### `workflow`
 
-Drive one dependency-ordered workflow run for a phase of a large job. `define` validates a graph of self-contained node prompts and delegation categories before anything starts. `start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child's initial prompt, and changes no model, provider, effort, or permissions. A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. This tool never commits; every commit still requires the person's explicit approval.
+Drive one dependency-ordered workflow run for a phase of a large job. `define` validates a graph of self-contained node prompts and delegation categories before anything starts. `start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child's initial prompt, and changes no model, provider, effort, or permissions. A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node's worktree. A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. This tool never commits or merges; every commit still requires the person's explicit approval.
 
 ```json
 {
@@ -3240,6 +3240,10 @@ Drive one dependency-ordered workflow run for a phase of a large job. `define` v
                   "ui-design",
                   "writing"
                 ]
+              },
+              "writesFiles": {
+                "type": "boolean",
+                "description": "Set true when this node writes files. Its changes run in an isolated worktree created from a pinned local commit, so parallel write nodes cannot collide and the source checkout is untouched. Omit for read-only nodes, which need no worktree."
               },
               "dependsOn": {
                 "type": "array",

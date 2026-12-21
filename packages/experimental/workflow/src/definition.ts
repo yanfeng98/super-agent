@@ -97,6 +97,14 @@ function readNode(value: unknown, index: number, violations: string[]): Workflow
       category = value.category as DelegationCategoryId
     }
   }
+  let writesFiles: boolean | undefined
+  if (value.writesFiles !== undefined) {
+    if (typeof value.writesFiles !== 'boolean') {
+      violations.push(`\`${prefix}.writesFiles\` must be a boolean`)
+    } else {
+      writesFiles = value.writesFiles
+    }
+  }
   let dependsOn: string[] = []
   if (value.dependsOn !== undefined) {
     if (!Array.isArray(value.dependsOn)) {
@@ -117,6 +125,7 @@ function readNode(value: unknown, index: number, violations: string[]): Workflow
     id,
     prompt,
     ...category === undefined ? {} : { category },
+    ...writesFiles === true ? { writesFiles: true } : {},
     ...dependsOn.length === 0 ? {} : { dependsOn },
     ...label === undefined ? {} : { label },
   }
@@ -219,6 +228,7 @@ export function definitionFingerprint(definition: WorkflowDefinition): string {
     node.id,
     node.prompt,
     node.category ?? null,
+    node.writesFiles ?? false,
     [...node.dependsOn ?? []].sort(),
     node.label ?? null,
   ]))

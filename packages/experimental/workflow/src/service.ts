@@ -11,6 +11,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+import type { CreatedWorktree } from '@deepseek-ai/dsh-experimental-worktree'
 import { ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { composeDelegationPrompt, resolveDelegationCategory } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
@@ -115,6 +116,12 @@ export class WorkflowRuntime {
   private counter = 0
   /** Node ids with a start in flight, so concurrent waves cannot delegate one node twice. */
   private readonly starting = new Set<string>()
+  /** Base commit established by a run's first write node and reused for its later write nodes. */
+  private readonly baseCommits = new Map<string, string>()
+  /** Monotonic suffix keeping every write node's worktree branch unique. */
+  private worktreeCounter = 0
+  /** Serializes creation so the main agent returns to the source checkout before the next node. */
+  private worktreeChain: Promise<void> = Promise.resolve()
 
   /**
    * @param ctx - host context carrying the injected services.
@@ -270,6 +277,22 @@ export class WorkflowRuntime {
       const prompt = composeDelegationPrompt(node.prompt, category)
       this.starting.add(key)
       try {
+        let cwd: string | undefined
+        if (node.writesFiles === true) {
+          try {
+            cwd = (await this.createNodeWorktree(run, node.id, agent, signal)).path
+          } catch (error) {
+            if (signal.aborted) throw error
+            const failed: WorkflowNodeState = {
+              ...state,
+              status: 'failed',
+              error: `worktree isolation failed: ${error instanceof Error ? error.message : String(error)}`,
+            }
+            session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: failed })
+            current = this.stateOf(session).runs[run.runId] ?? run
+            continue
+          }
+        }
         const started = await this.ctx.subagents.startActivation({
           provider: this.config.provider,
           label: node.label ?? node.id,
@@ -277,6 +300,7 @@ export class WorkflowRuntime {
           parent: agent,
           signal,
           delivery: 'parent',
+          ...cwd === undefined ? {} : { cwd },
         })
         const running: WorkflowNodeState = { ...state, status: 'running', childName: started.name }
         session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: running })
@@ -286,6 +310,41 @@ export class WorkflowRuntime {
         throw error
       } finally {
         this.starting.delete(key)
+      }
+    }
+  }
+
+  /**
+   * Create one write node's checkout from the run's pinned commit and return the main agent to the source checkout before the child starts.
+   * @param run - run whose write nodes share one pinned base commit.
+   * @param nodeId - node id, reduced to a traceable fragment of the worktree branch name.
+   * @param agent - calling main agent whose directory selects the source checkout.
+   * @param signal - cancellation of creation and directory restoration.
+   * @returns the created checkout the node's child runs in.
+   */
+  private async createNodeWorktree(
+    run: WorkflowRunState, nodeId: string, agent: Agent, signal: AbortSignal,
+  ): Promise<CreatedWorktree> {
+    const prior = this.worktreeChain
+    let release!: () => void
+    this.worktreeChain = new Promise<void>((resolve) => { release = resolve })
+    await prior
+    const from = this.baseCommits.get(run.runId)
+    const fragment = nodeId.replace(/[^a-zA-Z0-9-]/g, '-').slice(0, 24)
+    const name = `workflow-${run.runId}-${fragment}-${++this.worktreeCounter}`
+    let created: CreatedWorktree | undefined
+    try {
+      created = await this.ctx.worktrees.create(agent, {
+        name,
+        ...from === undefined ? {} : { from },
+      }, signal)
+      if (!this.baseCommits.has(run.runId)) this.baseCommits.set(run.runId, created.baseCommit)
+      return created
+    } finally {
+      try {
+        if (created !== undefined) await this.ctx.worktrees.exit(agent, signal)
+      } finally {
+        release()
       }
     }
   }

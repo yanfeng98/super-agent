@@ -42,6 +42,8 @@ export interface WorkflowNodeDefinition {
   readonly prompt: string
   /** Delegation category whose fixed guidance is appended to the child's initial prompt. */
   readonly category?: DelegationCategoryId | undefined
+  /** Whether this node writes files; a write node runs in its own isolated worktree. */
+  readonly writesFiles?: boolean | undefined
   /** Node ids that must settle before this node starts; an edge orders work and carries no data. */
   readonly dependsOn?: readonly string[] | undefined
   /** Optional human-readable label. */

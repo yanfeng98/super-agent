@@ -27,16 +27,18 @@ kind: "package-bundle"
 
 在插件页面启用「工作流编排」bundle。没有 Web 应用的 profile 可以在 `dsh.profile.bundles` 中选择 `@deepseek-ai/dsh-workflow`；补丁会同时加载实验性工作树运行时和本插件。关闭该 bundle 会卸载 workflow 工具与 `/workflow` 命令，但不会改动任何已保存的会话。
 
-模型通过 `workflow` 工具传入 `action`。`define` 校验由稳定 `key`、人类可读的 `name` 以及节点组成的定义；每个节点包含 `id`、自包含的英文 `prompt`、委派 `category`、可选的 `dependsOn` 与可选的 `label`。`start` 按 key 幂等：相同 key 与定义复用已有运行，定义变化则启动新运行。`snapshot` 按运行 id 或 key 读取状态。`verify` 记录主代理执行的真实检查，并在所有节点验收后才把运行标记为完成。
+模型通过 `workflow` 工具传入 `action`。`define` 校验由稳定 `key`、人类可读的 `name` 以及节点组成的定义；每个节点包含 `id`、自包含的英文 `prompt`、委派 `category`、可选的 `dependsOn`、可选的 `label` 与可选的 `writesFiles` 标志。`start` 按 key 幂等：相同 key 与定义复用已有运行，定义变化则启动新运行。`snapshot` 按运行 id 或 key 读取状态。`verify` 记录主代理执行的真实检查，并在所有节点验收后才把运行标记为完成。
 
 每个节点委派给进程内 spawn 子代理。类别只把固定指导追加到子代理初始提示词，不改变模型、提供方、推理强度、工具、preset 或权限。依赖边只决定顺序、不携带数据：节点自行读写约定的工作流交接文件。独立节点在同一波同时启动；验收某节点后，等待它的节点才会启动。运行中的节点数受可配置上限约束（默认四，同时受现有子代理容量限制），超出上限的节点排队而非失败。
+
+设置 `writesFiles` 的节点在从固定本地提交创建的独立 Git 工作树中运行。主代理在子代理启动前返回源检出目录，因此并发写节点互不冲突，其改动不会到达源检出目录。`workspace-write` 边界跟随节点所在工作树。只读节点不需要工作树。主代理汇总结果；分支不会自动合并，也不会自动提交。
 
 当定义声明 `decisions` 时，`start` 会先在主会话中询问每个只有本人能决定的问题，再启动依赖节点。超时、跳过或不可用的回答都不算回答，并会停止运行。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-[`cordis.patch.yml`](cordis.patch.yml) 插入工作树运行时行和本插件行。[`src/index.ts`](src/index.ts) 在调用 fiber 上注册工具与命令，因此卸载 bundle 会同时移除两者。运行时状态作为仅日志的 `workflow/run` 与 `workflow/node` 会话事件追加，并由仅主机投影折叠；服务读取该投影，状态从不进入模型历史。命令结果由分发界面渲染，其生命周期事件也是仅日志的。
+[`cordis.patch.yml`](cordis.patch.yml) 插入工作树运行时行和本插件行。[`src/index.ts`](src/index.ts) 在调用 fiber 上注册工具与命令，因此卸载 bundle 会同时移除两者。[`src/service.ts`](src/service.ts) 为每个写节点从运行的固定基准提交创建工作树，恢复主代理的目录，并在该工作树中启动子代理。运行时状态作为仅日志的 `workflow/run` 与 `workflow/node` 会话事件追加，并由仅主机投影折叠；服务读取该投影，状态从不进入模型历史。命令结果由分发界面渲染，其生命周期事件也是仅日志的。
 
 运行时从不提交。验收是工具级契约：主代理执行真实的测试、构建或产物检查，并通过 `verify` 记录；每次提交提案仍需本人批准。
 
@@ -72,5 +74,5 @@ schema 未变时保留请求前缀。调用追加在既有历史之后。
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 写节点工作树隔离、恢复动作与实时 Web DAG 视图将在后续切片交付。
+- 恢复动作与实时 Web DAG 视图将在后续切片交付。
 - 运行状态限定在单个会话内，没有跨会话查看器。

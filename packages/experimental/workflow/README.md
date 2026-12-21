@@ -27,16 +27,18 @@ Run one phase of a large job as a dependency-ordered graph of self-contained tas
 
 Enable the Workflow orchestration bundle in the Plugins page. Profiles without the Web application may select `@deepseek-ai/dsh-workflow` in `dsh.profile.bundles`; the patch loads the experimental worktree runtime and this plugin together. Turning the bundle off unmounts the workflow tool and the `/workflow` command without changing any stored Session.
 
-The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, and an optional `label`. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified.
+The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, an optional `label`, and an optional `writesFiles` flag. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified.
 
 Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves. Independent nodes start together in a wave; verifying a node starts the nodes that waited on it. Running nodes stay within the configured concurrency cap (default four, also bounded by live subagent capacity), and nodes beyond the cap queue instead of failing.
+
+A node that sets `writesFiles` runs in its own Git worktree created from a pinned local commit. The main agent returns to the source checkout before the child starts, so parallel write nodes cannot collide and their changes never reach the source checkout. The `workspace-write` boundary follows the node's worktree. Read-only nodes need no worktree. The main agent aggregates results; branches are never auto-merged and no commit is made automatically.
 
 When a definition declares `decisions`, `start` asks each person-only question from the main Session before any dependent node runs. A timed-out, skipped, or unavailable answer is not an answer and stops the run.
 
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 
-[`cordis.patch.yml`](cordis.patch.yml) inserts the worktree runtime row and this plugin row. [`src/index.ts`](src/index.ts) registers the tool and the command on the calling fiber, so bundle removal unmounts both. Runtime state is appended as log-only `workflow/run` and `workflow/node` Session events and folded by a host-only projection; the service reads that projection and never puts state in model history. The command result is rendered by the dispatching UI and its lifecycle events are log-only.
+[`cordis.patch.yml`](cordis.patch.yml) inserts the worktree runtime row and this plugin row. [`src/index.ts`](src/index.ts) registers the tool and the command on the calling fiber, so bundle removal unmounts both. [`src/service.ts`](src/service.ts) creates one worktree per write node from the run's pinned base commit, restores the main agent's directory, and starts the child in that worktree. Run and node state is appended as log-only `workflow/run` and `workflow/node` Session events and folded by a host-only projection; the service reads that projection and never puts state in model history. The command result is rendered by the dispatching UI and its lifecycle events are log-only.
 
 The runtime never issues a commit. Verification is a tool-level contract: the main agent performs a real test, build, or artifact check and records it through `verify`. Every commit proposal still requires the person's approval.
 
@@ -72,5 +74,5 @@ Unchanged tool schemas retain their request prefix. Calls append after prior his
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Write-node worktree isolation, recovery verbs, and the live Web DAG viewer arrive in later slices.
+- Recovery verbs and the live Web DAG viewer arrive in later slices.
 - Run state is scoped to one Session; no cross-Session viewer is available.
