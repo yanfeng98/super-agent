@@ -972,7 +972,7 @@ describe('the Executor\'s parts', () => {
     expect(inputMessage({ id: 'i5', kind: 'resumed', at: '', triggerId: 'tr2' })).not.toContain('tr2')
     expect(inputMessage({ id: 'i4', kind: 'reopen', at: '' } as never)).toBeUndefined()
   })
-  it('relays a worker\'s question, result or answer to the main Session, and keeps its progress internal', () => {
+  it('relays a worker\'s question, result or answer with the complete result text, and keeps its progress internal', () => {
     const ticket = { id: 't1', title: 'Fix', updatedAt: '2026-09-01T00:00:00Z', attention: { id: 'a1', question: 'Which color?' }, assignments: [],
       mandate: { strength: 'explicit' }, origin: { triggerId: 'tr1' }, channels: [] } as unknown as Ticket
     expect(reportRelay(ticket, { state: 'progress', summary: 'halfway' })).toBeUndefined()
@@ -990,9 +990,12 @@ describe('the Executor\'s parts', () => {
       { state: 'blocked', summary: 'need input', question: 'Which color?' }))
       .toMatchObject({ id: 'attention:t1:a1', text: expect.stringContaining('"kind":"worker_attention"'),
         display: { origin: 'feishu', summary: 'Which color?' } })
-    const ready = reportRelay({ ...ticket, attention: undefined } as unknown as Ticket, { state: 'ready', summary: 'Done',
+    const long = 'Done. ' + 'Evidence. '.repeat(200)
+    const ready = reportRelay({ ...ticket, attention: undefined } as unknown as Ticket, { state: 'ready', summary: long,
       answers: 'tr9' })!
     expect(ready.id).toMatch(/^report:/)
-    expect(JSON.parse(ready.text)).toMatchObject({ kind: 'worker_report', ticket: { ticket_id: 't1' }, trigger_id: 'tr1', state: 'ready', answer_to: 'tr9', summary: 'Done' })
+    const body = JSON.parse(ready.text) as Record<string, unknown>
+    expect(body).toMatchObject({ kind: 'worker_report', ticket: { ticket_id: 't1' }, trigger_id: 'tr1', state: 'ready', answer_to: 'tr9', summary: long, read: 'ticket/t1/result' })
+    expect(body).not.toHaveProperty('chars')
   })
 })

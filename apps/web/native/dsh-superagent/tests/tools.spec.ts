@@ -466,7 +466,7 @@ it('shows a candidate with its thread\'s tickets open first, the tickets it reac
   expect(relaysOf('candidate').at(-1)).toMatchObject({ related_tickets: [], tickets_total: 0, referenced_tickets: [{ ticket_id: a.id }] })
 })
 
-it('relays a worker\'s report with its ticket card and the start of its summary, and a question with the card alone', async () => {
+it('relays a worker\'s report with its ticket card and the complete summary, and a question with the card alone', async () => {
   const { ticket, trigger, sessionId } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   await h.runTool(sessionId, 'orchestrator_report', { state: 'progress', summary: 'Needs a decision.', human_action: 'Desktop too?' })
   await h.runtime.idle()
@@ -476,9 +476,10 @@ it('relays a worker\'s report with its ticket card and the start of its summary,
   await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary, human_action: null })
   await h.runtime.idle()
   const report = relaysOf('worker_report').at(-1)!
-  expect(report).toMatchObject({ ticket: { ticket_id: ticket.id, title: ticket.title }, trigger_id: trigger.id, state: 'ready', chars: summary.length,
+  expect(report).toMatchObject({ ticket: { ticket_id: ticket.id, title: ticket.title }, trigger_id: trigger.id, state: 'ready',
     read: `ticket/${ticket.id}/result` })
-  expect(String(report.summary)).toBe(summary.slice(0, 600))
+  expect(String(report.summary)).toBe(summary)
+  expect(report).not.toHaveProperty('chars')
   expect(report.ticket).not.toHaveProperty('preview')
   // The end of the ticket, which the ready report brought, comes with its card.
   expect(notices().at(-1)).toMatchObject({ ticket_ended: { ticket_id: ticket.id, state: 'completed' } })
