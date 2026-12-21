@@ -484,6 +484,19 @@ it('relays a worker\'s report with its ticket card and the complete summary, and
   // The end of the ticket, which the ready report brought, comes with its card.
   expect(notices().at(-1)).toMatchObject({ ticket_ended: { ticket_id: ticket.id, state: 'completed' } })
 })
+it('carries the host-captured change summary in a ready implementation report relay', async () => {
+  const { ticket, sessionId } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  const capture = vi.spyOn(h.runtime, 'implementationReview').mockResolvedValue({
+    capturedAt: '2026-12-21T00:00:00Z', commits: [], files: [{ status: 'M', path: 'src/app/notices.ts' }], dirty: [],
+    stat: ' 1 file changed, 2 insertions(+)',
+  })
+  await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary: 'Done.' })
+  await h.runtime.idle()
+  expect(capture).toHaveBeenCalledWith(ticket.id)
+  const report = relaysOf('worker_report').at(-1)!
+  expect(String(report.summary)).toContain('1 file changed, 2 insertions(+)')
+  expect(String(report.summary)).toContain('- M src/app/notices.ts')
+})
 
 it('tells the main Session of the settings, prompts, requeues and unsubscriptions others made, never of its own', async () => {
   const save = (args: Record<string, unknown>) => h.runTool(h.runtime.masterId, 'orchestrator_settings_save', args)

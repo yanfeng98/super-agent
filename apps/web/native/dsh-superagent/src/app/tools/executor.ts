@@ -1,7 +1,7 @@
 /** Executor Session tools for reading ticket context, acknowledging requests, managing threads, handing back out-of-scope triggers, and reporting status. */
 import { z } from 'zod'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { liveTicket, type DesignHandoff, type DesignSkillPhase, type EngineForExecutor, type Ticket } from '../../core/index.ts'
+import { liveTicket, type DesignHandoff, type DesignSkillPhase, type EngineForExecutor, type Ticket, type TicketReview } from '../../core/index.ts'
 import { IM_WORDS } from '../../infra/text.ts'
 import { readResource, type ResourceHost } from '../resources.ts'
 import type { DesignRepoCheckout, DesignRepoRequest } from '../design-repos.ts'
@@ -26,6 +26,8 @@ export interface ExecutorToolsHost {
   designClone(ticketId: string, input: DesignRepoRequest, signal: AbortSignal): Promise<DesignRepoCheckout>
   /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
   designHandoff(ticketId: string): Promise<DesignHandoff>
+  /** Captures the ending implementation Ticket's workspace review, whose changes its result relay carries. */
+  implementationReview(ticketId: string): Promise<TicketReview | undefined>
   sendReplies(): Promise<void>
 }
 
@@ -209,6 +211,8 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
         // A completed design states the manifest's own slice count and frontier, so a ready report needs the confirmed
         // manifest the host wrote; an incomplete design stays open for the session to submit it.
         const handoff = args.state === 'ready' && current.design ? await host.designHandoff(ticketId) : undefined
+        // The change summary comes from the host's workspace capture, not from the worker's report text.
+        const review = args.state !== 'progress' && !current.design ? await host.implementationReview(ticketId) : undefined
         // Record the report and queue the relay atomically, so an invalid report leaves no partial state and a recorded report always reaches the main Session.
         return host.store.atomic(() => {
           const report = { state: args.state, summary: args.summary, ...pr ? { pr } : {},
@@ -221,7 +225,8 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
             updated.design = { ...updated.design, handoff }
             host.store.tickets.save(updated)
           }
-          const relay = reportRelay(updated, report)
+          const relayed = review && !updated.design ? { ...updated, review } : updated
+          const relay = reportRelay(relayed, report)
           if (relay) host.sessions.relay(relay.id, relay.text, relay.display)
           // The person sees the exact line even when the main Session only acknowledges the result.
           if (handoff) host.sessions.notify(...receiptNotice({ design_handoff: { ticket_id: ticketId, conclusion: handoff.conclusion } },

@@ -1025,4 +1025,33 @@ describe('the Executor\'s parts', () => {
     expect(summary).toContain('Frontier: `core`')
     expect(summary).toContain(conclusion)
   })
+  const endingTicket = (id: string, extra: Partial<Ticket> = {}): Ticket => ({
+    id, title: 'Fix', decisionId: '', createdAt: '', updatedAt: '2026-12-21T00:00:00Z',
+    mandate: {} as Ticket['mandate'], origin: { triggerId: '', triggerIds: [] }, channels: [],
+    assignments: [], inputs: [], undelivered: [], ...extra,
+  })
+  it('adds an ending implementation Ticket\'s changed files and diff summary to its complete result body', () => {
+    const ticket = endingTicket('i1', { review: { capturedAt: '2026-12-21T00:00:00Z', base: 'abc1234', head: 'def5678', commits: [],
+      files: [{ status: 'M', path: 'src/app/notices.ts' }, { status: 'A', path: 'src/app/review.ts' }], dirty: [],
+      stat: ' 2 files changed, 40 insertions(+), 3 deletions(-)' } })
+    const long = 'Implementation result. ' + 'Evidence. '.repeat(200)
+    const relay = reportRelay(ticket, { state: 'ready', summary: long })!
+    const body = JSON.parse(relay.text) as Record<string, unknown>
+    expect(body).toMatchObject({ kind: 'worker_report', state: 'ready', read: 'ticket/i1/result' })
+    expect(body).not.toHaveProperty('chars')
+    const summary = String(body.summary)
+    expect(summary).toContain(long)
+    expect(summary).toContain('Implementation changes:')
+    expect(summary).toContain('Diff: 2 files changed, 40 insertions(+), 3 deletions(-)')
+    expect(summary).toContain('Changed files:')
+    expect(summary).toContain('- M src/app/notices.ts')
+    expect(summary).toContain('- A src/app/review.ts')
+  })
+  it('keeps the change summary off relays that have no implementation changes to report', () => {
+    const body = (ticket: Ticket) => JSON.parse(reportRelay(ticket, { state: 'ready', summary: 'Done.' })!.text) as Record<string, unknown>
+    expect(body(endingTicket('p1')).summary).toBe('Done.')
+    expect(body(endingTicket('p2', { review: { capturedAt: '', commits: [], files: [], dirty: [], error: 'not a git repository' } })).summary).toBe('Done.')
+    expect(body(endingTicket('d1', { design: {} as NonNullable<Ticket['design']>,
+      review: { capturedAt: '', commits: [], files: [{ status: 'M', path: 'docs/spec.md' }], dirty: [], stat: '1 file changed' } })).summary).toBe('Done.')
+  })
 })

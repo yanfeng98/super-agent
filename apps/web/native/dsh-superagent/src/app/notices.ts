@@ -181,11 +181,32 @@ function designArtifactSummary(ticket: Ticket): string | undefined {
     `Next steps: ${handoff.conclusion}`,
   ].join('\n')
 }
-/** Formats a worker report relay for the main Session, carrying the complete result text with a pointer to the Ticket's stored result; a finished design Ticket's body also carries its artifact summary; `replyTo` names the human question trigger it answers. */
+/**
+ * The change summary an ending implementation Ticket adds to its delivered result, drawn from the workspace review the host
+ * captures at the end: the diff stat and each changed file with its short git status.
+ * @param ticket - The ending Ticket, whose recorded workspace review the relay extends.
+ * @returns The summary text, or `undefined` for a design Ticket or one with no readable changes.
+ */
+function implementationDiffSummary(ticket: Ticket): string | undefined {
+  if (ticket.design) return undefined
+  const review = ticket.review
+  if (!review || (!review.files.length && !review.stat)) return undefined
+  return [
+    'Implementation changes:',
+    ...review.stat ? [`Diff: ${review.stat.replace(/\s+/g, ' ').trim()}`] : [],
+    ...review.files.length ? ['Changed files:', ...review.files.map(file => `- ${file.status} ${file.path}`)] : [],
+  ].join('\n')
+}
+/**
+ * Formats a worker report relay for the main Session: the complete result text, a finished design Ticket's artifact
+ * summary or an implementation Ticket's changed files and diff summary, and a pointer to the Ticket's stored result;
+ * `replyTo` names the human question trigger it answers.
+ */
 export function resultRelay(ticket: Ticket, state: string, text: string, replyTo?: string): Relay {
   const id = key('worker-result', ticket.id, ticket.updatedAt, text)
   const artifacts = designArtifactSummary(ticket)
-  const body = artifacts ? [text, artifacts].filter(Boolean).join('\n\n') : text
+  const diff = implementationDiffSummary(ticket)
+  const body = [text, artifacts, diff].filter(Boolean).join('\n\n')
   const report = { kind: 'worker_report', ticket: brief(ticket), ...ticket.origin.triggerId ? { trigger_id: ticket.origin.triggerId } : {},
     state, ...replyTo ? { answer_to: replyTo } : {}, summary: body, read: `ticket/${ticket.id}/result` }
   return { id: `report:${id}`, text: JSON.stringify(report) }
@@ -195,9 +216,9 @@ export function resultRelay(ticket: Ticket, state: string, text: string, replyTo
  * `worker_attention` relay, and a result, blocker, end, or answer to a question produces a `worker_report` relay, while
  * routine `progress` reports without `answers` stay internal. Every question carries its full text as display
  * provenance with the Ticket's source as origin, so the Web conversation shows what the person is being asked even
- * when the same question was posted to the Ticket's IM chat. A finished design Ticket's result body also carries the
- * artifact summary built from the host-written manifest, so the handoff line reaches the orchestration Session alongside
- * the complete report and the slice plan.
+ * when the same question was posted to the Ticket's IM chat. A finished design Ticket's result body also carries its
+ * artifact summary built from the host-written manifest, and an ending implementation Ticket's body carries its changed
+ * files and diff summary from the host-captured workspace review, beside the complete report.
  * @returns The steering `Relay`, or `undefined` when the report is not relayed to the main Session.
  */
 export function reportRelay(ticket: Ticket, report: Pick<WorkerReport, 'state' | 'summary' | 'question' | 'answers'>): Relay | undefined {

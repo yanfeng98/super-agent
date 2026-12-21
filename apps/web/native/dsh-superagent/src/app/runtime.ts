@@ -336,6 +336,7 @@ export class Runtime extends Service implements SourceHost {
         designClone: (id, input, signal) => cloneDesignRepository({ stateDir: machine.stateDir, subprocess: ctx.subprocess,
           path: setup.commandEnvironment.PATH ?? '', gitConfig: operatorGitConfig() }, id, input, signal),
         designHandoff: id => runtime.designHandoff(id),
+        implementationReview: id => runtime.implementationReview(id),
         localFollowup: (input, options) => createLocalFollowup(runtime, input, options),
         handbackTicket: (id, input, origin) => runtime.handbackTicket(id, input, origin),
         mergeTicket: (id, strategy, options) => runtime.mergeTicket(id, strategy, options, 'chat'),
@@ -889,6 +890,19 @@ export class Runtime extends Service implements SourceHost {
         + 'submit it with orchestrator_design_submit kind=manifest')
     }
     return designHandoffFacts(manifest, ticket.design.question, now())
+  }
+  /**
+   * Reads the workspace review of an ending implementation Ticket, so its result relay can carry the changed files and
+   * diff summary the host captures when the Ticket ends.
+   * @param id - The Ticket, by id or display number.
+   * @returns The captured review, or undefined when the Ticket has no readable workspace.
+   */
+  async implementationReview(id: string): Promise<TicketReview | undefined> {
+    const ticketId = this.ticketReference(id) ?? id
+    const ticket = this.store.tickets.get(ticketId)
+    if (!ticket?.execution?.directory) return undefined
+    try { return await captureReview(this.ctx.subprocess, ticket, this.stopped.signal) }
+    catch (error) { this.ctx.logger.warn('dsh-superagent: capturing the review for the result relay failed: %s', String(error)); return undefined }
   }
   /** Whether two identities name the same person on the same Source. */
   private sameActor(left: ActorRef, right: ActorRef): boolean {
