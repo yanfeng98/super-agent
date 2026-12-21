@@ -443,6 +443,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'caller', description: 'exact live root or descendant.' }],
         returns: 'detached diagnostics derived from the Lead log.',
       },
+      {
+        signature: 'bindBoundaries(agent: Agent, boundaries: TeamBoundaries): void',
+        description: 'Bind a validated definition\'s boundaries to the caller\'s Team root. A later call replaces the previous limits for that root.',
+        parameters: [{ name: 'agent', description: 'exact live root whose team receives the limits.' }, { name: 'boundaries', description: 'validated limits from a named team definition.' }],
+        throws: ['TEAM_LEAD_REQUIRED when called by a descendant.'],
+      },
+      {
+        signature: 'checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void',
+        description: 'Enforce one declared boundary against a prospective runtime value. Call before mutating team state so a breach leaves no partial change.',
+        parameters: [{ name: 'caller', description: 'exact live Team root or descendant of the bounded team.' }, { name: 'boundary', description: 'declared limit to check.' }, { name: 'observed', description: 'prospective value after the attempted operation.' }],
+        throws: ['TeamBoundaryError naming the boundary when observed exceeds its limit.'],
+      },
     ],
   },
   {

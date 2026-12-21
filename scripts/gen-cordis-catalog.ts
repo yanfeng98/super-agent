@@ -1123,6 +1123,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   CreateTeamRequest: 'agent-team.md',
   CreateTeamTaskRequest: 'agent-team.md',
   NamedTeamDefinition: 'agent-team.md',
+  TeamBoundaries: 'agent-team.md',
   TeamCreateResult: 'agent-team.md',
   TeamId: 'agent-team.md',
   TeamStatus: 'agent-team.md',

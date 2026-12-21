@@ -79,6 +79,8 @@ kind: "package-reference"
 
 每个成员声明 `category` 和 `prompt`，并可声明 `model`。边界可声明 `maxMembers`、`maxParallel`、`wallClockMs`、`maxTurnsPerMember`、`maxMessageBytes` 和 `maxUnreadBytes`，每项均为正整数。文件不合法或出现无法识别的键时，加载会抛出 `TEAM_INVALID_DEFINITION` 并指出该键。JSONC 注释和尾随逗号均可使用。
 
+运行时由根会话通过 `bindBoundaries(agent, definition.boundaries)` 绑定定义中的边界。`checkBoundary(caller, boundary, observed)` 用预期值校验任一已声明的边界，并在团队状态变更前抛出 `TeamBoundaryError`（`TEAM_BOUNDARY_LIMIT_REACHED`），其 `boundary` 字段指出被突破的边界。把任务改为 `in_progress` 的 claim 与 Lead 重新分配会检查 `maxParallel`，被拒绝的变更会让任务保持 pending。
+
 定义只向开启 Team 的会话树 seed 成员，不授予成员权威：实时会话树仍是唯一的成员来源，成员仍由 `subagent`/`subagent_fork` 创建。
 
 ### 生命周期与关闭

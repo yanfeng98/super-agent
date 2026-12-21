@@ -17,7 +17,7 @@ import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-a
 import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/working-directory-fixture.ts'
 import { bindSubagentActivation } from '../../../subagent/subagent/tests/manager-internals.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import TeamService from '../src/index.ts'
+import TeamService, { TeamBoundaryError } from '../src/index.ts'
 import type { TeamId, TeamTaskId } from '../src/types.ts'
 import { teamProjectionDefinition } from '../src/projection.ts'
 import type { TeamProjectionState } from '../src/projection.ts'
@@ -920,6 +920,68 @@ describe('Task-board persistence', () => {
     await expect(ctx.agentTeams.updateTask(lead, { taskId, expectedRevision: 1, action: 'claim' }))
       .rejects.toMatchObject({ code: 'TEAM_TASK_PERSISTENCE_UNCONFIRMED' })
     expect(ctx.agentTeams.getTask(lead, taskId)).toMatchObject({ revision: 2, ownerId: lead.id })
+  })
+
+  describe('Team boundaries', () => {
+    it('binds boundaries from the root and names a breached boundary in a typed error', async () => {
+      const { ctx, lead } = await setup([])
+      const child = await resident(ctx, lead, 'boundary-child')
+      expect(() => ctx.agentTeams.bindBoundaries(child, { maxMembers: 2 })).toThrow('root Session')
+      ctx.agentTeams.bindBoundaries(lead, { maxMembers: 2 })
+      expect(() => ctx.agentTeams.checkBoundary(lead, 'maxMembers', 2)).not.toThrow()
+
+      try {
+        ctx.agentTeams.checkBoundary(child, 'maxMembers', 3)
+        expect.unreachable('expected a boundary failure')
+      } catch (error) {
+        expect(error).toBeInstanceOf(TeamBoundaryError)
+        expect(error).toMatchObject({
+          name: 'TeamBoundaryError',
+          code: 'TEAM_BOUNDARY_LIMIT_REACHED',
+          boundary: 'maxMembers',
+          limit: 2,
+          observed: 3,
+        })
+        expect(error instanceof Error ? error.message : String(error)).toContain('maxMembers')
+      }
+    })
+
+    it('rejects a claim that would exceed maxParallel without appending a task event', async () => {
+      const { ctx, lead } = await setup([])
+      ctx.agentTeams.bindBoundaries(lead, { maxParallel: 1 })
+      const first = await ctx.agentTeams.createTask(lead, { subject: 'first', description: 'takes the slot' })
+      const second = await ctx.agentTeams.createTask(lead, { subject: 'second', description: 'waits for a slot' })
+      const claimed = await ctx.agentTeams.updateTask(lead, {
+        taskId: first.id, expectedRevision: first.revision, action: 'claim',
+      })
+      expect(claimed.status).toBe('in_progress')
+      const before = lead.session.ownEvents().filter(event => event.type === 'team/task').length
+
+      await expect(ctx.agentTeams.updateTask(lead, {
+        taskId: second.id, expectedRevision: second.revision, action: 'claim',
+      })).rejects.toMatchObject({
+        name: 'TeamBoundaryError',
+        code: 'TEAM_BOUNDARY_LIMIT_REACHED',
+        boundary: 'maxParallel',
+        limit: 1,
+        observed: 2,
+      })
+      expect(lead.session.ownEvents().filter(event => event.type === 'team/task')).toHaveLength(before)
+      expect(ctx.agentTeams.getTask(lead, second.id)).toMatchObject({ status: 'pending', revision: 1 })
+    })
+
+    it('does not count an already in-progress task as a new parallel slot on reassign', async () => {
+      const { ctx, lead } = await setup([])
+      ctx.agentTeams.bindBoundaries(lead, { maxParallel: 1 })
+      const task = await ctx.agentTeams.createTask(lead, { subject: 'work', description: 'single slot' })
+      const claimed = await ctx.agentTeams.updateTask(lead, {
+        taskId: task.id, expectedRevision: task.revision, action: 'claim',
+      })
+      const reassigned = await ctx.agentTeams.updateTask(lead, {
+        taskId: task.id, expectedRevision: claimed.revision, action: 'reassign', owner: lead.id,
+      })
+      expect(reassigned.status).toBe('in_progress')
+    })
   })
 
 })

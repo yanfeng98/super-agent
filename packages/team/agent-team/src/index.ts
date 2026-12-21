@@ -12,6 +12,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { TeamError } from './error.ts'
+import { TeamBoundaryGuard } from './boundaries.ts'
 import { TeamJournal } from './journal.ts'
 import { teamProjectionDefinition, type TeamProjectionState } from './projection.ts'
 import { TeamTaskBoard } from './task-board.ts'
@@ -21,6 +22,7 @@ import type {
   CreateTeamRequest,
   CreateTeamTaskRequest,
   NamedTeamDefinition,
+  TeamBoundaries,
   TeamCreateResult,
   TeamMemberSpec,
   TeamShutdownState,
@@ -34,6 +36,8 @@ import { definitionRoots, listNamedTeamDefinitions, loadNamedTeamDefinition } fr
 export type * from './types.ts'
 export { TeamId, TeamMessageId, TeamTaskId } from './types.ts'
 export { TeamError } from './error.ts'
+export { TeamBoundaryError, TeamBoundaryGuard, TEAM_BOUNDARY_ERROR_CODES } from './boundaries.ts'
+export type { TeamBoundaryErrorCode, TeamBoundaryName } from './boundaries.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -69,6 +73,9 @@ export class TeamService extends TypertRemoteService {
   private journal!: TeamJournal
   private tasks!: TeamTaskBoard
 
+  /** Limits bound to a live root; the root Agent keys the entry so disposal drops it. */
+  private readonly guards = new WeakMap<Agent, TeamBoundaryGuard>()
+
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'agentTeams')
     for (const key of REMOVED_CONFIG_KEYS) {
@@ -87,7 +94,7 @@ export class TeamService extends TypertRemoteService {
     const ctx = this.ctx
     this.projection = await ctx.sessionProjections.register(teamProjectionDefinition)
     this.journal = new TeamJournal(ctx, this.projection)
-    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks)
+    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks, root => this.guards.get(root))
     if (this.defaultEnabled) {
       ctx.on('agent/created', async ({ agent, source, signal }) => {
         // Child activation ownership is registered after agent/created settles.
@@ -308,6 +315,7 @@ export class TeamService extends TypertRemoteService {
       })
       await this.journal.flushLifecycle(root, 'team definition binding')
     })
+    this.bindBoundaries(root, definition.boundaries)
     const seeded = await this.seedMembers(root, definition.members, signal)
     return { definition, seeded }
   }
@@ -415,6 +423,32 @@ export class TeamService extends TypertRemoteService {
       totalTasks: state.tasks.length,
       nonTerminalTasks,
     }
+  }
+
+  /**
+   * Bind a validated definition's boundaries to the caller's Team root.
+   * A later call replaces the previous limits for that root.
+   * @param agent - exact live root whose team receives the limits.
+   * @param boundaries - validated limits from a named team definition.
+   * @throws TEAM_LEAD_REQUIRED when called by a descendant.
+   */
+  bindBoundaries(agent: Agent, boundaries: TeamBoundaries): void {
+    const root = this.ctx.subagents.rootOf(agent)
+    if (root !== agent) throw new TeamError('bind team boundaries from the root Session', 'TEAM_LEAD_REQUIRED')
+    this.guards.set(root, new TeamBoundaryGuard(boundaries))
+  }
+
+  /**
+   * Enforce one declared boundary against a prospective runtime value.
+   * Call before mutating team state so a breach leaves no partial change.
+   * @param caller - exact live Team root or descendant of the bounded team.
+   * @param boundary - declared limit to check.
+   * @param observed - prospective value after the attempted operation.
+   * @throws TeamBoundaryError naming the boundary when observed exceeds its limit.
+   */
+  checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void {
+    const root = this.ctx.subagents.rootOf(caller)
+    this.guards.get(root)?.assert(boundary, observed)
   }
 
 }

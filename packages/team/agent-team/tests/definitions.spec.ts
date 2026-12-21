@@ -204,4 +204,48 @@ describe('Named team definition loading', () => {
       project: join(cwd, '.dsh', 'teams'),
     })
   })
+
+  it('accepts all six boundaries at load and validates each value', async () => {
+    const boundaries = {
+      maxMembers: 8,
+      maxParallel: 4,
+      wallClockMs: 7_200_000,
+      maxTurnsPerMember: 500,
+      maxMessageBytes: 32_768,
+      maxUnreadBytes: 262_144,
+    }
+    const path = '/definitions/all-boundaries/config.json'
+    expect(parseNamedTeamDefinition('all-boundaries', JSON.stringify({ boundaries }), path, 'project').boundaries)
+      .toEqual(boundaries)
+
+    for (const key of Object.keys(boundaries) as (keyof typeof boundaries)[]) {
+      for (const value of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '4', null, true]) {
+        await expectInvalid(
+          Promise.resolve().then(() => parseNamedTeamDefinition(
+            'invalid',
+            JSON.stringify({ boundaries: { [key]: value } }),
+            path,
+            'user',
+          )),
+          `boundaries.${key}`,
+        )
+      }
+    }
+  })
+
+  it('rejects baseDir and pollInterval as boundary keys', async () => {
+    const path = '/definitions/rejected/config.json'
+    for (const key of ['baseDir', 'pollInterval']) {
+      const value = key === 'baseDir' ? 'tmp' : 1000
+      await expectInvalid(
+        Promise.resolve().then(() => parseNamedTeamDefinition(
+          'rejected',
+          JSON.stringify({ boundaries: { [key]: value } }),
+          path,
+          'user',
+        )),
+        `boundaries.${key}`,
+      )
+    }
+  })
 })

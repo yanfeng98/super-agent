@@ -8,6 +8,8 @@
 
 命名团队定义是一份用户级或项目级 JSONC 文件，固定成员种子与边界以便跨会话复用。加载器解析 `$DSH_HOME/teams/{name}/config.json` 和 `<cwd>/.dsh/teams/{name}/config.json`，同名时项目级优先。它在加载时校验每个键，并抛出 `TEAM_INVALID_DEFINITION` 指出有问题的键。定义只向存活会话树 seed 成员，不授予成员权威。
 
+运行时通过 `bindBoundaries` 把已校验定义的边界绑定到根会话；`checkBoundary` 与任务板的 `maxParallel` 转换检查会抛出 `TeamBoundaryError`（`TEAM_BOUNDARY_LIMIT_REACHED`），其 `boundary` 字段指出被突破的边界。
+
 ```ts type-equiv
 /** Scope that supplied a named team definition. */
 type TeamDefinitionScope = 'user' | 'project'
@@ -389,6 +391,25 @@ async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?
  * @returns detached diagnostics derived from the Lead log.
  */
 teamStatus(caller: Agent): TeamStatus
+
+/**
+ * Bind a validated definition's boundaries to the caller's Team root.
+ * A later call replaces the previous limits for that root.
+ * @param agent - exact live root whose team receives the limits.
+ * @param boundaries - validated limits from a named team definition.
+ * @throws TEAM_LEAD_REQUIRED when called by a descendant.
+ */
+bindBoundaries(agent: Agent, boundaries: TeamBoundaries): void
+
+/**
+ * Enforce one declared boundary against a prospective runtime value.
+ * Call before mutating team state so a breach leaves no partial change.
+ * @param caller - exact live Team root or descendant of the bounded team.
+ * @param boundary - declared limit to check.
+ * @param observed - prospective value after the attempted operation.
+ * @throws TeamBoundaryError naming the boundary when observed exceeds its limit.
+ */
+checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void
 ```
 
 Types: [Agent](core.zh.md)

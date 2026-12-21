@@ -5,6 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { TeamError } from './error.ts'
+import type { TeamBoundaryGuard } from './boundaries.ts'
 import type { TeamJournal } from './journal.ts'
 import type { TeamState } from './projection.ts'
 import { assertTaskGraphCandidate, TeamTaskGraphError } from './task-graph.ts'
@@ -32,11 +33,13 @@ export class TeamTaskBoard {
    * @param ctx - subagent discovery for task assignees.
    * @param journal - authoritative Lead-log transaction owner.
    * @param maxTasks - maximum non-deleted tasks retained by one Team.
+   * @param guardFor - declared boundaries bound to the board's root, when any.
    */
   constructor(
     private readonly ctx: Context,
     private readonly journal: TeamJournal,
     private readonly maxTasks: number,
+    private readonly guardFor: (root: Agent) => TeamBoundaryGuard | undefined,
   ) {}
 
   private state(root: Agent) {
@@ -150,6 +153,7 @@ export class TeamTaskBoard {
           if (!taskReady(state, current)) {
             throw new TeamError(`team task "${current.id}" has unfinished dependencies; complete them before claiming`, 'TEAM_TASK_BLOCKED')
           }
+          this.assertParallel(root, state, current)
           const name = this.ctx.subagents.namesOf(caller).self
           next = { ...this.withoutOwner(current), status: 'in_progress', ownerId: caller.id,
             ...name === caller.id ? {} : { ownerName: name } }
@@ -202,6 +206,7 @@ export class TeamTaskBoard {
             break
           }
           if (!taskReady(state, current)) throw new TeamError(`team task "${current.id}" is blocked`, 'TEAM_TASK_BLOCKED')
+          this.assertParallel(root, state, current)
           next = { ...this.withoutOwner(current), status: 'in_progress', ...await this.resolveAssignee(root, request.owner, signal) }
           break
         }
@@ -239,6 +244,12 @@ export class TeamTaskBoard {
     const member = descendants.find(entry => entry.kind !== 'diagnostic' && entry.mode === 'continuable' && entry.id === target)
     if (member !== undefined) return { ownerId: target, ...member.path === undefined ? {} : { ownerName: member.path } }
     throw new TeamError(`agent "${target}" is not a continuable descendant of this task board's root`, 'TEAM_MEMBER_NOT_FOUND')
+  }
+
+  /** Enforce the declared parallel-task limit for a transition into in-progress. */
+  private assertParallel(root: Agent, state: TeamState, current: TeamTaskSnapshot): void {
+    const working = state.tasks.filter(task => task.status === 'in_progress' && task.id !== current.id).length + 1
+    this.guardFor(root)?.assertParallel(working)
   }
 
   /** Validate and de-duplicate dependency ids against the current task graph. */

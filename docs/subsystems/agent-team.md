@@ -8,6 +8,8 @@ Types shared by the shared task board, model tools, and host adapters. The [pack
 
 A named team definition is a user- or project-scoped JSONC file that fixes member seeds and boundaries for reuse across sessions. The loader resolves `$DSH_HOME/teams/{name}/config.json` and `<cwd>/.dsh/teams/{name}/config.json`, with the project file winning. It validates every key at load and raises `TEAM_INVALID_DEFINITION` naming the offending key. A definition seeds members into the live tree without granting membership authority.
 
+Runtime enforcement binds a validated definition's limits to the root with `bindBoundaries`. `checkBoundary` and the task board's `maxParallel` transition check throw `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit.
+
 ```ts type-equiv
 /** Scope that supplied a named team definition. */
 type TeamDefinitionScope = 'user' | 'project'
@@ -389,6 +391,25 @@ async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?
  * @returns detached diagnostics derived from the Lead log.
  */
 teamStatus(caller: Agent): TeamStatus
+
+/**
+ * Bind a validated definition's boundaries to the caller's Team root.
+ * A later call replaces the previous limits for that root.
+ * @param agent - exact live root whose team receives the limits.
+ * @param boundaries - validated limits from a named team definition.
+ * @throws TEAM_LEAD_REQUIRED when called by a descendant.
+ */
+bindBoundaries(agent: Agent, boundaries: TeamBoundaries): void
+
+/**
+ * Enforce one declared boundary against a prospective runtime value.
+ * Call before mutating team state so a breach leaves no partial change.
+ * @param caller - exact live Team root or descendant of the bounded team.
+ * @param boundary - declared limit to check.
+ * @param observed - prospective value after the attempted operation.
+ * @throws TeamBoundaryError naming the boundary when observed exceeds its limit.
+ */
+checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void
 ```
 
 Types: [Agent](core.md)

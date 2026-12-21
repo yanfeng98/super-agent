@@ -79,6 +79,8 @@ A named team definition is an optional JSONC configuration that fixes a team's m
 
 Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. JSONC comments and trailing commas are accepted.
 
+At runtime the root binds a definition's limits with `bindBoundaries(agent, definition.boundaries)`. `checkBoundary(caller, boundary, observed)` enforces any declared limit against a prospective value and throws `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit before team state changes. Claims and Lead reassignments that move a task to `in_progress` consult `maxParallel`, so a rejected transition leaves the task pending.
+
 A definition only seeds members into a Team-enabled session tree. It grants no membership authority: the live session tree remains the only source of members, and `subagent`/`subagent_fork` still create them.
 
 ### Lifecycle and shutdown
