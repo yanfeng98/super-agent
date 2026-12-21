@@ -794,6 +794,76 @@
       }
     },
     {
+      "name": "team_approve_shutdown",
+      "description": "Approve the active Team shutdown request on behalf of the calling member.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Optional shutdown request id; omit to approve the current request."
+          }
+        }
+      }
+    },
+    {
+      "name": "team_create",
+      "description": "Bind a named team definition to this Team-enabled root and seed its members through the subagent tool.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the named team definition to bind."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "team_list",
+      "description": "List the named team definitions available from the user and project scopes.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "team_reject_shutdown",
+      "description": "Reject the active Team shutdown request on behalf of the calling member; Team mode stays on.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Optional shutdown request id; omit to reject the current request."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Optional explanation of the rejection."
+          }
+        }
+      }
+    },
+    {
+      "name": "team_shutdown_request",
+      "description": "Start a cooperative shutdown handshake after all shared tasks are terminal.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "team_status",
+      "description": "Report whether this Team is active, its bound definition, shutdown handshake, and task counts.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "team_task_create",
       "description": "Create one unowned pending task on the shared Team task board.",
       "parameters": {

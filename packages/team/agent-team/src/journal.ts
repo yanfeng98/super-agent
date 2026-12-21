@@ -73,4 +73,23 @@ export class TeamJournal {
       )
     }
   }
+
+  /**
+   * Flush one appended lifecycle event after its visible state has been recorded.
+   * @param root - live tree root whose Session stores the event.
+   * @param description - operation named in a diagnostic if durability is unconfirmed.
+   * @throws TEAM_PERSISTENCE_UNCONFIRMED when flush fails or has no listener; read Team status before retrying.
+   */
+  async flushLifecycle(root: Agent, description: string): Promise<void> {
+    try {
+      const participated = await this.ctx.sessions.flush(root.session)
+      if (!participated) throw /* plain-error: A missing durability listener is an internal composition defect reported as TEAM_PERSISTENCE_UNCONFIRMED. */ new Error('No session durability listener participated')
+    } catch (error: unknown) {
+      throw new TeamError(
+        `${description} is visible, but persistence was not confirmed; read Team status before retrying`,
+        'TEAM_PERSISTENCE_UNCONFIRMED',
+        { cause: error },
+      )
+    }
+  }
 }

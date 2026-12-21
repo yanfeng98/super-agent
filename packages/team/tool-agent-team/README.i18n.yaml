@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/team/tool-agent-team/README.md
 /:
-  en: ca1947ba4777c2a0
-  zh: bed18854b761aae4
+  en: 4b2f0e72efbced58
+  zh: 72e75a4e42f5ab15
 /deepseek-ai-dsh-tool-agent-team:
   en: 533f0cbcca7f6d2e
   zh: df480f25b4808b57
 /deepseek-ai-dsh-tool-agent-team/summary:
-  en: 3cfb2bbd5dd3b89e
-  zh: 070007c2ee2cec11
+  en: 6897379e113b2195
+  zh: f8c7eeca56b77b19
 /deepseek-ai-dsh-tool-agent-team/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -24,23 +24,23 @@
   en: ef59c1e6be24bb1f
   zh: bcfeb501de8fa2c7
 /deepseek-ai-dsh-tool-agent-team/use-this-package/what-the-model-can-do:
-  en: aeb0b479b6268345
-  zh: e9334d608b4f9053
+  en: f93481eac9e0c660
+  zh: dda166b85d204a10
 /deepseek-ai-dsh-tool-agent-team/use-this-package/what-success-and-failure-look-like:
-  en: bf1eb0e693610f5b
-  zh: 2b29e5cf63623909
+  en: c521c1a48c4eb2c5
+  zh: e8d52c0cc1a4844c
 /deepseek-ai-dsh-tool-agent-team/understand-the-implementation:
   en: 3952eb1d9de1f988
   zh: 789d51b88f41b710
 /deepseek-ai-dsh-tool-agent-team/understand-the-implementation/design-philosophy:
   en: da57dfd727a748d5
-  zh: c5ea9419538d78e8
+  zh: dbb4d136fd068220
 /deepseek-ai-dsh-tool-agent-team/understand-the-implementation/source-map:
-  en: 9e2263305281dc61
-  zh: 969bf3a54940d9fc
+  en: b23a7c9b51500697
+  zh: fef47bc718e96d10
 /deepseek-ai-dsh-tool-agent-team/understand-the-implementation/policy-and-tools:
-  en: 43bd96b9e2af552e
-  zh: 46e45a8909b64194
+  en: 361e9bfafe14aa04
+  zh: 20e7145a45185f54
 /deepseek-ai-dsh-tool-agent-team/understand-the-implementation/scoped-registration-and-teardown:
   en: 9a72b1ff941c1986
   zh: c6442593685920a8
@@ -69,11 +69,11 @@
   en: d6918434714cf05a
   zh: eef799d16e0c8f4b
 /deepseek-ai-dsh-tool-agent-team/model-experience/task-tool-schemas/what-the-model-sees:
-  en: 60ebf4743dac10a4
-  zh: 2543f538b52a2980
+  en: d73df99f441447aa
+  zh: b6c1106f6656e119
 /deepseek-ai-dsh-tool-agent-team/model-experience/task-tool-schemas/token-effect:
-  en: 36eef5d7c07ed17c
-  zh: 1e85f1118a5a8277
+  en: 5848661008e3ab83
+  zh: efe56346235f317e
 /deepseek-ai-dsh-tool-agent-team/model-experience/task-tool-schemas/kv-cache-effect:
   en: 41bfcd6adb8058f5
   zh: 73363ee21021a96a

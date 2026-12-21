@@ -1,5 +1,5 @@
 ---
-description: "为开启 Team 的 Session提供四个任务板工具和共享任务指导。"
+description: "为开启 Team 的 Session 提供任务板与生命周期工具和共享任务指导。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-此包让 subagent（子智能体）树中的每个 agent 创建、认领并完成共享任务。它添加四个任务 schema 和共享任务板指导。普通 subagent 控制工具负责发现、通信、中断和收件箱等待。基础 bundle 加载服务与工具；新 Session 默认关闭 Team 模式。
+此包让 subagent（子智能体）树中的每个 agent 创建、认领并完成共享任务，并让负责人管理命名团队的生命周期与协作关闭。它添加十个工具 schema 和共享任务板指导。普通 subagent 控制工具负责发现、通信、中断和收件箱等待。基础 bundle 加载服务与工具；新 Session 默认关闭 Team 模式。
 
 ## 目录
 
@@ -48,9 +48,11 @@ kind: "package-reference"
 
 ### 模型能做什么
 
-任务工具补充普通 subagent 控制工具：
+Team 工具补充普通 subagent 控制工具：
 
 - **管理任务板**——`team_task_create`、`team_task_list`、`team_task_get` 与 `team_task_update` 添加、浏览、读取与更新共享任务。
+- **运行团队生命周期**——`team_create` 绑定命名定义并通过 `subagent` seed 成员；`team_list` 列出可用定义；`team_status` 报告绑定的定义、关闭握手与任务计数。
+- **协作关闭团队**——所有任务进入终态后，`team_shutdown_request` 请求在线成员批准；`team_approve_shutdown` 与 `team_reject_shutdown` 记录各成员决定。全部批准后 Team 模式关闭，不终止子代理也不删除任务。被拒或成员无响应时 Team 模式保持开启，负责人可重新发起。
 - **等待收件箱输入** — `wait_agent` 属于 `@deepseek-ai/dsh-tool-subagent-control`，无需此包即可使用。
 - **创建和联系队友**——`subagent`、`subagent_fork`、`send_message`、`list_agents` 和 `interrupt_agent` 来自子代理工具包，本包不修改它们。
 
@@ -60,7 +62,7 @@ kind: "package-reference"
 
 ### 成功与失败的表现
 
-任务工具返回紧凑的 JSON 任务视图或分页。过期修订、未授权操作和未就绪任务返回错误。
+任务工具返回紧凑的 JSON 任务视图或分页；生命周期工具返回紧凑的 JSON 状态、定义或握手值。过期修订、未授权操作、未就绪任务、关闭时仍有未完成任务以及定义缺失均返回类型化错误。Team 模式关闭后十个工具全部消失，且没有 `team_delete`。
 
 -----
 
@@ -76,7 +78,7 @@ kind: "package-reference"
 
 适配器建立在四项承诺之上：
 
-- **按 Session 选择工具。** 适配器为根 Session 已开启 Team 模式的每个 Agent 添加共享任务工具；服务在调用时解析树权限。
+- **按 Session 选择工具。** 适配器为根 Session 已开启 Team 模式的每个 Agent 添加共享任务与生命周期工具；服务在调用时解析树权限。
 - **一个工具族。** Team 不注册消息、列表或中断工具；标准 subagent 工具同样服务 Lead 与 teammate。
 - **声明式结果，紧凑 JSON。** 每个工具都声明完整结果 schema，并把该值渲染为紧凑 JSON，因此编译器会对照向模型承诺的结果检查 `execute`，任何结果都不会在缩进上消耗 token。
 - **领域掌握裁决权。** 工具委托给 `ctx.agentTeams`，后者强制执行 Lead 权限与 revision 校验；适配器不添加更弱的路径。
@@ -85,11 +87,11 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口、已移除键拒绝、Team 策略，以及四个按 Agent 提供的任务工具 |
+| [`src/index.ts`](src/index.ts) | 插件入口、已移除键拒绝、Team 策略，以及十个按 Agent 提供的 Team 工具 |
 
 ### 策略与工具
 
-一次插件注册提供动态的 `team:policy` 段落，以及 `ctx.tools` 所引入 `AgentToolRegistry` 中的四个任务工具。该段落和每个 Agent 的工具集合都跟随该 Agent 根 Session 的选择，包括 fork 子级。根不可用时禁用 Team 工具与指导。树权限从 `ctx.subagents.rootOf(agent)` 派生；在 `ctx.agentTeams` 中任务负责人保留为 Session id。所有者参数通过 `ctx.subagents.resolveName()` 解析，解析不授予权限。结果以 `owner: ownerName ?? ownerId` 取代保存的 `ownerId` 和 `ownerName` 字段。展示任务或编辑其内容无需读取后代目录。身份、发现、通信和等待属于 [subagent 控制工具](../../subagent/tool-subagent-control/README.zh.md)，切换 Team 模式时归属不变；开启 Team 模式只会去掉其中的结果汇报要求。subagent 运行时负责投递最终结果。
+一次插件注册提供动态的 `team:policy` 段落，以及 `ctx.tools` 所引入 `AgentToolRegistry` 中的十个 Team 工具。该段落和每个 Agent 的工具集合都跟随该 Agent 根 Session 的选择，包括 fork 子级。根不可用时禁用 Team 工具与指导。树权限从 `ctx.subagents.rootOf(agent)` 派生；在 `ctx.agentTeams` 中任务负责人保留为 Session id。所有者参数通过 `ctx.subagents.resolveName()` 解析，解析不授予权限。结果以 `owner: ownerName ?? ownerId` 取代保存的 `ownerId` 和 `ownerName` 字段。展示任务或编辑其内容无需读取后代目录。身份、发现、通信和等待属于 [subagent 控制工具](../../subagent/tool-subagent-control/README.zh.md)，切换 Team 模式时归属不变；开启 Team 模式只会去掉其中的结果汇报要求。subagent 运行时负责投递最终结果。
 
 ### 按作用域注册与拆除
 
@@ -144,11 +146,11 @@ Task changes do not end wait_agent calls, add inbox messages, or start idle agen
 
 #### 模型看到什么
 
-每个成员接收[生成工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-agent-team)中的相同四个任务 schema。结果是紧凑的 JSON 任务视图或分页。仅根可重新分配的限制在执行时实施，而非通过不同 schema 实施。
+每个成员接收[生成工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-agent-team)中的相同十个 Team schema。结果是紧凑的 JSON 任务或生命周期值。仅根可重新分配与关闭请求的限制在执行时实施，而非通过不同 schema 实施。
 
 #### Token 影响
 
-四个 schema 为每次请求的固定开销。工具结果增加紧凑 JSON；`team_task_list` 每页最多返回 100 个任务。所有者名称通常比其取代的 36 字符 Session id 更短。
+十个 schema 为每次请求的固定开销。工具结果增加紧凑 JSON；`team_task_list` 每页最多返回 100 个任务。所有者名称通常比其取代的 36 字符 Session id 更短。
 
 #### KV Cache 影响
 

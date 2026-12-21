@@ -9,8 +9,8 @@
   en: 7b6634fba007904f
   zh: ba0ef9d7e8802685
 /deepseek-ai-dsh-agent-team/summary:
-  en: 39cd235ebb600b7e
-  zh: 8a4b9ec33d44e5ea
+  en: ccb1d39bfc192739
+  zh: c361e102c20707e7
 /deepseek-ai-dsh-agent-team/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -29,6 +29,9 @@
 /deepseek-ai-dsh-agent-team/use-this-package/named-team-definitions:
   en: ae90bd2f8f09a5dc
   zh: fb766a69d7bcb89f
+/deepseek-ai-dsh-agent-team/use-this-package/lifecycle-and-shutdown:
+  en: d8783ea3e2bea1e0
+  zh: b834ba49001d673e
 /deepseek-ai-dsh-agent-team/use-this-package/messages-between-teammates:
   en: 55235dedfdc54998
   zh: f0746747507e291e
@@ -63,8 +66,8 @@
   en: a3eaccd15b02cc8f
   zh: c2829d437a1dfe57
 /deepseek-ai-dsh-agent-team/understand-the-implementation/durability-model:
-  en: 702ab0504cdb8fab
-  zh: 93cb260d2d108239
+  en: 16966bd3df843040
+  zh: ef8cc3c6cff8fa67
 /deepseek-ai-dsh-agent-team/understand-the-implementation/disposal:
   en: a8baf51f2fcd6d49
   zh: 357c8db36823fe0e

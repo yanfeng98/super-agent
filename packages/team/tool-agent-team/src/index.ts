@@ -3,8 +3,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import { SubagentError } from '@deepseek-ai/dsh-subagent'
-import type { TeamTaskId, TeamTaskView } from '@deepseek-ai/dsh-agent-team'
+import type { NamedTeamDefinition, TeamStatus, TeamTaskId, TeamTaskView } from '@deepseek-ai/dsh-agent-team'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
@@ -60,6 +61,89 @@ const TASK_LIST_VALUE_SCHEMA = {
   },
 } as const
 
+const DEFINITION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    name: { type: 'string', required: true },
+    scope: { type: 'string', required: true, enum: ['user', 'project'] },
+    sourcePath: { type: 'string', required: true },
+    members: {
+      type: 'array',
+      required: true,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          category: { type: 'string', required: true },
+          model: { type: 'string' },
+          prompt: { type: 'string', required: true },
+        },
+      },
+    },
+    boundaries: {
+      type: 'object',
+      required: true,
+      additionalProperties: false,
+      properties: {
+        maxMembers: { type: 'integer' },
+        maxParallel: { type: 'integer' },
+        wallClockMs: { type: 'integer' },
+        maxTurnsPerMember: { type: 'integer' },
+        maxMessageBytes: { type: 'integer' },
+        maxUnreadBytes: { type: 'integer' },
+      },
+    },
+  },
+} as const
+
+const CREATE_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    definition: { ...DEFINITION_SCHEMA, required: true },
+    seeded: { type: 'array', required: true, items: { type: 'string' } },
+  },
+} as const
+
+const SHUTDOWN_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    requestId: { type: 'string', required: true },
+    members: { type: 'array', required: true, items: { type: 'string' } },
+    approved: { type: 'array', required: true, items: { type: 'string' } },
+    rejected: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        member: { type: 'string', required: true },
+        reason: { type: 'string' },
+      },
+    },
+  },
+} as const
+
+const STATUS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    enabled: { type: 'boolean', required: true },
+    definition: DEFINITION_SCHEMA,
+    shutdown: SHUTDOWN_SCHEMA,
+    totalTasks: { type: 'integer', required: true },
+    nonTerminalTasks: { type: 'integer', required: true },
+  },
+} as const
+
+const LIST_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    definitions: { type: 'array', required: true, items: DEFINITION_SCHEMA },
+  },
+} as const
+
 /**
  * Declare one canonical output schema with compact model-facing JSON. Every
  * Team result is a fixed record, so the declared schema is what makes the
@@ -80,8 +164,34 @@ function jsonOutput<const S extends ValueSchemaSpec>(schema: S): {
 /** One task as the model sees it: the owner's Session id is replaced by its agent name. */
 type NamedTaskView = Omit<TeamTaskView, 'ownerId' | 'ownerName'> & { readonly owner?: string }
 
+/** Copy one bound definition into the mutable model-facing schema value. */
+function definitionView(definition: NamedTeamDefinition): InferValue<typeof DEFINITION_SCHEMA> {
+  return {
+    name: definition.name,
+    scope: definition.scope,
+    sourcePath: definition.sourcePath,
+    members: definition.members.map(member => ({
+      category: member.category,
+      ...member.model === undefined ? {} : { model: member.model },
+      prompt: member.prompt,
+    })),
+    boundaries: { ...definition.boundaries },
+  }
+}
+
 /** Names of the Team tools added for Agents in Team mode. */
-const TEAM_TOOL_NAMES: readonly string[] = ['team_task_create', 'team_task_list', 'team_task_get', 'team_task_update']
+const TEAM_TOOL_NAMES: readonly string[] = [
+  'team_create',
+  'team_shutdown_request',
+  'team_approve_shutdown',
+  'team_reject_shutdown',
+  'team_status',
+  'team_list',
+  'team_task_create',
+  'team_task_list',
+  'team_task_get',
+  'team_task_update',
+]
 
 /** Recover the caller of a Team tool; only an Agent-less direct batch lacks one. */
 function callingAgent(agent: Agent | undefined, toolName: string): Agent {
@@ -106,6 +216,34 @@ export function apply(ctx: Context, config: Config = {}): void {
   }
   const withOwnerName = ({ ownerId, ownerName, ...task }: TeamTaskView): NamedTaskView =>
     ownerId === undefined ? task : { ...task, owner: ownerName ?? ownerId }
+  const statusView = async (caller: Agent, status: TeamStatus): Promise<InferValue<typeof STATUS_SCHEMA>> => {
+    const base: InferValue<typeof STATUS_SCHEMA> = {
+      enabled: status.enabled,
+      ...status.definition === undefined ? {} : { definition: definitionView(status.definition) },
+      totalTasks: status.totalTasks,
+      nonTerminalTasks: status.nonTerminalTasks,
+    }
+    if (status.shutdown === undefined) return base
+    const names = new Map<SessionId, string>()
+    for (const entry of await ctx.subagents.listDescendants(ctx.subagents.rootOf(caller).id)) {
+      if (entry.kind === 'child' && entry.path !== undefined) names.set(entry.id, entry.path)
+    }
+    const label = (id: SessionId): string => names.get(id) ?? id
+    return {
+      ...base,
+      shutdown: {
+        requestId: status.shutdown.requestId,
+        members: status.shutdown.memberIds.map(label),
+        approved: status.shutdown.approvedIds.map(label),
+        ...status.shutdown.rejected === undefined ? {} : {
+          rejected: {
+            member: label(status.shutdown.rejected.memberId),
+            ...status.shutdown.rejected.reason === undefined ? {} : { reason: status.shutdown.rejected.reason },
+          },
+        },
+      },
+    }
+  }
   const enabled = (agent: Agent | undefined): boolean => {
     if (agent === undefined) return false
     try {
@@ -255,6 +393,91 @@ export function apply(ctx: Context, config: Config = {}): void {
       return withOwnerName(task)
     },
   })), 'tool-agent-team.team_task_update')
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_create',
+    host: 'independent',
+    description: 'Bind a named team definition to this Team-enabled root and seed its members through the subagent tool.',
+    parameters: {
+      name: { type: 'string', required: true, description: 'Name of the named team definition to bind.' },
+    },
+    output: jsonOutput(CREATE_RESULT_SCHEMA),
+    async execute(args, exec) {
+      const caller = callingAgent(exec.agent, 'team_create')
+      const created = await ctx.agentTeams.createTeam(caller, { name: args.name }, exec.signal)
+      return {
+        definition: definitionView(created.definition),
+        seeded: [...created.seeded],
+      }
+    },
+  })), 'tool-agent-team.team_create')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_shutdown_request',
+    host: 'independent',
+    description: 'Start a cooperative shutdown handshake after all shared tasks are terminal.',
+    parameters: {},
+    output: jsonOutput(STATUS_SCHEMA),
+    async execute(_args, exec) {
+      const caller = callingAgent(exec.agent, 'team_shutdown_request')
+      return await statusView(caller, await ctx.agentTeams.requestShutdown(caller, exec.signal))
+    },
+  })), 'tool-agent-team.team_shutdown_request')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_approve_shutdown',
+    host: 'independent',
+    description: 'Approve the active Team shutdown request on behalf of the calling member.',
+    parameters: {
+      request_id: { type: 'string', description: 'Optional shutdown request id; omit to approve the current request.' },
+    },
+    output: jsonOutput(STATUS_SCHEMA),
+    async execute(args, exec) {
+      const caller = callingAgent(exec.agent, 'team_approve_shutdown')
+      return await statusView(caller, await ctx.agentTeams.approveShutdown(caller, args.request_id, exec.signal))
+    },
+  })), 'tool-agent-team.team_approve_shutdown')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_reject_shutdown',
+    host: 'independent',
+    description: 'Reject the active Team shutdown request on behalf of the calling member; Team mode stays on.',
+    parameters: {
+      request_id: { type: 'string', description: 'Optional shutdown request id; omit to reject the current request.' },
+      reason: { type: 'string', description: 'Optional explanation of the rejection.' },
+    },
+    output: jsonOutput(STATUS_SCHEMA),
+    async execute(args, exec) {
+      const caller = callingAgent(exec.agent, 'team_reject_shutdown')
+      return await statusView(caller, await ctx.agentTeams.rejectShutdown(caller, args.reason, args.request_id, exec.signal))
+    },
+  })), 'tool-agent-team.team_reject_shutdown')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_status',
+    host: 'independent',
+    description: 'Report whether this Team is active, its bound definition, shutdown handshake, and task counts.',
+    parameters: {},
+    output: jsonOutput(STATUS_SCHEMA),
+    isConcurrencySafe: () => true,
+    async execute(_args, exec) {
+      const caller = callingAgent(exec.agent, 'team_status')
+      return await statusView(caller, ctx.agentTeams.teamStatus(caller))
+    },
+  })), 'tool-agent-team.team_status')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_list',
+    host: 'independent',
+    description: 'List the named team definitions available from the user and project scopes.',
+    parameters: {},
+    output: jsonOutput(LIST_RESULT_SCHEMA),
+    isConcurrencySafe: () => true,
+    async execute(_args, exec) {
+      callingAgent(exec.agent, 'team_list')
+      return { definitions: (await ctx.agentTeams.listDefinitions()).map(definitionView) }
+    },
+  })), 'tool-agent-team.team_list')
+
   // Including after registration lets a name conflict fail this plugin at load.
   ctx.tools.include(tools)
   // Agents created before this plugin loaded receive no creation event.

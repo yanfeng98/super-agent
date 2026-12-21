@@ -1,5 +1,5 @@
 ---
-description: "Four task-board tools and shared-task guidance for Team-enabled Sessions."
+description: "Task-board and lifecycle tools with shared-task guidance for Team-enabled Sessions."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package lets every agent in a subagent tree create, claim, and complete shared tasks. It adds four task schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools; new Sessions default to Team mode off.
+This package lets every agent in a subagent tree create, claim, and complete shared tasks, and lets the Lead manage a named team's lifecycle and cooperative shutdown. It adds ten tool schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools; new Sessions default to Team mode off.
 
 ## Table of Contents
 
@@ -48,9 +48,11 @@ Ask the Lead to start a subagent to review the diff, add a review task, and wait
 
 ### What the model can do
 
-The task tools complement the ordinary subagent controls:
+The Team tools complement the ordinary subagent controls:
 
 - **Manage the task board** — `team_task_create`, `team_task_list`, `team_task_get`, and `team_task_update` add, browse, read, and update shared tasks.
+- **Run the team lifecycle** — `team_create` binds a named definition and seeds members through `subagent`; `team_list` lists available definitions; `team_status` reports the bound definition, shutdown handshake, and task counts.
+- **Close the team cooperatively** — after all tasks are terminal, `team_shutdown_request` asks live members to approve; `team_approve_shutdown` and `team_reject_shutdown` record each member's decision. Full approval turns Team mode off without killing subagents or deleting tasks. A rejection or a non-responsive member leaves Team mode on so the Lead can request shutdown again.
 - **Wait for inbox input** — `wait_agent` belongs to `@deepseek-ai/dsh-tool-subagent-control` and remains available without this package.
 - **Create and reach teammates** — `subagent`, `subagent_fork`, `send_message`, `list_agents`, and `interrupt_agent` come from the subagent tool packages and are unchanged by this package.
 
@@ -60,7 +62,7 @@ Task `owner` arguments accept the names that `list_agents` shows: `lead`, a full
 
 ### What success and failure look like
 
-Task tools return compact JSON task views or pages. Stale revisions, unauthorized actions, and unready tasks return errors.
+Task tools return compact JSON task views or pages. Lifecycle tools return compact JSON status, definition, or handshake values. Stale revisions, unauthorized actions, unready tasks, unfinished tasks during shutdown, and missing definitions return typed errors. All ten tools disappear when Team mode turns off; no `team_delete` exists.
 
 -----
 
@@ -85,11 +87,11 @@ The adapter is built on four commitments:
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry, removed-key rejection, Team policy and four per-Agent task tools |
+| [`src/index.ts`](src/index.ts) | Plugin entry, removed-key rejection, Team policy and ten per-Agent Team tools |
 
 ### Policy and tools
 
-One plugin registration provides a dynamic `team:policy` section and four task tools in an `AgentToolRegistry` that `ctx.tools` includes. The section and each Agent's tool set follow the Agent's root Session selection, including fork children. An unavailable root disables Team tools and guidance. Tree authority comes from `ctx.subagents.rootOf(agent)`; task owners remain Session ids in `ctx.agentTeams`. Owner arguments resolve through `ctx.subagents.resolveName()`, which grants no authority. Results replace the saved `ownerId` and `ownerName` fields with `owner: ownerName ?? ownerId`. Displaying a task or editing its content requires no descendant catalog reads. Identity, discovery, communication, and waiting belong to [subagent controls](../../subagent/tool-subagent-control/README.md) and keep that ownership when Team mode switches; enabling Team mode removes only their result report instruction. The subagent runtime delivers final results.
+One plugin registration provides a dynamic `team:policy` section and ten Team tools in an `AgentToolRegistry` that `ctx.tools` includes. The section and each Agent's tool set follow the Agent's root Session selection, including fork children. An unavailable root disables Team tools and guidance. Tree authority comes from `ctx.subagents.rootOf(agent)`; task owners remain Session ids in `ctx.agentTeams`. Owner arguments resolve through `ctx.subagents.resolveName()`, which grants no authority. Results replace the saved `ownerId` and `ownerName` fields with `owner: ownerName ?? ownerId`. Displaying a task or editing its content requires no descendant catalog reads. Identity, discovery, communication, and waiting belong to [subagent controls](../../subagent/tool-subagent-control/README.md) and keep that ownership when Team mode switches; enabling Team mode removes only their result report instruction. The subagent runtime delivers final results.
 
 ### Scoped registration and teardown
 
@@ -144,11 +146,11 @@ The text is identical for the Lead and every descendant and does not change whil
 
 #### What the model sees
 
-Every member receives the same four task schemas in the [generated tool catalog](../../../docs/tool-catalog.md#deepseek-aidsh-tool-agent-team). Results are compact JSON task views or pages. Root-only reassignment is enforced at execution, not through different schemas.
+Every member receives the same ten Team schemas in the [generated tool catalog](../../../docs/tool-catalog.md#deepseek-aidsh-tool-agent-team). Results are compact JSON task or lifecycle values. Root-only reassignment and shutdown requests are enforced at execution, not through different schemas.
 
 #### Token effect
 
-The four schemas are a fixed cost per request. Tool results add compact JSON; `team_task_list` returns at most 100 tasks per page. An owner name is usually shorter than the 36-character Session id it replaces.
+The ten schemas are a fixed cost per request. Tool results add compact JSON; `team_task_list` returns at most 100 tasks per page. An owner name is usually shorter than the 36-character Session id it replaces.
 
 #### KV Cache effect
 

@@ -5,8 +5,12 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionEvent, SessionEventMap, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type {
+  NamedTeamDefinition,
+  TeamBoundaries,
   TeamId,
   TeamProjection,
+  TeamShutdownRejection,
+  TeamShutdownState,
   TeamTaskSnapshot,
   TeamTaskView,
 } from './types.ts'
@@ -48,6 +52,69 @@ const teamTaskEventSchema = z.object({
   task: teamTaskSnapshotSchema,
 }).strict() as z.ZodType<SessionEventMap['team/task']>
 
+const teamMemberSpecSchema = z.object({
+  category: z.string().min(1),
+  model: z.string().min(1).optional(),
+  prompt: z.string().min(1),
+}).strict()
+
+const teamBoundariesSchema = z.object({
+  maxMembers: positiveSafeInteger.optional(),
+  maxParallel: positiveSafeInteger.optional(),
+  wallClockMs: positiveSafeInteger.optional(),
+  maxTurnsPerMember: positiveSafeInteger.optional(),
+  maxMessageBytes: positiveSafeInteger.optional(),
+  maxUnreadBytes: positiveSafeInteger.optional(),
+}).strict() as z.ZodType<TeamBoundaries>
+
+const teamDefinitionSchema = z.object({
+  name: z.string().min(1),
+  scope: z.enum(['user', 'project']),
+  sourcePath: z.string().min(1),
+  members: z.array(teamMemberSpecSchema),
+  boundaries: teamBoundariesSchema,
+}).strict() as z.ZodType<NamedTeamDefinition>
+
+const teamShutdownRejectionSchema = z.object({
+  memberId: sessionIdSchema,
+  reason: z.string().optional(),
+}).strict() as z.ZodType<TeamShutdownRejection>
+
+const teamShutdownStateSchema = z.object({
+  requestId: z.string().min(1),
+  memberIds: z.array(sessionIdSchema),
+  approvedIds: z.array(sessionIdSchema),
+  rejected: teamShutdownRejectionSchema.optional(),
+}).strict() as z.ZodType<TeamShutdownState>
+
+const teamDefinitionEventSchema = z.object({
+  version: z.literal(1),
+  teamId: teamIdSchema,
+  definition: teamDefinitionSchema,
+}).strict() as z.ZodType<SessionEventMap['team/definition']>
+
+const teamShutdownRequestEventSchema = z.object({
+  version: z.literal(1),
+  teamId: teamIdSchema,
+  requestId: z.string().min(1),
+  memberIds: z.array(sessionIdSchema),
+}).strict() as z.ZodType<SessionEventMap['team/shutdown/request']>
+
+const teamShutdownApproveEventSchema = z.object({
+  version: z.literal(1),
+  teamId: teamIdSchema,
+  requestId: z.string().min(1),
+  memberId: sessionIdSchema,
+}).strict() as z.ZodType<SessionEventMap['team/shutdown/approve']>
+
+const teamShutdownRejectEventSchema = z.object({
+  version: z.literal(1),
+  teamId: teamIdSchema,
+  requestId: z.string().min(1),
+  memberId: sessionIdSchema,
+  reason: z.string().optional(),
+}).strict() as z.ZodType<SessionEventMap['team/shutdown/reject']>
+
 /**
  * Task board and saved mode selected by durable Team identity. Mode changes
  * preserve the task collection reference.
@@ -58,6 +125,10 @@ export interface TeamState {
   readonly id: TeamId
   readonly tasks: readonly TeamTaskSnapshot[]
   readonly nextTaskNumber: number
+  /** Named definition bound by `team_create`; absent until one is selected. */
+  readonly definition?: NamedTeamDefinition
+  /** Current cooperative shutdown handshake; absent until the Lead requests one. */
+  readonly shutdown?: TeamShutdownState
 }
 
 /**
@@ -89,11 +160,13 @@ const teamProjectionEntrySchema = z.object({
   id: teamIdSchema,
   tasks: z.array(teamTaskSnapshotSchema),
   nextTaskNumber: positiveSafeInteger,
+  definition: teamDefinitionSchema.optional(),
+  shutdown: teamShutdownStateSchema.optional(),
   failure: z.string().optional(),
 }).strict() as z.ZodType<TeamProjectionState>
 
 /** Decode one persisted Team value and retain the schema failure as its cause. */
-function parsePersisted<T>(type: 'team/task' | 'team/mode', schema: z.ZodType<T>, value: unknown): T {
+function parsePersisted<T>(type: string, schema: z.ZodType<T>, value: unknown): T {
   try {
     return schema.parse(value)
   } catch (error: unknown) {
@@ -101,19 +174,66 @@ function parsePersisted<T>(type: 'team/task' | 'team/mode', schema: z.ZodType<T>
   }
 }
 
+const LIFECYCLE_EVENT_TYPES = new Set([
+  'team/definition',
+  'team/shutdown/request',
+  'team/shutdown/approve',
+  'team/shutdown/reject',
+])
+
 function applyProjectionEvent(state: TeamProjectionState, event: SessionEvent): TeamProjectionState {
   try {
     if (event.type === 'team/mode') {
       if (event.seq < state.inheritedEventCount) return state
-      return { ...state, ...parsePersisted(event.type, teamModeSchema, event.data) }
+      const mode = parsePersisted(event.type, teamModeSchema, event.data)
+      if (!mode.enabled) {
+        const { shutdown: _retired, ...retained } = state
+        return { ...retained, ...mode }
+      }
+      return { ...state, ...mode }
     }
-    if (state.failure !== undefined || event.type !== 'team/task') return state
+    if (state.failure !== undefined || (event.type !== 'team/task' && !LIFECYCLE_EVENT_TYPES.has(event.type))) {
+      return state
+    }
     const selector = parsePersisted(event.type, teamEventSelectorSchema, event.data)
     if (selector.teamId !== state.id) return state
-    if (selector.version !== 2) {
+    const expectedVersion = event.type === 'team/task' ? 2 : 1
+    if (selector.version !== expectedVersion) {
       throw new Error(`unsupported Agent Teams event version ${String(selector.version)}`)
     }
-    return applyTask(state, parsePersisted(event.type, teamTaskEventSchema, event.data).task)
+    if (event.type === 'team/task') {
+      return applyTask(state, parsePersisted(event.type, teamTaskEventSchema, event.data).task)
+    }
+    if (event.type === 'team/definition') {
+      return { ...state, definition: parsePersisted(event.type, teamDefinitionEventSchema, event.data).definition }
+    }
+    if (event.type === 'team/shutdown/request') {
+      const data = parsePersisted(event.type, teamShutdownRequestEventSchema, event.data)
+      return {
+        ...state,
+        shutdown: { requestId: data.requestId, memberIds: data.memberIds, approvedIds: [] },
+      }
+    }
+    const shutdown = state.shutdown
+    if (shutdown === undefined || shutdown.rejected !== undefined) return state
+    if (event.type === 'team/shutdown/approve') {
+      const data = parsePersisted(event.type, teamShutdownApproveEventSchema, event.data)
+      if (data.requestId !== shutdown.requestId || !shutdown.memberIds.includes(data.memberId)
+        || shutdown.approvedIds.includes(data.memberId)) return state
+      return { ...state, shutdown: { ...shutdown, approvedIds: [...shutdown.approvedIds, data.memberId] } }
+    }
+    if (event.type === 'team/shutdown/reject') {
+      const data = parsePersisted(event.type, teamShutdownRejectEventSchema, event.data)
+      if (data.requestId !== shutdown.requestId || !shutdown.memberIds.includes(data.memberId)) return state
+      return {
+        ...state,
+        shutdown: {
+          ...shutdown,
+          rejected: { memberId: data.memberId, ...data.reason === undefined ? {} : { reason: data.reason } },
+        },
+      }
+    }
+    return state
   } catch (error: unknown) {
     /* v8 ignore next -- the owned Team transition throws Error instances. */
     return { ...state, failure: state.failure ?? (error instanceof Error ? error.message : String(error)) }

@@ -2,7 +2,7 @@ import { executeModelToolFixture, executeToolFixture } from '@deepseek-ai/dsh-to
 import { ToolCompositionError } from '@deepseek-ai/dsh-tools'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -18,6 +18,7 @@ import SubagentService, { NO_START_CAPABILITIES, SubagentError, type SubagentAct
 import * as SubagentFork from '@deepseek-ai/dsh-subagent-fork-in-process'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import { renderPrompt, renderContextSnapshot } from '@deepseek-ai/dsh-system-prompt'
+import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { resolveAdapterOptions } from '@deepseek-ai/dsh-llm-deepseek'
@@ -42,6 +43,12 @@ function runtimeContextText(request: GenerateOptions) {
 
 const SIGNAL = new AbortController().signal
 const TEAM_TOOLS = [
+  'team_approve_shutdown',
+  'team_create',
+  'team_list',
+  'team_reject_shutdown',
+  'team_shutdown_request',
+  'team_status',
   'team_task_create',
   'team_task_get',
   'team_task_list',
@@ -65,6 +72,7 @@ class TestSessionQuery extends SessionQueryEngine {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   vi.useRealTimers()
   vi.restoreAllMocks()
   for (const ctx of contexts) await ctx.fiber.dispose()
@@ -72,7 +80,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabled = true) {
+async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabled = true, withSubagentTool = false) {
   const ctx = new Context()
   contexts.add(ctx)
   await mountAgentLoopTestDependencies(ctx)
@@ -86,6 +94,7 @@ async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabl
   await ctx.plugin(ToolSubagentControl)
   await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
   await ctx.plugin(SubagentFork, { providerName: 'fork' })
+  if (withSubagentTool) await ctx.plugin(ToolSubagent, { provider: 'spawn' })
   await ctx.plugin(TeamService)
   const fiber = await ctx.plugin(toolTeam)
   const adapter = new MockAdapter(script)
@@ -113,6 +122,30 @@ async function execute(
 
 function text(result: Awaited<ReturnType<typeof execute>>): string {
   return result.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('')
+}
+
+/** Parse one compact JSON tool result into its declared model-facing value. */
+function lifecycleStatus(result: Awaited<ReturnType<typeof execute>>): LifecycleStatus {
+  return JSON.parse(text(result)) as LifecycleStatus
+}
+
+function lifecycleTask(result: Awaited<ReturnType<typeof execute>>): LifecycleTask {
+  return JSON.parse(text(result)) as LifecycleTask
+}
+
+interface LifecycleStatus {
+  readonly enabled: boolean
+  readonly shutdown?: {
+    readonly requestId: string
+    readonly members: readonly string[]
+    readonly approved: readonly string[]
+    readonly rejected?: { readonly member: string; readonly reason?: string }
+  }
+}
+
+interface LifecycleTask {
+  readonly id: string
+  readonly revision: number
 }
 
 /** Observe wait subscription before committing a competing task change. */
@@ -1109,6 +1142,12 @@ describe('dsh-tool-team', () => {
     const { ctx } = await setup([])
     // An Agent-less direct batch resolves the unscoped view, which lists every Team tool.
     const validArguments: Record<string, object> = {
+      team_create: { name: 'alpha' },
+      team_shutdown_request: {},
+      team_approve_shutdown: {},
+      team_reject_shutdown: {},
+      team_status: {},
+      team_list: {},
       team_task_create: { subject: 'Plan', description: 'Plan the work' },
       team_task_get: { task_id: 'task-1' },
       team_task_list: {},
@@ -1125,5 +1164,99 @@ describe('dsh-tool-team', () => {
     expect('default' in toolTeam).toBe(false)
     expect(toolTeam.name).toBe('tool-agent-team')
     expect(toolTeam.inject).toEqual(['agentTeams', 'subagents', 'tools', 'systemPrompt', 'agents'])
+  })
+
+  it('binds a named definition, seeds members, and completes the shutdown handshake through lifecycle tools', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-tool-team-home-'))
+    roots.push(home)
+    vi.stubEnv('DSH_HOME', home)
+    const definitionDir = join(home, 'teams', 'alpha')
+    mkdirSync(definitionDir, { recursive: true })
+    writeFileSync(join(definitionDir, 'config.json'), JSON.stringify({
+      members: [{ category: 'quick-task', prompt: 'Review the diff.' }],
+      boundaries: { maxMembers: 4 },
+    }))
+
+    const { ctx, lead } = await setup(Array.from({ length: 4 }, () => 'hang' as const), true, true)
+    const list = await execute(ctx, lead, 'team_list', {})
+    expect(list.isError).toBe(false)
+    expect(text(list)).toContain('"name":"alpha"')
+    expect(text(list)).toContain('"maxMembers":4')
+
+    const created = await execute(ctx, lead, 'team_create', { name: 'alpha' })
+    expect(created.isError).toBe(false)
+    expect(JSON.parse(text(created))).toMatchObject({
+      definition: { name: 'alpha', scope: 'user', boundaries: { maxMembers: 4 } },
+      seeded: ['agent-1'],
+    })
+
+    const status = await execute(ctx, lead, 'team_status', {})
+    expect(status.isError).toBe(false)
+    expect(JSON.parse(text(status))).toMatchObject({
+      enabled: true,
+      definition: { name: 'alpha' },
+      totalTasks: 0,
+      nonTerminalTasks: 0,
+    })
+
+    const taskResult = await execute(ctx, lead, 'team_task_create', { subject: 'review', description: 'Review the diff.' })
+    const task = lifecycleTask(taskResult)
+    const blocked = await execute(ctx, lead, 'team_shutdown_request', {})
+    expect(blocked.isError).toBe(true)
+    expect(blocked.error?.info).toMatchObject({ code: 'TEAM_TASKS_NOT_TERMINAL' })
+
+    const claimed = await execute(ctx, lead, 'team_task_update', {
+      task_id: task.id, expected_revision: task.revision, action: 'claim',
+    })
+    const completed = await execute(ctx, lead, 'team_task_update', {
+      task_id: task.id, expected_revision: lifecycleTask(claimed).revision, action: 'complete',
+    })
+    expect(completed.isError).toBe(false)
+
+    const requested = await execute(ctx, lead, 'team_shutdown_request', {})
+    expect(requested.isError).toBe(false)
+    const pending = lifecycleStatus(requested)
+    expect(pending.shutdown).toMatchObject({ members: ['agent-1'], approved: [] })
+    expect(pending.enabled).toBe(true)
+    const pendingShutdown = pending.shutdown!
+
+    const [descendant] = await ctx.subagents.listDescendants(lead.id)
+    expect(descendant?.kind).toBe('child')
+    const member = await waitRunning(ctx, descendant!.id)
+    const approved = await execute(ctx, member, 'team_approve_shutdown', { request_id: pendingShutdown.requestId })
+    expect(approved.isError).toBe(false)
+    expect(JSON.parse(text(approved))).toMatchObject({ enabled: false })
+
+    expect(teamTools(await assembly(ctx, lead))).toEqual([])
+    expect(ctx.tools.getAll().some(tool => tool.name === 'team_delete')).toBe(false)
+  })
+
+  it('keeps lifecycle tools available after a rejection and lets the Lead request shutdown again', async () => {
+    const { ctx, lead } = await setup(Array.from({ length: 3 }, () => 'hang' as const))
+    const first = await spawn(ctx, lead, 'reviewer', 'stay running')
+    const second = await spawn(ctx, lead, 'writer', 'stay running')
+    const reviewer = await waitRunning(ctx, first.childId)
+    const writer = await waitRunning(ctx, second.childId)
+
+    const firstRequest = lifecycleStatus(await execute(ctx, lead, 'team_shutdown_request', {}))
+    const firstShutdown = firstRequest.shutdown!
+    const rejected = await execute(ctx, reviewer, 'team_reject_shutdown', {
+      request_id: firstShutdown.requestId, reason: 'not done',
+    })
+    expect(rejected.isError).toBe(false)
+    expect(JSON.parse(text(rejected))).toMatchObject({
+      enabled: true,
+      shutdown: { rejected: { member: 'agent-1', reason: 'not done' } },
+    })
+    expect(teamTools(await assembly(ctx, lead))).toEqual(TEAM_TOOLS)
+
+    const secondRequest = lifecycleStatus(await execute(ctx, lead, 'team_shutdown_request', {}))
+    const secondShutdown = secondRequest.shutdown!
+    expect(secondShutdown.requestId).not.toBe(firstShutdown.requestId)
+    expect(secondShutdown.rejected).toBeUndefined()
+    await execute(ctx, reviewer, 'team_approve_shutdown', { request_id: secondShutdown.requestId })
+    const finished = await execute(ctx, writer, 'team_approve_shutdown', { request_id: secondShutdown.requestId })
+    expect(lifecycleStatus(finished).enabled).toBe(false)
+    expect(teamTools(await assembly(ctx, lead))).toEqual([])
   })
 })

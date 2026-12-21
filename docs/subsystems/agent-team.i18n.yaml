@@ -8,6 +8,9 @@
 /agent-teams/named-team-definitions:
   en: d080021dde744e67
   zh: 0f6c386bf5d321b4
+/agent-teams/lifecycle-and-shutdown-handshake:
+  en: 62b537bd6b977b04
+  zh: 59388443b966cf20
 /agent-teams/identity-and-historical-roster:
   en: 3a574287e378ecf9
   zh: 818667289271c1af

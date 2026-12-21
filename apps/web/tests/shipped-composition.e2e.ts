@@ -598,7 +598,8 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   `)
   // Team tools are registered globally and added for Agents in Team mode; presets supply the remaining registrations.
   expect(ctx.tools.getAll().map(tool => tool.name)).toEqual([
-    'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
+    'team_approve_shutdown', 'team_create', 'team_list', 'team_reject_shutdown', 'team_shutdown_request',
+    'team_status', 'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
   ])
   const handle = await ctx.agents.create({
     sessionId: brandString<SessionId>('shipped-composition'),

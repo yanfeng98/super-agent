@@ -18,6 +18,7 @@
     { "path": "../../core/agent" },
     { "path": "../../subagent/subagent" },
     { "path": "../../session/session-persistence" },
-    { "path": "../../session/session-projection" }
+    { "path": "../../session/session-projection" },
+    { "path": "../../core/tools" }
   ]
 }

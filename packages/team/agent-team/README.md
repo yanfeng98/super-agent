@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-agent-team` adds a durable shared task board to an existing subagent tree. Members use standard subagent tools to discover and contact one another. Team adds compare-and-set task ownership. Mount `dsh-tool-agent-team` for task tools. Members share one checkout.
+`dsh-agent-team` adds a durable shared task board to an existing subagent tree. Members use standard subagent tools to discover and contact one another. Team adds compare-and-set task ownership and a cooperative shutdown handshake for named teams. Mount `dsh-tool-agent-team` for task and lifecycle tools. Members share one checkout.
 
 ## Table of Contents
 
@@ -80,6 +80,10 @@ A named team definition is an optional JSONC configuration that fixes a team's m
 Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. JSONC comments and trailing commas are accepted.
 
 A definition only seeds members into a Team-enabled session tree. It grants no membership authority: the live session tree remains the only source of members, and `subagent`/`subagent_fork` still create them.
+
+### Lifecycle and shutdown
+
+`team_create` binds a named definition to the Lead Session and starts its members through the registered `subagent` tool. The Lead can then request shutdown once every task is completed or deleted. The request names the live continuable descendants at that moment; each member approves or rejects through `team_approve_shutdown` or `team_reject_shutdown`. Full approval returns the tree's Team mode to off. Tasks and subagents stay in the log and session tree; nothing is killed. A rejection, a superseded request, or a member that never answers leaves Team mode on, and the Lead can request shutdown again. `team_status` reports the bound definition, handshake state, and task counts; `team_list` lists available definitions. All six tools require Team mode and there is no `team_delete`.
 
 ### Messages between teammates
 
@@ -154,7 +158,7 @@ Tasks are complete versioned snapshots. Mutations require `expectedRevision`; st
 
 Team requires `sessionPersistence` before activation. `Service.init` awaits registration of the `agentTeam` projection before publishing service readiness. The journal retains the returned handle and reads task state through `stateOf(session)`; callers use the Team service rather than registering another reader.
 
-Task mutations honor cancellation before appending `team/task` to the exact live root Session, then await the flush. Cancellation cannot retract an appended record. A failed flush or one with no participating listener raises `TEAM_TASK_PERSISTENCE_UNCONFIRMED` with the task id and revision: the task is already visible, but durability is unknown. Read that task before retrying. Task records remain log-only. No committed task or historical payload generation is rewritten.
+Task mutations honor cancellation before appending `team/task` to the exact live root Session, then await the flush. Cancellation cannot retract an appended record. A failed flush or one with no participating listener raises `TEAM_TASK_PERSISTENCE_UNCONFIRMED` with the task id and revision: the task is already visible, but durability is unknown. Read that task before retrying. Task records remain log-only. No committed task or historical payload generation is rewritten. Definition binding and shutdown request, approval, and rejection events use the same log-only path; replay folds them into the `agentTeam` projection, which keeps the task board when Team mode turns off.
 
 The projection ignores historical roster and mailbox records without validating or retaining their payloads. It stores only the task board, saved mode, and recovery metadata. Version-7 checkpoints without `ownerName` remain usable; suffix replay records names from later task events without backfilling historical tasks. Incompatible projection checkpoints rebuild from the unchanged Session log; see the [upgrade guide](../../../docs/upgrade-guide/v0.2.1-rc.3/team-projection/guide.md).
 

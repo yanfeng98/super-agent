@@ -179,7 +179,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-agent-team`
 
-- `inject`: `agents` · `sessions` · `sessionPersistence` · `sessionProjections` · `subagents`
+- `inject`: `agents` · `sessions` · `sessionPersistence` · `sessionProjections` · `subagents` · `tools`
 - `source`: [`packages/team/agent-team/src/types.ts`](../packages/team/agent-team/src/types.ts)
 
 ```ts config-catalog

@@ -409,6 +409,40 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'definitions sorted by name, each with resolved member seeds and boundaries.',
         throws: ['TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.'],
       },
+      {
+        signature: 'async createTeam(caller: Agent, request: CreateTeamRequest, signal?: AbortSignal): Promise<TeamCreateResult>',
+        description: 'Bind one named definition to the live root Session and seed its members through the subagent tool.',
+        parameters: [{ name: 'caller', description: 'exact live Team Lead.' }, { name: 'request', description: 'definition name and optional project root for project-scoped definitions.' }, { name: 'signal', description: 'cancellation checked before appending and passed to member seeding.' }],
+        returns: 'the bound definition and seeded member names. A failed seed leaves the binding visible; retrying binds it again and seeds again.',
+        throws: ['TEAM_DEFINITION_NOT_FOUND, TEAM_SEED_TOOL_UNAVAILABLE, TEAM_SEED_FAILED, or TEAM_PERSISTENCE_UNCONFIRMED.'],
+      },
+      {
+        signature: 'async requestShutdown(caller: Agent, signal?: AbortSignal): Promise<TeamStatus>',
+        description: 'Request a cooperative shutdown after every task has reached a terminal state. A new request supersedes any pending or rejected request. With no live members, Team mode returns to off immediately.',
+        parameters: [{ name: 'caller', description: 'exact live Team Lead.' }, { name: 'signal', description: 'cancellation checked before appending the request.' }],
+        returns: 'the resulting Team status.',
+        throws: ['TEAM_TASKS_NOT_TERMINAL, TEAM_PERSISTENCE_UNCONFIRMED, or TEAM_NOT_ENABLED.'],
+      },
+      {
+        signature: 'async approveShutdown(caller: Agent, requestId?: string, signal?: AbortSignal): Promise<TeamStatus>',
+        description: 'Approve the active shutdown request on behalf of one live Team member.',
+        parameters: [{ name: 'caller', description: 'exact live Team member included in the request.' }, { name: 'requestId', description: 'optional request identity; rejects a superseded request.' }, { name: 'signal', description: 'cancellation checked before appending the approval.' }],
+        returns: 'the resulting Team status; Team mode turns off on full approval.',
+        throws: ['TEAM_TASKS_NOT_TERMINAL, TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.'],
+      },
+      {
+        signature: 'async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?: AbortSignal): Promise<TeamStatus>',
+        description: 'Reject the active shutdown request on behalf of one live Team member. Team mode stays on and the Lead may request shutdown again.',
+        parameters: [{ name: 'caller', description: 'exact live Team member included in the request.' }, { name: 'reason', description: 'optional rejection explanation.' }, { name: 'requestId', description: 'optional request identity; rejects a superseded request.' }, { name: 'signal', description: 'cancellation checked before appending the rejection.' }],
+        returns: 'the resulting Team status.',
+        throws: ['TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.'],
+      },
+      {
+        signature: 'teamStatus(caller: Agent): TeamStatus',
+        description: 'Report whether the tree is active, its bound definition, handshake state, and task counts.',
+        parameters: [{ name: 'caller', description: 'exact live root or descendant.' }],
+        returns: 'detached diagnostics derived from the Lead log.',
+      },
     ],
   },
   {
@@ -9063,6 +9097,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CreateShareRequest {\n    readonly sessionId: string;\n    readonly shareIdPrefix?: string;\n    readonly sessionTitle?: string;\n    readonly accessMode?: \'open\' | \'selected\';\n    readonly ttlMinutes?: number;\n    readonly allowedSubjectIds?: readonly string[];\n    readonly allowsFork?: boolean;\n    readonly sessionMode?: \'view\' | \'write\';\n}',
   },
   {
+    name: 'CreateTeamRequest',
+    declaration: 'export interface CreateTeamRequest {\n    readonly name: string;\n    readonly cwd?: string;\n}',
+  },
+  {
     name: 'CreateTeamTaskRequest',
     declaration: 'export interface CreateTeamTaskRequest {\n    readonly subject: string;\n    readonly description: string;\n    readonly blockedBy?: readonly TeamTaskId[];\n    readonly writeScopes?: readonly string[];\n}',
   },
@@ -14287,12 +14325,28 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface TeamBoundaries {\n    readonly maxMembers?: number;\n    readonly maxParallel?: number;\n    readonly wallClockMs?: number;\n    readonly maxTurnsPerMember?: number;\n    readonly maxMessageBytes?: number;\n    readonly maxUnreadBytes?: number;\n}',
   },
   {
+    name: 'TeamCreateResult',
+    declaration: 'export interface TeamCreateResult {\n    readonly definition: NamedTeamDefinition;\n    readonly seeded: readonly string[];\n}',
+  },
+  {
     name: 'TeamDefinitionScope',
     declaration: 'export type TeamDefinitionScope = \'user\' | \'project\';',
   },
   {
     name: 'TeamMemberSpec',
     declaration: 'export interface TeamMemberSpec {\n    readonly category: string;\n    readonly model?: string;\n    readonly prompt: string;\n}',
+  },
+  {
+    name: 'TeamShutdownRejection',
+    declaration: 'export interface TeamShutdownRejection {\n    readonly memberId: SessionId;\n    readonly reason?: string;\n}',
+  },
+  {
+    name: 'TeamShutdownState',
+    declaration: 'export interface TeamShutdownState {\n    readonly requestId: string;\n    readonly memberIds: readonly SessionId[];\n    readonly approvedIds: readonly SessionId[];\n    readonly rejected?: TeamShutdownRejection;\n}',
+  },
+  {
+    name: 'TeamStatus',
+    declaration: 'export interface TeamStatus {\n    readonly enabled: boolean;\n    readonly definition?: NamedTeamDefinition;\n    readonly shutdown?: TeamShutdownState;\n    readonly totalTasks: number;\n    readonly nonTerminalTasks: number;\n}',
   },
   {
     name: 'TeamTaskAction',

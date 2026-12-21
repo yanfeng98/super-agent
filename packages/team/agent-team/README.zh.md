@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-agent-team` 为现有 subagent（子智能体）树添加持久化共享任务板。成员使用标准 subagent 工具发现和联系彼此。Team 提供比较并交换的任务归属更新。挂载 `dsh-tool-agent-team` 可提供任务工具。成员共享同一检出目录。
+`dsh-agent-team` 为现有 subagent（子智能体）树添加持久化共享任务板。成员使用标准 subagent 工具发现和联系彼此。Team 提供比较并交换的任务归属更新，以及命名团队的协作关闭握手。挂载 `dsh-tool-agent-team` 可提供任务与生命周期工具。成员共享同一检出目录。
 
 ## 目录
 
@@ -80,6 +80,10 @@ kind: "package-reference"
 每个成员声明 `category` 和 `prompt`，并可声明 `model`。边界可声明 `maxMembers`、`maxParallel`、`wallClockMs`、`maxTurnsPerMember`、`maxMessageBytes` 和 `maxUnreadBytes`，每项均为正整数。文件不合法或出现无法识别的键时，加载会抛出 `TEAM_INVALID_DEFINITION` 并指出该键。JSONC 注释和尾随逗号均可使用。
 
 定义只向开启 Team 的会话树 seed 成员，不授予成员权威：实时会话树仍是唯一的成员来源，成员仍由 `subagent`/`subagent_fork` 创建。
+
+### 生命周期与关闭
+
+`team_create` 把命名定义绑定到负责人会话，并通过已注册的 `subagent` 工具启动其成员。所有任务完成或删除后，负责人可以请求关闭。请求记录当时存活的可继续子代理，各成员通过 `team_approve_shutdown` 或 `team_reject_shutdown` 批准或拒绝。全部批准后树的 Team 模式回到关闭；任务与子代理留在日志和会话树中，不会终止任何进程。被拒、请求被取代或成员始终无响应时 Team 模式保持开启，负责人可以重新发起。`team_status` 报告绑定的定义、握手状态和任务计数；`team_list` 列出可用定义。六个工具都要求 Team 模式开启，且没有 `team_delete`。
 
 ### teammate 之间的消息
 
@@ -154,7 +158,7 @@ subagent 服务通过 `subagents.rootOf()` 解析当前在线调用者的根。�
 
 Team 在激活前要求 `sessionPersistence` 可用。`Service.init` 等待 `agentTeam` 投影注册完成后才发布服务就绪状态。日志持有返回的 handle，通过 `stateOf(session)` 读取任务状态；调用者使用 Team 服务，不另行注册 reader。
 
-任务修改在向当前在线根 Session 追加 `team/task` 前响应取消，随后等待刷盘完成。取消不能撤回已追加的记录。刷盘失败或没有监听器参与时，以 `TEAM_TASK_PERSISTENCE_UNCONFIRMED` 报告任务 id 和修订号：任务已可见，但持久性未知。重试前先读取该任务。任务记录仅保留在日志中。不重写已提交任务或历史载荷代次。
+任务修改在向当前在线根 Session 追加 `team/task` 前响应取消，随后等待刷盘完成。取消不能撤回已追加的记录。刷盘失败或没有监听器参与时，以 `TEAM_TASK_PERSISTENCE_UNCONFIRMED` 报告任务 id 和修订号：任务已可见，但持久性未知。重试前先读取该任务。任务记录仅保留在日志中。不重写已提交任务或历史载荷代次。定义绑定与关闭请求、批准、拒绝事件沿用相同的仅日志路径；回放将其折叠进 `agentTeam` 投影，Team 模式关闭后任务板仍保留。
 
 投影忽略历史名册与邮箱记录，不校验或保留其载荷。投影仅保存任务板、模式选择和恢复元数据。缺少 `ownerName` 的第 7 版检查点仍可复用；后缀回放从后续任务事件记录名称，不回填历史任务。不兼容的投影检查点从未改写的 Session 日志重建；参见[升级指南](../../../docs/upgrade-guide/v0.2.1-rc.3/team-projection/guide.zh.md)。
 

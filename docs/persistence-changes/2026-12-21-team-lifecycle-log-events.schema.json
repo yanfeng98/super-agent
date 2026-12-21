@@ -1,0 +1,36 @@
+{
+  "formatVersion": 2,
+  "roots": [
+    {"key":"event:team/definition","kind":"event","event":"team/definition","surface":false,"digest":"7d6900d3e50b16ee24ccb5795d4a07dafa88c0726614b3738bf351c6f4e15c07"},
+    {"key":"event:team/shutdown/approve","kind":"event","event":"team/shutdown/approve","surface":false,"digest":"79198deafe952bfc4b1ef624a440025512514630fc9af07ad85eb2f32a2d7275"},
+    {"key":"event:team/shutdown/reject","kind":"event","event":"team/shutdown/reject","surface":false,"digest":"b625b2fb78101ae639d59673f70dcf1b8d7e527b7ed6480df5aa9ca2508e208b"},
+    {"key":"event:team/shutdown/request","kind":"event","event":"team/shutdown/request","surface":false,"digest":"d6d1c2cdd3a5f405899099fbef61c36cbf7e46876ff1ca334f5130c70988e7f6"}
+  ],
+  "types": [],
+  "nodes": {
+    "01817aeb5a8a7e69": {"kind":"literal","value":"team/shutdown/approve"},
+    "0657d3ca5ac4e7bf": {"kind":"primitive","type":"number"},
+    "086181b7d036d5ef": {"kind":"object","properties":[{"name":"category","type":"4cd48f3e5108bd6e","optional":false},{"name":"model","type":"4cd48f3e5108bd6e","optional":true},{"name":"prompt","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+    "16943508b0b38647": {"kind":"array","element":"086181b7d036d5ef"},
+    "386b27347d205e39": {"kind":"literal","value":"team/definition"},
+    "3ceabf004529bf5f": {"kind":"object","properties":[{"name":"boundaries","type":"f5a9a654f011ceb0","optional":false},{"name":"members","type":"16943508b0b38647","optional":false},{"name":"name","type":"4cd48f3e5108bd6e","optional":false},{"name":"scope","type":"d756883918929213","optional":false},{"name":"sourcePath","type":"4cd48f3e5108bd6e","optional":false}],"indices":[]},
+    "432fb454e2115841": {"kind":"object","properties":[{"name":"memberIds","type":"93c33d9687613293","optional":false},{"name":"requestId","type":"4cd48f3e5108bd6e","optional":false},{"name":"teamId","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+    "4cd48f3e5108bd6e": {"kind":"primitive","type":"string"},
+    "68f44f59e91c4139": {"kind":"literal","value":"user"},
+    "7364e64f16986ea6": {"kind":"object","properties":[{"name":"memberId","type":"4cd48f3e5108bd6e","optional":false},{"name":"reason","type":"4cd48f3e5108bd6e","optional":true},{"name":"requestId","type":"4cd48f3e5108bd6e","optional":false},{"name":"teamId","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+    "79198deafe952bfc": {"kind":"object","properties":[{"name":"data","type":"af7ef9b76b4abe49","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"01817aeb5a8a7e69","optional":false}],"indices":[]},
+    "7d6900d3e50b16ee": {"kind":"object","properties":[{"name":"data","type":"920f86371c5700da","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"386b27347d205e39","optional":false}],"indices":[]},
+    "7f1ff01f3f81f379": {"kind":"literal","value":"team/shutdown/reject"},
+    "920f86371c5700da": {"kind":"object","properties":[{"name":"definition","type":"3ceabf004529bf5f","optional":false},{"name":"teamId","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+    "93c33d9687613293": {"kind":"array","element":"4cd48f3e5108bd6e"},
+    "af7ef9b76b4abe49": {"kind":"object","properties":[{"name":"memberId","type":"4cd48f3e5108bd6e","optional":false},{"name":"requestId","type":"4cd48f3e5108bd6e","optional":false},{"name":"teamId","type":"4cd48f3e5108bd6e","optional":false},{"name":"version","type":"f88f1b7b6bb733f6","optional":false}],"indices":[]},
+    "b625b2fb78101ae6": {"kind":"object","properties":[{"name":"data","type":"7364e64f16986ea6","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"7f1ff01f3f81f379","optional":false}],"indices":[]},
+    "c6bd6f9fb6c3a214": {"kind":"literal","value":"project"},
+    "d6d1c2cdd3a5f405": {"kind":"object","properties":[{"name":"data","type":"432fb454e2115841","optional":false},{"name":"ignorable","type":"dacf3d5f3e4ff619","optional":true},{"name":"seq","type":"0657d3ca5ac4e7bf","optional":false},{"name":"time","type":"0657d3ca5ac4e7bf","optional":false},{"name":"type","type":"fdb5390258e8ee2a","optional":false}],"indices":[]},
+    "d756883918929213": {"kind":"union","types":["68f44f59e91c4139","c6bd6f9fb6c3a214"]},
+    "dacf3d5f3e4ff619": {"kind":"literal","value":true},
+    "f5a9a654f011ceb0": {"kind":"object","properties":[{"name":"maxMembers","type":"0657d3ca5ac4e7bf","optional":true},{"name":"maxMessageBytes","type":"0657d3ca5ac4e7bf","optional":true},{"name":"maxParallel","type":"0657d3ca5ac4e7bf","optional":true},{"name":"maxTurnsPerMember","type":"0657d3ca5ac4e7bf","optional":true},{"name":"maxUnreadBytes","type":"0657d3ca5ac4e7bf","optional":true},{"name":"wallClockMs","type":"0657d3ca5ac4e7bf","optional":true}],"indices":[]},
+    "f88f1b7b6bb733f6": {"kind":"literal","value":1},
+    "fdb5390258e8ee2a": {"kind":"literal","value":"team/shutdown/request"}
+  }
+}

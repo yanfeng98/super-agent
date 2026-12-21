@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: a1031332cff0d8f3
-  zh: d0126a2e728ec9d8
+  en: 439afae6123352c0
+  zh: 29a6ddb6979d1bdf
 /session-persistence-event-catalog/event-envelope:
   en: dca22aee6198fb9f
   zh: af68e3e4c44ee5c7
@@ -243,8 +243,11 @@
   en: dfbc68193e70b7cd
   zh: 1f2a93e381079396
 /session-persistence-event-catalog/events/team:
-  en: a640800a38b3c874
-  zh: a640800a38b3c874
+  en: 8c488fe1ff402061
+  zh: 8c488fe1ff402061
+/session-persistence-event-catalog/events/team/team-definition-log-only:
+  en: f4d86e147f7c8241
+  zh: cbb478b7b75db4b2
 /session-persistence-event-catalog/events/team/team-member-log-only:
   en: d7a3c5cd9e439317
   zh: 96c373838942cd13
@@ -255,8 +258,17 @@
   en: 5cf4771b153a3a99
   zh: 73ed1cc89a4e972b
 /session-persistence-event-catalog/events/team/team-mode-log-only:
-  en: aa0471bc6a90e924
-  zh: 82760d5b55b5f552
+  en: c4499b3142d4883e
+  zh: ba2e80d31a8c0d16
+/session-persistence-event-catalog/events/team/team-shutdown-approve-log-only:
+  en: e15a46e7548ba7b6
+  zh: 73955513592f9fdb
+/session-persistence-event-catalog/events/team/team-shutdown-reject-log-only:
+  en: 10f3757470a3898b
+  zh: 4084988325cf027f
+/session-persistence-event-catalog/events/team/team-shutdown-request-log-only:
+  en: fad32545390c2040
+  zh: 95fcc32724aa7453
 /session-persistence-event-catalog/events/team/team-task-log-only:
   en: 7700ae7868397a63
   zh: a9e6ef8770ffcd6b
@@ -783,8 +795,11 @@
   en: b829f105842b826c
   zh: b829f105842b826c
 /session-persistence-event-catalog/resolved-persistence-types/product-interaction:
-  en: 05fe435810456683
-  zh: 05fe435810456683
+  en: f64d7e63c1f02872
+  zh: f64d7e63c1f02872
+/session-persistence-event-catalog/resolved-persistence-types/project:
+  en: 76e8e83f7e8ced31
+  zh: 76e8e83f7e8ced31
 /session-persistence-event-catalog/resolved-persistence-types/provider:
   en: 26661d2c01f6ccba
   zh: 26661d2c01f6ccba
@@ -972,8 +987,11 @@
   en: 1fa929a15e4a96ea
   zh: 1fa929a15e4a96ea
 /session-persistence-event-catalog/resolved-persistence-types/team-message:
-  en: b2c69bdf83f09bdf
-  zh: b2c69bdf83f09bdf
+  en: 90742ea907e14ffd
+  zh: 90742ea907e14ffd
+/session-persistence-event-catalog/resolved-persistence-types/team-definition:
+  en: 0a28355511a9d4c9
+  zh: 0a28355511a9d4c9
 /session-persistence-event-catalog/resolved-persistence-types/team-member:
   en: 8cf0f09cbf885f71
   zh: 8cf0f09cbf885f71
@@ -984,8 +1002,17 @@
   en: efe4678972a1a64e
   zh: efe4678972a1a64e
 /session-persistence-event-catalog/resolved-persistence-types/team-mode:
-  en: 91a387e367e07f73
-  zh: 91a387e367e07f73
+  en: d32dd1a07d98e65b
+  zh: d32dd1a07d98e65b
+/session-persistence-event-catalog/resolved-persistence-types/team-shutdown-approve:
+  en: d8ca677133e00743
+  zh: d8ca677133e00743
+/session-persistence-event-catalog/resolved-persistence-types/team-shutdown-reject:
+  en: 0a73821f6f6da3c0
+  zh: 0a73821f6f6da3c0
+/session-persistence-event-catalog/resolved-persistence-types/team-shutdown-request:
+  en: 511a74a01adb5086
+  zh: 511a74a01adb5086
 /session-persistence-event-catalog/resolved-persistence-types/team-task:
   en: 7aa9286372341561
   zh: 7aa9286372341561
@@ -1386,8 +1413,11 @@
   en: 44d4e84079208db1
   zh: 76ffdeb94b73d3dd
 /session-persistence-event-catalog/resolved-persistence-types/modelselection:
-  en: 4f6f3e0a1cd99781
-  zh: 0b0466d9bb2ca9ec
+  en: 5cb6666c01f4da55
+  zh: 5becaca470bc3869
+/session-persistence-event-catalog/resolved-persistence-types/namedteamdefinition:
+  en: 05bb4229f12026c5
+  zh: 4c053334ee14f4b9
 /session-persistence-event-catalog/resolved-persistence-types/oneshotscheduledispatchchange:
   en: a9b72a31dac47a3d
   zh: 735d5dcfd6388f5c
@@ -1494,14 +1524,26 @@
   en: 736f45f68cc0f8e1
   zh: 4c94326b166106fc
 /session-persistence-event-catalog/resolved-persistence-types/systempromptsectionstate~2:
-  en: 4f6fa9bc7e915a95
-  zh: 2aa6c5d2da5dc003
+  en: 35d539867a00c17f
+  zh: d42c16a219916a6f
+/session-persistence-event-catalog/resolved-persistence-types/teamboundaries:
+  en: a414099db9c072f8
+  zh: 70b70a2cb2224872
+/session-persistence-event-catalog/resolved-persistence-types/teamdefinitionscope:
+  en: d70c1db7260ee2eb
+  zh: eff44bff7a445b78
 /session-persistence-event-catalog/resolved-persistence-types/teammemberphase:
   en: bff868a44f8e791d
   zh: 3ef96314b60f2506
 /session-persistence-event-catalog/resolved-persistence-types/teammembersnapshot:
-  en: 270a50efe9055fa8
-  zh: d99060245accbb03
+  en: da463b499518d70c
+  zh: 23bc28dc4064dcb2
+/session-persistence-event-catalog/resolved-persistence-types/teammemberspec:
+  en: 74267f1a022e4dbf
+  zh: 4d9fbd815410e899
+/session-persistence-event-catalog/resolved-persistence-types/teammemberspec~2:
+  en: f1cbdf1842197300
+  zh: 5bf3e139d0bed78f
 /session-persistence-event-catalog/resolved-persistence-types/teammessagesnapshot:
   en: 6fcf3f8fef89a742
   zh: 2d7070d5c6180040
@@ -1776,8 +1818,11 @@
   en: 24e4ee86190ae8ea
   zh: a6bf1da9b42ab746
 /session-persistence-event-catalog/resolved-persistence-types/decision-durationms-exitcode-handlerid:
-  en: 13e27f6138a30d93
-  zh: aadbdbc75e23e6f0
+  en: 13a6e56ed4e95f3d
+  zh: d009688267d4fe70
+/session-persistence-event-catalog/resolved-persistence-types/definition-teamid-version:
+  en: 655f72ed16f499ad
+  zh: 7c0f08a52a91c9bc
 /session-persistence-event-catalog/resolved-persistence-types/delayms-failure-maxretries-mode:
   en: 3516bbc1612e22bd
   zh: 52d1938377280e0a
@@ -2388,8 +2433,17 @@
   en: e0e29f8d931f7170
   zh: b479a86d00ed9215
 /session-persistence-event-catalog/resolved-persistence-types/member-teamid-version:
-  en: 0e3efe444532d511
-  zh: 421ec89ae0fe91e1
+  en: e6d158f824c41de4
+  zh: 770e99fa21ff4f70
+/session-persistence-event-catalog/resolved-persistence-types/memberid-reason-requestid-teamid:
+  en: fc2d2bc0106eac16
+  zh: 101efae5a2e0d5ff
+/session-persistence-event-catalog/resolved-persistence-types/memberid-requestid-teamid-version:
+  en: 943938d7fba95efd
+  zh: ca3e33f0b4c49c5a
+/session-persistence-event-catalog/resolved-persistence-types/memberids-requestid-teamid-version:
+  en: 7150a18ad52b527b
+  zh: a1d237896faf2f53
 /session-persistence-event-catalog/resolved-persistence-types/message-step-turn:
   en: adcf265eb9dde756
   zh: f1352659a5f1cd1d
@@ -2613,8 +2667,11 @@
   en: a855fb4ac71a9bb1
   zh: 19ea03f91f01d8cf
 /session-persistence-event-catalog/resolved-persistence-types/type-system-message:
-  en: 7ccb329e6cac5333
-  zh: 212eea52a06b42ee
+  en: e3251915e08d3680
+  zh: 4cecc1e5e44e3729
+/session-persistence-event-catalog/resolved-persistence-types/type-team-definition:
+  en: cc212b45dfaf79ea
+  zh: 1affad2ee017788e
 /session-persistence-event-catalog/resolved-persistence-types/type-team-member:
   en: d21fd23a5254e74f
   zh: effe5a8971aaeef5
@@ -2625,8 +2682,17 @@
   en: 735e6acfb6180948
   zh: de7626c523ae57a2
 /session-persistence-event-catalog/resolved-persistence-types/type-team-mode:
-  en: a6dc37a67e9f270e
-  zh: cc862392919c8cf7
+  en: db0ebb4dc6d92945
+  zh: 414f3276a4334d9f
+/session-persistence-event-catalog/resolved-persistence-types/type-team-shutdown-approve:
+  en: 1745ca5d2eb4557a
+  zh: 6cc0c11ec96ea657
+/session-persistence-event-catalog/resolved-persistence-types/type-team-shutdown-reject:
+  en: 04a0592d9afffca8
+  zh: 05c8183e4d415f48
+/session-persistence-event-catalog/resolved-persistence-types/type-team-shutdown-request:
+  en: 1569b277050cdefe
+  zh: 303d7dfcc82904a0
 /session-persistence-event-catalog/resolved-persistence-types/type-team-task:
   en: 722aa2e9b1ce6425
   zh: b18eb3b53d619e85

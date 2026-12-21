@@ -75,6 +75,70 @@ interface TeamDefinitionRoots {
 }
 ```
 
+## 生命周期与关闭握手
+
+`team_create` 把命名定义绑定到存活的根会话，并通过现有 `subagent` 工具 seed 成员；存活会话树仍是唯一的成员权威。负责人只能在所有任务进入终态后发起关闭。存活的可继续子代理批准或拒绝；全部批准后，该树的 Team 模式回到关闭，任务与子代理保留。被拒或成员无响应时 Team 模式保持开启，负责人可以重新发起。定义绑定与握手状态以仅日志会话事件记录，并折叠进 `agentTeam` 投影。
+
+```ts type-equiv
+/** One member's rejection of a Team shutdown request. */
+interface TeamShutdownRejection {
+  /** Rejecting member's Session identity. */
+  readonly memberId: SessionId
+  /** Optional reason supplied by the rejecting member. */
+  readonly reason?: string
+}
+```
+
+```ts type-equiv
+/** Cooperative shutdown handshake owned by one Team Lead log. */
+interface TeamShutdownState {
+  /** Identity of the current request; a new request supersedes earlier ones. */
+  readonly requestId: string
+  /** Live continuable descendants asked to approve at request time. */
+  readonly memberIds: readonly SessionId[]
+  /** Members who approved the current request. */
+  readonly approvedIds: readonly SessionId[]
+  /** First rejection of the current request, once present. */
+  readonly rejected?: TeamShutdownRejection
+}
+```
+
+```ts type-equiv
+/** Input for binding a named definition to a Team-enabled root Session. */
+interface CreateTeamRequest {
+  /** Name of the definition to load and bind. */
+  readonly name: string
+  /** Project root used for project-scoped definitions; defaults to the process directory. */
+  readonly cwd?: string
+}
+```
+
+```ts type-equiv
+/** Result of binding a named definition and seeding its members. */
+interface TeamCreateResult {
+  /** Resolved definition bound to the root Session. */
+  readonly definition: NamedTeamDefinition
+  /** Names of the members started through the existing subagent tool. */
+  readonly seeded: readonly string[]
+}
+```
+
+```ts type-equiv
+/** Diagnostic view of one Team-enabled tree. */
+interface TeamStatus {
+  /** Whether Team mode is currently enabled for the tree. */
+  readonly enabled: boolean
+  /** Named definition bound by `team_create`, if any. */
+  readonly definition?: NamedTeamDefinition
+  /** Current shutdown handshake, if one has been requested. */
+  readonly shutdown?: TeamShutdownState
+  /** Total tasks on the board, including deleted tombstones. */
+  readonly totalTasks: number
+  /** Tasks still pending or in progress; zero is required before shutdown. */
+  readonly nonTerminalTasks: number
+}
+```
+
 ## 身份与历史名册
 
 `TeamId` 品牌化根 `SessionId`；`TeamTaskId` 使用 `task-<n>`。`TeamMessageId` 和名册记录为历史解码保留。subagent 运行时解析树，并发现任意深度的有效任务所有者；历史名册条目不授予权限。
@@ -274,6 +338,57 @@ async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTea
  * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
  */
 async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]>
+
+/**
+ * Bind one named definition to the live root Session and seed its members through the subagent tool.
+ * @param caller - exact live Team Lead.
+ * @param request - definition name and optional project root for project-scoped definitions.
+ * @param signal - cancellation checked before appending and passed to member seeding.
+ * @returns the bound definition and seeded member names. A failed seed leaves the binding visible;
+ * retrying binds it again and seeds again.
+ * @throws TEAM_DEFINITION_NOT_FOUND, TEAM_SEED_TOOL_UNAVAILABLE, TEAM_SEED_FAILED, or TEAM_PERSISTENCE_UNCONFIRMED.
+ */
+async createTeam(caller: Agent, request: CreateTeamRequest, signal?: AbortSignal): Promise<TeamCreateResult>
+
+/**
+ * Request a cooperative shutdown after every task has reached a terminal state.
+ * A new request supersedes any pending or rejected request. With no live members,
+ * Team mode returns to off immediately.
+ * @param caller - exact live Team Lead.
+ * @param signal - cancellation checked before appending the request.
+ * @returns the resulting Team status.
+ * @throws TEAM_TASKS_NOT_TERMINAL, TEAM_PERSISTENCE_UNCONFIRMED, or TEAM_NOT_ENABLED.
+ */
+async requestShutdown(caller: Agent, signal?: AbortSignal): Promise<TeamStatus>
+
+/**
+ * Approve the active shutdown request on behalf of one live Team member.
+ * @param caller - exact live Team member included in the request.
+ * @param requestId - optional request identity; rejects a superseded request.
+ * @param signal - cancellation checked before appending the approval.
+ * @returns the resulting Team status; Team mode turns off on full approval.
+ * @throws TEAM_TASKS_NOT_TERMINAL, TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.
+ */
+async approveShutdown(caller: Agent, requestId?: string, signal?: AbortSignal): Promise<TeamStatus>
+
+/**
+ * Reject the active shutdown request on behalf of one live Team member.
+ * Team mode stays on and the Lead may request shutdown again.
+ * @param caller - exact live Team member included in the request.
+ * @param reason - optional rejection explanation.
+ * @param requestId - optional request identity; rejects a superseded request.
+ * @param signal - cancellation checked before appending the rejection.
+ * @returns the resulting Team status.
+ * @throws TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.
+ */
+async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?: AbortSignal): Promise<TeamStatus>
+
+/**
+ * Report whether the tree is active, its bound definition, handshake state, and task counts.
+ * @param caller - exact live root or descendant.
+ * @returns detached diagnostics derived from the Lead log.
+ */
+teamStatus(caller: Agent): TeamStatus
 ```
 
 Types: [Agent](core.zh.md)

@@ -1,21 +1,30 @@
 /** Shared task boards owned by subagent tree roots. */
 
+import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { TeamError } from './error.ts'
 import { TeamJournal } from './journal.ts'
 import { teamProjectionDefinition, type TeamProjectionState } from './projection.ts'
 import { TeamTaskBoard } from './task-board.ts'
-import type { TeamTaskId } from './types.ts'
+import type { TeamId, TeamTaskId } from './types.ts'
 import type {
   Config,
+  CreateTeamRequest,
   CreateTeamTaskRequest,
   NamedTeamDefinition,
+  TeamCreateResult,
+  TeamMemberSpec,
+  TeamShutdownState,
+  TeamStatus,
   TeamTaskView,
   UpdateTeamTaskRequest,
 } from './types.ts'
@@ -47,7 +56,7 @@ function positiveLimit(name: string, value: number): number {
 
 /** Agent Teams service backed by the exact live Lead Session log. */
 export class TeamService extends TypertRemoteService {
-  static inject = ['agents', 'sessions', 'sessionPersistence', 'sessionProjections', 'subagents']
+  static inject = ['agents', 'sessions', 'sessionPersistence', 'sessionProjections', 'subagents', 'tools']
 
   static Config: z<Config> = z.object({
     maxTasks: z.number().step(1).min(1).default(DEFAULT_MAX_TASKS),
@@ -182,6 +191,230 @@ export class TeamService extends TypertRemoteService {
    */
   async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]> {
     return await listNamedTeamDefinitions(definitionRoots(cwd))
+  }
+
+  /** Require a live Team-enabled root Agent as the caller. */
+  private requireEnabledRoot(caller: Agent): Agent {
+    const root = this.ctx.subagents.rootOf(caller)
+    if (root !== caller) throw new TeamError('change Team lifecycle from the root Session', 'TEAM_LEAD_REQUIRED')
+    if (!this.isEnabled(root)) throw new TeamError('Team mode is not enabled for this tree', 'TEAM_NOT_ENABLED')
+    return root
+  }
+
+  /** Require that no task can still change before shutdown is recorded. */
+  private assertTerminalTasks(root: Agent): void {
+    const unfinished = this.journal.state(root).tasks.filter(
+      task => task.status !== 'completed' && task.status !== 'deleted',
+    ).length
+    if (unfinished > 0) {
+      throw new TeamError(
+        `cannot shut down a Team while ${String(unfinished)} task(s) are unfinished`,
+        'TEAM_TASKS_NOT_TERMINAL',
+      )
+    }
+  }
+
+  /** Require an unresolved shutdown request matching an optional request identity. */
+  private requirePendingShutdown(root: Agent, requestId?: string): TeamShutdownState {
+    const shutdown = this.journal.state(root).shutdown
+    if (shutdown === undefined || shutdown.rejected !== undefined) {
+      throw new TeamError('no active Team shutdown request', 'TEAM_SHUTDOWN_NOT_PENDING')
+    }
+    if (requestId !== undefined && requestId !== shutdown.requestId) {
+      throw new TeamError('Team shutdown request is no longer active', 'TEAM_SHUTDOWN_STALE_REQUEST')
+    }
+    return shutdown
+  }
+
+  /** Read the live continuable descendants that own approval of a shutdown request. */
+  private async liveMemberIds(root: Agent, signal?: AbortSignal): Promise<SessionId[]> {
+    const entries = await this.ctx.subagents.listDescendants(root.id, signal)
+    const members = new Set<SessionId>()
+    for (const entry of entries) {
+      if (entry.kind === 'child' && entry.mode === 'continuable') members.add(entry.id)
+    }
+    return [...members]
+  }
+
+  /** Seed each definition member through the registered subagent tool. */
+  private async seedMembers(root: Agent, members: readonly TeamMemberSpec[], signal?: AbortSignal): Promise<string[]> {
+    if (members.length === 0) return []
+    const tool = this.ctx.tools.get('subagent', root)
+    if (tool === undefined) {
+      throw new TeamError('the "subagent" tool is required to seed team members', 'TEAM_SEED_TOOL_UNAVAILABLE')
+    }
+    const calls = members.map((member, index) => ({
+      type: 'tool-call' as const,
+      id: brandString<ToolCallId>(`team-seed-${index}`),
+      name: tool.name,
+      arguments: JSON.stringify({
+        description: `team member ${String(index + 1)} (${member.category})`,
+        prompt: member.prompt,
+        category: member.category,
+        ...member.model === undefined ? {} : { model: member.model },
+      }),
+    }))
+    const batch = await this.ctx.tools.execute({
+      calls,
+      signal: signal ?? new AbortController().signal,
+      agent: root,
+    })
+    const seeded: string[] = []
+    for (let index = 0; index < batch.results.length; index += 1) {
+      const result = batch.results[index]?.result
+      if (result === undefined || result.isError) {
+        throw new TeamError(
+          `could not seed team member ${String(index + 1)}: ${result?.isError === true ? result.error.message : 'no result'}`,
+          'TEAM_SEED_FAILED',
+        )
+      }
+      const value = result.value
+      if (typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string') {
+        seeded.push(value.name)
+      }
+    }
+    return seeded
+  }
+
+  /** Turn Team mode off once every requested member has approved. */
+  private async completeShutdown(root: Agent, signal?: AbortSignal): Promise<void> {
+    const shutdown = this.journal.state(root).shutdown
+    if (shutdown !== undefined && shutdown.rejected === undefined
+      && shutdown.memberIds.every(id => shutdown.approvedIds.includes(id))) {
+      await this.setEnabled(root, false, signal)
+    }
+  }
+
+  /**
+   * Bind one named definition to the live root Session and seed its members through the subagent tool.
+   * @param caller - exact live Team Lead.
+   * @param request - definition name and optional project root for project-scoped definitions.
+   * @param signal - cancellation checked before appending and passed to member seeding.
+   * @returns the bound definition and seeded member names. A failed seed leaves the binding visible;
+   * retrying binds it again and seeds again.
+   * @throws TEAM_DEFINITION_NOT_FOUND, TEAM_SEED_TOOL_UNAVAILABLE, TEAM_SEED_FAILED, or TEAM_PERSISTENCE_UNCONFIRMED.
+   */
+  async createTeam(caller: Agent, request: CreateTeamRequest, signal?: AbortSignal): Promise<TeamCreateResult> {
+    const root = this.requireEnabledRoot(caller)
+    signal?.throwIfAborted()
+    const definition = await this.getDefinition(request.name, request.cwd)
+    if (definition === undefined) {
+      throw new TeamError(`team definition "${request.name}" was not found`, 'TEAM_DEFINITION_NOT_FOUND')
+    }
+    await this.journal.transact(root.id, async () => {
+      signal?.throwIfAborted()
+      root.session.append('team/definition', {
+        version: 1, teamId: brandString<TeamId>(root.id), definition,
+      })
+      await this.journal.flushLifecycle(root, 'team definition binding')
+    })
+    const seeded = await this.seedMembers(root, definition.members, signal)
+    return { definition, seeded }
+  }
+
+  /**
+   * Request a cooperative shutdown after every task has reached a terminal state.
+   * A new request supersedes any pending or rejected request. With no live members,
+   * Team mode returns to off immediately.
+   * @param caller - exact live Team Lead.
+   * @param signal - cancellation checked before appending the request.
+   * @returns the resulting Team status.
+   * @throws TEAM_TASKS_NOT_TERMINAL, TEAM_PERSISTENCE_UNCONFIRMED, or TEAM_NOT_ENABLED.
+   */
+  async requestShutdown(caller: Agent, signal?: AbortSignal): Promise<TeamStatus> {
+    const root = this.requireEnabledRoot(caller)
+    await this.journal.transact(root.id, async () => {
+      signal?.throwIfAborted()
+      this.assertTerminalTasks(root)
+      const memberIds = await this.liveMemberIds(root, signal)
+      root.session.append('team/shutdown/request', {
+        version: 1,
+        teamId: brandString<TeamId>(root.id),
+        requestId: randomUUID(),
+        memberIds: [...memberIds],
+      })
+      await this.journal.flushLifecycle(root, 'shutdown request')
+      if (memberIds.length === 0) await this.setEnabled(root, false, signal)
+    })
+    return this.teamStatus(root)
+  }
+
+  /**
+   * Approve the active shutdown request on behalf of one live Team member.
+   * @param caller - exact live Team member included in the request.
+   * @param requestId - optional request identity; rejects a superseded request.
+   * @param signal - cancellation checked before appending the approval.
+   * @returns the resulting Team status; Team mode turns off on full approval.
+   * @throws TEAM_TASKS_NOT_TERMINAL, TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.
+   */
+  async approveShutdown(caller: Agent, requestId?: string, signal?: AbortSignal): Promise<TeamStatus> {
+    const root = this.ctx.subagents.rootOf(caller)
+    if (!this.isEnabled(root)) throw new TeamError('Team mode is not enabled for this tree', 'TEAM_NOT_ENABLED')
+    await this.journal.transact(root.id, async () => {
+      signal?.throwIfAborted()
+      this.assertTerminalTasks(root)
+      const shutdown = this.requirePendingShutdown(root, requestId)
+      if (!shutdown.memberIds.includes(caller.id)) {
+        throw new TeamError('only a requested Team member can approve shutdown', 'TEAM_MEMBER_REQUIRED')
+      }
+      root.session.append('team/shutdown/approve', {
+        version: 1, teamId: brandString<TeamId>(root.id), requestId: shutdown.requestId, memberId: caller.id,
+      })
+      await this.journal.flushLifecycle(root, 'shutdown approval')
+      await this.completeShutdown(root, signal)
+    })
+    return this.teamStatus(root)
+  }
+
+  /**
+   * Reject the active shutdown request on behalf of one live Team member.
+   * Team mode stays on and the Lead may request shutdown again.
+   * @param caller - exact live Team member included in the request.
+   * @param reason - optional rejection explanation.
+   * @param requestId - optional request identity; rejects a superseded request.
+   * @param signal - cancellation checked before appending the rejection.
+   * @returns the resulting Team status.
+   * @throws TEAM_SHUTDOWN_NOT_PENDING, TEAM_SHUTDOWN_STALE_REQUEST, or TEAM_MEMBER_REQUIRED.
+   */
+  async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?: AbortSignal): Promise<TeamStatus> {
+    const root = this.ctx.subagents.rootOf(caller)
+    if (!this.isEnabled(root)) throw new TeamError('Team mode is not enabled for this tree', 'TEAM_NOT_ENABLED')
+    await this.journal.transact(root.id, async () => {
+      signal?.throwIfAborted()
+      const shutdown = this.requirePendingShutdown(root, requestId)
+      if (!shutdown.memberIds.includes(caller.id)) {
+        throw new TeamError('only a requested Team member can reject shutdown', 'TEAM_MEMBER_REQUIRED')
+      }
+      root.session.append('team/shutdown/reject', {
+        version: 1,
+        teamId: brandString<TeamId>(root.id),
+        requestId: shutdown.requestId,
+        memberId: caller.id,
+        ...reason === undefined ? {} : { reason },
+      })
+      await this.journal.flushLifecycle(root, 'shutdown rejection')
+    })
+    return this.teamStatus(root)
+  }
+
+  /**
+   * Report whether the tree is active, its bound definition, handshake state, and task counts.
+   * @param caller - exact live root or descendant.
+   * @returns detached diagnostics derived from the Lead log.
+   */
+  teamStatus(caller: Agent): TeamStatus {
+    const root = this.ctx.subagents.rootOf(caller)
+    const state = this.journal.state(root)
+    const nonTerminalTasks = state.tasks.filter(
+      task => task.status === 'pending' || task.status === 'in_progress',
+    ).length
+    return {
+      enabled: state.enabled === true,
+      ...state.definition === undefined ? {} : { definition: state.definition },
+      ...state.shutdown === undefined ? {} : { shutdown: state.shutdown },
+      totalTasks: state.tasks.length,
+      nonTerminalTasks,
+    }
   }
 
 }

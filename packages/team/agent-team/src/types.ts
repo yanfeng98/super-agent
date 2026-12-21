@@ -197,6 +197,56 @@ export interface TeamDefinitionRoots {
   readonly project: string
 }
 
+/** One member's rejection of a Team shutdown request. */
+export interface TeamShutdownRejection {
+  /** Rejecting member's Session identity. */
+  readonly memberId: SessionId
+  /** Optional reason supplied by the rejecting member. */
+  readonly reason?: string
+}
+
+/** Cooperative shutdown handshake owned by one Team Lead log. */
+export interface TeamShutdownState {
+  /** Identity of the current request; a new request supersedes earlier ones. */
+  readonly requestId: string
+  /** Live continuable descendants asked to approve at request time. */
+  readonly memberIds: readonly SessionId[]
+  /** Members who approved the current request. */
+  readonly approvedIds: readonly SessionId[]
+  /** First rejection of the current request, once present. */
+  readonly rejected?: TeamShutdownRejection
+}
+
+/** Input for binding a named definition to a Team-enabled root Session. */
+export interface CreateTeamRequest {
+  /** Name of the definition to load and bind. */
+  readonly name: string
+  /** Project root used for project-scoped definitions; defaults to the process directory. */
+  readonly cwd?: string
+}
+
+/** Result of binding a named definition and seeding its members. */
+export interface TeamCreateResult {
+  /** Resolved definition bound to the root Session. */
+  readonly definition: NamedTeamDefinition
+  /** Names of the members started through the existing subagent tool. */
+  readonly seeded: readonly string[]
+}
+
+/** Diagnostic view of one Team-enabled tree. */
+export interface TeamStatus {
+  /** Whether Team mode is currently enabled for the tree. */
+  readonly enabled: boolean
+  /** Named definition bound by `team_create`, if any. */
+  readonly definition?: NamedTeamDefinition
+  /** Current shutdown handshake, if one has been requested. */
+  readonly shutdown?: TeamShutdownState
+  /** Total tasks on the board, including deleted tombstones. */
+  readonly totalTasks: number
+  /** Tasks still pending or in progress; zero is required before shutdown. */
+  readonly nonTerminalTasks: number
+}
+
 /** Input for creating one shared task. */
 export interface CreateTeamTaskRequest {
   readonly subject: string
@@ -232,6 +282,14 @@ declare module '@deepseek-ai/dsh-session/types' {
   interface SessionEventMap {
     /** User-selected Team mode; child Agents use the selection of their runtime root. */
     'team/mode': { enabled: boolean }
+    /** Resolved named definition bound to the Team Lead; log-only. */
+    'team/definition': { version: 1; teamId: TeamId; definition: NamedTeamDefinition }
+    /** Lead request for a cooperative shutdown handshake; log-only. */
+    'team/shutdown/request': { version: 1; teamId: TeamId; requestId: string; memberIds: SessionId[] }
+    /** One member's approval of the current shutdown request; log-only. */
+    'team/shutdown/approve': { version: 1; teamId: TeamId; requestId: string; memberId: SessionId }
+    /** One member's rejection of the current shutdown request; log-only. */
+    'team/shutdown/reject': { version: 1; teamId: TeamId; requestId: string; memberId: SessionId; reason?: string }
     /** Historical teammate lifecycle value; new teammates are continuable entries in the Lead's subagent catalog. */
     'team/member': { version: 2; teamId: TeamId; member: TeamMemberSnapshot }
     /** Whole shared-task value, stored only in the Team Lead Session. */
