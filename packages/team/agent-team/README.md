@@ -64,6 +64,23 @@ Ask the Lead to start a subagent with a `description` of its work: `subagent` st
 
 Every root agent and its descendants form one Team. Task assignment accepts the root or any reachable continuable descendant discovered by the subagent runtime, at any depth. Historical roster records remain readable but grant no assignment authority.
 
+### Named team definitions
+
+A named team definition is an optional JSONC configuration that fixes a team's member specifications and boundaries for reuse across sessions. Place it at `$DSH_HOME/teams/{name}/config.json` for user scope or `<project>/.dsh/teams/{name}/config.json` for project scope; a project definition of the same name wins. The Team service reads definitions through `getDefinition(name, cwd)` and `listDefinitions(cwd)`, returning each definition's member seeds and validated boundaries.
+
+```jsonc
+{
+  "members": [
+    { "category": "quick-task", "model": "gpt-5", "prompt": "Review the diff." }
+  ],
+  "boundaries": { "maxMembers": 8, "maxParallel": 4 }
+}
+```
+
+Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. JSONC comments and trailing commas are accepted.
+
+A definition only seeds members into a Team-enabled session tree. It grants no membership authority: the live session tree remains the only source of members, and `subagent`/`subagent_fork` still create them.
+
 ### Messages between teammates
 
 Members use standard `list_agents` to discover the tree and `send_message` to contact another member by name. The subagent runtime owns routing, sender attribution, and cold restoration.

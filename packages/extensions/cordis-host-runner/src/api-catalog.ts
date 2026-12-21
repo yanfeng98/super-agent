@@ -395,6 +395,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the committed next task revision.',
         throws: ['TEAM_TASK_PERSISTENCE_UNCONFIRMED when the task is visible but durability is unknown; read it before retrying.'],
       },
+      {
+        signature: 'async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTeamDefinition | undefined>',
+        description: 'Resolve one named team definition, preferring the project scope over the user scope.',
+        parameters: [{ name: 'name', description: 'definition name.' }, { name: 'cwd', description: 'project root for project-scoped definitions; defaults to the process directory.' }],
+        returns: 'the resolved member seeds and boundaries, or undefined when neither scope has the definition.',
+        throws: ['TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.'],
+      },
+      {
+        signature: 'async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]>',
+        description: 'List all named definitions visible from a project root, with project scope winning duplicates.',
+        parameters: [{ name: 'cwd', description: 'project root for project-scoped definitions; defaults to the process directory.' }],
+        returns: 'definitions sorted by name, each with resolved member seeds and boundaries.',
+        throws: ['TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.'],
+      },
     ],
   },
   {
@@ -11657,6 +11671,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ModTier = \'prepend\' | \'user\' | \'append\' | \'builtin\' | \'core\';',
   },
   {
+    name: 'NamedTeamDefinition',
+    declaration: 'export interface NamedTeamDefinition {\n    readonly name: string;\n    readonly scope: TeamDefinitionScope;\n    readonly sourcePath: string;\n    readonly members: readonly TeamMemberSpec[];\n    readonly boundaries: TeamBoundaries;\n}',
+  },
+  {
     name: 'NativeFileApplication',
     declaration: 'export interface NativeFileApplication {\n    readonly id: string;\n    readonly name: string;\n    readonly default: boolean;\n    readonly icon: string | null;\n}',
   },
@@ -14263,6 +14281,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TableValueOf',
     declaration: 'export type TableValueOf<S extends DomainSpec, N extends keyof S[\'tables\']> = S[\'tables\'][N] extends DomainTableSpec<string, infer V> ? V : never;',
+  },
+  {
+    name: 'TeamBoundaries',
+    declaration: 'export interface TeamBoundaries {\n    readonly maxMembers?: number;\n    readonly maxParallel?: number;\n    readonly wallClockMs?: number;\n    readonly maxTurnsPerMember?: number;\n    readonly maxMessageBytes?: number;\n    readonly maxUnreadBytes?: number;\n}',
+  },
+  {
+    name: 'TeamDefinitionScope',
+    declaration: 'export type TeamDefinitionScope = \'user\' | \'project\';',
+  },
+  {
+    name: 'TeamMemberSpec',
+    declaration: 'export interface TeamMemberSpec {\n    readonly category: string;\n    readonly model?: string;\n    readonly prompt: string;\n}',
   },
   {
     name: 'TeamTaskAction',

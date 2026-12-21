@@ -64,6 +64,23 @@ kind: "package-reference"
 
 每个根 agent 及其后代组成一个 Team。任务可分配给根 agent 或 subagent 运行时发现的任意深度的可继续执行后代。历史名册记录仍可读取，但不授予分配权限。
 
+### 命名团队定义
+
+命名团队定义是一份可选的 JSONC 配置，固定一支团队的成员规格与边界，以便跨会话复用。用户级定义放在 `$DSH_HOME/teams/{name}/config.json`，项目级定义放在 `<project>/.dsh/teams/{name}/config.json`；同名时项目级优先。Team 服务通过 `getDefinition(name, cwd)` 和 `listDefinitions(cwd)` 读取定义，返回每份定义的成员种子和已校验的边界。
+
+```jsonc
+{
+  "members": [
+    { "category": "quick-task", "model": "gpt-5", "prompt": "Review the diff." }
+  ],
+  "boundaries": { "maxMembers": 8, "maxParallel": 4 }
+}
+```
+
+每个成员声明 `category` 和 `prompt`，并可声明 `model`。边界可声明 `maxMembers`、`maxParallel`、`wallClockMs`、`maxTurnsPerMember`、`maxMessageBytes` 和 `maxUnreadBytes`，每项均为正整数。文件不合法或出现无法识别的键时，加载会抛出 `TEAM_INVALID_DEFINITION` 并指出该键。JSONC 注释和尾随逗号均可使用。
+
+定义只向开启 Team 的会话树 seed 成员，不授予成员权威：实时会话树仍是唯一的成员来源，成员仍由 `subagent`/`subagent_fork` 创建。
+
 ### teammate 之间的消息
 
 成员通过标准 `list_agents` 发现整棵树，并通过 `send_message` 按名称联系另一成员。subagent 运行时负责路由、发送方归属和冷恢复。

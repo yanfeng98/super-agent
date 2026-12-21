@@ -10,6 +10,7 @@
     { "path": "../../../vendor/schemastery" },
     { "path": "../../../vendor/cordis" },
     { "path": "../../util/brand" },
+    { "path": "../../util/home-paths" },
     { "path": "../../typert/protocol" },
     { "path": "../../llm/llm" },
     { "path": "../../core/session" },

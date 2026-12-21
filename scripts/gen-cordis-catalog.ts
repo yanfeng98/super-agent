@@ -1121,6 +1121,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   SegmentRequest: 'read-aloud.md',
   VoiceSelection: 'read-aloud.md',
   CreateTeamTaskRequest: 'agent-team.md',
+  NamedTeamDefinition: 'agent-team.md',
   TeamId: 'agent-team.md',
   TeamTaskId: 'agent-team.md',
   TeamTaskView: 'agent-team.md',

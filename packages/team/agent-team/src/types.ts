@@ -140,6 +140,63 @@ export interface Config {
   readonly maxTasks?: number
 }
 
+/** Scope that supplied a named team definition. */
+export type TeamDefinitionScope = 'user' | 'project'
+
+/**
+ * One member seed declared by a named team definition.
+ * A definition seeds members into the live tree; it is not a membership authority.
+ */
+export interface TeamMemberSpec {
+  /** Delegation category or agent kind used when seeding the member. */
+  readonly category: string
+  /** Optional model selection for the seeded member. */
+  readonly model?: string
+  /** Initial task brief handed to the seeded member. */
+  readonly prompt: string
+}
+
+/** Validated resource limits declared by a named team definition. All fields are optional. */
+export interface TeamBoundaries {
+  /** Maximum number of live members. */
+  readonly maxMembers?: number
+  /** Maximum number of tasks worked at once. */
+  readonly maxParallel?: number
+  /** Maximum wall-clock duration in milliseconds. */
+  readonly wallClockMs?: number
+  /** Maximum turns allowed to one member. */
+  readonly maxTurnsPerMember?: number
+  /** Maximum serialized message size in bytes. */
+  readonly maxMessageBytes?: number
+  /** Maximum retained unread bytes for one member. */
+  readonly maxUnreadBytes?: number
+}
+
+/**
+ * A validated named team definition: the member seeds and boundaries a Team-enabled root may select.
+ * `name` is the directory name the definition was loaded from; `scope` records which scope won.
+ */
+export interface NamedTeamDefinition {
+  /** Definition name shared by both scopes. */
+  readonly name: string
+  /** Scope whose file was loaded. */
+  readonly scope: TeamDefinitionScope
+  /** Absolute path of the loaded JSONC file. */
+  readonly sourcePath: string
+  /** Ordered member seeds from the definition. */
+  readonly members: readonly TeamMemberSpec[]
+  /** Validated boundaries from the definition. */
+  readonly boundaries: TeamBoundaries
+}
+
+/** Absolute directories searched for named team definitions. */
+export interface TeamDefinitionRoots {
+  /** User scope, normally `$DSH_HOME/teams`. */
+  readonly user: string
+  /** Project scope, normally `<cwd>/.dsh/teams`. */
+  readonly project: string
+}
+
 /** Input for creating one shared task. */
 export interface CreateTeamTaskRequest {
   readonly subject: string

@@ -4,6 +4,77 @@ English | [中文](agent-team.zh.md)
 
 Types shared by the shared task board, model tools, and host adapters. The [package README](../../packages/team/agent-team/README.md) owns coordination semantics; this page records durable and client-visible forms from [`packages/team/agent-team/src/types.ts`](../../packages/team/agent-team/src/types.ts).
 
+## Named team definitions
+
+A named team definition is a user- or project-scoped JSONC file that fixes member seeds and boundaries for reuse across sessions. The loader resolves `$DSH_HOME/teams/{name}/config.json` and `<cwd>/.dsh/teams/{name}/config.json`, with the project file winning. It validates every key at load and raises `TEAM_INVALID_DEFINITION` naming the offending key. A definition seeds members into the live tree without granting membership authority.
+
+```ts type-equiv
+/** Scope that supplied a named team definition. */
+type TeamDefinitionScope = 'user' | 'project'
+```
+
+```ts type-equiv
+/**
+ * One member seed declared by a named team definition.
+ * A definition seeds members into the live tree; it is not a membership authority.
+ */
+interface TeamMemberSpec {
+  /** Delegation category or agent kind used when seeding the member. */
+  readonly category: string
+  /** Optional model selection for the seeded member. */
+  readonly model?: string
+  /** Initial task brief handed to the seeded member. */
+  readonly prompt: string
+}
+```
+
+```ts type-equiv
+/** Validated resource limits declared by a named team definition. All fields are optional. */
+interface TeamBoundaries {
+  /** Maximum number of live members. */
+  readonly maxMembers?: number
+  /** Maximum number of tasks worked at once. */
+  readonly maxParallel?: number
+  /** Maximum wall-clock duration in milliseconds. */
+  readonly wallClockMs?: number
+  /** Maximum turns allowed to one member. */
+  readonly maxTurnsPerMember?: number
+  /** Maximum serialized message size in bytes. */
+  readonly maxMessageBytes?: number
+  /** Maximum retained unread bytes for one member. */
+  readonly maxUnreadBytes?: number
+}
+```
+
+```ts type-equiv
+/**
+ * A validated named team definition: the member seeds and boundaries a Team-enabled root may select.
+ * `name` is the directory name the definition was loaded from; `scope` records which scope won.
+ */
+interface NamedTeamDefinition {
+  /** Definition name shared by both scopes. */
+  readonly name: string
+  /** Scope whose file was loaded. */
+  readonly scope: TeamDefinitionScope
+  /** Absolute path of the loaded JSONC file. */
+  readonly sourcePath: string
+  /** Ordered member seeds from the definition. */
+  readonly members: readonly TeamMemberSpec[]
+  /** Validated boundaries from the definition. */
+  readonly boundaries: TeamBoundaries
+}
+```
+
+```ts type-equiv
+/** Absolute directories searched for named team definitions. */
+interface TeamDefinitionRoots {
+  /** User scope, normally `$DSH_HOME/teams`. */
+  readonly user: string
+  /** Project scope, normally `<cwd>/.dsh/teams`. */
+  readonly project: string
+}
+```
+
 ## Identity and historical roster
 
 `TeamId` brands the root `SessionId`; `TeamTaskId` uses `task-<n>`. `TeamMessageId` and roster records remain for historical decoding. The subagent runtime resolves the tree and discovers eligible task owners at arbitrary depth; historical roster entries grant no authority.
@@ -186,6 +257,23 @@ listTasks(caller: Agent): TeamTaskView[]
  * @throws TEAM_TASK_PERSISTENCE_UNCONFIRMED when the task is visible but durability is unknown; read it before retrying.
  */
 async updateTask(caller: Agent, request: UpdateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView>
+
+/**
+ * Resolve one named team definition, preferring the project scope over the user scope.
+ * @param name - definition name.
+ * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+ * @returns the resolved member seeds and boundaries, or undefined when neither scope has the definition.
+ * @throws TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.
+ */
+async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTeamDefinition | undefined>
+
+/**
+ * List all named definitions visible from a project root, with project scope winning duplicates.
+ * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+ * @returns definitions sorted by name, each with resolved member seeds and boundaries.
+ * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
+ */
+async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]>
 ```
 
 Types: [Agent](core.md)

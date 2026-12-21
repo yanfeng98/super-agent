@@ -4,6 +4,77 @@
 
 共享任务板、模型工具和 host 适配器共享的类型。[包 README](../../packages/team/agent-team/README.zh.md)负责协调语义；本页记录 [`packages/team/agent-team/src/types.ts`](../../packages/team/agent-team/src/types.ts) 中的持久化和客户端可见形式。
 
+## 命名团队定义
+
+命名团队定义是一份用户级或项目级 JSONC 文件，固定成员种子与边界以便跨会话复用。加载器解析 `$DSH_HOME/teams/{name}/config.json` 和 `<cwd>/.dsh/teams/{name}/config.json`，同名时项目级优先。它在加载时校验每个键，并抛出 `TEAM_INVALID_DEFINITION` 指出有问题的键。定义只向存活会话树 seed 成员，不授予成员权威。
+
+```ts type-equiv
+/** Scope that supplied a named team definition. */
+type TeamDefinitionScope = 'user' | 'project'
+```
+
+```ts type-equiv
+/**
+ * One member seed declared by a named team definition.
+ * A definition seeds members into the live tree; it is not a membership authority.
+ */
+interface TeamMemberSpec {
+  /** Delegation category or agent kind used when seeding the member. */
+  readonly category: string
+  /** Optional model selection for the seeded member. */
+  readonly model?: string
+  /** Initial task brief handed to the seeded member. */
+  readonly prompt: string
+}
+```
+
+```ts type-equiv
+/** Validated resource limits declared by a named team definition. All fields are optional. */
+interface TeamBoundaries {
+  /** Maximum number of live members. */
+  readonly maxMembers?: number
+  /** Maximum number of tasks worked at once. */
+  readonly maxParallel?: number
+  /** Maximum wall-clock duration in milliseconds. */
+  readonly wallClockMs?: number
+  /** Maximum turns allowed to one member. */
+  readonly maxTurnsPerMember?: number
+  /** Maximum serialized message size in bytes. */
+  readonly maxMessageBytes?: number
+  /** Maximum retained unread bytes for one member. */
+  readonly maxUnreadBytes?: number
+}
+```
+
+```ts type-equiv
+/**
+ * A validated named team definition: the member seeds and boundaries a Team-enabled root may select.
+ * `name` is the directory name the definition was loaded from; `scope` records which scope won.
+ */
+interface NamedTeamDefinition {
+  /** Definition name shared by both scopes. */
+  readonly name: string
+  /** Scope whose file was loaded. */
+  readonly scope: TeamDefinitionScope
+  /** Absolute path of the loaded JSONC file. */
+  readonly sourcePath: string
+  /** Ordered member seeds from the definition. */
+  readonly members: readonly TeamMemberSpec[]
+  /** Validated boundaries from the definition. */
+  readonly boundaries: TeamBoundaries
+}
+```
+
+```ts type-equiv
+/** Absolute directories searched for named team definitions. */
+interface TeamDefinitionRoots {
+  /** User scope, normally `$DSH_HOME/teams`. */
+  readonly user: string
+  /** Project scope, normally `<cwd>/.dsh/teams`. */
+  readonly project: string
+}
+```
+
 ## 身份与历史名册
 
 `TeamId` 品牌化根 `SessionId`；`TeamTaskId` 使用 `task-<n>`。`TeamMessageId` 和名册记录为历史解码保留。subagent 运行时解析树，并发现任意深度的有效任务所有者；历史名册条目不授予权限。
@@ -186,6 +257,23 @@ listTasks(caller: Agent): TeamTaskView[]
  * @throws TEAM_TASK_PERSISTENCE_UNCONFIRMED when the task is visible but durability is unknown; read it before retrying.
  */
 async updateTask(caller: Agent, request: UpdateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView>
+
+/**
+ * Resolve one named team definition, preferring the project scope over the user scope.
+ * @param name - definition name.
+ * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+ * @returns the resolved member seeds and boundaries, or undefined when neither scope has the definition.
+ * @throws TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.
+ */
+async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTeamDefinition | undefined>
+
+/**
+ * List all named definitions visible from a project root, with project scope winning duplicates.
+ * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+ * @returns definitions sorted by name, each with resolved member seeds and boundaries.
+ * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
+ */
+async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]>
 ```
 
 Types: [Agent](core.zh.md)

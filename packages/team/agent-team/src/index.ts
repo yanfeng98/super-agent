@@ -15,9 +15,12 @@ import type { TeamTaskId } from './types.ts'
 import type {
   Config,
   CreateTeamTaskRequest,
+  NamedTeamDefinition,
   TeamTaskView,
   UpdateTeamTaskRequest,
 } from './types.ts'
+
+import { definitionRoots, listNamedTeamDefinitions, loadNamedTeamDefinition } from './definitions.ts'
 
 export type * from './types.ts'
 export { TeamId, TeamMessageId, TeamTaskId } from './types.ts'
@@ -158,6 +161,27 @@ export class TeamService extends TypertRemoteService {
    */
   async updateTask(caller: Agent, request: UpdateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView> {
     return await this.tasks.update(caller, this.ctx.subagents.rootOf(caller), request, signal)
+  }
+
+  /**
+   * Resolve one named team definition, preferring the project scope over the user scope.
+   * @param name - definition name.
+   * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+   * @returns the resolved member seeds and boundaries, or undefined when neither scope has the definition.
+   * @throws TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.
+   */
+  async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTeamDefinition | undefined> {
+    return await loadNamedTeamDefinition(name, definitionRoots(cwd))
+  }
+
+  /**
+   * List all named definitions visible from a project root, with project scope winning duplicates.
+   * @param cwd - project root for project-scoped definitions; defaults to the process directory.
+   * @returns definitions sorted by name, each with resolved member seeds and boundaries.
+   * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
+   */
+  async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]> {
+    return await listNamedTeamDefinitions(definitionRoots(cwd))
   }
 
 }
