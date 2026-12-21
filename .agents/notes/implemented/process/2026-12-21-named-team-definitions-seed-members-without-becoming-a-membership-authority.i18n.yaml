@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-21-named-team-definitions-seed-members-without-becoming-a-membership-authority.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/process/2026-12-21-named-team-definitions-seed-members-without-becoming-a-membership-authority.md
+/agent-note-named-team-definitions-seed-members-without-becoming-a-membership-authority:
+  en: a0d66c25310597ee
+  zh: 50008338f736ff32
+/agent-note-named-team-definitions-seed-members-without-becoming-a-membership-authority/problem:
+  en: 6bf2ab1ad65db573
+  zh: bc76fba86757ed01
+/agent-note-named-team-definitions-seed-members-without-becoming-a-membership-authority/decision:
+  en: f0b87420d6ddcfed
+  zh: 5bd4c7976799b77c
+/agent-note-named-team-definitions-seed-members-without-becoming-a-membership-authority/alternatives-considered:
+  en: 8749e098237d573c
+  zh: f581140baaba4fe4
+/agent-note-named-team-definitions-seed-members-without-becoming-a-membership-authority/consequences:
+  en: 9bd4b8b303bcdc46
+  zh: 9ceacf0a8c07f95c
