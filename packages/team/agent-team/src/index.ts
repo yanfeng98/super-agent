@@ -7,7 +7,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { ToolCallId } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import type {} from '@deepseek-ai/dsh-subagent'
@@ -23,6 +23,7 @@ import type {
   CreateTeamTaskRequest,
   NamedTeamDefinition,
   TeamBoundaries,
+  TeamBroadcastResult,
   TeamCreateResult,
   TeamMemberSpec,
   TeamShutdownState,
@@ -249,6 +250,17 @@ export class TeamService extends TypertRemoteService {
     return [...members]
   }
 
+  /** Read live, reachable continuable descendants that can receive a Team broadcast. */
+  private async broadcastTargets(root: Agent, signal?: AbortSignal): Promise<SessionId[]> {
+    const entries = await this.ctx.subagents.listDescendants(root.id, signal)
+    const targets = new Set<SessionId>()
+    for (const entry of entries) {
+      if (entry.kind === 'child' && entry.mode === 'continuable'
+        && entry.activity === 'running' && entry.id !== root.id) targets.add(entry.id)
+    }
+    return [...targets]
+  }
+
   /** Seed each definition member through the registered subagent tool. */
   private async seedMembers(root: Agent, members: readonly TeamMemberSpec[], signal?: AbortSignal): Promise<string[]> {
     if (members.length === 0) return []
@@ -324,6 +336,40 @@ export class TeamService extends TypertRemoteService {
     this.bindBoundaries(root, definition.boundaries)
     const seeded = await this.seedMembers(root, definition.members, signal)
     return { definition, seeded }
+  }
+
+  /**
+   * Send one message to every live, reachable member of the Team tree at once.
+   * The Lead Log records the broadcast before delivery is dispatched. No member result is
+   * awaited, and one member refusing input does not fail the recorded broadcast.
+   * @param caller - exact live Team Lead.
+   * @param message - message text delivered to each reachable member.
+   * @param signal - cancellation checked before recording the broadcast.
+   * @returns the recorded broadcast identity and its live targets.
+   * @throws TEAM_LEAD_REQUIRED when the caller is a descendant, TEAM_NOT_ENABLED, or TEAM_PERSISTENCE_UNCONFIRMED.
+   */
+  async broadcast(caller: Agent, message: string, signal?: AbortSignal): Promise<TeamBroadcastResult> {
+    const root = this.requireEnabledRoot(caller)
+    signal?.throwIfAborted()
+    const targetIds = await this.broadcastTargets(root, signal)
+    const broadcastId = randomUUID()
+    root.session.append('team/broadcast', {
+      version: 1,
+      teamId: brandString<TeamId>(root.id),
+      broadcastId,
+      senderId: root.id,
+      targetIds: [...targetIds],
+      message,
+    })
+    await this.journal.flushLifecycle(root, 'team broadcast')
+    const content: ContentBlock[] = [{ type: 'text', text: message }]
+    const delivery = new AbortController().signal
+    for (const targetId of targetIds) {
+      // A refused inbox does not retract an already recorded broadcast.
+      void this.ctx.subagents.sendMessage(root, targetId, content, { signal: delivery })
+        .catch(() => undefined)
+    }
+    return { broadcastId, targetIds }
   }
 
   /**

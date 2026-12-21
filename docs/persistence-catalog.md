@@ -70,6 +70,7 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:subagent/descriptor` | event | `b79ada42962cad0190a9d465805260567621fa3a4abd757eb31e6016b52d5ab5` | [`{ type: "subagent/descriptor" }`](#persistence-type-sha256-b79ada42962cad0190a9d465805260567621fa3a4abd757eb31e6016b52d5ab5) |
 | `event:subagent/model-selection-policy` | event | `a6567ccb2e530606b775371eb4fa31468d72084339968e8b0440a516a23b39dc` | [`{ type: "subagent/model-selection-policy" }`](#persistence-type-sha256-a6567ccb2e530606b775371eb4fa31468d72084339968e8b0440a516a23b39dc) |
 | `event:system/message` | event | `ed3b0ee800e0ef9ab6ddd10cb18ac8ea2e866f624e599a5201ff7ddc74780c5d` | [`{ type: "system/message" }`](#persistence-type-sha256-ed3b0ee800e0ef9ab6ddd10cb18ac8ea2e866f624e599a5201ff7ddc74780c5d) |
+| `event:team/broadcast` | event | `6fb1ac406616ee2cc1cb5fae2331cfb6775adaee8066dba455a9da9ea0c421f0` | [`{ type: "team/broadcast" }`](#persistence-type-sha256-6fb1ac406616ee2cc1cb5fae2331cfb6775adaee8066dba455a9da9ea0c421f0) |
 | `event:team/definition` | event | `7d6900d3e50b16ee24ccb5795d4a07dafa88c0726614b3738bf351c6f4e15c07` | [`{ type: "team/definition" }`](#persistence-type-sha256-7d6900d3e50b16ee24ccb5795d4a07dafa88c0726614b3738bf351c6f4e15c07) |
 | `event:team/member` | event | `4fb59762612c3e3ac3a3bd4f84c9c148d3c3893bd422ba2b201cc039fabd49bc` | [`{ type: "team/member" }`](#persistence-type-sha256-4fb59762612c3e3ac3a3bd4f84c9c148d3c3893bd422ba2b201cc039fabd49bc) |
 | `event:team/message/delivered` | event | `48f9c19417a1abbedfa59f4667bba36b93ac2db407adf5e84cb3ba0de30942cb` | [`{ type: "team/message/delivered" }`](#persistence-type-sha256-48f9c19417a1abbedfa59f4667bba36b93ac2db407adf5e84cb3ba0de30942cb) |
@@ -1094,6 +1095,19 @@ Source: [`packages/subagent/tool-subagent/src/model-selection-state.ts`](../pack
 Source: [`packages/core/session/src/types.ts`](../packages/core/session/src/types.ts)
 
 ### `team/*`
+
+<a id="teambroadcast--log-only"></a>
+
+#### `team/broadcast` — log-only
+
+```ts persistence-catalog
+/** Lead broadcast to every live reachable member; log-only. */
+'team/broadcast': { version: 1; teamId: TeamId; broadcastId: string; senderId: SessionId; targetIds: SessionId[]; message: string }
+```
+
+Types: [TeamId](subsystems/agent-team.md)
+
+Source: [`packages/team/agent-team/src/types.ts`](../packages/team/agent-team/src/types.ts)
 
 <a id="teamdefinition--log-only"></a>
 
@@ -3261,6 +3275,14 @@ SHA-256: `f05fb85e715af4ab4de0b6ba111166dd0435bd8bb74a0fa0f32b9d174113fc7c`
 SHA-256: `2e4debca12f2c449f96dc6574f3fbf2fb346193443114a241d01a236362ec48c`
 
 `"team-message"`
+
+<a id="persistence-type-sha256-561af487ba14e3c2d501eebd4c5e241b60dcfc16df8b89e0e2b55bcb88c5c5bb"></a>
+
+### `"team/broadcast"`
+
+SHA-256: `561af487ba14e3c2d501eebd4c5e241b60dcfc16df8b89e0e2b55bcb88c5c5bb`
+
+`"team/broadcast"`
 
 <a id="persistence-type-sha256-386b27347d205e3968306c97e36f102889fbf2f44f69c03517ab4b3e6b9d7bd8"></a>
 
@@ -7135,6 +7157,23 @@ Sources: [`packages/core/session/src/types.ts`](../packages/core/session/src/typ
 | `name` | required | `string` |
 | `step` | required | `number` |
 | `turn` | required | `number` |
+
+<a id="persistence-type-sha256-d0aa7bf339adc7aa1f0dca1c7b772e859763b5850a1d75966c891b761e0dda1d"></a>
+
+### `{ broadcastId, message, senderId, targetIds, … }`
+
+SHA-256: `d0aa7bf339adc7aa1f0dca1c7b772e859763b5850a1d75966c891b761e0dda1d`
+
+Sources: [`packages/team/agent-team/src/types.ts`](../packages/team/agent-team/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `broadcastId` | required | `string` |
+| `message` | required | `string` |
+| `senderId` | required | `string` |
+| `targetIds` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
+| `teamId` | required | `string` |
+| `version` | required | `1` |
 
 <a id="persistence-type-sha256-1528539c63db8b23506f0209a99ce77d8ad138adfbfcee3d4769b7382d93756c"></a>
 
@@ -11131,6 +11170,22 @@ SHA-256: `ed3b0ee800e0ef9ab6ddd10cb18ac8ea2e866f624e599a5201ff7ddc74780c5d`
 | `surfaceOp` | required | [`SurfaceOp`](#persistence-type-sha256-335e242de1fcc17b6ca920fc420d71bec2d76e53e37955c00948b65ab77f05c5) |
 | `time` | required | `number` |
 | `type` | required | `"system/message"` |
+
+<a id="persistence-type-sha256-6fb1ac406616ee2cc1cb5fae2331cfb6775adaee8066dba455a9da9ea0c421f0"></a>
+
+<a id="persistence-type-eventteambroadcast"></a>
+
+### `{ type: "team/broadcast" }`
+
+SHA-256: `6fb1ac406616ee2cc1cb5fae2331cfb6775adaee8066dba455a9da9ea0c421f0`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`{ broadcastId, message, senderId, targetIds, … }`](#persistence-type-sha256-d0aa7bf339adc7aa1f0dca1c7b772e859763b5850a1d75966c891b761e0dda1d) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"team/broadcast"` |
 
 <a id="persistence-type-sha256-7d6900d3e50b16ee24ccb5795d4a07dafa88c0726614b3738bf351c6f4e15c07"></a>
 

@@ -807,6 +807,22 @@
       }
     },
     {
+      "name": "team_broadcast",
+      "description": "Send one message to every live, reachable teammate at once, excluding the sender. Returns without waiting for responses.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Message delivered to every reachable teammate."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    },
+    {
       "name": "team_create",
       "description": "Bind a named team definition to this Team-enabled root and seed its members through the subagent tool.",
       "parameters": {

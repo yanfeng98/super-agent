@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 4acb6a4008d5717b
-  zh: a73ebd801448c4df
+  en: abde84cea15caec6
+  zh: 3fe08b3e0289dc1c
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -365,6 +365,9 @@
 /tool-schema-catalog/deepseek-ai-dsh-tool-agent-team/team-approve-shutdown:
   en: d9f4989a5b1778d8
   zh: bf2a57ba9b35754b
+/tool-schema-catalog/deepseek-ai-dsh-tool-agent-team/team-broadcast:
+  en: 2fd4cfd773960581
+  zh: c13835587134af7d
 /tool-schema-catalog/deepseek-ai-dsh-tool-agent-team/team-create:
   en: 8ff7110c006843ce
   zh: 72f46c7ab3341569

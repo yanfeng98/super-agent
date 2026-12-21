@@ -44,6 +44,7 @@ function runtimeContextText(request: GenerateOptions) {
 const SIGNAL = new AbortController().signal
 const TEAM_TOOLS = [
   'team_approve_shutdown',
+  'team_broadcast',
   'team_create',
   'team_list',
   'team_reject_shutdown',
@@ -1148,6 +1149,7 @@ describe('dsh-tool-team', () => {
     // An Agent-less direct batch resolves the unscoped view, which lists every Team tool.
     const validArguments: Record<string, object> = {
       team_create: { name: 'alpha' },
+      team_broadcast: { message: 'sync up' },
       team_shutdown_request: {},
       team_approve_shutdown: {},
       team_reject_shutdown: {},
@@ -1264,5 +1266,85 @@ describe('dsh-tool-team', () => {
     const finished = await execute(ctx, writer, 'team_approve_shutdown', { request_id: secondShutdown.requestId })
     expect(lifecycleStatus(finished).enabled).toBe(false)
     expect(teamTools(await assembly(ctx, lead))).toEqual([])
+  })
+
+  it('broadcasts to every live member except the sender and records a log-only event', async () => {
+    const { ctx, lead } = await setup(['hang', 'hang'])
+    const first = await spawn(ctx, lead, 'first', 'stay running')
+    const second = await spawn(ctx, lead, 'second', 'stay running')
+    const memberOne = await waitRunning(ctx, first.childId)
+    const memberTwo = await waitRunning(ctx, second.childId)
+    memberOne.inbox.clear()
+    memberTwo.inbox.clear()
+
+    const result = await execute(ctx, lead, 'team_broadcast', { message: 'sync up' })
+    expect(result.isError, text(result)).toBe(false)
+    const value = JSON.parse(text(result)) as { broadcastId: string; recipients: string[] }
+    expect(value.broadcastId).toEqual(expect.any(String))
+    expect(value.recipients.sort()).toEqual(['agent-1', 'agent-2'])
+
+    await vi.waitFor(() => {
+      expect(memberOne.inbox.nextStep).toHaveLength(1)
+      expect(memberTwo.inbox.nextStep).toHaveLength(1)
+    })
+    expect(memberOne.inbox.nextStep[0]?.content).toContainEqual({ type: 'text', text: 'sync up' })
+    expect(memberTwo.inbox.nextStep[0]?.content).toContainEqual({ type: 'text', text: 'sync up' })
+
+    const events = lead.session.ownEvents().filter(event => event.type === 'team/broadcast')
+    expect(events).toHaveLength(1)
+    expect(events[0]?.data).toMatchObject({
+      version: 1,
+      teamId: lead.id,
+      senderId: lead.id,
+      message: 'sync up',
+      targetIds: expect.arrayContaining([first.childId, second.childId]),
+    })
+    expect(events[0]?.data.targetIds).not.toContain(lead.id)
+
+    await first.dispose()
+    await second.dispose()
+    await Promise.all([waitNoAgent(ctx, first.childId), waitNoAgent(ctx, second.childId)])
+  })
+
+  it('rejects team_broadcast from a non-lead member', async () => {
+    const { ctx, lead } = await setup(['hang'])
+    const activation = await spawn(ctx, lead, 'worker', 'stay running')
+    const member = await waitRunning(ctx, activation.childId)
+
+    const result = await execute(ctx, member, 'team_broadcast', { message: 'not allowed' })
+    expect(result.isError).toBe(true)
+    expect(result.error?.info).toEqual({ name: 'TeamError', code: 'TEAM_LEAD_REQUIRED' })
+    expect(lead.session.ownEvents().filter(event => event.type === 'team/broadcast')).toHaveLength(0)
+
+    await activation.dispose()
+    await waitNoAgent(ctx, activation.childId)
+  })
+
+  it('returns without waiting for a member inbox delivery', async () => {
+    const { ctx, lead } = await setup(['hang'])
+    const activation = await spawn(ctx, lead, 'worker', 'stay running')
+    const member = await waitRunning(ctx, activation.childId)
+    member.inbox.clear()
+    const entered = Promise.withResolvers<undefined>()
+    const release = Promise.withResolvers<undefined>()
+    const deliver = ctx.subagents.sendMessage.bind(ctx.subagents)
+    const held = vi.spyOn(ctx.subagents, 'sendMessage').mockImplementationOnce(async (...args) => {
+      entered.resolve(undefined)
+      await release.promise
+      return await deliver(...args)
+    })
+    try {
+      const sending = execute(ctx, lead, 'team_broadcast', { message: 'proceed' })
+      await entered.promise
+      expect(held).toHaveBeenCalledTimes(1)
+      const result = await sending
+      expect(result.isError, text(result)).toBe(false)
+      expect(lead.session.ownEvents().filter(event => event.type === 'team/broadcast')).toHaveLength(1)
+    } finally {
+      release.resolve(undefined)
+    }
+    await vi.waitFor(() => expect(member.inbox.nextStep).toHaveLength(1))
+    await activation.dispose()
+    await waitNoAgent(ctx, activation.childId)
   })
 })

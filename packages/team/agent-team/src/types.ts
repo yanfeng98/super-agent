@@ -233,6 +233,14 @@ export interface TeamCreateResult {
   readonly seeded: readonly string[]
 }
 
+/** Result of recording one Lead broadcast to the live Team tree. */
+export interface TeamBroadcastResult {
+  /** Identity of the recorded broadcast event. */
+  readonly broadcastId: string
+  /** Live reachable members that received the message; the sender is excluded. */
+  readonly targetIds: readonly SessionId[]
+}
+
 /** Diagnostic view of one Team-enabled tree. */
 export interface TeamStatus {
   /** Whether Team mode is currently enabled for the tree. */
@@ -286,6 +294,8 @@ declare module '@deepseek-ai/dsh-session/types' {
     'team/mode': { enabled: boolean }
     /** Resolved named definition bound to the Team Lead; log-only. */
     'team/definition': { version: 1; teamId: TeamId; definition: NamedTeamDefinition }
+    /** Lead broadcast to every live reachable member; log-only. */
+    'team/broadcast': { version: 1; teamId: TeamId; broadcastId: string; senderId: SessionId; targetIds: SessionId[]; message: string }
     /** Lead request for a cooperative shutdown handshake; log-only. */
     'team/shutdown/request': { version: 1; teamId: TeamId; requestId: string; memberIds: SessionId[] }
     /** One member's approval of the current shutdown request; log-only. */

@@ -261,7 +261,7 @@ beforeAll(async () => {
 describe('the shipped Web composition', () => {
   it('registers the directory and conditional Team tools in the global layer', async () => {
     // Team tools are registered once; each Agent sees them only while its Session runs in Team mode.
-    expect(await toolNames(ctx)).toEqual(['team_approve_shutdown', 'team_create', 'team_list', 'team_reject_shutdown', 'team_shutdown_request', 'team_status', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
+    expect(await toolNames(ctx)).toEqual(['team_approve_shutdown', 'team_broadcast', 'team_create', 'team_list', 'team_reject_shutdown', 'team_shutdown_request', 'team_status', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
   })
 
   it('keeps the token meter and its context-meter projections on the host plane', async () => {
@@ -617,7 +617,7 @@ describe('the shipped Web composition', () => {
 
       // Tearing the minimal session down leaves the full one whole.
       expect((await toolNames(ctx, full.agent)).length).toBeGreaterThan(10)
-      expect(await toolNames(ctx)).toEqual(['team_approve_shutdown', 'team_create', 'team_list', 'team_reject_shutdown', 'team_shutdown_request', 'team_status', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
+      expect(await toolNames(ctx)).toEqual(['team_approve_shutdown', 'team_broadcast', 'team_create', 'team_list', 'team_reject_shutdown', 'team_shutdown_request', 'team_status', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
     } finally {
       await full.dispose()
     }

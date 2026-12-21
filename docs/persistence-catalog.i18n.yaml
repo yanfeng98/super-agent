@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: 439afae6123352c0
-  zh: 29a6ddb6979d1bdf
+  en: 750072a678de12c4
+  zh: 866444c54a5b6c22
 /session-persistence-event-catalog/event-envelope:
   en: dca22aee6198fb9f
   zh: af68e3e4c44ee5c7
@@ -243,8 +243,11 @@
   en: dfbc68193e70b7cd
   zh: 1f2a93e381079396
 /session-persistence-event-catalog/events/team:
-  en: 8c488fe1ff402061
-  zh: 8c488fe1ff402061
+  en: 27a01cdd98ffdc25
+  zh: 27a01cdd98ffdc25
+/session-persistence-event-catalog/events/team/team-broadcast-log-only:
+  en: 17ceb2a3c7fdf9a3
+  zh: 8526a2be2ac93695
 /session-persistence-event-catalog/events/team/team-definition-log-only:
   en: f4d86e147f7c8241
   zh: cbb478b7b75db4b2
@@ -987,8 +990,11 @@
   en: 1fa929a15e4a96ea
   zh: 1fa929a15e4a96ea
 /session-persistence-event-catalog/resolved-persistence-types/team-message:
-  en: 90742ea907e14ffd
-  zh: 90742ea907e14ffd
+  en: 48ce51596c5109f5
+  zh: 48ce51596c5109f5
+/session-persistence-event-catalog/resolved-persistence-types/team-broadcast:
+  en: 733832120a70cf56
+  zh: 733832120a70cf56
 /session-persistence-event-catalog/resolved-persistence-types/team-definition:
   en: 0a28355511a9d4c9
   zh: 0a28355511a9d4c9
@@ -1737,8 +1743,11 @@
   en: a00b34df0591eb29
   zh: fce41857afa98d5c
 /session-persistence-event-catalog/resolved-persistence-types/arguments-callid-name-step:
-  en: 2296131d7268bd91
-  zh: 1bce524ae57d5a17
+  en: 18a56930379d0fa0
+  zh: 66cdfd4c9ead2568
+/session-persistence-event-catalog/resolved-persistence-types/broadcastid-message-senderid-targetids:
+  en: 838749aeb002ab93
+  zh: afc8828b75425e96
 /session-persistence-event-catalog/resolved-persistence-types/callid-files-turn:
   en: 984126eec628897c
   zh: d7a365c161a27489
@@ -2667,8 +2676,11 @@
   en: a855fb4ac71a9bb1
   zh: 19ea03f91f01d8cf
 /session-persistence-event-catalog/resolved-persistence-types/type-system-message:
-  en: e3251915e08d3680
-  zh: 4cecc1e5e44e3729
+  en: 0f004d89bb4b0bd7
+  zh: 92150ed89e08d68d
+/session-persistence-event-catalog/resolved-persistence-types/type-team-broadcast:
+  en: 4bc6e34d4bc46d8e
+  zh: 9ef3b5837c67bb8d
 /session-persistence-event-catalog/resolved-persistence-types/type-team-definition:
   en: cc212b45dfaf79ea
   zh: 1affad2ee017788e

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-agent-team` adds a durable shared task board to an existing subagent tree. Members use standard subagent tools to discover and contact one another. Team adds compare-and-set task ownership and a cooperative shutdown handshake for named teams. Mount `dsh-tool-agent-team` for task and lifecycle tools. Members share one checkout.
+`dsh-agent-team` adds a durable shared task board to an existing subagent tree. Members use standard subagent tools to discover and contact one another. Team adds compare-and-set task ownership, a cooperative shutdown handshake for named teams, and a Lead-only one-to-many broadcast. Mount `dsh-tool-agent-team` for task and lifecycle tools. Members share one checkout.
 
 ## Table of Contents
 
@@ -85,11 +85,13 @@ A definition only seeds members into a Team-enabled session tree. It grants no m
 
 ### Lifecycle and shutdown
 
-`team_create` binds a named definition to the Lead Session and starts its members through the registered `subagent` tool. The Lead can then request shutdown once every task is completed or deleted. The request names the live continuable descendants at that moment; each member approves or rejects through `team_approve_shutdown` or `team_reject_shutdown`. Full approval returns the tree's Team mode to off. Tasks and subagents stay in the log and session tree; nothing is killed. A rejection, a superseded request, or a member that never answers leaves Team mode on, and the Lead can request shutdown again. `team_status` reports whether the tree is active, the bound definition and its resolved boundaries, handshake state, and task counts; `team_list` lists available definitions. All six tools require Team mode and there is no `team_delete`.
+`team_create` binds a named definition to the Lead Session and starts its members through the registered `subagent` tool. The Lead can then request shutdown once every task is completed or deleted. The request names the live continuable descendants at that moment; each member approves or rejects through `team_approve_shutdown` or `team_reject_shutdown`. Full approval returns the tree's Team mode to off. Tasks and subagents stay in the log and session tree; nothing is killed. A rejection, a superseded request, or a member that never answers leaves Team mode on, and the Lead can request shutdown again. `team_status` reports whether the tree is active, the bound definition and its resolved boundaries, handshake state, and task counts; `team_list` lists available definitions. All Team tools require Team mode and there is no `team_delete`.
 
 ### Messages between teammates
 
 Members use standard `list_agents` to discover the tree and `send_message` to contact another member by name. The subagent runtime owns routing, sender attribution, and cold restoration.
+
+The Lead can call `team_broadcast` with one message to every live, reachable member at once; the sender is excluded. Delivery is fire-and-forget: it does not wait for member responses, and one member refusing input does not fail the broadcast. The Lead Session records a log-only `team/broadcast` event with the message and its targets. A descendant calling it receives `TEAM_LEAD_REQUIRED`.
 
 ### Shared task board
 

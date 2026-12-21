@@ -126,6 +126,16 @@ interface TeamCreateResult {
 ```
 
 ```ts type-equiv
+/** Result of recording one Lead broadcast to the live Team tree. */
+interface TeamBroadcastResult {
+  /** Identity of the recorded broadcast event. */
+  readonly broadcastId: string
+  /** Live reachable members that received the message; the sender is excluded. */
+  readonly targetIds: readonly SessionId[]
+}
+```
+
+```ts type-equiv
 /** Diagnostic view of one Team-enabled tree. */
 interface TeamStatus {
   /** Whether Team mode is currently enabled for the tree. */
@@ -353,6 +363,18 @@ async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[
  * @throws TEAM_DEFINITION_NOT_FOUND, TEAM_SEED_TOOL_UNAVAILABLE, TEAM_SEED_FAILED, or TEAM_PERSISTENCE_UNCONFIRMED.
  */
 async createTeam(caller: Agent, request: CreateTeamRequest, signal?: AbortSignal): Promise<TeamCreateResult>
+
+/**
+ * Send one message to every live, reachable member of the Team tree at once.
+ * The Lead Log records the broadcast before delivery is dispatched. No member result is
+ * awaited, and one member refusing input does not fail the recorded broadcast.
+ * @param caller - exact live Team Lead.
+ * @param message - message text delivered to each reachable member.
+ * @param signal - cancellation checked before recording the broadcast.
+ * @returns the recorded broadcast identity and its live targets.
+ * @throws TEAM_LEAD_REQUIRED when the caller is a descendant, TEAM_NOT_ENABLED, or TEAM_PERSISTENCE_UNCONFIRMED.
+ */
+async broadcast(caller: Agent, message: string, signal?: AbortSignal): Promise<TeamBroadcastResult>
 
 /**
  * Request a cooperative shutdown after every task has reached a terminal state.

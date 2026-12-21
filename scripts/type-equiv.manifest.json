@@ -379,6 +379,11 @@
     },
     {
       "doc": "docs/subsystems/agent-team.md",
+      "symbol": "TeamBroadcastResult",
+      "source": "packages/team/agent-team/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/agent-team.md",
       "symbol": "TeamStatus",
       "source": "packages/team/agent-team/src/types.ts"
     },

@@ -153,6 +153,15 @@ const LIST_RESULT_SCHEMA = {
   },
 } as const
 
+const BROADCAST_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    broadcastId: { type: 'string', required: true },
+    recipients: { type: 'array', required: true, items: { type: 'string' } },
+  },
+} as const
+
 /**
  * Declare one canonical output schema with compact model-facing JSON. Every
  * Team result is a fixed record, so the declared schema is what makes the
@@ -191,6 +200,7 @@ function definitionView(definition: NamedTeamDefinition): InferValue<typeof DEFI
 /** Names of the Team tools added for Agents in Team mode. */
 const TEAM_TOOL_NAMES: readonly string[] = [
   'team_create',
+  'team_broadcast',
   'team_shutdown_request',
   'team_approve_shutdown',
   'team_reject_shutdown',
@@ -225,6 +235,13 @@ export function apply(ctx: Context, config: Config = {}): void {
   }
   const withOwnerName = ({ ownerId, ownerName, ...task }: TeamTaskView): NamedTaskView =>
     ownerId === undefined ? task : { ...task, owner: ownerName ?? ownerId }
+  const descendantNames = async (root: Agent): Promise<Map<SessionId, string>> => {
+    const names = new Map<SessionId, string>()
+    for (const entry of await ctx.subagents.listDescendants(root.id)) {
+      if (entry.kind === 'child' && entry.path !== undefined) names.set(entry.id, entry.path)
+    }
+    return names
+  }
   const statusView = async (caller: Agent, status: TeamStatus): Promise<InferValue<typeof STATUS_SCHEMA>> => {
     const base: InferValue<typeof STATUS_SCHEMA> = {
       enabled: status.enabled,
@@ -234,10 +251,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       nonTerminalTasks: status.nonTerminalTasks,
     }
     if (status.shutdown === undefined) return base
-    const names = new Map<SessionId, string>()
-    for (const entry of await ctx.subagents.listDescendants(ctx.subagents.rootOf(caller).id)) {
-      if (entry.kind === 'child' && entry.path !== undefined) names.set(entry.id, entry.path)
-    }
+    const names = await descendantNames(ctx.subagents.rootOf(caller))
     const label = (id: SessionId): string => names.get(id) ?? id
     return {
       ...base,
@@ -420,6 +434,25 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
     },
   })), 'tool-agent-team.team_create')
+
+  ctx.effect(() => tools.register(defineTool({
+    name: 'team_broadcast',
+    host: 'independent',
+    description: 'Send one message to every live, reachable teammate at once, excluding the sender. Returns without waiting for responses.',
+    parameters: {
+      message: { type: 'string', required: true, description: 'Message delivered to every reachable teammate.' },
+    },
+    output: jsonOutput(BROADCAST_RESULT_SCHEMA),
+    async execute(args, exec) {
+      const caller = callingAgent(exec.agent, 'team_broadcast')
+      const result = await ctx.agentTeams.broadcast(caller, args.message, exec.signal)
+      const names = await descendantNames(ctx.subagents.rootOf(caller))
+      return {
+        broadcastId: result.broadcastId,
+        recipients: result.targetIds.map(id => names.get(id) ?? id),
+      }
+    },
+  })), 'tool-agent-team.team_broadcast')
 
   ctx.effect(() => tools.register(defineTool({
     name: 'team_shutdown_request',

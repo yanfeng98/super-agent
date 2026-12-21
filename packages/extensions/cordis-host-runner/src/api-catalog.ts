@@ -417,6 +417,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['TEAM_DEFINITION_NOT_FOUND, TEAM_SEED_TOOL_UNAVAILABLE, TEAM_SEED_FAILED, or TEAM_PERSISTENCE_UNCONFIRMED.'],
       },
       {
+        signature: 'async broadcast(caller: Agent, message: string, signal?: AbortSignal): Promise<TeamBroadcastResult>',
+        description: 'Send one message to every live, reachable member of the Team tree at once. The Lead Log records the broadcast before delivery is dispatched. No member result is awaited, and one member refusing input does not fail the recorded broadcast.',
+        parameters: [{ name: 'caller', description: 'exact live Team Lead.' }, { name: 'message', description: 'message text delivered to each reachable member.' }, { name: 'signal', description: 'cancellation checked before recording the broadcast.' }],
+        returns: 'the recorded broadcast identity and its live targets.',
+        throws: ['TEAM_LEAD_REQUIRED when the caller is a descendant, TEAM_NOT_ENABLED, or TEAM_PERSISTENCE_UNCONFIRMED.'],
+      },
+      {
         signature: 'async requestShutdown(caller: Agent, signal?: AbortSignal): Promise<TeamStatus>',
         description: 'Request a cooperative shutdown after every task has reached a terminal state. A new request supersedes any pending or rejected request. With no live members, Team mode returns to off immediately.',
         parameters: [{ name: 'caller', description: 'exact live Team Lead.' }, { name: 'signal', description: 'cancellation checked before appending the request.' }],
@@ -14335,6 +14342,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TeamBoundaries',
     declaration: 'export interface TeamBoundaries {\n    readonly maxMembers?: number;\n    readonly maxParallel?: number;\n    readonly wallClockMs?: number;\n    readonly maxTurnsPerMember?: number;\n    readonly maxMessageBytes?: number;\n    readonly maxUnreadBytes?: number;\n}',
+  },
+  {
+    name: 'TeamBroadcastResult',
+    declaration: 'export interface TeamBroadcastResult {\n    readonly broadcastId: string;\n    readonly targetIds: readonly SessionId[];\n}',
   },
   {
     name: 'TeamCreateResult',

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package lets every agent in a subagent tree create, claim, and complete shared tasks, and lets the Lead manage a named team's lifecycle and cooperative shutdown. It adds ten tool schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools; new Sessions default to Team mode off.
+This package lets every agent in a subagent tree create, claim, and complete shared tasks, and lets the Lead manage a named team's lifecycle, cooperative shutdown, and one-to-many broadcast. It adds eleven tool schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools; new Sessions default to Team mode off.
 
 ## Table of Contents
 
@@ -53,6 +53,7 @@ The Team tools complement the ordinary subagent controls:
 - **Manage the task board** — `team_task_create`, `team_task_list`, `team_task_get`, and `team_task_update` add, browse, read, and update shared tasks.
 - **Run the team lifecycle** — `team_create` binds a named definition and seeds members through `subagent`; `team_list` lists available definitions; `team_status` reports whether the tree is active, the bound definition and its resolved boundaries, shutdown handshake, and task counts.
 - **Close the team cooperatively** — after all tasks are terminal, `team_shutdown_request` asks live members to approve; `team_approve_shutdown` and `team_reject_shutdown` record each member's decision. Full approval turns Team mode off without killing subagents or deleting tasks. A rejection or a non-responsive member leaves Team mode on so the Lead can request shutdown again.
+- **Broadcast to teammates** — `team_broadcast` sends one message to every live, reachable member at once, excluding the sender. It returns without waiting for responses and records a log-only event in the Lead Session; only the Lead can invoke it.
 - **Wait for inbox input** — `wait_agent` belongs to `@deepseek-ai/dsh-tool-subagent-control` and remains available without this package.
 - **Create and reach teammates** — `subagent`, `subagent_fork`, `send_message`, `list_agents`, and `interrupt_agent` come from the subagent tool packages and are unchanged by this package.
 

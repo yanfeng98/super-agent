@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-agent-team` 为现有 subagent（子智能体）树添加持久化共享任务板。成员使用标准 subagent 工具发现和联系彼此。Team 提供比较并交换的任务归属更新，以及命名团队的协作关闭握手。挂载 `dsh-tool-agent-team` 可提供任务与生命周期工具。成员共享同一检出目录。
+`dsh-agent-team` 为现有 subagent（子智能体）树添加持久化共享任务板。成员使用标准 subagent 工具发现和联系彼此。Team 提供比较并交换的任务归属更新、命名团队的协作关闭握手，以及仅负责人可用的一对多广播。挂载 `dsh-tool-agent-team` 可提供任务与生命周期工具。成员共享同一检出目录。
 
 ## 目录
 
@@ -85,11 +85,13 @@ kind: "package-reference"
 
 ### 生命周期与关闭
 
-`team_create` 把命名定义绑定到负责人会话，并通过已注册的 `subagent` 工具启动其成员。所有任务完成或删除后，负责人可以请求关闭。请求记录当时存活的可继续子代理，各成员通过 `team_approve_shutdown` 或 `team_reject_shutdown` 批准或拒绝。全部批准后树的 Team 模式回到关闭；任务与子代理留在日志和会话树中，不会终止任何进程。被拒、请求被取代或成员始终无响应时 Team 模式保持开启，负责人可以重新发起。`team_status` 报告树是否活跃、绑定的定义及其解析后的边界、握手状态和任务计数；`team_list` 列出可用定义。六个工具都要求 Team 模式开启，且没有 `team_delete`。
+`team_create` 把命名定义绑定到负责人会话，并通过已注册的 `subagent` 工具启动其成员。所有任务完成或删除后，负责人可以请求关闭。请求记录当时存活的可继续子代理，各成员通过 `team_approve_shutdown` 或 `team_reject_shutdown` 批准或拒绝。全部批准后树的 Team 模式回到关闭；任务与子代理留在日志和会话树中，不会终止任何进程。被拒、请求被取代或成员始终无响应时 Team 模式保持开启，负责人可以重新发起。`team_status` 报告树是否活跃、绑定的定义及其解析后的边界、握手状态和任务计数；`team_list` 列出可用定义。所有 Team 工具都要求 Team 模式开启，且没有 `team_delete`。
 
 ### teammate 之间的消息
 
 成员通过标准 `list_agents` 发现整棵树，并通过 `send_message` 按名称联系另一成员。subagent 运行时负责路由、发送方归属和冷恢复。
+
+负责人可用 `team_broadcast` 一次性向所有在线可达成员发送一条消息，发送者不在接收方之内。投递是 fire-and-forget：不等待成员回应，单个成员拒收也不会使广播失败。负责人会话以 log-only 的 `team/broadcast` 事件记录消息及其目标。后代调用会收到 `TEAM_LEAD_REQUIRED`。
 
 ### 共享任务板
 
