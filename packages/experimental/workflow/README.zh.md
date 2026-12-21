@@ -46,7 +46,7 @@ kind: "package-bundle"
 ## 延伸阅读
 
 - `packages/session/session-projection/README.md` — 折叠与检查点契约（英文）。
-- `docs/specs/workflow-orchestration/spec.md` — 完整行为与切片计划（英文）。
+- `.agents/skills/agent-experience/SKILL.md` — 提示词专属类别背后的工具设计规则（英文）。
 
 <a id="dev-note"></a>
 ## 开发备注

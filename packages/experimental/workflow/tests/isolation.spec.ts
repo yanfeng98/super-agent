@@ -100,6 +100,14 @@ describe('write-node worktree isolation', () => {
     expect(JSON.stringify(nodeEvents[0]?.data)).toContain('worktree isolation failed')
   })
 
+  it('settles a run whose only write node cannot get a worktree, so retry is available', async () => {
+    const fixture = await setup({ failWorktrees: true })
+    const run = value(await start(fixture, [{ id: 'w', prompt: 'Write.', writesFiles: true }]))
+    expect(run.status).toBe('failed')
+    const retried = await callWorkflow(fixture, { action: 'retry', runId: run.runId as string })
+    expect(retried.isError).toBe(false)
+  })
+
   it('rejects a non-boolean writesFiles and fingerprints a change to it', async () => {
     const fixture = await setup()
     const bad = await callWorkflow(fixture, {

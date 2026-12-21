@@ -87,6 +87,8 @@ describe('retry', () => {
     ])
     expect(started).toHaveLength(3)
     expect(promptText(started[2]!)).toBe('Do A again with corrected scope.')
+    expect(JSON.stringify(fixture.agent.session.snapshotEvents().filter(event => event.type === 'workflow/node')))
+      .toContain('Do A again with corrected scope.')
     expect(started.filter(request => promptText(request) === 'Do B.')).toHaveLength(1)
 
     await verifyIds(fixture, runId, ['a'])

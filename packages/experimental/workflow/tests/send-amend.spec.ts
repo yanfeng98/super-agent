@@ -190,6 +190,29 @@ describe('amend', () => {
     expect(started).toHaveLength(1)
   })
 
+  it('asks and persists person-only decisions added by an amendment', async () => {
+    const fixture = await setup({ answer: { answers: [{ id: 'scope', selected: ['Proceed'] }] } })
+    const run = await start(fixture, [{ id: 'a', prompt: 'Do A.' }])
+    const runId = run.runId as string
+    await verifyIds(fixture, runId, ['a'])
+
+    const amended = value(await callWorkflow(fixture, {
+      action: 'amend',
+      runId,
+      definition: {
+        key: 'recovery-batch',
+        name: 'Recovery batch',
+        nodes: [{ id: 'a', prompt: 'Do A.' }],
+        decisions: [{ id: 'scope', question: 'Approve this scope?' }],
+      },
+    }))
+
+    expect(amended.changedNodes).toEqual([])
+    expect(fixture.questions.asks).toHaveLength(1)
+    const runEvents = fixture.agent.session.snapshotEvents().filter(event => event.type === 'workflow/run')
+    expect(JSON.stringify(runEvents[runEvents.length - 1]?.data)).toContain('Approve this scope?')
+  })
+
   it('adds new nodes, drops removed ones, and refuses changing a running node', async () => {
     const started: SubagentStartRequest[] = []
     const fixture = await setup({ onStart: (request) => { started.push(request) } })

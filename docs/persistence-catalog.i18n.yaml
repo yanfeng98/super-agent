@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: 2a5170588e494143
-  zh: c958c74198291ac2
+  en: a1031332cff0d8f3
+  zh: d0126a2e728ec9d8
 /session-persistence-event-catalog/event-envelope:
   en: dca22aee6198fb9f
   zh: af68e3e4c44ee5c7
@@ -1566,26 +1566,26 @@
   en: 09ba4c8dce2c3859
   zh: 9e5590ddf0945635
 /session-persistence-event-catalog/resolved-persistence-types/workflowdecision~2:
-  en: c4307e244fb51335
-  zh: 1f575044f0d51f96
+  en: 89a90b3d2295510c
+  zh: af0918d7bbb50664
 /session-persistence-event-catalog/resolved-persistence-types/workflownodeevent:
-  en: 667e1d3cdedb9cc2
-  zh: f5d640013af94df1
+  en: 4bd7483ba33f0a03
+  zh: f0700852f4ccac1a
 /session-persistence-event-catalog/resolved-persistence-types/workflownodestate:
-  en: 24e3e21da42dcb10
-  zh: a70cba3309e4d701
+  en: ce4db3b89d8a0c3c
+  zh: 25f9b4ecb5d47eb9
 /session-persistence-event-catalog/resolved-persistence-types/workflownodestate~2:
-  en: b843e5e7e54a6517
-  zh: 9c6ba88474f0d7c1
+  en: 337de7641c2a3839
+  zh: a8dc136b300b1e00
 /session-persistence-event-catalog/resolved-persistence-types/workflownodestatus:
-  en: 08a18f49b707c912
-  zh: d5ce2e5500a0a49a
+  en: 54e9996213c2ea35
+  zh: 9e51b6ddce42aa64
 /session-persistence-event-catalog/resolved-persistence-types/workflowrunevent:
-  en: 3dd516f5e5edce50
-  zh: 818d70a1f3ff1788
+  en: f85c68a54fa1465f
+  zh: 67fa0da3402a68c8
 /session-persistence-event-catalog/resolved-persistence-types/workflowrunstate:
-  en: c14360af789838b3
-  zh: 1fe88aa78dd76a0e
+  en: 58b45918bf3e5ad0
+  zh: 988fd31cd47b348c
 /session-persistence-event-catalog/resolved-persistence-types/workflowrunstatus:
   en: 155eb31aa2d50f43
   zh: fafdeffcec49293d
@@ -2688,14 +2688,14 @@
   en: 99c8837344178a47
   zh: bf746f5678346596
 /session-persistence-event-catalog/resolved-persistence-types/type-web-search-20250305:
-  en: ee008670e21602e1
-  zh: 18141a21160efba7
+  en: 582df3df9e5d5d11
+  zh: 0b56a4b6b88fe8db
 /session-persistence-event-catalog/resolved-persistence-types/type-workflow-node:
-  en: 8c578defe2e60366
-  zh: 4f4b8eeaf2e6b1ca
+  en: 88d26f4a10f3b14e
+  zh: 91da3a186196bddf
 /session-persistence-event-catalog/resolved-persistence-types/type-workflow-run:
-  en: e7ba4a3a8080f368
-  zh: bb2034d808740228
+  en: 9ecb429f861cdc46
+  zh: 5258912dd52f51a7
 /session-persistence-event-catalog/resolved-persistence-types/type-working-directory-change:
   en: 2e6cf09f610e542a
   zh: 216cdcd9d5f16378

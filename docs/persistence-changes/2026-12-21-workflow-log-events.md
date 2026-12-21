@@ -64,7 +64,7 @@ Both workflow event types are log-only, carry complete post-change state, and ar
 <a id="verification"></a>
 ## Verification
 
-pnpm exec vitest run packages/experimental/workflow/tests --maxWorkers=2: 26 tests passed; pnpm exec tsc -b packages/experimental/workflow/tsconfig.json: clean; pnpm run gen-persistence-catalog: regenerated catalogs and known event types.
+pnpm exec vitest run packages/experimental/workflow/tests --maxWorkers=2: 62 tests passed; pnpm exec tsc -b packages/experimental/workflow/tsconfig.json: clean; pnpm run gen-persistence-catalog: regenerated catalogs and known event types.
 
 <a id="dev-note"></a>
 ## Dev Note

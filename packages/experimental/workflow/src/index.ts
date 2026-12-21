@@ -41,7 +41,7 @@ export interface Config {
 
 /** Validated operator configuration; the Loader rejects invalid values at load. */
 export const Config: z<Config> = z.object({
-  provider: z.string().default('spawn'),
+  provider: z.string().min(1).default('spawn'),
   toolName: z.string().min(1).default('workflow'),
   commandName: z.string().min(1).default('workflow'),
   maxActiveNodes: z.natural().min(1).max(64).default(4),

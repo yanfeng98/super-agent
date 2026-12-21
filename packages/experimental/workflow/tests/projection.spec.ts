@@ -1,13 +1,8 @@
 /** Workflow run and node events fold into the projection and stay out of model history. */
 import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import {
-  EMPTY_WORKFLOW_STATE,
-  WORKFLOW_EVENT_VERSION,
-  type WorkflowNodeState,
-  type WorkflowProjectionState,
-  type WorkflowRunState,
-} from '../src/types.ts'
+import type { WorkflowNodeState, WorkflowProjectionState, WorkflowRunState } from '../src/types.ts'
+import { EMPTY_WORKFLOW_STATE, WORKFLOW_EVENT_VERSION } from '../src/state.ts'
 import { workflowProjectionDefinition } from '../src/projection.ts'
 
 const run = (overrides: Partial<WorkflowRunState> = {}): WorkflowRunState => ({

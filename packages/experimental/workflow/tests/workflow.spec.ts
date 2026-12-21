@@ -150,6 +150,33 @@ describe('verification and the human decision gate', () => {
     expect(fixture.agent.session.snapshotEvents().some(event => event.type === 'workflow/run')).toBe(false)
   })
 
+  it('treats a changed decision as a different definition instead of reusing the run', async () => {
+    const fixture = await setup({ answer: { answers: [{ id: 'scope', selected: ['Proceed'] }] } })
+    const first = await start(fixture)
+    const changed = value(await callWorkflow(fixture, {
+      action: 'start',
+      definition: definition({ decisions: [{ id: 'scope', question: 'Approve this scope?' }] }),
+    }))
+    expect(changed.runId).not.toBe(first.runId)
+    expect(changed.reused).toBe(false)
+    expect(fixture.questions.asks).toHaveLength(1)
+  })
+
+  it('refuses to verify a node whose child never ran', async () => {
+    const fixture = await setup()
+    const run = value(await callWorkflow(fixture, {
+      action: 'start',
+      definition: definition({ nodes: [
+        { id: 'a', prompt: 'first' },
+        { id: 'b', prompt: 'second', dependsOn: ['a'] },
+      ] }),
+    }))
+    const result = await callWorkflow(fixture, {
+      action: 'verify', runId: run.runId, nodes: [{ id: 'b', evidence: 'checked' }],
+    })
+    expect(result.error?.info).toEqual({ name: 'WorkflowError', code: 'NODE_NOT_RUNNING' })
+  })
+
   it('renders status through the command without model history', async () => {
     const fixture = await setup()
     await start(fixture)

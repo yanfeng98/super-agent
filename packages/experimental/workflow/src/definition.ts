@@ -259,5 +259,11 @@ export function nodeFingerprint(node: WorkflowNodeDefinition): string {
  */
 export function definitionFingerprint(definition: WorkflowDefinition): string {
   const nodes = definition.nodes.map(nodeFingerprint)
-  return JSON.stringify([definition.key, definition.name, nodes])
+  const decisions = definition.decisions === undefined ? null : definition.decisions.map(decision => [
+    decision.id,
+    decision.question,
+    decision.header ?? null,
+    decision.options === undefined ? null : decision.options.map(option => [option.label, option.description ?? null]),
+  ])
+  return JSON.stringify([definition.key, definition.name, nodes, decisions])
 }

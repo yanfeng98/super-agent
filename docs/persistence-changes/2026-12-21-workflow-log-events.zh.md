@@ -64,7 +64,7 @@ changes:
 <a id="verification"></a>
 ## 验证
 
-pnpm exec vitest run packages/experimental/workflow/tests --maxWorkers=2：26 个测试通过；pnpm exec tsc -b packages/experimental/workflow/tsconfig.json：无错误；pnpm run gen-persistence-catalog：已重新生成目录与已知事件类型。
+pnpm exec vitest run packages/experimental/workflow/tests --maxWorkers=2：62 个测试通过；pnpm exec tsc -b packages/experimental/workflow/tsconfig.json：无错误；pnpm run gen-persistence-catalog：已重新生成目录与已知事件类型。
 
 <a id="dev-note"></a>
 ## 开发备注

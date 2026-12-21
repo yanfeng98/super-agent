@@ -3418,7 +3418,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 来源： [`packages/experimental/workflow/src/index.ts`](../packages/experimental/workflow/src/index.ts)
 
-Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. `send` and `amend` recover a run without restarting unchanged work. Run and node state is log-only and never enters model history; no commit is made automatically.
+Enabled through the opt-in Workflow orchestration bundle. `define` validates a dependency-ordered node graph before anything starts; `start` is idempotent by key and delegates ready nodes to in-process subagents with prompt-only category guidance; `snapshot` reads projected state; `verify` records the main agent's real check before the run counts as done. Run and node state is log-only and never enters model history; no commit is made automatically.
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 

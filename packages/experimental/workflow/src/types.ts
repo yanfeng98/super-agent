@@ -10,9 +10,6 @@
 
 import type { DelegationCategoryId } from '@deepseek-ai/dsh-tool-subagent/category'
 
-/** Current workflow event payload version. */
-export const WORKFLOW_EVENT_VERSION = 1
-
 /** Stable user-supplied identity of a workflow definition, reused by idempotent start. */
 export type WorkflowKey = string
 
@@ -82,6 +79,8 @@ export interface WorkflowNodeState {
   readonly category?: DelegationCategoryId | undefined
   /** Prerequisite node ids. */
   readonly dependsOn: readonly string[]
+  /** Effective prompt carried by this node, including a retry edit; logged so resume reuses it. */
+  readonly prompt?: string | undefined
   /** Name of the child agent started for this node, once delegated. */
   readonly childName?: string | undefined
   /** Child's reported result, treated as a claim until the main agent verifies it. */
@@ -117,7 +116,7 @@ export interface WorkflowRunState {
 /** Payload of a log-only `workflow/run` event: the complete post-change run state. */
 export interface WorkflowRunEvent {
   /** Payload version for forward-incompatible changes. */
-  readonly version: typeof WORKFLOW_EVENT_VERSION
+  readonly version: 1
   /** Complete run state after the change. */
   readonly run: WorkflowRunState
 }
@@ -125,7 +124,7 @@ export interface WorkflowRunEvent {
 /** Payload of a log-only `workflow/node` event: the complete post-change node state. */
 export interface WorkflowNodeEvent {
   /** Payload version for forward-incompatible changes. */
-  readonly version: typeof WORKFLOW_EVENT_VERSION
+  readonly version: 1
   /** Run the node belongs to. */
   readonly runId: WorkflowRunId
   /** Complete node state after the change. */
@@ -139,9 +138,3 @@ export interface WorkflowProjectionState {
   /** Most recent run id for each definition key. */
   readonly byKey: Readonly<Record<WorkflowKey, WorkflowRunId>>
 }
-
-/** Empty projection state; reused as a stable reference for unrelated events. */
-export const EMPTY_WORKFLOW_STATE: WorkflowProjectionState = Object.freeze({
-  runs: Object.freeze({}),
-  byKey: Object.freeze({}),
-})

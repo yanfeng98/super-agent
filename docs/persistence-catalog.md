@@ -89,8 +89,8 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:ultrawork/mode` | event | `876f0255badd0dffbfb2c4a5b18aab71612e64906385888587a7f4ab46bd3906` | [`{ type: "ultrawork/mode" }`](#persistence-type-sha256-876f0255badd0dffbfb2c4a5b18aab71612e64906385888587a7f4ab46bd3906) |
 | `event:user/message` | event | `80d3046184a9dfc44db3341170cf4a25ee23e0cd10b9357cba610a5a263a7b44` | [`{ type: "user/message" }`](#persistence-type-sha256-80d3046184a9dfc44db3341170cf4a25ee23e0cd10b9357cba610a5a263a7b44) |
 | `event:web/deepseek-search-llm-request` | event | `0c556c9b9f2a96238a6b9bbb99e748206cbff2ed6203041c9571f04ae5802f52` | [`{ type: "web/deepseek-search-llm-request" }`](#persistence-type-sha256-0c556c9b9f2a96238a6b9bbb99e748206cbff2ed6203041c9571f04ae5802f52) |
-| `event:workflow/node` | event | `5f6bdd26b2df91701f404be8933409b0e006a1a2216b07b01b56d3dba4dce120` | [`{ type: "workflow/node" }`](#persistence-type-sha256-5f6bdd26b2df91701f404be8933409b0e006a1a2216b07b01b56d3dba4dce120) |
-| `event:workflow/run` | event | `862ff85ef4e9ec849ce69e71885c925e9dfdca8580c5340705ba725e93dd87d3` | [`{ type: "workflow/run" }`](#persistence-type-sha256-862ff85ef4e9ec849ce69e71885c925e9dfdca8580c5340705ba725e93dd87d3) |
+| `event:workflow/node` | event | `c76934a76a776474773c99c8640d3f498533ceba92764a0cba2615c50272ef87` | [`{ type: "workflow/node" }`](#persistence-type-sha256-c76934a76a776474773c99c8640d3f498533ceba92764a0cba2615c50272ef87) |
+| `event:workflow/run` | event | `1c478e5b56d0fa315d2c7fc2c767138ae36563a3dd829f38e9474fc49c075844` | [`{ type: "workflow/run" }`](#persistence-type-sha256-1c478e5b56d0fa315d2c7fc2c767138ae36563a3dd829f38e9474fc49c075844) |
 | `event:working-directory/change` | event | `124aa62078ca3311353b39cc3bf6c75da281338be6bbf672f8b361d828cddca3` | [`{ type: "working-directory/change" }`](#persistence-type-sha256-124aa62078ca3311353b39cc3bf6c75da281338be6bbf672f8b361d828cddca3) |
 | `event:workspace-root/change` | event | `69b86a5b3408653d362631ec0e491e4047e8021d15725144721be907e8c320c2` | [`{ type: "workspace-root/change" }`](#persistence-type-sha256-69b86a5b3408653d362631ec0e491e4047e8021d15725144721be907e8c320c2) |
 | `event:workspace/changes` | event | `e308ccf867a5398e316e0af8cb6ce238a8d33a63b9b384c8250a686786285f72` | [`{ type: "workspace/changes" }`](#persistence-type-sha256-e308ccf867a5398e316e0af8cb6ce238a8d33a63b9b384c8250a686786285f72) |
@@ -6311,7 +6311,7 @@ SHA-256: `11e9ff1bda8b8f845f35b07287b4fb63fbcb6a1e418cd105940821fe7391d3cb`
 
 Array of [`WorkflowDecision`](#persistence-type-sha256-c8ef5535612985afca27e1eae9330584b1dd8b16ab73b226b476ca011eeaed46).
 
-<a id="persistence-type-sha256-c9073ccf67dfb2daea9657bf71b65fcf58f7358c1986feacf3984960dde7aa62"></a>
+<a id="persistence-type-sha256-442a1009aa4592100bc829e08db5816b2235c9a16c79f32742d16b9c008c8aa9"></a>
 
 <a id="persistence-type-packagesexperimentalworkflowsrctypestsworkflownodeevent"></a>
 
@@ -6319,17 +6319,17 @@ Array of [`WorkflowDecision`](#persistence-type-sha256-c8ef5535612985afca27e1eae
 
 ### `WorkflowNodeEvent`
 
-SHA-256: `c9073ccf67dfb2daea9657bf71b65fcf58f7358c1986feacf3984960dde7aa62`
+SHA-256: `442a1009aa4592100bc829e08db5816b2235c9a16c79f32742d16b9c008c8aa9`
 
 Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimental/workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
-| `node` | required | [`WorkflowNodeState`](#persistence-type-sha256-935a6a708919620361062e071e7bc608bac4283cf98fde0af7434ab3aca7f7a5) |
+| `node` | required | [`WorkflowNodeState`](#persistence-type-sha256-e5158497252a835af2adf226c20a309c144105c2858e834a677c119c7a1100af) |
 | `runId` | required | `string` |
 | `version` | required | `1` |
 
-<a id="persistence-type-sha256-935a6a708919620361062e071e7bc608bac4283cf98fde0af7434ab3aca7f7a5"></a>
+<a id="persistence-type-sha256-e5158497252a835af2adf226c20a309c144105c2858e834a677c119c7a1100af"></a>
 
 <a id="persistence-type-packagesexperimentalworkflowsrctypestsworkflownodestate"></a>
 
@@ -6337,7 +6337,7 @@ Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimenta
 
 ### `WorkflowNodeState`
 
-SHA-256: `935a6a708919620361062e071e7bc608bac4283cf98fde0af7434ab3aca7f7a5`
+SHA-256: `e5158497252a835af2adf226c20a309c144105c2858e834a677c119c7a1100af`
 
 Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimental/workflow/src/types.ts)
 
@@ -6349,17 +6349,18 @@ Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimenta
 | `error` | optional | `string` |
 | `id` | required | `string` |
 | `label` | optional | `string` |
+| `prompt` | optional | `string` |
 | `result` | optional | `string` |
 | `status` | required | [`WorkflowNodeStatus`](#persistence-type-sha256-2f9f503a89a9bcd93d2c30c33393e9240e3f07d6de7eb4bc8dd84469611c4bdb) |
 | `verified` | optional | `boolean` |
 
-<a id="persistence-type-sha256-564f7f29677b12580bb6ec112a29ac72f35c4b309cb500538ca445e06508f0d8"></a>
+<a id="persistence-type-sha256-38759954de8b981116be9c9504c4cdc3931948ead9ce53ca0b68b31492d24672"></a>
 
 ### `WorkflowNodeState[]`
 
-SHA-256: `564f7f29677b12580bb6ec112a29ac72f35c4b309cb500538ca445e06508f0d8`
+SHA-256: `38759954de8b981116be9c9504c4cdc3931948ead9ce53ca0b68b31492d24672`
 
-Array of [`WorkflowNodeState`](#persistence-type-sha256-935a6a708919620361062e071e7bc608bac4283cf98fde0af7434ab3aca7f7a5).
+Array of [`WorkflowNodeState`](#persistence-type-sha256-e5158497252a835af2adf226c20a309c144105c2858e834a677c119c7a1100af).
 
 <a id="persistence-type-sha256-2f9f503a89a9bcd93d2c30c33393e9240e3f07d6de7eb4bc8dd84469611c4bdb"></a>
 
@@ -6382,7 +6383,7 @@ One of:
 - `"running"`
 - `"skipped"`
 
-<a id="persistence-type-sha256-86233a65eb895bbac1af42d7e5f5b82adc6a2b8b02b1aad5eabcfd92c54c62fe"></a>
+<a id="persistence-type-sha256-6f9e2ff6700829c1cc9b8270b1a2745bdd171730f1fc0110ea59e7fd439d32ae"></a>
 
 <a id="persistence-type-packagesexperimentalworkflowsrctypestsworkflowrunevent"></a>
 
@@ -6390,16 +6391,16 @@ One of:
 
 ### `WorkflowRunEvent`
 
-SHA-256: `86233a65eb895bbac1af42d7e5f5b82adc6a2b8b02b1aad5eabcfd92c54c62fe`
+SHA-256: `6f9e2ff6700829c1cc9b8270b1a2745bdd171730f1fc0110ea59e7fd439d32ae`
 
 Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimental/workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
-| `run` | required | [`WorkflowRunState`](#persistence-type-sha256-0dc335b89a57c834274715578e697640188f15a70a10b41e839c804c926f098f) |
+| `run` | required | [`WorkflowRunState`](#persistence-type-sha256-44e736960ce5cc30b87d206f685bafd43ac913b481a7239278187224fc991396) |
 | `version` | required | `1` |
 
-<a id="persistence-type-sha256-0dc335b89a57c834274715578e697640188f15a70a10b41e839c804c926f098f"></a>
+<a id="persistence-type-sha256-44e736960ce5cc30b87d206f685bafd43ac913b481a7239278187224fc991396"></a>
 
 <a id="persistence-type-packagesexperimentalworkflowsrctypestsworkflowrunstate"></a>
 
@@ -6407,7 +6408,7 @@ Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimenta
 
 ### `WorkflowRunState`
 
-SHA-256: `0dc335b89a57c834274715578e697640188f15a70a10b41e839c804c926f098f`
+SHA-256: `44e736960ce5cc30b87d206f685bafd43ac913b481a7239278187224fc991396`
 
 Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimental/workflow/src/types.ts)
 
@@ -6418,7 +6419,7 @@ Sources: [`packages/experimental/workflow/src/types.ts`](../packages/experimenta
 | `fingerprint` | required | `string` |
 | `key` | required | `string` |
 | `name` | required | `string` |
-| `nodes` | required | [`WorkflowNodeState[]`](#persistence-type-sha256-564f7f29677b12580bb6ec112a29ac72f35c4b309cb500538ca445e06508f0d8) |
+| `nodes` | required | [`WorkflowNodeState[]`](#persistence-type-sha256-38759954de8b981116be9c9504c4cdc3931948ead9ce53ca0b68b31492d24672) |
 | `runId` | required | `string` |
 | `status` | required | [`WorkflowRunStatus`](#persistence-type-sha256-da419b77c253b459897efb2aa7c46f07cd3f2525b2cb222b69aea1165d3d8c3f) |
 | `updatedAt` | required | `number` |
@@ -11290,33 +11291,33 @@ Sources: [`packages/web/web-search-deepseek/src/provider.ts`](../packages/web/we
 | `name` | required | `"web_search"` |
 | `type` | required | `"web_search_20250305"` |
 
-<a id="persistence-type-sha256-5f6bdd26b2df91701f404be8933409b0e006a1a2216b07b01b56d3dba4dce120"></a>
+<a id="persistence-type-sha256-c76934a76a776474773c99c8640d3f498533ceba92764a0cba2615c50272ef87"></a>
 
 <a id="persistence-type-eventworkflownode"></a>
 
 ### `{ type: "workflow/node" }`
 
-SHA-256: `5f6bdd26b2df91701f404be8933409b0e006a1a2216b07b01b56d3dba4dce120`
+SHA-256: `c76934a76a776474773c99c8640d3f498533ceba92764a0cba2615c50272ef87`
 
 | Property | Presence | Type |
 |---|---|---|
-| `data` | required | [`WorkflowNodeEvent`](#persistence-type-sha256-c9073ccf67dfb2daea9657bf71b65fcf58f7358c1986feacf3984960dde7aa62) |
+| `data` | required | [`WorkflowNodeEvent`](#persistence-type-sha256-442a1009aa4592100bc829e08db5816b2235c9a16c79f32742d16b9c008c8aa9) |
 | `ignorable` | optional | `true` |
 | `seq` | required | `number` |
 | `time` | required | `number` |
 | `type` | required | `"workflow/node"` |
 
-<a id="persistence-type-sha256-862ff85ef4e9ec849ce69e71885c925e9dfdca8580c5340705ba725e93dd87d3"></a>
+<a id="persistence-type-sha256-1c478e5b56d0fa315d2c7fc2c767138ae36563a3dd829f38e9474fc49c075844"></a>
 
 <a id="persistence-type-eventworkflowrun"></a>
 
 ### `{ type: "workflow/run" }`
 
-SHA-256: `862ff85ef4e9ec849ce69e71885c925e9dfdca8580c5340705ba725e93dd87d3`
+SHA-256: `1c478e5b56d0fa315d2c7fc2c767138ae36563a3dd829f38e9474fc49c075844`
 
 | Property | Presence | Type |
 |---|---|---|
-| `data` | required | [`WorkflowRunEvent`](#persistence-type-sha256-86233a65eb895bbac1af42d7e5f5b82adc6a2b8b02b1aad5eabcfd92c54c62fe) |
+| `data` | required | [`WorkflowRunEvent`](#persistence-type-sha256-6f9e2ff6700829c1cc9b8270b1a2745bdd171730f1fc0110ea59e7fd439d32ae) |
 | `ignorable` | optional | `true` |
 | `seq` | required | `number` |
 | `time` | required | `number` |

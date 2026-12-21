@@ -10,13 +10,8 @@ import { z } from 'zod'
 import { DELEGATION_CATEGORY_IDS } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import {
-  EMPTY_WORKFLOW_STATE,
-  WORKFLOW_EVENT_VERSION,
-  type WorkflowNodeState,
-  type WorkflowProjectionState,
-  type WorkflowRunState,
-} from './types.ts'
+import { EMPTY_WORKFLOW_STATE, WORKFLOW_EVENT_VERSION } from './state.ts'
+import type { WorkflowNodeState, WorkflowProjectionState, WorkflowRunState } from './types.ts'
 import './events.ts'
 
 const decisionSchema = z.object({
@@ -35,6 +30,7 @@ const nodeStateSchema = z.object({
   dependsOn: z.array(z.string()),
   label: z.string().optional(),
   category: z.enum(DELEGATION_CATEGORY_IDS).optional(),
+  prompt: z.string().optional(),
   childName: z.string().optional(),
   result: z.string().optional(),
   error: z.string().optional(),

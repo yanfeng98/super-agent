@@ -20,14 +20,13 @@ import { SubagentError, type SubagentActivation } from '@deepseek-ai/dsh-subagen
 import { definitionFingerprint, initialNodeStates, nodeFingerprint, validateDefinition } from './definition.ts'
 import { WorkflowError } from './error.ts'
 import { workflowProjectionDefinition } from './projection.ts'
-import {
-  EMPTY_WORKFLOW_STATE,
-  WORKFLOW_EVENT_VERSION,
-  type WorkflowDefinition,
-  type WorkflowNodeState,
-  type WorkflowNodeStatus,
-  type WorkflowProjectionState,
-  type WorkflowRunState,
+import { EMPTY_WORKFLOW_STATE, WORKFLOW_EVENT_VERSION } from './state.ts'
+import type {
+  WorkflowDefinition,
+  WorkflowNodeState,
+  WorkflowNodeStatus,
+  WorkflowProjectionState,
+  WorkflowRunState,
 } from './types.ts'
 
 /** Resolved runtime configuration. */
@@ -180,8 +179,6 @@ export class WorkflowRuntime {
   private readonly activations = new Map<string, TrackedNode>()
   /** Child session ids retained after settlement so `send` can revive still-resident children. */
   private readonly childIds = new Map<string, SessionId>()
-  /** Edited prompts by run and node, applied by retry and used by the next delegation. */
-  private readonly prompts = new Map<string, string>()
   /** Sessions with a run this runtime may still drive; paused on unload. */
   private readonly liveSessions = new Set<Session>()
   /** Set on bundle unload so late child results cannot write to a disposed runtime. */
@@ -221,7 +218,6 @@ export class WorkflowRuntime {
       this.liveSessions.clear()
       this.activations.clear()
       this.childIds.clear()
-      this.prompts.clear()
     }, 'workflow.runtime.dispose()')
   }
 
@@ -433,7 +429,7 @@ export class WorkflowRuntime {
       const prerequisites = node.dependsOn ?? []
       if (!prerequisites.every(id => current.nodes.find(entry => entry.id === id)?.status === 'completed')) continue
       const category = node.category === undefined ? undefined : resolveDelegationCategory(node.category)
-      const prompt = composeDelegationPrompt(this.prompts.get(key) ?? node.prompt, category)
+      const prompt = composeDelegationPrompt(state.prompt ?? node.prompt, category)
       this.starting.add(key)
       try {
         let cwd: string | undefined
@@ -447,7 +443,7 @@ export class WorkflowRuntime {
               status: 'failed',
               error: `worktree isolation failed: ${error instanceof Error ? error.message : String(error)}`,
             }
-            session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: failed })
+            this.failNode(current, failed, session)
             current = this.stateOf(session).runs[run.runId] ?? run
             continue
           }
@@ -546,18 +542,28 @@ export class WorkflowRuntime {
     const current = run.nodes.find(node => node.id === nodeId)
     if (current?.status !== 'running') return
     const failed: WorkflowNodeState = { ...restatus(current, status), error }
-    tracked.session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId, node: failed })
-    const nodes = run.nodes.map((node) => {
-      if (node.id === nodeId) return failed
-      if (node.status !== 'pending' || !ancestorsOf(run, node.id).has(nodeId)) return node
-      const skipped: WorkflowNodeState = restatus(node, 'skipped')
-      tracked.session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId, node: skipped })
-      return skipped
-    })
-    const advanced = this.settle(run, nodes, tracked.session)
+    const advanced = this.failNode(run, failed, tracked.session)
     if (advanced.status === 'running') {
       void this.schedule(advanced, tracked.session, tracked.agent, new AbortController().signal)
     }
+  }
+
+  /**
+   * Record a definitive node failure, skip its unfinished dependents, and
+   * settle the run once no work remains.
+   */
+  private failNode(
+    run: WorkflowRunState, failed: WorkflowNodeState, session: Session,
+  ): WorkflowRunState {
+    session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: failed })
+    const nodes = run.nodes.map((node) => {
+      if (node.id === failed.id) return failed
+      if (node.status !== 'pending' || !ancestorsOf(run, node.id).has(failed.id)) return node
+      const skipped: WorkflowNodeState = restatus(node, 'skipped')
+      session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: skipped })
+      return skipped
+    })
+    return this.settle(run, nodes, session)
   }
 
   /**
@@ -660,6 +666,9 @@ export class WorkflowRuntime {
       const index = nodes.findIndex(node => node.id === entry.id)
       if (index === -1) throw new WorkflowError(`unknown node "${entry.id}"`, 'NODE_NOT_FOUND')
       const current = nodes[index] as WorkflowNodeState
+      if (current.status !== 'running' && current.status !== 'completed') {
+        throw new WorkflowError(`node "${entry.id}" has no deliverable to verify`, 'NODE_NOT_RUNNING')
+      }
       nodes[index] = {
         ...current,
         status: 'completed',
@@ -745,11 +754,11 @@ export class WorkflowRuntime {
       if (node.status !== 'skipped') continue
       const hasFailedAncestor = [...ancestorsOf(run, node.id)].some((id) => {
         const ancestor = byId.get(id)
-        return ancestor?.status === 'failed' && targetIds.has(id)
+        return (ancestor?.status === 'failed' || ancestor?.status === 'cancelled') && targetIds.has(id)
       })
       if (!hasFailedAncestor) {
         throw new WorkflowError(
-          `skipped node "${node.id}" needs a failed ancestor in the same retry batch`, 'NODE_SKIPPED',
+          `skipped node "${node.id}" needs a failed or cancelled ancestor in the same retry batch`, 'NODE_SKIPPED',
         )
       }
     }
@@ -759,8 +768,7 @@ export class WorkflowRuntime {
     const nodes = run.nodes.map((node) => {
       if (targetIds.has(node.id)) {
         const edit = edits.get(node.id)
-        if (edit !== undefined) this.prompts.set(nodeKey(run.runId, node.id), edit)
-        return restatus(node, 'pending')
+        return { ...restatus(node, 'pending'), ...edit === undefined ? {} : { prompt: edit } }
       }
       if (node.status === 'skipped' && [...ancestorsOf(run, node.id)].some(id => targetIds.has(id))) {
         return restatus(node, 'pending')
@@ -821,14 +829,19 @@ export class WorkflowRuntime {
     return { ...runResult('cancel', next), reason }
   }
 
-  /** Current definition of a run, with edited retry prompts applied. */
-  private definitionOf(runId: string): WorkflowDefinition | undefined {
-    const definition = this.definitions.get(runId)
-    if (definition === undefined || this.prompts.size === 0) return definition
+  /** Current definition of a run, with retry-edited prompts applied from logged node state. */
+  private definitionOf(run: WorkflowRunState): WorkflowDefinition | undefined {
+    const definition = this.definitions.get(run.runId)
+    if (definition === undefined) return definition
+    const edited = new Map<string, string>()
+    for (const node of run.nodes) {
+      if (node.prompt !== undefined) edited.set(node.id, node.prompt)
+    }
+    if (edited.size === 0) return definition
     return {
       ...definition,
       nodes: definition.nodes.map((node) => {
-        const prompt = this.prompts.get(nodeKey(runId, node.id))
+        const prompt = edited.get(node.id)
         return prompt === undefined ? node : { ...node, prompt }
       }),
     }
@@ -906,8 +919,14 @@ export class WorkflowRuntime {
     const run = this.stateOf(session).runs[input.runId]
     if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
     const definition = validateDefinition(input.definition)
-    const previous = this.definitionOf(run.runId)
+    if (definition.key !== run.key) {
+      throw new WorkflowError('amend cannot change the run key', 'DEFINITION_MISMATCH')
+    }
+    const previous = this.definitionOf(run)
     if (previous === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    if (JSON.stringify(definition.decisions ?? null) !== JSON.stringify(run.decisions ?? null)) {
+      await this.askDecisions(definition, agent, signal)
+    }
 
     const priorNodes = new Map(previous.nodes.map(node => [node.id, node]))
     const states = new Map(run.nodes.map(node => [node.id, node]))
@@ -962,7 +981,6 @@ export class WorkflowRuntime {
       ...definition.decisions === undefined ? {} : { decisions: definition.decisions },
     }
     this.definitions.set(run.runId, definition)
-    for (const id of rerun) this.prompts.delete(nodeKey(run.runId, id))
     if (rerun.size > 0 || fingerprint !== run.fingerprint || next.name !== run.name) {
       session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
     }

@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-21-workflow-retry-prompt.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-21-workflow-retry-prompt.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-12-21-workflow-retry-prompt:
+  en: adb43f13e308322d
+  zh: 9b59014d4e6e8706
+/2026-12-21-workflow-retry-prompt/summary:
+  en: 8e736711d0ed97b6
+  zh: 6d00a50308dcbf0e
+/2026-12-21-workflow-retry-prompt/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-21-workflow-retry-prompt/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-21-workflow-retry-prompt/compatibility:
+  en: 36ffc7a069b4a1ce
+  zh: cd39aaa5ef88e7e7
+/2026-12-21-workflow-retry-prompt/verification:
+  en: b8f17f6a18af1a26
+  zh: cec8c53c7bf67c78
+/2026-12-21-workflow-retry-prompt/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269
