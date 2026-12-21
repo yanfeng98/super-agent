@@ -27,9 +27,8 @@ Run one phase of a large job as a dependency-ordered graph of self-contained tas
 
 Enable the Workflow orchestration bundle in the Plugins page. Profiles without the Web application may select `@deepseek-ai/dsh-workflow` in `dsh.profile.bundles`; the patch loads the experimental worktree runtime and this plugin together. Turning the bundle off unmounts the workflow tool and the `/workflow` command without changing any stored Session.
 
-The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, an optional `label`, and an optional `writesFiles` flag. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified.
-
-Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves. Independent nodes start together in a wave; verifying a node starts the nodes that waited on it. Running nodes stay within the configured concurrency cap (default four, also bounded by live subagent capacity), and nodes beyond the cap queue instead of failing.
+The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, an optional `label`, and an optional `writesFiles` flag. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified. `retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; a skipped node needs a failed ancestor in the same retry batch. `cancel` stops a running run with a reason recorded in the log-only node events.
+Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves. Independent nodes start together in a wave; verifying a node starts the nodes that waited on it. Running nodes stay within the configured concurrency cap (default four, also bounded by live subagent capacity), and nodes beyond the cap queue instead of failing. A child that ends without completing fails its node, skips its unfinished dependents, and settles the run; the main agent can then `retry` or `cancel` it. A cancelled run accepts no further verification or scheduling.
 
 A node that sets `writesFiles` runs in its own Git worktree created from a pinned local commit. The main agent returns to the source checkout before the child starts, so parallel write nodes cannot collide and their changes never reach the source checkout. The `workspace-write` boundary follows the node's worktree. Read-only nodes need no worktree. The main agent aggregates results; branches are never auto-merged and no commit is made automatically.
 
@@ -60,7 +59,7 @@ None.
 
 #### What the model sees
 
-The tool has one `action` discriminator and a bounded structured result. Its description states that a node report is a claim and that verification and the human commit gate are required.
+The tool has one `action` discriminator and a bounded structured result. Its description states that a node report is a claim, that verification and the human commit gate are required, and that retry and cancel recover a settled run.
 
 #### Token effect
 
@@ -74,5 +73,4 @@ Unchanged tool schemas retain their request prefix. Calls append after prior his
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Recovery verbs and the live Web DAG viewer arrive in later slices.
-- Run state is scoped to one Session; no cross-Session viewer is available.
+- The `send` and `amend` recovery verbs and the live Web DAG viewer arrive in later slices.- Run state is scoped to one Session; no cross-Session viewer is available.

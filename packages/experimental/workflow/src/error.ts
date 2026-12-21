@@ -13,6 +13,12 @@ export type WorkflowErrorCode =
   | 'RUN_NOT_FOUND'
   | 'NODE_NOT_FOUND'
   | 'NOTHING_TO_VERIFY'
+  | 'RUN_STILL_RUNNING'
+  | 'RUN_NOT_RUNNING'
+  | 'NODE_ALREADY_COMPLETED'
+  | 'NODE_STILL_RUNNING'
+  | 'NODE_SKIPPED'
+  | 'NOTHING_TO_RETRY'
 
 /** A typed workflow domain failure carrying a stable machine code. */
 export class WorkflowError extends HarnessError {}

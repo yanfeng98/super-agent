@@ -57,7 +57,7 @@
 | `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | 四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准 subagent 委派和控制工具之外增加任务板指导。标准 subagent 控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。 |
 | `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`、`owning Agent session` | `tool/call`、`todo/write`、`tool/result` | - | todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。 |
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
-| `@deepseek-ai/dsh-workflow` | `workflow` | `ctx.tools`, `ctx.commands`, `ctx.subagents`, `ctx.sessionProjections`, `ctx.userQuestions`, `ctx.worktrees (bundle gate)`, `a calling Agent` | `tool/call`, `workflow/run`, `workflow/node`, `tool/result` | - | 通过可选的工作流编排组合包启用。`define` 在启动前校验依赖有序的节点图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理并只追加提示词级类别指导；`snapshot` 读取投影状态；`verify` 记录主代理的真实检查后运行才算完成。运行与节点状态仅写入日志、不进入模型历史；系统不自动提交。 |
+| `@deepseek-ai/dsh-workflow` | `workflow` | `ctx.tools`, `ctx.commands`, `ctx.subagents`, `ctx.sessionProjections`, `ctx.userQuestions`, `ctx.worktrees (bundle gate)`, `a calling Agent` | `tool/call`, `workflow/run`, `workflow/node`, `tool/result` | - | 通过可选的工作流编排组合包启用。`define` 在启动前校验依赖有序的节点图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理并只追加提示词级类别指导；`snapshot` 读取投影状态；`verify` 记录主代理的真实检查后运行才算完成；`retry` 重新尝试失败或取消的节点，`cancel` 带原因停止运行。运行与节点状态仅写入日志、不进入模型历史；系统不自动提交。 |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 
@@ -3188,20 +3188,21 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 ### `workflow`
 
-驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。本工具从不提交或合并，每次提交仍需本人明确批准。
-
+驱动大型任务某一阶段的依赖有序工作流运行。`define` 在启动前校验由自包含节点提示词与委派类别组成的图；`start` 按 key 幂等启动，把就绪节点委派给进程内子代理，并把类别指导追加到子代初始提示词，不改变模型、提供方、推理强度或权限。设置 `writesFiles` 的节点在从固定本地提交创建的独立工作树中运行，只读节点在源检出目录中运行。并行写节点互不冲突，分支不会自动合并，`workspace-write` 边界跟随各节点的工作树。节点报告只是声明而非证明：请自行执行真实检查（测试、构建或产物读取），并通过 `verify` 记录证据后运行才算完成。`retry` 重新尝试失败或取消的节点（也可指定子集并附带改后提示词）并复用已完成结果；`cancel` 停止运行并记录原因。本工具从不提交或合并，每次提交仍需本人明确批准。
 ```json
 {
   "type": "object",
   "properties": {
     "action": {
       "type": "string",
-      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes.",
+      "description": "Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason.",
       "enum": [
         "define",
         "start",
         "snapshot",
-        "verify"
+        "verify",
+        "retry",
+        "cancel"
       ]
     },
     "definition": {
@@ -3325,7 +3326,40 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
     },
     "runId": {
       "type": "string",
-      "description": "Run id for `snapshot` and `verify`, returned by `start`."
+      "description": "Run id for `snapshot`, `verify`, `retry`, and `cancel`, returned by `start`."
+    },
+    "nodeIds": {
+      "type": "array",
+      "description": "Optional node-id subset for `retry`. Omit it to retry every failed or cancelled node.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prompts": {
+      "type": "array",
+      "description": "Optional edited prompts for `retry`; each id must be in the retry batch.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Node id whose prompt is replaced."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Replacement self-contained prompt."
+          }
+        },
+        "required": [
+          "id",
+          "prompt"
+        ]
+      }
+    },
+    "reason": {
+      "type": "string",
+      "description": "Required non-empty reason for `cancel`, recorded in the run log."
     },
     "key": {
       "type": "string",

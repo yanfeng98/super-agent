@@ -12,11 +12,11 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type { CreatedWorktree } from '@deepseek-ai/dsh-experimental-worktree'
-import { ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { composeDelegationPrompt, resolveDelegationCategory } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
 import type {} from '@deepseek-ai/dsh-user-questions'
-import { SubagentError } from '@deepseek-ai/dsh-subagent'
+import { SubagentError, type SubagentActivation } from '@deepseek-ai/dsh-subagent'
 import { definitionFingerprint, initialNodeStates, validateDefinition } from './definition.ts'
 import { WorkflowError } from './error.ts'
 import { workflowProjectionDefinition } from './projection.ts'
@@ -25,6 +25,7 @@ import {
   WORKFLOW_EVENT_VERSION,
   type WorkflowDefinition,
   type WorkflowNodeState,
+  type WorkflowNodeStatus,
   type WorkflowProjectionState,
   type WorkflowRunState,
 } from './types.ts'
@@ -77,6 +78,8 @@ export interface WorkflowActionResult {
   }[]
   /** Whether a keyed `snapshot` found a run. */
   readonly found?: boolean
+  /** Reason supplied to `cancel`, echoed for the caller. */
+  readonly reason?: string
 }
 
 /** Resolve the calling agent's session or throw a typed tool-context failure. */
@@ -106,6 +109,44 @@ function runResult(action: string, run: WorkflowRunState, reused?: boolean): Wor
   }
 }
 
+/** Rebuild a node with only its identity fields and a new status, dropping stale claims and errors. */
+function restatus(node: WorkflowNodeState, status: WorkflowNodeStatus): WorkflowNodeState {
+  return {
+    id: node.id,
+    status,
+    dependsOn: node.dependsOn,
+    ...node.label === undefined ? {} : { label: node.label },
+    ...node.category === undefined ? {} : { category: node.category },
+  }
+}
+
+/** Stable key for one node's live activation and edited prompt. */
+function nodeKey(runId: string, nodeId: string): string {
+  return `${runId}:${nodeId}`
+}
+
+/** Transitive prerequisite ids of one node, excluding the node itself. */
+function ancestorsOf(run: WorkflowRunState, id: string): ReadonlySet<string> {
+  const byId = new Map(run.nodes.map(node => [node.id, node]))
+  const result = new Set<string>()
+  const visit = (nodeId: string): void => {
+    for (const dependency of byId.get(nodeId)?.dependsOn ?? []) {
+      if (result.has(dependency)) continue
+      result.add(dependency)
+      visit(dependency)
+    }
+  }
+  visit(id)
+  return result
+}
+
+/** One live child and the owners needed to record its terminal outcome. */
+interface TrackedNode {
+  readonly activation: SubagentActivation
+  readonly session: Session
+  readonly agent: Agent
+}
+
 /**
  * Owns the private projection handle and the active run definitions. The
  * Cordis fiber releases the projection registration when this plugin unloads.
@@ -122,7 +163,12 @@ export class WorkflowRuntime {
   private worktreeCounter = 0
   /** Serializes creation so the main agent returns to the source checkout before the next node. */
   private worktreeChain: Promise<void> = Promise.resolve()
-
+  /** Live children by run and node; cancel stops them and results settle them. */
+  private readonly activations = new Map<string, TrackedNode>()
+  /** Edited prompts by run and node, applied by retry and used by the next delegation. */
+  private readonly prompts = new Map<string, string>()
+  /** Set on bundle unload so late child results cannot write to a disposed runtime. */
+  private disposed = false
   /**
    * @param ctx - host context carrying the injected services.
    * @param config - resolved provider and concurrency limit.
@@ -132,6 +178,11 @@ export class WorkflowRuntime {
   /** Await projection registration before the tool or command is exposed. */
   async start(): Promise<void> {
     this.handle = await this.ctx.sessionProjections.register(workflowProjectionDefinition)
+    this.ctx.effect(() => () => {
+      this.disposed = true
+      this.activations.clear()
+      this.prompts.clear()
+    }, 'workflow.runtime.dispose()')
   }
 
   /**
@@ -256,25 +307,28 @@ export class WorkflowRuntime {
   /**
    * Start pending nodes whose prerequisites are settled, in waves. Running
    * nodes are bounded by the configured cap and by the caller's live subagent
-   * capacity; nodes over either bound stay pending for a later wave.
+   * capacity; nodes over either bound stay pending for a later wave. A run that
+   * is no longer running never starts another node.
    */
   private async schedule(run: WorkflowRunState, session: Session, agent: Agent, signal: AbortSignal): Promise<void> {
     const definition = this.definitions.get(run.runId)
     if (definition === undefined) return
     let current = this.stateOf(session).runs[run.runId] ?? run
+    if (current.status !== 'running') return
     for (const node of definition.nodes) {
+      if (current.status !== 'running') return
       const active = current.nodes.filter(entry => entry.status === 'running').length
       if (active >= this.config.maxActiveNodes) break
       const capacity = this.ctx.subagents.capacityOf(agent)
       if (capacity.running >= capacity.limit) break
-      const key = `${run.runId}:${node.id}`
+      const key = nodeKey(run.runId, node.id)
       if (this.starting.has(key)) continue
       const state = current.nodes.find(entry => entry.id === node.id)
       if (state?.status !== 'pending') continue
       const prerequisites = node.dependsOn ?? []
       if (!prerequisites.every(id => current.nodes.find(entry => entry.id === id)?.status === 'completed')) continue
       const category = node.category === undefined ? undefined : resolveDelegationCategory(node.category)
-      const prompt = composeDelegationPrompt(node.prompt, category)
+      const prompt = composeDelegationPrompt(this.prompts.get(key) ?? node.prompt, category)
       this.starting.add(key)
       try {
         let cwd: string | undefined
@@ -302,8 +356,11 @@ export class WorkflowRuntime {
           delivery: 'parent',
           ...cwd === undefined ? {} : { cwd },
         })
+        const tracked: TrackedNode = { activation: started, session, agent }
         const running: WorkflowNodeState = { ...state, status: 'running', childName: started.name }
         session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: running })
+        this.activations.set(key, tracked)
+        void this.observeResult(run.runId, node.id, tracked)
         current = this.stateOf(session).runs[run.runId] ?? run
       } catch (error) {
         if (error instanceof SubagentError && error.code === 'ACTIVATION_LIMIT_REACHED') break
@@ -350,7 +407,70 @@ export class WorkflowRuntime {
   }
 
   /**
-   * One-off status read of a run by id or definition key.
+   * Fold a child's terminal outcome into node state. A completed child leaves
+   * its claim unverified; any other reason or a rejected result fails the node.
+   */
+  private async observeResult(runId: string, nodeId: string, tracked: TrackedNode): Promise<void> {
+    let status: 'failed' | 'cancelled' | undefined
+    let error = ''
+    try {
+      const result = await tracked.activation.result
+      if (result.stopReason !== 'completed') {
+        status = result.stopReason === 'aborted' ? 'cancelled' : 'failed'
+        error = result.diagnostic === undefined ? `the child ended with ${result.stopReason}` : result.diagnostic
+      }
+    } catch (cause) {
+      status = 'failed'
+      error = cause instanceof Error ? cause.message : String(cause)
+    } finally {
+      this.activations.delete(nodeKey(runId, nodeId))
+    }
+    if (status !== undefined && !this.disposed) this.recordNodeFailure(runId, nodeId, status, error, tracked)
+  }
+
+  /** Fail one node, skip its unfinished dependents, and settle the run when no work remains. */
+  private recordNodeFailure(
+    runId: string, nodeId: string, status: 'failed' | 'cancelled', error: string, tracked: TrackedNode,
+  ): void {
+    const run = this.stateOf(tracked.session).runs[runId]
+    if (run === undefined || run.status !== 'running') return
+    const current = run.nodes.find(node => node.id === nodeId)
+    if (current?.status !== 'running') return
+    const failed: WorkflowNodeState = { ...restatus(current, status), error }
+    tracked.session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId, node: failed })
+    const nodes = run.nodes.map((node) => {
+      if (node.id === nodeId) return failed
+      if (node.status !== 'pending' || !ancestorsOf(run, node.id).has(nodeId)) return node
+      const skipped: WorkflowNodeState = restatus(node, 'skipped')
+      tracked.session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId, node: skipped })
+      return skipped
+    })
+    const advanced = this.settle(run, nodes, tracked.session)
+    if (advanced.status === 'running') {
+      void this.schedule(advanced, tracked.session, tracked.agent, new AbortController().signal)
+    }
+  }
+
+  /**
+   * Settle a running run once no node is running and no pending node can start.
+   * Appends one run event on a status change and leaves other state references intact.
+   */
+  private settle(run: WorkflowRunState, nodes: readonly WorkflowNodeState[], session: Session): WorkflowRunState {
+    if (run.status !== 'running') return run
+    if (nodes.some(node => node.status === 'running')) return run
+    const schedulable = nodes.some(node => node.status === 'pending'
+      && node.dependsOn.every(id => nodes.find(entry => entry.id === id)?.status === 'completed'))
+    if (schedulable) return run
+    const status = nodes.every(node => node.status === 'completed' && node.verified === true)
+      ? 'completed'
+      : nodes.some(node => node.status === 'failed' || node.status === 'cancelled') ? 'failed' : run.status
+    if (status === run.status) return run
+    const settled: WorkflowRunState = { ...run, nodes, status, updatedAt: Date.now() }
+    session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: settled })
+    return settled
+  }
+
+  /**   * One-off status read of a run by id or definition key.
    * @param args - untrusted `snapshot` arguments.
    * @param agent - calling agent whose Session owns the run.
    * @returns bounded current state, or `found: false` for an unknown run.
@@ -384,6 +504,7 @@ export class WorkflowRuntime {
     if (typeof input.runId !== 'string') throw new WorkflowError('verify requires a runId', 'RUN_NOT_FOUND')
     const run = this.stateOf(session).runs[input.runId]
     if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    if (run.status === 'cancelled') throw new WorkflowError('a cancelled run cannot advance', 'RUN_NOT_RUNNING')
     if (!Array.isArray(input.nodes) || input.nodes.length === 0) {
       throw new WorkflowError('verify requires at least one checked node', 'NOTHING_TO_VERIFY')
     }
@@ -413,13 +534,149 @@ export class WorkflowRuntime {
     const next: WorkflowRunState = {
       ...run,
       nodes,
-      status: completed ? 'completed' : 'running',
+      status: completed ? 'completed' : run.status,
       updatedAt: Date.now(),
     }
     session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
-    if (next.status === 'running') await this.schedule(next, session, agent, signal)
-    const settled = this.stateOf(session).runs[next.runId] ?? next
+    const advanced = completed ? next : this.settle(next, nodes, session)
+    if (advanced.status === 'running') await this.schedule(advanced, session, agent, signal)
+    const settled = this.stateOf(session).runs[advanced.runId] ?? advanced
     return runResult('verify', settled, completed ? false : undefined)
+  }
+
+  /** Read an optional list of non-empty node ids, or report an argument violation. */
+  private readNodeIds(value: unknown, label: string): readonly string[] | undefined {
+    if (value === undefined) return undefined
+    if (!Array.isArray(value) || value.some(id => typeof id !== 'string' || id.trim() === '')) {
+      throw new ToolArgsError([`\`${label}\` must be an array of non-empty node ids`])
+    }
+    return value as string[]
+  }
+
+  /** Read optional prompt edits as `{ id, prompt }` items, or report an argument violation. */
+  private readPrompts(value: unknown): ReadonlyMap<string, string> {
+    if (value === undefined) return new Map()
+    const invalid = '`retry.prompts` must be a list of { id, prompt } with non-empty strings'
+    if (!Array.isArray(value)) throw new ToolArgsError([invalid])
+    const entries = value.map((item) => {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) throw new ToolArgsError([invalid])
+      const entry = item as Record<string, unknown>
+      if (typeof entry.id !== 'string' || entry.id.trim() === ''
+        || typeof entry.prompt !== 'string' || entry.prompt.trim() === '') throw new ToolArgsError([invalid])
+      return [entry.id, entry.prompt] as const
+    })
+    return new Map(entries)
+  }
+
+  /**
+   * Retry failed or cancelled nodes, or a named subset, reusing completed results.
+   * A skipped node is admissible only when the same batch retries a failed
+   * ancestor; a completed node or a still-running run is refused.
+   * @param args - untrusted `retry` arguments.
+   * @param agent - calling agent whose Session owns the run.
+   * @param signal - caller cancellation for the retry wave.
+   * @returns the run snapshot after the retry wave started.
+   */
+  async retry(args: unknown, agent: Agent | undefined, signal: AbortSignal): Promise<WorkflowActionResult> {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
+    const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
+    if (typeof input.runId !== 'string') throw new WorkflowError('retry requires a runId', 'RUN_NOT_FOUND')
+    const run = this.stateOf(session).runs[input.runId]
+    if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    if (run.status === 'running') throw new WorkflowError('a running run cannot be retried', 'RUN_STILL_RUNNING')
+    const requested = this.readNodeIds(input.nodeIds, 'retry.nodeIds')
+    const edits = this.readPrompts(input.prompts)
+    const byId = new Map(run.nodes.map(node => [node.id, node]))
+    const targets = requested === undefined
+      ? run.nodes.filter(node => node.status === 'failed' || node.status === 'cancelled')
+      : requested.map((id) => {
+        const node = byId.get(id)
+        if (node === undefined) throw new WorkflowError(`unknown node "${id}"`, 'NODE_NOT_FOUND')
+        if (node.status === 'completed') throw new WorkflowError(`node "${id}" is already completed`, 'NODE_ALREADY_COMPLETED')
+        if (node.status === 'running') throw new WorkflowError(`node "${id}" is still running`, 'NODE_STILL_RUNNING')
+        return node
+      })
+    if (targets.length === 0) throw new WorkflowError('no failed or cancelled node to retry', 'NOTHING_TO_RETRY')
+    const targetIds = new Set(targets.map(node => node.id))
+    for (const node of targets) {
+      if (node.status !== 'skipped') continue
+      const hasFailedAncestor = [...ancestorsOf(run, node.id)].some((id) => {
+        const ancestor = byId.get(id)
+        return ancestor?.status === 'failed' && targetIds.has(id)
+      })
+      if (!hasFailedAncestor) {
+        throw new WorkflowError(
+          `skipped node "${node.id}" needs a failed ancestor in the same retry batch`, 'NODE_SKIPPED',
+        )
+      }
+    }
+    for (const id of edits.keys()) {
+      if (!targetIds.has(id)) throw new WorkflowError(`prompt edit targets node "${id}" outside the retry batch`, 'NODE_NOT_FOUND')
+    }
+    const nodes = run.nodes.map((node) => {
+      if (targetIds.has(node.id)) {
+        const edit = edits.get(node.id)
+        if (edit !== undefined) this.prompts.set(nodeKey(run.runId, node.id), edit)
+        return restatus(node, 'pending')
+      }
+      if (node.status === 'skipped' && [...ancestorsOf(run, node.id)].some(id => targetIds.has(id))) {
+        return restatus(node, 'pending')
+      }
+      return node
+    })
+    nodes.forEach((node, index) => {
+      if (node === run.nodes[index]) return
+      session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node })
+    })
+    const next: WorkflowRunState = { ...run, nodes, status: 'running', updatedAt: Date.now() }
+    session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
+    await this.schedule(next, session, agent, signal)
+    return runResult('retry', this.stateOf(session).runs[run.runId] ?? next)
+  }
+
+  /**
+   * Stop a running run with a recorded reason. Running and pending nodes carry
+   * the reason in their log-only error detail, live children are interrupted,
+   * and no later action advances the run.
+   * @param args - untrusted `cancel` arguments.
+   * @param agent - calling agent whose Session owns the run.
+   * @returns the cancelled run snapshot.
+   */
+  cancel(args: unknown, agent: Agent | undefined): WorkflowActionResult {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
+    const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
+    if (typeof input.runId !== 'string') throw new WorkflowError('cancel requires a runId', 'RUN_NOT_FOUND')
+    const reason = typeof input.reason === 'string' ? input.reason.trim() : ''
+    if (reason === '') throw new ToolArgsError(['`cancel.reason` must be a non-empty string'])
+    const run = this.stateOf(session).runs[input.runId]
+    if (run === undefined) throw new WorkflowError(`unknown run "${input.runId}"`, 'RUN_NOT_FOUND')
+    if (run.status !== 'running' && run.status !== 'paused') {
+      throw new WorkflowError(`run "${run.runId}" is not running`, 'RUN_NOT_RUNNING')
+    }
+    for (const node of run.nodes) {
+      if (node.status !== 'running') continue
+      const tracked = this.activations.get(nodeKey(run.runId, node.id))
+      if (tracked === undefined) continue
+      try {
+        this.ctx.subagents.interrupt(tracked.activation.childId, { kind: 'ancestor', agent })
+      } catch (_interruptFailed) {
+        // A child that already settled needs no signal; the node still records cancellation.
+      }
+    }
+    const detail = `Cancelled: ${reason}`
+    const nodes = run.nodes.map((node) => {
+      if (node.status !== 'running' && node.status !== 'pending') return node
+      return { ...restatus(node, 'cancelled'), error: detail }
+    })
+    nodes.forEach((node, index) => {
+      if (node === run.nodes[index]) return
+      session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node })
+    })
+    const next: WorkflowRunState = { ...run, nodes, status: 'cancelled', updatedAt: Date.now() }
+    session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
+    return { ...runResult('cancel', next), reason }
   }
 
   /**

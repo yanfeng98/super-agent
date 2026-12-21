@@ -13,15 +13,15 @@ import {
 } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { WorkflowRuntime } from './service.ts'
 
-const WORKFLOW_ACTIONS = ['define', 'start', 'snapshot', 'verify'] as const
+const WORKFLOW_ACTIONS = ['define', 'start', 'snapshot', 'verify', 'retry', 'cancel'] as const
 
-/** Tool surface: definition, run id, and verification arguments. */
+/** Tool surface: definition, run id, verification, retry, and cancellation arguments. */
 const PARAMETERS = {
   action: {
     type: 'string',
     required: true,
     enum: [...WORKFLOW_ACTIONS],
-    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes.',
+    description: 'Operation. `define` validates a definition without starting; `start` idempotently creates or reuses a run and delegates ready nodes; `snapshot` reads current status; `verify` records your real-check evidence for one or more nodes; `retry` re-attempts failed or cancelled nodes while reusing completed results; `cancel` stops a running run with a recorded reason.',
   },
   definition: {
     type: 'object',
@@ -93,7 +93,21 @@ const PARAMETERS = {
       },
     },
   },
-  runId: { type: 'string', description: 'Run id for `snapshot` and `verify`, returned by `start`.' },
+  runId: { type: 'string', description: 'Run id for `snapshot`, `verify`, `retry`, and `cancel`, returned by `start`.' },
+  nodeIds: { type: 'array', description: 'Optional node-id subset for `retry`. Omit it to retry every failed or cancelled node.', items: { type: 'string' } },
+  prompts: {
+    type: 'array',
+    description: 'Optional edited prompts for `retry`; each id must be in the retry batch.',
+    items: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', required: true, description: 'Node id whose prompt is replaced.' },
+        prompt: { type: 'string', required: true, description: 'Replacement self-contained prompt.' },
+      },
+    },
+  },
+  reason: { type: 'string', description: 'Required non-empty reason for `cancel`, recorded in the run log.' },
   key: { type: 'string', description: 'Definition key to read the latest run with `snapshot` when no runId is given.' },
   nodes: {
     type: 'array',
@@ -125,6 +139,7 @@ const OUTPUT_SCHEMA = {
     nodeCount: { type: 'number' },
     decisions: { type: 'array', items: { type: 'string' } },
     found: { type: 'boolean' },
+    reason: { type: 'string' },
     nodes: {
       type: 'array',
       items: {
@@ -147,6 +162,7 @@ const DESCRIPTION = 'Drive one dependency-ordered workflow run for a phase of a 
   + '`start` is idempotent by key, launches ready nodes as in-process subagents with category guidance appended to each child\'s initial prompt, and changes no model, provider, effort, or permissions. '
   + 'A node with `writesFiles` runs in its own worktree from a pinned local commit; read-only nodes run in the source checkout. Parallel write nodes cannot collide, branches are never auto-merged, and the workspace-write boundary follows each node\'s worktree. '
   + 'A node report is a claim, not proof: perform a real check (test, build, or artifact read) yourself and call `verify` with evidence before the run counts as done. '
+  + '`retry` re-attempts failed or cancelled nodes, or a named subset with optional edited prompts, and reuses completed results; `cancel` stops a running run and records your reason. '
   + 'This tool never commits or merges; every commit still requires the person\'s explicit approval.'
 
 /**
@@ -171,6 +187,8 @@ export function defineWorkflowTool(runtime: WorkflowRuntime, toolName: string): 
         case 'start': return runtime.startRun(args, exec.agent, exec.signal)
         case 'snapshot': return runtime.snapshot(args, exec.agent)
         case 'verify': return await runtime.verify(args, exec.agent, exec.signal)
+        case 'retry': return await runtime.retry(args, exec.agent, exec.signal)
+        case 'cancel': return runtime.cancel(args, exec.agent)
         default: throw new ToolArgsError([`unsupported workflow action: ${String(args.action)}`])
       }
     },
