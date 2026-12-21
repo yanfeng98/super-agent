@@ -15,7 +15,7 @@ import { ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { composeDelegationPrompt, resolveDelegationCategory } from '@deepseek-ai/dsh-tool-subagent/category'
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
 import type {} from '@deepseek-ai/dsh-user-questions'
-import type {} from '@deepseek-ai/dsh-subagent'
+import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import { definitionFingerprint, initialNodeStates, validateDefinition } from './definition.ts'
 import { WorkflowError } from './error.ts'
 import { workflowProjectionDefinition } from './projection.ts'
@@ -113,6 +113,8 @@ export class WorkflowRuntime {
   private handle: ProjectionHandle<WorkflowProjectionState> | undefined
   private readonly definitions = new Map<string, WorkflowDefinition>()
   private counter = 0
+  /** Node ids with a start in flight, so concurrent waves cannot delegate one node twice. */
+  private readonly starting = new Set<string>()
 
   /**
    * @param ctx - host context carrying the injected services.
@@ -244,31 +246,47 @@ export class WorkflowRuntime {
     }
   }
 
-  /** Start pending nodes whose prerequisites are settled, up to the configured cap. */
+  /**
+   * Start pending nodes whose prerequisites are settled, in waves. Running
+   * nodes are bounded by the configured cap and by the caller's live subagent
+   * capacity; nodes over either bound stay pending for a later wave.
+   */
   private async schedule(run: WorkflowRunState, session: Session, agent: Agent, signal: AbortSignal): Promise<void> {
     const definition = this.definitions.get(run.runId)
     if (definition === undefined) return
-    const current = this.stateOf(session).runs[run.runId] ?? run
-    let active = current.nodes.filter(node => node.status === 'running').length
+    let current = this.stateOf(session).runs[run.runId] ?? run
     for (const node of definition.nodes) {
+      const active = current.nodes.filter(entry => entry.status === 'running').length
       if (active >= this.config.maxActiveNodes) break
+      const capacity = this.ctx.subagents.capacityOf(agent)
+      if (capacity.running >= capacity.limit) break
+      const key = `${run.runId}:${node.id}`
+      if (this.starting.has(key)) continue
       const state = current.nodes.find(entry => entry.id === node.id)
       if (state?.status !== 'pending') continue
       const prerequisites = node.dependsOn ?? []
       if (!prerequisites.every(id => current.nodes.find(entry => entry.id === id)?.status === 'completed')) continue
       const category = node.category === undefined ? undefined : resolveDelegationCategory(node.category)
       const prompt = composeDelegationPrompt(node.prompt, category)
-      const started = await this.ctx.subagents.startActivation({
-        provider: this.config.provider,
-        label: node.label ?? node.id,
-        prompt: [{ type: 'text', text: prompt }] as ContentBlock[],
-        parent: agent,
-        signal,
-        delivery: 'parent',
-      })
-      const next: WorkflowNodeState = { ...state, status: 'running', childName: started.name }
-      session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: next })
-      active += 1
+      this.starting.add(key)
+      try {
+        const started = await this.ctx.subagents.startActivation({
+          provider: this.config.provider,
+          label: node.label ?? node.id,
+          prompt: [{ type: 'text', text: prompt }] as ContentBlock[],
+          parent: agent,
+          signal,
+          delivery: 'parent',
+        })
+        const running: WorkflowNodeState = { ...state, status: 'running', childName: started.name }
+        session.append('workflow/node', { version: WORKFLOW_EVENT_VERSION, runId: run.runId, node: running })
+        current = this.stateOf(session).runs[run.runId] ?? run
+      } catch (error) {
+        if (error instanceof SubagentError && error.code === 'ACTIVATION_LIMIT_REACHED') break
+        throw error
+      } finally {
+        this.starting.delete(key)
+      }
     }
   }
 
@@ -297,10 +315,12 @@ export class WorkflowRuntime {
    * after every node has been verified; this action never commits.
    * @param args - untrusted `verify` arguments.
    * @param agent - calling agent whose Session owns the run.
+   * @param signal - caller cancellation for any wave this verification unlocks.
    * @returns the updated run snapshot.
    */
-  verify(args: unknown, agent: Agent | undefined): WorkflowActionResult {
-    const session = sessionOf(agent)
+  async verify(args: unknown, agent: Agent | undefined, signal: AbortSignal): Promise<WorkflowActionResult> {
+    if (agent === undefined) throw new ToolContextUnavailableError('the workflow tool requires a calling agent')
+    const session = agent.session
     const input = typeof args === 'object' && args !== null ? args as Record<string, unknown> : {}
     if (typeof input.runId !== 'string') throw new WorkflowError('verify requires a runId', 'RUN_NOT_FOUND')
     const run = this.stateOf(session).runs[input.runId]
@@ -338,7 +358,9 @@ export class WorkflowRuntime {
       updatedAt: Date.now(),
     }
     session.append('workflow/run', { version: WORKFLOW_EVENT_VERSION, run: next })
-    return runResult('verify', next, completed ? false : undefined)
+    if (next.status === 'running') await this.schedule(next, session, agent, signal)
+    const settled = this.stateOf(session).runs[next.runId] ?? next
+    return runResult('verify', settled, completed ? false : undefined)
   }
 
   /**

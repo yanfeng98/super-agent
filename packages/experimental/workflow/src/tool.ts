@@ -165,7 +165,7 @@ export function defineWorkflowTool(runtime: WorkflowRuntime, toolName: string): 
         case 'define': return runtime.define(args.definition)
         case 'start': return runtime.startRun(args, exec.agent, exec.signal)
         case 'snapshot': return runtime.snapshot(args, exec.agent)
-        case 'verify': return runtime.verify(args, exec.agent)
+        case 'verify': return await runtime.verify(args, exec.agent, exec.signal)
         default: throw new ToolArgsError([`unsupported workflow action: ${String(args.action)}`])
       }
     },

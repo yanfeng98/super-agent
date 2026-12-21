@@ -80,11 +80,15 @@ export interface SetupOptions {
   /** Final text returned by the scripted child. */
   readonly reply?: string
   /** Observe each child start request. */
-  readonly onStart?: (request: SubagentStartRequest) => void
+  readonly onStart?: (request: SubagentStartRequest) => Promise<void> | void
   /** Scripted answer for person-only decisions. */
   readonly answer?: ScriptedAnswer
   /** Make every person question fail, as when no answerer is connected. */
   readonly failQuestions?: boolean
+  /** Workflow concurrency cap; the bundle default is four. */
+  readonly maxActiveNodes?: number
+  /** Shared subagent capacity limit; the runtime default is eight. */
+  readonly maxActiveSubagents?: number
 }
 
 /** One mounted workflow stack. */
@@ -118,7 +122,9 @@ export async function setup(options: SetupOptions = {}): Promise<WorkflowFixture
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(AgentLoop, {})
   await mountWorkingDirectoryFixture(ctx)
-  await ctx.plugin(SubagentRuntime)
+  await ctx.plugin(SubagentRuntime, options.maxActiveSubagents === undefined
+    ? {}
+    : { maxActiveSubagents: options.maxActiveSubagents })
   await ctx.plugin(WorktreeGate)
   const questions = new QuestionGate(ctx)
   const commands = new CommandGate(ctx)
@@ -130,7 +136,10 @@ export async function setup(options: SetupOptions = {}): Promise<WorkflowFixture
     ...options.reply === undefined ? {} : { reply: options.reply },
     ...options.onStart === undefined ? {} : { onStart: options.onStart },
   })
-  const workflowFiber = await ctx.plugin(workflow, { provider: 'spawn' })
+  const workflowFiber = await ctx.plugin(workflow, {
+    provider: 'spawn',
+    ...options.maxActiveNodes === undefined ? {} : { maxActiveNodes: options.maxActiveNodes },
+  })
   const agent = (await ctx.agents.create({
     sessionId: brandString<SessionId>(`workflow-fixture-${++counter}`),
   })).agent

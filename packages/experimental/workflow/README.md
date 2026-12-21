@@ -29,7 +29,7 @@ Enable the Workflow orchestration bundle in the Plugins page. Profiles without t
 
 The model calls the `workflow` tool with an `action`. `define` validates a definition with a stable `key`, a human `name`, and nodes carrying an `id`, a self-contained English `prompt`, a delegation `category`, optional `dependsOn` ids, and an optional `label`. `start` is idempotent by key: the same key and definition reuse the existing run, and a changed definition starts a new one. `snapshot` reads current status by run id or key. `verify` records the real check the main agent performed and marks the run done only after every node is verified.
 
-Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves.
+Each node is delegated to an in-process spawn subagent. The category appends its fixed guidance to the child's initial prompt and changes no model, provider, effort, tool, preset, or permission. Dependency edges order nodes and carry no data: nodes write and read named workflow handoff files themselves. Independent nodes start together in a wave; verifying a node starts the nodes that waited on it. Running nodes stay within the configured concurrency cap (default four, also bounded by live subagent capacity), and nodes beyond the cap queue instead of failing.
 
 When a definition declares `decisions`, `start` asks each person-only question from the main Session before any dependent node runs. A timed-out, skipped, or unavailable answer is not an answer and stops the run.
 
@@ -72,6 +72,5 @@ Unchanged tool schemas retain their request prefix. Calls append after prior his
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- This foundation slice delegates ready nodes but does not yet schedule dependent waves; that arrives in the dependency-waves slice.
 - Write-node worktree isolation, recovery verbs, and the live Web DAG viewer arrive in later slices.
 - Run state is scoped to one Session; no cross-Session viewer is available.
