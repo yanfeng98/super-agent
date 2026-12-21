@@ -875,6 +875,8 @@ export interface Execution {
   name: string
   directory: string
   assignment: string
+  /** Background and user intent from the orchestrator, carried into the worker's prompt as context only. */
+  context?: string
   /** Commit the workspace started from, captured at the first launch so a review lists the commits the ticket added. */
   base?: string
   /** Git root this checkout belongs to, captured at the first launch so its Session keeps its sidebar group after the checkout goes. */

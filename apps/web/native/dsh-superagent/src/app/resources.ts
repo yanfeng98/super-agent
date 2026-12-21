@@ -32,6 +32,7 @@ export const RESOURCES: readonly { name: string; holds: string; executor?: true 
   { name: 'decision/<id>', holds: 'one decision with its audit' },
   { name: 'ticket/<id>', holds: 'one ticket with its card, trigger, decision, threads, latest assignments and inputs', executor: true },
   { name: 'ticket/<id>/assignment', holds: 'its assignment text', executor: true },
+  { name: 'ticket/<id>/context', holds: 'the background and user intent the main Session supplied for the worker', executor: true },
   { name: 'ticket/<id>/assignments', holds: 'its assignments, newest first, with the start of each report', executor: true },
   { name: 'ticket/<id>/inputs', holds: 'its inputs, newest first', executor: true },
   { name: 'ticket/<id>/result', holds: 'its latest report and PR body', executor: true },
@@ -312,6 +313,7 @@ const ROUTES: readonly Route[] = [
       body = report.summary
     } else if (part !== undefined) throw new Error('Unknown context resource')
     else if (section === 'assignment') body = ticket.execution?.assignment ?? ''
+    else if (section === 'context') body = ticket.execution?.context ?? ''
     else if (section === 'pr') body = ticket.pr?.body ?? 'This Ticket has no PR body'
     else if (section === 'result') {
       // The report and the PR body are one record; the body appears here even when it is longer than the relay's preview.

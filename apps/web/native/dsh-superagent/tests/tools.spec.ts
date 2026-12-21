@@ -6,7 +6,7 @@ import { UserError } from '../src/core/index.ts'
 import { localKind } from '../src/sources/local.ts'
 import { KV } from '../src/kv.ts'
 import { RESOURCES } from '../src/app/resources.ts'
-import { IM_WORDS, NOTE_WORDS } from '../src/infra/text.ts'
+import { CONTEXT_WORDS, IM_WORDS, NOTE_WORDS } from '../src/infra/text.ts'
 import { setDshIm, type DshImService } from '../src/sources/dsh-im.ts'
 import { BOT_ID, CHAT, FINGERPRINT, feishu, startRuntime, type Host } from './fixtures/host.ts'
 
@@ -260,8 +260,28 @@ it('states each routing field\'s limit in its description, which the schema leav
   type Schema = { parameters: { properties: { decisions: { items: { properties: Record<string, { description?: string }> } } } } }
   const fields = (h.tools.get(h.runtime.masterId)!.get('orchestrator_route') as unknown as Schema).parameters.properties.decisions.items.properties
   const limits: Record<string, string[]> = { title: ['200 characters'], worktree_name: ['kebab-case', '32 characters'],
-    acknowledgement: [`${IM_WORDS} words`], note: [`${NOTE_WORDS} words`, 'Never add implementation instructions'], reason: ['500 characters'] }
+    acknowledgement: [`${IM_WORDS} words`], note: [`${NOTE_WORDS} words`, 'Never add implementation instructions'],
+    context: [`${CONTEXT_WORDS} words`, 'context only'], reason: ['500 characters'] }
   for (const [field, phrases] of Object.entries(limits)) for (const phrase of phrases) expect(fields[field]!.description, field).toContain(phrase)
+})
+
+it('carries the orchestrator context into the worker prompt and refuses an over-long context', async () => {
+  const trigger = feishu('1', '@bot 修一下回归')
+  h.runtime.receive(trigger); await h.runtime.idle()
+  const context = '背景：参考之前的 oh-my-openagent 分析；用户意图：让子会话拿到真正的上下文，不用重新解释。'
+  const accepted = await h.route({ kind: 'accept', trigger_id: trigger.id, title: 'With context', worktree_name: 'with-context',
+    acknowledgement: '收到。', context })
+  await h.runtime.idle()
+  const ticket = h.runtime.store.tickets.get((accepted.ticket as { ticket_id: string }).ticket_id)!
+  expect(ticket.execution!.context).toBe(context)
+  expect(h.relays(`worker-${ticket.id}`)[0]).toMatchObject({ context })
+  expect(await h.runTool(`worker-${ticket.id}`, 'orchestrator_read', { resource: `ticket/${ticket.id}/context` })).toMatchObject({ text: context })
+  const other = feishu('2', '@bot 再来一个')
+  h.runtime.receive(other); await h.runtime.idle()
+  const { results } = await h.runTool(h.runtime.masterId, 'orchestrator_route', { decisions: [
+    { kind: 'accept', trigger_id: other.id, title: 'Too long', worktree_name: 'too-long', acknowledgement: '收到。',
+      context: words(CONTEXT_WORDS + 1) }] }) as { results: Record<string, unknown>[] }
+  expect(results[0]).toMatchObject({ refused: expect.stringMatching(new RegExp(`^context: .*${CONTEXT_WORDS} words`)) })
 })
 
 it('stops one follow-up for each ticket it reached, in one call', async () => {

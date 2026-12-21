@@ -42,9 +42,10 @@ export interface Candidate {
 export type AssessmentOutcome =
   | { kind: 'ignore'; reason: string | Reason; audit?: Record<string, unknown> }
   | { kind: 'unavailable'; reason: string | Reason; audit?: Record<string, unknown> }
-  /** An accept: `rules` the assessment matched, `name` the ticket's requested short name, and `note` a routing note for its worker. */
+  /** An accept: `rules` the assessment matched, `name` the ticket's requested short name, and `note` a routing note for its worker.
+   * `context` carries background and user intent from the source conversation into the worker's prompt as context only. */
   | { kind: 'accept'; title: string; scope: string; reason: string | Reason; acknowledgement?: string; rules?: string[]; audit?: Record<string, unknown>;
-    name?: string; note?: string
+    name?: string; note?: string; context?: string
     /**
      * A design request the host accepts without an assessment: its question, which marks the Ticket as a design one. The
      * Ticket runs a design session and implements no product code.

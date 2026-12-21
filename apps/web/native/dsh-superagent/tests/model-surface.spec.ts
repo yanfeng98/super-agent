@@ -17,7 +17,7 @@ import { workerSessionId } from '../src/executor/dsh.ts'
 import { Store } from '../src/app/store.ts'
 import { Commands } from '../src/infra/commands.ts'
 import { inputMessage } from '../src/executor/dsh.ts'
-import { IM_WORDS, NOTE_WORDS, checkedImText } from '../src/infra/text.ts'
+import { CONTEXT_WORDS, IM_WORDS, NOTE_WORDS, checkedImText } from '../src/infra/text.ts'
 import { SettingsSchema } from '../src/policy.ts'
 import { feishuImKind } from '../src/sources/feishu-im.ts'
 import { setDshIm, type DshImService } from '../src/sources/dsh-im.ts'
@@ -42,9 +42,11 @@ interface Skill { name: string; description: string; content: string }
  * default raised the orchestrator's limit from 63,500 to 64,000 for the merge, queue and standing-merge descriptions
  * and the merge tool's `cleanup` schema text. The optional Game Studio worker guidance raised the worker's limit from
  * 32,200 to 33,600; an enabled Game Studio profile additionally registers the artifact, delegate and checkpoint tools.
+ * The optional context on `orchestrator_route` accept and its dispatch instructions raised the orchestrator's limit from
+ * 64,000 to 65,000; it carries background and user intent into the worker's prompt as context only.
  */
 // The worker budget includes the PR body contract: the report field and the report instructions it adds.
-const BUDGET: Record<Role, number> = { orchestrator: 64_000, worker: 33_600 }
+const BUDGET: Record<Role, number> = { orchestrator: 65_000, worker: 33_600 }
 // A design Ticket's Executor Session reads the design role and work with only the read-only tools plus the host's design
 // writer and read-only repository clone.
 const DESIGN_BUDGET = 34_500
@@ -364,7 +366,7 @@ function failures(): Map<string, string> {
     const names = other === 'worker' ? /\b(workers?|executors?)\b/i : /\b(orchestrator|main session)\b/i
     for (const sentence of sentences(text)) {
       for (const [, count] of sentence.matchAll(/\b(\d+)[- ]words?\b/g)) {
-        const limit = /routing/i.test(sentence) ? NOTE_WORDS : IM_WORDS
+        const limit = /context/i.test(sentence) ? CONTEXT_WORDS : /routing/i.test(sentence) ? NOTE_WORDS : IM_WORDS
         if (Number(count) !== limit) fail(`"${count} words" is not ${limit}`)
       }
       for (const [token] of other && !names.test(sentence) ? sentence.matchAll(/\borchestrator_[a-z_]+/g) : []) {

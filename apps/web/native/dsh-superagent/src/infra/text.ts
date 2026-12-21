@@ -2,6 +2,7 @@
 const words = new Intl.Segmenter('zh', { granularity: 'word' })
 export const IM_WORDS = 100
 export const NOTE_WORDS = 30
+export const CONTEXT_WORDS = 200
 /** Counts word-like segments across Chinese, English, and mixed text, ignoring punctuation. */
 export function wordCount(text: string): number {
   let count = 0

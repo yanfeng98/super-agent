@@ -114,7 +114,7 @@ export function mandateInstructions(mandate: Pick<Mandate, 'strength'>): string 
     + 'internal to one module within the accepted rule scope. If it requires public-interface or behavior changes, new interaction, product '
     + 'decisions or clarification, stop and report dropped; do not expand scope.' : ''
 }
-/** Builds a newly accepted ticket's Execution metadata: its worktree name, workspace directory, and assignment text. */
+/** Builds a newly accepted ticket's Execution metadata: its worktree name, workspace directory, assignment text, and context from the main Session. */
 export function ticketExecution(ticket: Ticket, outcome: Extract<AssessmentOutcome, { kind: 'accept' }>, settings: Settings,
   stateDir: string, project?: { root?: string; repository?: string; prepare?: string }): Execution {
   const name = ticketWorktreeName(outcome.name ?? '', ticket.id)
@@ -134,6 +134,7 @@ export function ticketExecution(ticket: Ticket, outcome: Extract<AssessmentOutco
   // this installation's repository.
   const repository = (project?.repository?.trim() || settings.executor.repository.trim()) || undefined
   return { name, directory: join(project?.root || executionRoot(settings, stateDir), name), assignment,
+    ...outcome.context ? { context: outcome.context } : {},
     ...repository ? { repository } : {}, ...project?.prepare ? { prepare: project.prepare } : {} }
 }
 /** Character limits for inline assignment and trigger text in worker messages; longer text is read via its resource. */
@@ -613,8 +614,8 @@ export class DshExecutor implements Executor {
     // A message put back for this Assignment may still wait in the Session, kept by a restart's cancel or persisted across a
     // crash, where this launch's message would take it into a step beside the copy delivered next: that copy is the only one.
     for (const id of this.host.store.tickets.get(ticket.id)?.undelivered ?? []) agent.inbox.remove(this.host.sessions.promptedId(id))
-    // The first message holds the assignment and the source Trigger; a later Assignment's says only what is new, unless the
-    // Session lost the first, such as when someone deleted it.
+    // The first message holds the assignment, the main Session's context and the source Trigger; a later Assignment's says
+    // only what is new, unless the Session lost the first, such as when someone deleted it.
     const first = `assignment:${ticket.id}`
     const later = ticket.assignments.length > 1
     const told = later && await this.host.sessions.holds(sessionId, first)
@@ -622,13 +623,16 @@ export class DshExecutor implements Executor {
     const retried = ticket.assignments.at(-2)?.endedReason === 'retried' ? { note: RETRIED } : {}
     const assignmentText = ticket.execution?.assignment ?? ''
     const { text: brief, chars, read } = capped(assignmentText, ASSIGNMENT_CHARS, `ticket/${ticket.id}/assignment`)
+    const contextText = ticket.execution?.context ?? ''
+    const context = contextText ? capped(contextText, ASSIGNMENT_CHARS, `ticket/${ticket.id}/context`) : undefined
     const card = told || !source ? undefined : await this.triggerCard(ticket, source.id)
     if (!current()) return
     const batch = told ? [] : batchOf(this.host, ticket).map(batchLine)
     const text = told ? JSON.stringify({ ticket_id: ticket.id, assignment: ticket.assignments.length, ...retried })
       : JSON.stringify({ ticket_id: ticket.id, title: ticket.title, ...(brief ? { assignment: brief } : {}),
-        ...(read ? { assignment_chars: chars, assignment_read: read } : {}), ...(card ? { trigger: card } : {}),
-        ...(batch.length ? { batch } : {}), ...retried })
+        ...(read ? { assignment_chars: chars, assignment_read: read } : {}),
+        ...(context ? { context: context.text, ...(context.chars ? { context_chars: context.chars, context_read: context.read } : {}) } : {}),
+        ...(card ? { trigger: card } : {}), ...(batch.length ? { batch } : {}), ...retried })
     const requestId = later ? `assignment:${ticket.id}:${assignment.id}` : first
     await this.host.sessions.prompt(sessionId, requestId, text, 'queue',
       () => { if (!current()) throw new Error('Launch authorization changed before worker delivery') },
