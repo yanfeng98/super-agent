@@ -895,7 +895,7 @@ export class Runtime extends Service implements SourceHost {
    * Reads the workspace review of an ending implementation Ticket, so its result relay can carry the changed files and
    * diff summary the host captures when the Ticket ends.
    * @param id - The Ticket, by id or display number.
-   * @returns The captured review, or undefined when the Ticket has no readable workspace.
+   * @returns The captured review, or undefined when the Ticket has no workspace or the capture fails; a failure is logged.
    */
   async implementationReview(id: string): Promise<TicketReview | undefined> {
     const ticketId = this.ticketReference(id) ?? id

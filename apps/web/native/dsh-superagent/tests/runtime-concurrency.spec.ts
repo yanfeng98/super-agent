@@ -1054,4 +1054,19 @@ describe('the Executor\'s parts', () => {
     expect(body(endingTicket('d1', { design: {} as NonNullable<Ticket['design']>,
       review: { capturedAt: '', commits: [], files: [{ status: 'M', path: 'docs/spec.md' }], dirty: [], stat: '1 file changed' } })).summary).toBe('Done.')
   })
+  it('keeps summaries off non-ending relays and gives distinct bodies distinct relay ids', () => {
+    const reviewed = endingTicket('i4', { review: { capturedAt: '', commits: [], files: [{ status: 'M', path: 'src/app/notices.ts' }],
+      dirty: [], stat: '1 file changed' } })
+    for (const state of ['blocked', 'failed', 'waiting'] as const) {
+      const relay = reportRelay(reviewed, { state, summary: 'Still open.' })!
+      expect(JSON.parse(relay.text).summary).toBe('Still open.')
+    }
+    const relayOf = (path: string) => reportRelay(endingTicket('i5', { review: { capturedAt: '', commits: [],
+      files: [{ status: 'M', path }], dirty: [], stat: '1 file changed' } }), { state: 'ready', summary: 'Done.' })!
+    const first = relayOf('src/app/notices.ts')
+    const second = relayOf('src/app/runtime.ts')
+    expect(first.id).not.toBe(second.id)
+    expect(String(JSON.parse(first.text).summary)).toContain('src/app/notices.ts')
+    expect(String(JSON.parse(second.text).summary)).toContain('src/app/runtime.ts')
+  })
 })

@@ -26,7 +26,10 @@ export interface ExecutorToolsHost {
   designClone(ticketId: string, input: DesignRepoRequest, signal: AbortSignal): Promise<DesignRepoCheckout>
   /** Reads the handoff the host's manifest produced, which a ready design report must carry. */
   designHandoff(ticketId: string): Promise<DesignHandoff>
-  /** Captures the ending implementation Ticket's workspace review, whose changes its result relay carries. */
+  /** Captures the ending implementation Ticket's workspace review, whose changes its result relay carries.
+   * @param ticketId - The implementation Ticket whose workspace review is captured.
+   * @returns The captured review, or undefined when the workspace is unreadable or the capture fails.
+   */
   implementationReview(ticketId: string): Promise<TicketReview | undefined>
   sendReplies(): Promise<void>
 }
@@ -211,8 +214,11 @@ export function executorTools(host: ExecutorToolsHost, ticket: Ticket, agent: Ag
         // A completed design states the manifest's own slice count and frontier, so a ready report needs the confirmed
         // manifest the host wrote; an incomplete design stays open for the session to submit it.
         const handoff = args.state === 'ready' && current.design ? await host.designHandoff(ticketId) : undefined
-        // The change summary comes from the host's workspace capture, not from the worker's report text.
-        const review = args.state !== 'progress' && !current.design ? await host.implementationReview(ticketId) : undefined
+        // A report that ends the Ticket carries the host's workspace capture; an open Ticket keeps it out of its relay.
+        let review: TicketReview | undefined
+        if ((args.state === 'ready' || args.state === 'dropped') && !current.design) {
+          review = await host.implementationReview(ticketId)
+        }
         // Record the report and queue the relay atomically, so an invalid report leaves no partial state and a recorded report always reaches the main Session.
         return host.store.atomic(() => {
           const report = { state: args.state, summary: args.summary, ...pr ? { pr } : {},
