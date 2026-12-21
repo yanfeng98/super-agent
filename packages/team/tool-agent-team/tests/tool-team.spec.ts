@@ -1195,6 +1195,7 @@ describe('dsh-tool-team', () => {
     expect(JSON.parse(text(status))).toMatchObject({
       enabled: true,
       definition: { name: 'alpha' },
+      boundaries: { maxMembers: 4 },
       totalTasks: 0,
       nonTerminalTasks: 0,
     })

@@ -439,7 +439,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'teamStatus(caller: Agent): TeamStatus',
-        description: 'Report whether the tree is active, its bound definition, handshake state, and task counts.',
+        description: 'Report whether the tree is active, its bound definition and boundaries, handshake state, and task counts.',
         parameters: [{ name: 'caller', description: 'exact live root or descendant.' }],
         returns: 'detached diagnostics derived from the Lead log.',
       },
@@ -14358,7 +14358,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TeamStatus',
-    declaration: 'export interface TeamStatus {\n    readonly enabled: boolean;\n    readonly definition?: NamedTeamDefinition;\n    readonly shutdown?: TeamShutdownState;\n    readonly totalTasks: number;\n    readonly nonTerminalTasks: number;\n}',
+    declaration: 'export interface TeamStatus {\n    readonly enabled: boolean;\n    readonly definition?: NamedTeamDefinition;\n    readonly boundaries: TeamBoundaries;\n    readonly shutdown?: TeamShutdownState;\n    readonly totalTasks: number;\n    readonly nonTerminalTasks: number;\n}',
   },
   {
     name: 'TeamTaskAction',

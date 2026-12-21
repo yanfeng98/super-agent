@@ -91,6 +91,7 @@ export class TeamService extends TypertRemoteService {
   }
 
   protected async [Service.init](): Promise<void> {
+    await this.validateDefinitions()
     const ctx = this.ctx
     this.projection = await ctx.sessionProjections.register(teamProjectionDefinition)
     this.journal = new TeamJournal(ctx, this.projection)
@@ -198,6 +199,11 @@ export class TeamService extends TypertRemoteService {
    */
   async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]> {
     return await listNamedTeamDefinitions(definitionRoots(cwd))
+  }
+
+  /** Validate every visible named definition so a malformed one fails startup. */
+  private async validateDefinitions(): Promise<void> {
+    await listNamedTeamDefinitions(definitionRoots())
   }
 
   /** Require a live Team-enabled root Agent as the caller. */
@@ -406,7 +412,7 @@ export class TeamService extends TypertRemoteService {
   }
 
   /**
-   * Report whether the tree is active, its bound definition, handshake state, and task counts.
+   * Report whether the tree is active, its bound definition and boundaries, handshake state, and task counts.
    * @param caller - exact live root or descendant.
    * @returns detached diagnostics derived from the Lead log.
    */
@@ -419,6 +425,7 @@ export class TeamService extends TypertRemoteService {
     return {
       enabled: state.enabled === true,
       ...state.definition === undefined ? {} : { definition: state.definition },
+      boundaries: state.definition?.boundaries ?? {},
       ...state.shutdown === undefined ? {} : { shutdown: state.shutdown },
       totalTasks: state.tasks.length,
       nonTerminalTasks,

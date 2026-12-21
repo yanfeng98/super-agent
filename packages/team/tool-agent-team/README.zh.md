@@ -51,7 +51,7 @@ kind: "package-reference"
 Team 工具补充普通 subagent 控制工具：
 
 - **管理任务板**——`team_task_create`、`team_task_list`、`team_task_get` 与 `team_task_update` 添加、浏览、读取与更新共享任务。
-- **运行团队生命周期**——`team_create` 绑定命名定义并通过 `subagent` seed 成员；`team_list` 列出可用定义；`team_status` 报告绑定的定义、关闭握手与任务计数。
+- **运行团队生命周期**——`team_create` 绑定命名定义并通过 `subagent` seed 成员；`team_list` 列出可用定义；`team_status` 报告树是否活跃、绑定的定义及其解析后的边界、关闭握手与任务计数。
 - **协作关闭团队**——所有任务进入终态后，`team_shutdown_request` 请求在线成员批准；`team_approve_shutdown` 与 `team_reject_shutdown` 记录各成员决定。全部批准后 Team 模式关闭，不终止子代理也不删除任务。被拒或成员无响应时 Team 模式保持开启，负责人可重新发起。
 - **等待收件箱输入** — `wait_agent` 属于 `@deepseek-ai/dsh-tool-subagent-control`，无需此包即可使用。
 - **创建和联系队友**——`subagent`、`subagent_fork`、`send_message`、`list_agents` 和 `interrupt_agent` 来自子代理工具包，本包不修改它们。

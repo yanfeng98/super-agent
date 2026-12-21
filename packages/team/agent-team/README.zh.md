@@ -77,7 +77,7 @@ kind: "package-reference"
 }
 ```
 
-每个成员声明 `category` 和 `prompt`，并可声明 `model`。边界可声明 `maxMembers`、`maxParallel`、`wallClockMs`、`maxTurnsPerMember`、`maxMessageBytes` 和 `maxUnreadBytes`，每项均为正整数。文件不合法或出现无法识别的键时，加载会抛出 `TEAM_INVALID_DEFINITION` 并指出该键。JSONC 注释和尾随逗号均可使用。
+每个成员声明 `category` 和 `prompt`，并可声明 `model`。边界可声明 `maxMembers`、`maxParallel`、`wallClockMs`、`maxTurnsPerMember`、`maxMessageBytes` 和 `maxUnreadBytes`，每项均为正整数。文件不合法或出现无法识别的键时，加载会抛出 `TEAM_INVALID_DEFINITION` 并指出该键。Team 服务初始化时会校验所有可见定义，非法定义会在启动时失败并指出该键。JSONC 注释和尾随逗号均可使用。
 
 运行时由根会话通过 `bindBoundaries(agent, definition.boundaries)` 绑定定义中的边界。`checkBoundary(caller, boundary, observed)` 用预期值校验任一已声明的边界，并在团队状态变更前抛出 `TeamBoundaryError`（`TEAM_BOUNDARY_LIMIT_REACHED`），其 `boundary` 字段指出被突破的边界。把任务改为 `in_progress` 的 claim 与 Lead 重新分配会检查 `maxParallel`，被拒绝的变更会让任务保持 pending。
 
@@ -85,7 +85,7 @@ kind: "package-reference"
 
 ### 生命周期与关闭
 
-`team_create` 把命名定义绑定到负责人会话，并通过已注册的 `subagent` 工具启动其成员。所有任务完成或删除后，负责人可以请求关闭。请求记录当时存活的可继续子代理，各成员通过 `team_approve_shutdown` 或 `team_reject_shutdown` 批准或拒绝。全部批准后树的 Team 模式回到关闭；任务与子代理留在日志和会话树中，不会终止任何进程。被拒、请求被取代或成员始终无响应时 Team 模式保持开启，负责人可以重新发起。`team_status` 报告绑定的定义、握手状态和任务计数；`team_list` 列出可用定义。六个工具都要求 Team 模式开启，且没有 `team_delete`。
+`team_create` 把命名定义绑定到负责人会话，并通过已注册的 `subagent` 工具启动其成员。所有任务完成或删除后，负责人可以请求关闭。请求记录当时存活的可继续子代理，各成员通过 `team_approve_shutdown` 或 `team_reject_shutdown` 批准或拒绝。全部批准后树的 Team 模式回到关闭；任务与子代理留在日志和会话树中，不会终止任何进程。被拒、请求被取代或成员始终无响应时 Team 模式保持开启，负责人可以重新发起。`team_status` 报告树是否活跃、绑定的定义及其解析后的边界、握手状态和任务计数；`team_list` 列出可用定义。六个工具都要求 Team 模式开启，且没有 `team_delete`。
 
 ### teammate 之间的消息
 

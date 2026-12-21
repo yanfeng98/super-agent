@@ -61,6 +61,20 @@ const TASK_LIST_VALUE_SCHEMA = {
   },
 } as const
 
+const BOUNDARIES_SCHEMA = {
+  type: 'object',
+  required: true,
+  additionalProperties: false,
+  properties: {
+    maxMembers: { type: 'integer' },
+    maxParallel: { type: 'integer' },
+    wallClockMs: { type: 'integer' },
+    maxTurnsPerMember: { type: 'integer' },
+    maxMessageBytes: { type: 'integer' },
+    maxUnreadBytes: { type: 'integer' },
+  },
+} as const
+
 const DEFINITION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -81,19 +95,7 @@ const DEFINITION_SCHEMA = {
         },
       },
     },
-    boundaries: {
-      type: 'object',
-      required: true,
-      additionalProperties: false,
-      properties: {
-        maxMembers: { type: 'integer' },
-        maxParallel: { type: 'integer' },
-        wallClockMs: { type: 'integer' },
-        maxTurnsPerMember: { type: 'integer' },
-        maxMessageBytes: { type: 'integer' },
-        maxUnreadBytes: { type: 'integer' },
-      },
-    },
+    boundaries: BOUNDARIES_SCHEMA,
   },
 } as const
 
@@ -130,6 +132,7 @@ const STATUS_SCHEMA = {
   properties: {
     enabled: { type: 'boolean', required: true },
     definition: DEFINITION_SCHEMA,
+    boundaries: BOUNDARIES_SCHEMA,
     shutdown: SHUTDOWN_SCHEMA,
     totalTasks: { type: 'integer', required: true },
     nonTerminalTasks: { type: 'integer', required: true },
@@ -220,6 +223,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const base: InferValue<typeof STATUS_SCHEMA> = {
       enabled: status.enabled,
       ...status.definition === undefined ? {} : { definition: definitionView(status.definition) },
+      boundaries: { ...status.boundaries },
       totalTasks: status.totalTasks,
       nonTerminalTasks: status.nonTerminalTasks,
     }

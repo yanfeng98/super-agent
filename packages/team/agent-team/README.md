@@ -77,7 +77,7 @@ A named team definition is an optional JSONC configuration that fixes a team's m
 }
 ```
 
-Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. JSONC comments and trailing commas are accepted.
+Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. Every visible definition is validated when the Team service initializes, so an invalid one fails startup with the offending key stated. JSONC comments and trailing commas are accepted.
 
 At runtime the root binds a definition's limits with `bindBoundaries(agent, definition.boundaries)`. `checkBoundary(caller, boundary, observed)` enforces any declared limit against a prospective value and throws `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit before team state changes. Claims and Lead reassignments that move a task to `in_progress` consult `maxParallel`, so a rejected transition leaves the task pending.
 
@@ -85,7 +85,7 @@ A definition only seeds members into a Team-enabled session tree. It grants no m
 
 ### Lifecycle and shutdown
 
-`team_create` binds a named definition to the Lead Session and starts its members through the registered `subagent` tool. The Lead can then request shutdown once every task is completed or deleted. The request names the live continuable descendants at that moment; each member approves or rejects through `team_approve_shutdown` or `team_reject_shutdown`. Full approval returns the tree's Team mode to off. Tasks and subagents stay in the log and session tree; nothing is killed. A rejection, a superseded request, or a member that never answers leaves Team mode on, and the Lead can request shutdown again. `team_status` reports the bound definition, handshake state, and task counts; `team_list` lists available definitions. All six tools require Team mode and there is no `team_delete`.
+`team_create` binds a named definition to the Lead Session and starts its members through the registered `subagent` tool. The Lead can then request shutdown once every task is completed or deleted. The request names the live continuable descendants at that moment; each member approves or rejects through `team_approve_shutdown` or `team_reject_shutdown`. Full approval returns the tree's Team mode to off. Tasks and subagents stay in the log and session tree; nothing is killed. A rejection, a superseded request, or a member that never answers leaves Team mode on, and the Lead can request shutdown again. `team_status` reports whether the tree is active, the bound definition and its resolved boundaries, handshake state, and task counts; `team_list` lists available definitions. All six tools require Team mode and there is no `team_delete`.
 
 ### Messages between teammates
 

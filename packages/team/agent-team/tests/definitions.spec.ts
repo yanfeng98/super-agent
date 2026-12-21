@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Context } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import TeamService from '../src/index.ts'
 import type { TeamDefinitionRoots } from '../src/types.ts'
 import {
@@ -246,6 +246,24 @@ describe('Named team definition loading', () => {
         )),
         `boundaries.${key}`,
       )
+    }
+  })
+
+  it('fails startup when a visible named definition is invalid', async () => {
+    const home = root()
+    vi.stubEnv('DSH_HOME', home)
+    writeDefinition(join(home, 'teams'), 'broken', JSON.stringify({ boundaries: { maxParallel: 0 } }))
+
+    class DirectTeamService extends TeamService {
+      initialize(): Promise<void> { return this[Service.init]() }
+    }
+
+    try {
+      await new DirectTeamService(new Context()).initialize()
+      expect.unreachable('expected startup to fail')
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'TEAM_INVALID_DEFINITION' })
+      expect(error instanceof Error ? error.message : String(error)).toContain('boundaries.maxParallel')
     }
   })
 })

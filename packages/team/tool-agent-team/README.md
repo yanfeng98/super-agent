@@ -51,7 +51,7 @@ Ask the Lead to start a subagent to review the diff, add a review task, and wait
 The Team tools complement the ordinary subagent controls:
 
 - **Manage the task board** — `team_task_create`, `team_task_list`, `team_task_get`, and `team_task_update` add, browse, read, and update shared tasks.
-- **Run the team lifecycle** — `team_create` binds a named definition and seeds members through `subagent`; `team_list` lists available definitions; `team_status` reports the bound definition, shutdown handshake, and task counts.
+- **Run the team lifecycle** — `team_create` binds a named definition and seeds members through `subagent`; `team_list` lists available definitions; `team_status` reports whether the tree is active, the bound definition and its resolved boundaries, shutdown handshake, and task counts.
 - **Close the team cooperatively** — after all tasks are terminal, `team_shutdown_request` asks live members to approve; `team_approve_shutdown` and `team_reject_shutdown` record each member's decision. Full approval turns Team mode off without killing subagents or deleting tasks. A rejection or a non-responsive member leaves Team mode on so the Lead can request shutdown again.
 - **Wait for inbox input** — `wait_agent` belongs to `@deepseek-ai/dsh-tool-subagent-control` and remains available without this package.
 - **Create and reach teammates** — `subagent`, `subagent_fork`, `send_message`, `list_agents`, and `interrupt_agent` come from the subagent tool packages and are unchanged by this package.

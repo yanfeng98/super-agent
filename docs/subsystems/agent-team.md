@@ -6,7 +6,7 @@ Types shared by the shared task board, model tools, and host adapters. The [pack
 
 ## Named team definitions
 
-A named team definition is a user- or project-scoped JSONC file that fixes member seeds and boundaries for reuse across sessions. The loader resolves `$DSH_HOME/teams/{name}/config.json` and `<cwd>/.dsh/teams/{name}/config.json`, with the project file winning. It validates every key at load and raises `TEAM_INVALID_DEFINITION` naming the offending key. A definition seeds members into the live tree without granting membership authority.
+A named team definition is a user- or project-scoped JSONC file that fixes member seeds and boundaries for reuse across sessions. The loader resolves `$DSH_HOME/teams/{name}/config.json` and `<cwd>/.dsh/teams/{name}/config.json`, with the project file winning. It validates every key at load and raises `TEAM_INVALID_DEFINITION` naming the offending key. Every visible definition is validated during Team service initialization, so an invalid one fails startup with the offending key stated. A definition seeds members into the live tree without granting membership authority.
 
 Runtime enforcement binds a validated definition's limits to the root with `bindBoundaries`. `checkBoundary` and the task board's `maxParallel` transition check throw `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit.
 
@@ -132,6 +132,8 @@ interface TeamStatus {
   readonly enabled: boolean
   /** Named definition bound by `team_create`, if any. */
   readonly definition?: NamedTeamDefinition
+  /** Boundaries resolved from the bound definition; empty when none is bound. */
+  readonly boundaries: TeamBoundaries
   /** Current shutdown handshake, if one has been requested. */
   readonly shutdown?: TeamShutdownState
   /** Total tasks on the board, including deleted tombstones. */
@@ -386,7 +388,7 @@ async approveShutdown(caller: Agent, requestId?: string, signal?: AbortSignal): 
 async rejectShutdown(caller: Agent, reason?: string, requestId?: string, signal?: AbortSignal): Promise<TeamStatus>
 
 /**
- * Report whether the tree is active, its bound definition, handshake state, and task counts.
+ * Report whether the tree is active, its bound definition and boundaries, handshake state, and task counts.
  * @param caller - exact live root or descendant.
  * @returns detached diagnostics derived from the Lead log.
  */

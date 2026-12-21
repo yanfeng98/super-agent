@@ -137,6 +137,7 @@ describe('Team lifecycle and shutdown handshake', () => {
     expect(ctx.agentTeams.teamStatus(lead)).toMatchObject({
       enabled: true,
       definition: { name: 'alpha', boundaries: { maxMembers: 4 } },
+      boundaries: { maxMembers: 4 },
       totalTasks: 0,
       nonTerminalTasks: 0,
     })

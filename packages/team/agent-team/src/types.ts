@@ -239,6 +239,8 @@ export interface TeamStatus {
   readonly enabled: boolean
   /** Named definition bound by `team_create`, if any. */
   readonly definition?: NamedTeamDefinition
+  /** Boundaries resolved from the bound definition; empty when none is bound. */
+  readonly boundaries: TeamBoundaries
   /** Current shutdown handshake, if one has been requested. */
   readonly shutdown?: TeamShutdownState
   /** Total tasks on the board, including deleted tombstones. */
