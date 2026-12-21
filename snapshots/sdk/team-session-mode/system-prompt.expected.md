@@ -24,6 +24,12 @@ Use the names returned by subagent, subagent_fork, or list_agents as owner when 
 
 Task changes do not end wait_agent calls, add inbox messages, or start idle agents. Use send_message when another agent needs to act on a task.
 
+Create teammates with subagent and subagent_fork. Use the team_* tools for shared tasks and the team lifecycle; there is no delegate_task-style substitute for team membership, tasks, or shutdown.
+
+When every shared task is terminal, the Lead runs the shutdown sequence: call team_shutdown_request, then each live teammate approves with team_approve_shutdown or rejects with team_reject_shutdown. Full approval turns Team mode off while tasks and subagents stay; a rejection or a non-responsive teammate leaves Team mode on so the Lead can request again.
+
+This policy is coordination guidance, not a confinement gate. The runtime enforces Team authority and tool availability.
+
 <!-- system/message change 2 -->
 
 The earlier instructions from team:policy no longer apply.
