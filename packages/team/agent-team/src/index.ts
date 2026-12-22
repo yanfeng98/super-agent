@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -22,6 +23,7 @@ import type {
   CreateTeamRequest,
   CreateTeamTaskRequest,
   NamedTeamDefinition,
+  TeamConfigDefinition,
   TeamBoundaries,
   TeamBroadcastResult,
   TeamCreateResult,
@@ -32,7 +34,7 @@ import type {
   UpdateTeamTaskRequest,
 } from './types.ts'
 
-import { definitionRoots, listNamedTeamDefinitions, loadNamedTeamDefinition } from './definitions.ts'
+import { definitionRoots, listNamedTeamDefinitions, loadNamedTeamDefinition, parseConfigTeamDefinitions } from './definitions.ts'
 
 export type * from './types.ts'
 export { TeamId, TeamMessageId, TeamTaskId } from './types.ts'
@@ -56,6 +58,27 @@ interface Boundaries {
 /** Configuration keys removed when Team reused subagent creation and messaging. */
 const REMOVED_CONFIG_KEYS = ['maxMembers', 'maxMessageBytes', 'disposalTimeoutMs'] as const
 
+/** Synthetic source path recorded for definitions edited in Web settings. */
+const CONFIG_DEFINITION_SOURCE = 'settings:agent-team/definitions'
+
+/** Parse and validate the JSON document of settings-provided team definitions. */
+function parseConfiguredDefinitions(text: string): ReturnType<typeof parseConfigTeamDefinitions> {
+  let specs: unknown
+  try {
+    specs = JSON.parse(text)
+  } catch (error) {
+    throw new TeamError(
+      `team definitions in settings: invalid JSON (${error instanceof Error ? error.message : String(error)})`,
+      'TEAM_INVALID_DEFINITION',
+      { cause: error },
+    )
+  }
+  if (!Array.isArray(specs)) {
+    throw new TeamError('team definitions in settings: must be an array', 'TEAM_INVALID_DEFINITION')
+  }
+  return parseConfigTeamDefinitions(specs as readonly TeamConfigDefinition[], CONFIG_DEFINITION_SOURCE)
+}
+
 /** Validate one positive safe-integer deployment limit. */
 function positiveLimit(name: string, value: number): number {
   if (!Number.isSafeInteger(value) || value < 1) {
@@ -68,21 +91,22 @@ function positiveLimit(name: string, value: number): number {
 export class TeamService extends TypertRemoteService {
   static inject = ['agents', 'sessions', 'sessionPersistence', 'sessionProjections', 'subagents', 'tools']
 
-  static Config: z<Config> = z.object({
+  static Config = z.object({
     maxTasks: z.number().step(1).min(1).default(DEFAULT_MAX_TASKS),
-    defaultEnabled: z.boolean().default(false),
+    defaultEnabled: z.boolean().default(false).volatile(),
+    definitions: z.string().default('[]').volatile(),
   })
 
   private projection!: ProjectionHandle<TeamProjectionState>
   private readonly maxTasks: number
-  private readonly defaultEnabled: boolean
+  private readonly config: Config
   private journal!: TeamJournal
   private tasks!: TeamTaskBoard
 
   /** Limits bound to a live root; the root Agent keys the entry so disposal drops it. */
   private readonly guards = new WeakMap<Agent, Boundaries>()
 
-  constructor(ctx: Context, config: Config = {}) {
+  constructor(ctx: Context, config: Config = TeamService.Config()) {
     super(ctx, 'agentTeams')
     for (const key of REMOVED_CONFIG_KEYS) {
       if (Object.hasOwn(config, key)) {
@@ -92,8 +116,22 @@ export class TeamService extends TypertRemoteService {
         )
       }
     }
-    this.maxTasks = positiveLimit('maxTasks', config.maxTasks ?? DEFAULT_MAX_TASKS)
-    this.defaultEnabled = config.defaultEnabled ?? false
+    this.maxTasks = positiveLimit('maxTasks', config.maxTasks)
+    this.config = config
+    parseConfiguredDefinitions(config.definitions.get())
+    ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
+    ctx.on('internal/config', (fiber, next) => {
+      const raw: unknown = next()
+      if (fiber !== ctx.fiber) return raw
+      const candidate = TeamService.Config(raw as Parameters<typeof TeamService.Config>[0])
+      parseConfiguredDefinitions(candidate.definitions.get())
+      return raw
+    })
+  }
+
+  /** Validated settings-provided definitions, ranked between project and user files. */
+  private configuredDefinitions(): ReturnType<typeof parseConfigTeamDefinitions> {
+    return parseConfiguredDefinitions(this.config.definitions.get())
   }
 
   protected async [Service.init](): Promise<void> {
@@ -117,14 +155,13 @@ export class TeamService extends TypertRemoteService {
         .reduce((total, message) => total + serializedMessageBytes(message), 0)
       bound.guard.assertUnreadBytes(bytes)
     })
-    if (this.defaultEnabled) {
-      ctx.on('agent/created', async ({ agent, source, signal }) => {
-        // Child activation ownership is registered after agent/created settles.
-        if (source !== 'startup' || agent.session.header.origin === 'subagent') return
-        if (this.projection.stateOf(agent.session).enabled !== undefined) return
-        await this.setEnabled(agent, true, signal)
-      })
-    }
+    ctx.on('agent/created', async ({ agent, source, signal }) => {
+      if (!this.config.defaultEnabled.get()) return
+      // Child activation ownership is registered after agent/created settles.
+      if (source !== 'startup' || agent.session.header.origin === 'subagent') return
+      if (this.projection.stateOf(agent.session).enabled !== undefined) return
+      await this.setEnabled(agent, true, signal)
+    })
   }
 
   /**
@@ -213,7 +250,7 @@ export class TeamService extends TypertRemoteService {
    * @throws TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.
    */
   async getDefinition(name: string, cwd: string = process.cwd()): Promise<NamedTeamDefinition | undefined> {
-    return await loadNamedTeamDefinition(name, definitionRoots(cwd))
+    return await loadNamedTeamDefinition(name, definitionRoots(cwd), this.configuredDefinitions())
   }
 
   /**
@@ -223,12 +260,12 @@ export class TeamService extends TypertRemoteService {
    * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
    */
   async listDefinitions(cwd: string = process.cwd()): Promise<NamedTeamDefinition[]> {
-    return await listNamedTeamDefinitions(definitionRoots(cwd))
+    return await listNamedTeamDefinitions(definitionRoots(cwd), this.configuredDefinitions())
   }
 
   /** Validate every visible named definition so a malformed one fails startup. */
   private async validateDefinitions(): Promise<void> {
-    await listNamedTeamDefinitions(definitionRoots())
+    await listNamedTeamDefinitions(definitionRoots(), this.configuredDefinitions())
   }
 
   /** Require a live Team-enabled root Agent as the caller. */

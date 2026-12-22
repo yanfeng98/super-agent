@@ -14,7 +14,7 @@ import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-a
 import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/working-directory-fixture.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import TeamService from '../src/index.ts'
-import type { TeamId, TeamMessageId, TeamTaskId } from '../src/types.ts'
+import type { Options, TeamId, TeamMessageId, TeamTaskId } from '../src/types.ts'
 import { teamProjectionDefinition } from '../src/projection.ts'
 import type { TeamMemberSnapshot } from '../src/index.ts'
 import { TestSessionQuery } from './test-session-query.ts'
@@ -70,7 +70,7 @@ async function stack(
   backend: PersistenceMount,
   root: string,
   script: ConstructorParameters<typeof MockAdapter>[0],
-  config: ConstructorParameters<typeof TeamService>[1] = {},
+  config: Options = {},
 ) {
   const ctx = new Context()
   contexts.add(ctx)

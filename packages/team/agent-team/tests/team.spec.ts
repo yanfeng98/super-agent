@@ -18,7 +18,7 @@ import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/w
 import { bindSubagentActivation } from '../../../subagent/subagent/tests/manager-internals.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import TeamService, { TeamBoundaryError } from '../src/index.ts'
-import type { TeamId, TeamTaskId } from '../src/types.ts'
+import type { Options, TeamId, TeamTaskId } from '../src/types.ts'
 import { teamProjectionDefinition } from '../src/projection.ts'
 import { serializedMessageBytes } from '../src/boundaries.ts'
 import type { TeamProjectionState } from '../src/projection.ts'
@@ -54,7 +54,7 @@ function durable(agent: Agent): TeamProjectionState {
 
 async function setup(
   script: ConstructorParameters<typeof MockAdapter>[0],
-  config: ConstructorParameters<typeof TeamService>[1] = {},
+  config: Options = {},
   enabled = true,
 ) {
   const ctx = new Context()

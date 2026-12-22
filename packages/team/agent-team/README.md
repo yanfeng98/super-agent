@@ -54,7 +54,8 @@ For example, ask the model to start a subagent to review the diff and track its 
 | Field | Default | Meaning |
 |---|---|---|
 | `maxTasks` | `256` | Maximum non-deleted tasks on the board |
-| `defaultEnabled` | `false` | Save Team mode on for new roots without an existing selection |
+| `defaultEnabled` | `false` | Save Team mode on for new roots without an existing selection; live-editable from Web settings |
+| `definitions` | `'[]'` | JSON array of named team definitions editable from Web settings, validated with the same strict rules as JSONC files |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-agent-team) is the exhaustive source for every accepted field and its JSDoc. A row that sets `maxMembers`, `maxMessageBytes`, or `disposalTimeoutMs` does not activate, and dsh names the key in its startup warning; the [upgrade guide](../../../docs/upgrade-guide/v0.2.1-rc.2/agent-team-subagents/guide.md) lists the replacements.
 
@@ -66,7 +67,7 @@ Every root agent and its descendants form one Team. Task assignment accepts the 
 
 ### Named team definitions
 
-A named team definition is an optional JSONC configuration that fixes a team's member specifications and boundaries for reuse across sessions. Place it at `$DSH_HOME/teams/{name}/config.json` for user scope or `<project>/.dsh/teams/{name}/config.json` for project scope; a project definition of the same name wins. The Team service reads definitions through `getDefinition(name, cwd)` and `listDefinitions(cwd)`, returning each definition's member seeds and validated boundaries.
+A named team definition is an optional configuration that fixes a team's member specifications and boundaries for reuse across sessions. Definitions can be edited in **Settings → Integrated capabilities → Named team definitions**, which writes them to the `agent-team` settings namespace as a JSON array. Files at `$DSH_HOME/teams/{name}/config.json` (user scope) or `<project>/.dsh/teams/{name}/config.json` (project scope) still work; settings definitions rank below project files and above user files when names clash. The Team service reads definitions through `getDefinition(name, cwd)` and `listDefinitions(cwd)`, returning each definition's member seeds and validated boundaries.
 
 ```jsonc
 {
@@ -176,7 +177,7 @@ Unloading the service unregisters the projection. The retained handle remains re
 
 The `agentTeam` projection publishes non-deleted task views and any failure beside the last valid state. Historical roster and mailbox records cannot cause a task-board projection failure. A failed projection rejects task reads and mutations with `TeamError` `TEAM_STATE_CORRUPT` without appending task events. Mode selections can still be saved and applied, including disabling Team; the projection failure remains visible. Invalid mode payloads retain the last valid selection and publish a projection failure. The [subsystem reference](../../../docs/subsystems/agent-team.md#web-projection) defines the wire types.
 
-The [Web UI](../../client/ui-agent-team/README.md) displays tasks only. Ordinary subagent navigation owns the member list; task owner labels display the owner's full name, or its Session id when the owner has no name.
+The [task panel Web UI](../../client/ui-agent-team/README.md) displays tasks only; the [integrated capabilities settings page](../../client/ui-integrated-capabilities/README.md) configures the new-session default and named team definitions. Ordinary subagent navigation owns the member list; task owner labels display the owner's full name, or its Session id when the owner has no name.
 
 </details>
 

@@ -55,22 +55,7 @@
 
 私有 Git 仓库按工作区身份存储笔记，只读召回旁路在活跃会话中把相关笔记推到眼前。
 
-1. 记忆插件默认不挂载。在 profile patch 中覆盖 web-app bundle 的四条禁用行：
-
-```yaml
-- id: memory
-  name: '@deepseek-ai/dsh-memory'
-  disabled: false
-- id: memory-session
-  name: '@deepseek-ai/dsh-memory-session'
-  disabled: false
-- id: memory-automation
-  name: '@deepseek-ai/dsh-memory-automation'
-  disabled: false
-- id: ui-memory
-  name: '@deepseek-ai/dsh-client-ui-memory'
-  disabled: false
-```
+1. 打开**设置 → 集成能力**，开启**跨会话记忆**。Web 页面会在 profile 中启用四条记忆插件（`memory`、`memory-session`、`memory-automation`、`ui-memory`），并加入「记忆」面板。没有 Web 应用的 profile 仍可手动覆盖这四行，但从 Web 界面操作无需修改 profile。
 
 2. 可选地在 `@deepseek-ai/dsh-memory` 上设置 `memoryRoot`、`runtimeRoot` 与 `memoryModel`。`recallMaxCandidates` 默认为 2；设为 `0` 可保留写入侧、关闭召回唤醒。
 3. 在会话中让模型调用 `memory` 工具的 `list`、`search`、`read`、`write` 或 `delete`。只有已提交的 `HEAD` 是权威记忆，因此需要召回的笔记要先提交。浏览器侧「记忆」面板也能列出、编辑、保存与删除笔记。
@@ -98,7 +83,7 @@ ultrawork 模式为单个智能体的每次模型请求附加一份指令，把�
 
 工作流把按依赖排序的节点作为进程内子智能体运行。独立节点一起启动，写节点各自使用独立 worktree，主智能体负责验证每个结果。
 
-1. 在插件页启用 **Workflow orchestration** bundle。没有 Web 应用的 profile 可把 `@deepseek-ai/dsh-workflow` 加入 `dsh.profile.bundles`；关闭 bundle 会同时卸载 `workflow` 工具与 `/workflow`。
+1. 打开**设置 → 集成能力**并开启**并行工作流**，或在插件页启用 **Workflow orchestration** bundle。没有 Web 应用的 profile 可把 `@deepseek-ai/dsh-workflow` 加入 `dsh.profile.bundles`；关闭 bundle 会同时卸载 `workflow` 工具与 `/workflow`。
 2. 让智能体以 `action: "define"` 调用 `workflow`，定义包含 `key`、`name` 和 `nodes`。每个节点需要 `id` 与自包含的英文 `prompt`，可设置 `category`、`dependsOn`、`writesFiles`、`label` 和 `load_skills`。重复 id、未知类别、悬空依赖和环会在启动前被拒绝。
 3. 如果定义声明了 `decisions`，`start` 会在依赖节点运行前从主会话逐个询问这些仅限本人回答的问题。
 4. 调用 `start`。相同的 key 与定义会复用已有运行。独立节点按波次启动，验证一个节点后会启动等待它的节点。同时最多运行 `maxActiveNodes` 个节点（默认 4），其余排队。
@@ -113,8 +98,8 @@ ultrawork 模式为单个智能体的每次模型请求附加一份指令，把�
 
 团队为可继续的子智能体提供共享任务板与显式边界。团队包随 base 组合交付，但新会话默认关闭团队模式。
 
-1. 在根会话的模型与推理菜单中选择 **Use Agent Teams**，或在 profile patch 中设置 `defaultEnabled: true`。选择保存为 `team/mode`，重启后仍然有效。
-2. 可选地把具名定义写成 JSONC，放在 `$DSH_HOME/teams/<name>/config.json` 或 `<project>/.dsh/teams/<name>/config.json`；同名时项目文件优先。每个成员需要 `category` 与 `prompt`，`model` 要求同时给出 `provider`。文件损坏或出现未知键会在启动时以点名该键的 `TEAM_INVALID_DEFINITION` 失败：
+1. 在根会话的模型与推理菜单中选择**智能体团队协作**以改变当前会话，或打开**设置 → 集成能力**并开启**为新会话启用团队模式**以改变未来会话的默认值。单会话选择保存为 `team/mode`，重启后仍然有效。
+2. 可选地在**设置 → 集成能力 → 命名团队定义**中添加具名定义。每个成员需要 `category` 与 `prompt`，`model` 要求同时给出 `provider`。在 Web 设置中保存的定义属于用户作用域；`$DSH_HOME/teams/<名称>/config.json` 或 `<项目>/.dsh/teams/<名称>/config.json` 的文件定义仍然有效，同名时项目文件优先。定义损坏或出现未知键会在启动时以点名该键的 `TEAM_INVALID_DEFINITION` 失败。文件格式如下：
 
 ```jsonc
 {

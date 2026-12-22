@@ -55,22 +55,7 @@ If that row also sets `read: false`, add `hashlineEdit: false` as well. The upgr
 
 A private Git repository stores notes per workspace identity. A read-only recall sidecar surfaces relevant notes during an active Session.
 
-1. Memory plugins are not mounted by default. Override the four disabled rows in the web-app bundle in your profile patch:
-
-```yaml
-- id: memory
-  name: '@deepseek-ai/dsh-memory'
-  disabled: false
-- id: memory-session
-  name: '@deepseek-ai/dsh-memory-session'
-  disabled: false
-- id: memory-automation
-  name: '@deepseek-ai/dsh-memory-automation'
-  disabled: false
-- id: ui-memory
-  name: '@deepseek-ai/dsh-client-ui-memory'
-  disabled: false
-```
+1. Open **Settings → Integrated capabilities** and turn on **Cross-session memory**. The Web page enables the four memory plugins (`memory`, `memory-session`, `memory-automation`, `ui-memory`) in the profile and adds the Memory panel. A profile without the Web application can still override those four rows manually, but no profile edit is needed from the Web UI.
 
 2. Optionally set `memoryRoot`, `runtimeRoot`, and `memoryModel` on `@deepseek-ai/dsh-memory`. `recallMaxCandidates` defaults to 2; set it to `0` to keep the write side and disable recall wakes.
 3. In a Session, ask the model to call the `memory` tool with `list`, `search`, `read`, `write`, or `delete`. Only committed `HEAD` is authoritative, so commit notes you want recalled. The browser Memory sidebar also lists, edits, saves, and deletes notes.
@@ -98,7 +83,7 @@ See the [ultrawork package](../../../packages/ultrawork/ultrawork-mode/README.md
 
 A workflow runs dependency-ordered nodes as in-process subagents. Independent nodes run together, write nodes get separate worktrees, and the main agent verifies every result.
 
-1. Enable the **Workflow orchestration** bundle in the Plugins page. Profiles without the Web application can add `@deepseek-ai/dsh-workflow` to `dsh.profile.bundles`; turning the bundle off unmounts both the `workflow` tool and `/workflow`.
+1. Open **Settings → Integrated capabilities** and turn on **Parallel workflow**, or enable the **Workflow orchestration** bundle in the Plugins page. Profiles without the Web application can add `@deepseek-ai/dsh-workflow` to `dsh.profile.bundles`; turning the bundle off unmounts both the `workflow` tool and `/workflow`.
 2. Ask the agent to call `workflow` with `action: "define"` and a definition of `key`, `name`, and `nodes`. Each node needs an `id` and a self-contained English `prompt`, and may set `category`, `dependsOn`, `writesFiles`, `label`, and `load_skills`. Duplicate ids, unknown categories, dangling dependencies, and cycles are rejected before anything starts.
 3. If the definition declares `decisions`, `start` asks each person-only question from the main Session before a dependent node runs.
 4. Call `start`. The same key and definition reuse the existing run. Independent nodes start in waves, and verifying a node starts the nodes waiting on it. At most `maxActiveNodes` (4 by default) run at once; the rest queue.
@@ -113,8 +98,8 @@ See the [workflow package](../../../packages/experimental/workflow/README.md) fo
 
 A Team gives continuable subagents a shared task board and explicit boundaries. Team packages ship in the base composition, but a new Session starts with Team mode off.
 
-1. Select **Use Agent Teams** in the root Session's model and reasoning menu, or set `defaultEnabled: true` in the profile patch. The choice is saved as `team/mode` and survives restart.
-2. Optionally write a named definition as JSONC at `$DSH_HOME/teams/<name>/config.json` or `<project>/.dsh/teams/<name>/config.json`; the project file wins on a name clash. Each member needs `category` and `prompt`, and `model` requires `provider`. A malformed file or an unknown key fails startup with `TEAM_INVALID_DEFINITION` naming the key:
+1. Select **Agent teamwork** in the root Session's model and reasoning menu to change this Session, or open **Settings → Integrated capabilities** and turn on **Enable Team mode for new sessions** to change the default for future sessions. The per-session choice is saved as `team/mode` and survives restart.
+2. Optionally add a named definition in **Settings → Integrated capabilities → Named team definitions**. Each member needs `category` and `prompt`, and `model` requires `provider`. Definitions saved in Web settings are user-scoped; file definitions at `$DSH_HOME/teams/<name>/config.json` or `<project>/.dsh/teams/<name>/config.json` still work, and the project file wins on a name clash. A malformed definition or an unknown key fails startup with `TEAM_INVALID_DEFINITION` naming the key. The file form is:
 
 ```jsonc
 {

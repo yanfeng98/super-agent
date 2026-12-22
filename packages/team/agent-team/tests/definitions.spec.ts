@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import TeamService from '../src/index.ts'
-import type { TeamDefinitionRoots } from '../src/types.ts'
+import type { TeamConfigDefinition, TeamDefinitionRoots } from '../src/types.ts'
 import {
   definitionRoots,
   listNamedTeamDefinitions,
   loadNamedTeamDefinition,
+  parseConfigTeamDefinitions,
   parseNamedTeamDefinition,
   validateDefinitionName,
 } from '../src/definitions.ts'
@@ -287,5 +288,49 @@ describe('Named team definition loading', () => {
       expect(error).toMatchObject({ code: 'TEAM_INVALID_DEFINITION' })
       expect(error instanceof Error ? error.message : String(error)).toContain('boundaries.maxParallel')
     }
+  })
+
+  it('ranks settings definitions above user files and below project files', async () => {
+    const home = root()
+    vi.stubEnv('DSH_HOME', home)
+    const cwd = root()
+    writeDefinition(join(home, 'teams'), 'both', JSON.stringify({ members: [{ category: 'user', prompt: 'u' }] }))
+    writeDefinition(join(cwd, '.dsh', 'teams'), 'project-only', JSON.stringify({ boundaries: { maxParallel: 2 } }))
+    const configured = parseConfigTeamDefinitions([
+      { name: 'both', members: [{ category: 'settings', prompt: 's' }] },
+      { name: 'settings-only', boundaries: { maxMembers: 3 } },
+    ], 'settings:agent-team/definitions')
+
+    const definitions = await listNamedTeamDefinitions(definitionRoots(cwd), configured)
+
+    expect(definitions.map(definition => definition.name)).toEqual(['both', 'project-only', 'settings-only'])
+    expect(definitions[0]?.members).toEqual([{ category: 'settings', prompt: 's' }])
+    expect(definitions[0]?.scope).toBe('user')
+    expect(definitions[2]?.boundaries).toEqual({ maxMembers: 3 })
+  })
+
+  it('rejects malformed settings definitions with the same strict keys as JSONC files', async () => {
+    await expectInvalid(
+      Promise.resolve().then(() => parseConfigTeamDefinitions([
+        JSON.parse('{"name":"bad","members":[{"category":"quick-task","prompt":"p","surprise":1}]}') as TeamConfigDefinition,
+      ], 'settings:agent-team/definitions')),
+      'members[0].surprise',
+    )
+  })
+
+  it('exposes settings definitions through the Team service and fails loud on invalid JSON', async () => {
+    const home = root()
+    vi.stubEnv('DSH_HOME', home)
+    const cwd = root()
+    const text = JSON.stringify([{ name: 'from-web', members: [{ category: 'quick-task', prompt: 'Review' }] }])
+    const service = new TeamService(new Context(), TeamService.Config({ definitions: text }))
+    expect((await service.listDefinitions(cwd)).map(definition => definition.name)).toEqual(['from-web'])
+    expect(await service.getDefinition('from-web', cwd)).toMatchObject({
+      name: 'from-web',
+      scope: 'user',
+      members: [{ category: 'quick-task', prompt: 'Review' }],
+    })
+    expect(() => new TeamService(new Context(), TeamService.Config({ definitions: '{' })))
+      .toThrow('invalid JSON')
   })
 })

@@ -14,6 +14,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { TeamError } from './error.ts'
 import type {
   NamedTeamDefinition,
+  TeamConfigDefinition,
   TeamBoundaries,
   TeamDefinitionRoots,
   TeamDefinitionScope,
@@ -347,19 +348,50 @@ export function definitionRoots(cwd: string = process.cwd()): TeamDefinitionRoot
 }
 
 /**
+ * Validate settings-provided definitions with the same strict rules as JSONC files.
+ * @param specs - definitions from the user's settings document.
+ * @param sourcePath - synthetic source path used in diagnostics.
+ * @returns validated user-scoped definitions in declaration order.
+ * @throws TEAM_INVALID_DEFINITION naming the offending key when any definition is malformed.
+ */
+export function parseConfigTeamDefinitions(
+  specs: readonly TeamConfigDefinition[],
+  sourcePath: string,
+): NamedTeamDefinition[] {
+  return specs.map((spec) => {
+    validateDefinitionName(spec.name)
+    for (const own of Object.keys(spec)) {
+      if (own !== 'name' && own !== 'members' && own !== 'boundaries') {
+        invalid(spec.name, sourcePath, own, 'is not a recognized definition key')
+      }
+    }
+    return parseNamedTeamDefinition(
+      spec.name,
+      JSON.stringify({ members: spec.members, boundaries: spec.boundaries }),
+      sourcePath,
+      'user',
+    )
+  })
+}
+
+/**
  * Load one named definition, preferring the project scope over the user scope.
  * @param name - definition name.
  * @param roots - absolute scope roots to search.
- * @returns the winning definition, or undefined when neither scope has it.
+ * @param configured - validated settings-provided definitions, ranked between project and user files.
+ * @returns the winning definition, or undefined when no scope has it.
  * @throws TEAM_INVALID_DEFINITION naming the offending key when the winning file is malformed.
  */
 export async function loadNamedTeamDefinition(
   name: string,
   roots: TeamDefinitionRoots,
+  configured: readonly NamedTeamDefinition[] = [],
 ): Promise<NamedTeamDefinition | undefined> {
   validateDefinitionName(name)
   const project = await readDefinitionFile(join(roots.project, name, DEFINITION_FILE), name, 'project')
   if (project !== undefined) return project
+  const setting = configured.find(definition => definition.name === name)
+  if (setting !== undefined) return setting
   return await readDefinitionFile(join(roots.user, name, DEFINITION_FILE), name, 'user')
 }
 
@@ -386,17 +418,21 @@ async function listDefinitionNames(directory: string): Promise<string[]> {
 /**
  * List all named definitions visible from a project root, with project scope winning duplicates.
  * @param roots - absolute scope roots to scan.
+ * @param configured - validated settings-provided definitions, ranked between project and user files.
  * @returns definitions sorted by name.
  * @throws TEAM_INVALID_DEFINITION naming the offending key when any winning file is malformed.
  */
-export async function listNamedTeamDefinitions(roots: TeamDefinitionRoots): Promise<NamedTeamDefinition[]> {
+export async function listNamedTeamDefinitions(
+  roots: TeamDefinitionRoots,
+  configured: readonly NamedTeamDefinition[] = [],
+): Promise<NamedTeamDefinition[]> {
   const [userNames, projectNames] = await Promise.all([
     listDefinitionNames(roots.user),
     listDefinitionNames(roots.project),
   ])
-  const names = new Set([...userNames, ...projectNames])
+  const names = new Set([...userNames, ...projectNames, ...configured.map(definition => definition.name)])
   const loaded = await Promise.all(
-    [...names].sort().map(name => loadNamedTeamDefinition(name, roots)),
+    [...names].sort().map(name => loadNamedTeamDefinition(name, roots, configured)),
   )
   return loaded.filter((definition): definition is NamedTeamDefinition => definition !== undefined)
 }

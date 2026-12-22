@@ -1,5 +1,6 @@
 /** Public Agent Teams identities, durable records, and service request values. */
 
+import type { Volatile } from '@deepseek-ai/cordis'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -132,12 +133,34 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 
-/** Team-service defaults and deployment limits. */
+/** A named team definition stored in the user's settings document. */
+export interface TeamConfigDefinition {
+  /** Definition name shared by both file and settings scopes. */
+  readonly name: string
+  /** Ordered member seeds from the definition. */
+  readonly members?: readonly TeamMemberSpec[]
+  /** Validated boundaries from the definition. */
+  readonly boundaries?: TeamBoundaries
+}
+
+/** Team-service resolved configuration. */
 export interface Config {
   /** Enable new roots without a saved selection before their first step; defaults to false. Resumes retain saved mode. */
+  readonly defaultEnabled: Volatile<boolean>
+  /** Maximum non-deleted tasks retained by one Team. */
+  readonly maxTasks: number
+  /** JSON array of named team definitions editable from Web settings. */
+  readonly definitions: Volatile<string>
+}
+
+/** Raw options accepted when mounting the Team service. */
+export interface Options {
+  /** Enable new roots without a saved selection before their first step. */
   readonly defaultEnabled?: boolean
   /** Maximum non-deleted tasks retained by one Team. */
   readonly maxTasks?: number
+  /** JSON array of named team definitions editable from Web settings. */
+  readonly definitions?: string
 }
 
 /** Scope that supplied a named team definition. */

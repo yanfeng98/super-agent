@@ -54,7 +54,8 @@ kind: "package-reference"
 | 字段 | 默认值 | 含义 |
 |---|---|---|
 | `maxTasks` | `256` | 任务板上最多的未删除任务数 |
-| `defaultEnabled` | `false` | 为没有已有选择的新根会话保存 Team 模式开启状态 |
+| `defaultEnabled` | `false` | 为没有已有选择的新根会话保存 Team 模式开启状态；可在 Web 设置中实时修改 |
+| `definitions` | `'[]'` | 可在 Web 设置中编辑的命名团队定义 JSON 数组，使用与 JSONC 文件相同的严格校验 |
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-agent-team)是每个受支持字段及其 JSDoc 的穷尽式真源。设置 `maxMembers`、`maxMessageBytes` 或 `disposalTimeoutMs` 的配置行不会激活，dsh 会在启动警告中指出该键；[升级指南](../../../docs/upgrade-guide/v0.2.1-rc.2/agent-team-subagents/guide.zh.md)列出替代方式。
 
@@ -66,7 +67,7 @@ kind: "package-reference"
 
 ### 命名团队定义
 
-命名团队定义是一份可选的 JSONC 配置，固定一支团队的成员规格与边界，以便跨会话复用。用户级定义放在 `$DSH_HOME/teams/{name}/config.json`，项目级定义放在 `<project>/.dsh/teams/{name}/config.json`；同名时项目级优先。Team 服务通过 `getDefinition(name, cwd)` 和 `listDefinitions(cwd)` 读取定义，返回每份定义的成员种子和已校验的边界。
+命名团队定义是一份可选配置，固定一支团队的成员规格与边界，以便跨会话复用。可在**设置 → 集成能力 → 命名团队定义**中编辑，写入 `agent-team` 设置命名空间的 JSON 数组；`$DSH_HOME/teams/{name}/config.json`（用户级）与 `<project>/.dsh/teams/{name}/config.json`（项目级）文件仍然有效，同名时项目级文件优先于设置定义，设置定义优先于用户级文件。Team 服务通过 `getDefinition(name, cwd)` 和 `listDefinitions(cwd)` 读取定义，返回每份定义的成员种子和已校验的边界。
 
 ```jsonc
 {
@@ -176,7 +177,7 @@ Team 在激活前要求 `sessionPersistence` 可用。`Service.init` 等待 `age
 
 `agentTeam` 投影发布未删除任务视图，并在最后有效状态旁报告失败。历史名册与邮箱记录不会导致任务板投影失败。投影失败后，任务读取和修改均以 `TeamError` `TEAM_STATE_CORRUPT` 报错，不再追加任务事件。模式选择仍可保存并生效，包括关闭 Team；投影错误持续可见。无效模式载荷保留最后有效选择，并发布投影错误。[子系统参考](../../../docs/subsystems/agent-team.zh.md#web-projection)定义线上的类型。
 
-[Web UI](../../client/ui-agent-team/README.zh.md)仅展示任务。普通 subagent 导航负责成员列表；任务所有者标签显示所有者的完整名称，所有者没有名称时显示其 Session id。
+[任务面板 Web UI](../../client/ui-agent-team/README.zh.md)仅展示任务；[集成能力设置页](../../client/ui-integrated-capabilities/README.zh.md)负责配置新会话默认值与命名团队定义。普通 subagent 导航负责成员列表；任务所有者标签显示所有者的完整名称，所有者没有名称时显示其 Session id。
 
 </details>
 
