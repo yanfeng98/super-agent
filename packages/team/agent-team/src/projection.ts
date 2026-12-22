@@ -54,9 +54,12 @@ const teamTaskEventSchema = z.object({
 
 const teamMemberSpecSchema = z.object({
   category: z.string().min(1),
+  provider: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   prompt: z.string().min(1),
-}).strict()
+}).strict().refine(member => (member.provider === undefined) === (member.model === undefined), {
+  message: 'provider and model must be declared together',
+})
 
 const teamBoundariesSchema = z.object({
   maxMembers: positiveSafeInteger.optional(),

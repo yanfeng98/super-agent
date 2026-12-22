@@ -81,7 +81,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabled = true, withSubagentTool = false) {
+async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabled = true, withSubagentTool = false, cwd?: string) {
   const ctx = new Context()
   contexts.add(ctx)
   await mountAgentLoopTestDependencies(ctx)
@@ -100,7 +100,7 @@ async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabl
   const fiber = await ctx.plugin(toolTeam)
   const adapter = new MockAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const lead = await ctx.agentLoop.create(brandString<SessionId>('tool-team-lead'), { provider: 'mock', model: 'mock' })
+  const lead = await ctx.agentLoop.create(brandString<SessionId>('tool-team-lead'), { provider: 'mock', model: 'mock' }, cwd === undefined ? {} : { cwd })
   if (enabled) await ctx.agentTeams.setEnabled(lead, true)
   return { ctx, lead, fiber, adapter }
 }
@@ -1171,6 +1171,25 @@ describe('dsh-tool-team', () => {
     expect('default' in toolTeam).toBe(false)
     expect(toolTeam.name).toBe('tool-agent-team')
     expect(toolTeam.inject).toEqual(['agentTeams', 'subagents', 'tools', 'systemPrompt', 'agents'])
+  })
+
+  it('resolves a project-scoped definition from the calling session cwd', async () => {
+    const project = mkdtempSync(join(tmpdir(), 'dsh-tool-team-project-'))
+    roots.push(project)
+    const definitionDir = join(project, '.dsh', 'teams', 'beta')
+    mkdirSync(definitionDir, { recursive: true })
+    writeFileSync(join(definitionDir, 'config.json'), JSON.stringify({
+      members: [], boundaries: { maxParallel: 2 },
+    }))
+    const { ctx, lead } = await setup(Array.from({ length: 2 }, () => 'hang' as const), true, false, project)
+    const list = await execute(ctx, lead, 'team_list', {})
+    expect(list.isError).toBe(false)
+    expect(text(list)).toContain('"name":"beta"')
+    expect(text(list)).toContain('"scope":"project"')
+    const created = await execute(ctx, lead, 'team_create', { name: 'beta' })
+    expect(created.isError).toBe(false)
+    expect(text(created)).toContain('"name":"beta"')
+    expect(text(created)).toContain('"scope":"project"')
   })
 
   it('binds a named definition, seeds members, and completes the shutdown handshake through lifecycle tools', async () => {

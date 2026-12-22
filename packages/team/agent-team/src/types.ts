@@ -150,7 +150,9 @@ export type TeamDefinitionScope = 'user' | 'project'
 export interface TeamMemberSpec {
   /** Delegation category or agent kind used when seeding the member. */
   readonly category: string
-  /** Optional model selection for the seeded member. */
+  /** Provider id for the seeded model; required together with `model`. */
+  readonly provider?: string
+  /** Optional model selection for the seeded member; requires `provider`. */
   readonly model?: string
   /** Initial task brief handed to the seeded member. */
   readonly prompt: string

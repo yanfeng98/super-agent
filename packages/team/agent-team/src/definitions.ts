@@ -26,8 +26,8 @@ const TEAMS_DIRECTORY = 'teams'
 const PROJECT_CONFIG_DIRECTORY = '.dsh'
 /** File name inside one team directory. Fixed by the file format. */
 const DEFINITION_FILE = 'config.json'
-/** Accepted member keys; `category` and `prompt` are required. */
-const MEMBER_KEYS = ['category', 'model', 'prompt'] as const
+/** Accepted member keys; `category` and `prompt` are required, `provider` and `model` pair together. */
+const MEMBER_KEYS = ['category', 'provider', 'model', 'prompt'] as const
 /** Accepted boundary keys; every value is an optional positive safe integer. */
 const BOUNDARY_KEYS = [
   'maxMembers',
@@ -218,10 +218,24 @@ function parseMembers(value: unknown, name: string, sourcePath: string): readonl
     }
     const category = requiredString(record.category, `${key}.category`, name, sourcePath)
     const prompt = requiredString(record.prompt, `${key}.prompt`, name, sourcePath)
+    const provider = record.provider === undefined
+      ? undefined
+      : requiredString(record.provider, `${key}.provider`, name, sourcePath)
     const model = record.model === undefined
       ? undefined
       : requiredString(record.model, `${key}.model`, name, sourcePath)
-    return model === undefined ? { category, prompt } : { category, model, prompt }
+    if (provider !== undefined && model === undefined) {
+      invalid(name, sourcePath, `${key}.provider`, 'requires model')
+    }
+    if (model !== undefined && provider === undefined) {
+      invalid(name, sourcePath, `${key}.model`, 'requires provider')
+    }
+    return {
+      category,
+      ...provider === undefined ? {} : { provider },
+      ...model === undefined ? {} : { model },
+      prompt,
+    }
   })
 }
 

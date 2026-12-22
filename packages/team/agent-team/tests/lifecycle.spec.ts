@@ -17,7 +17,7 @@ import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
 import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/working-directory-fixture.ts'
 import { MockAdapter } from '../../../core/agent-loop/tests/mock-adapter.ts'
-import TeamService, { TeamBoundaryError } from '../src/index.ts'
+import TeamService, { TeamBoundaryError, type TeamId } from '../src/index.ts'
 import { teamProjectionDefinition, type TeamProjectionState } from '../src/projection.ts'
 
 const SIGNAL = new AbortController().signal
@@ -54,7 +54,7 @@ function writeDefinition(scopeRoot: string, name: string, text: string): void {
   writeFileSync(join(directory, 'config.json'), text)
 }
 
-async function setup() {
+async function setup(modelSelection = false) {
   const home = temporary()
   vi.stubEnv('DSH_HOME', home)
   const storageRoot = temporary()
@@ -69,7 +69,7 @@ async function setup() {
   await ctx.plugin(ToolSubagentControl)
   await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
   await ctx.plugin(SubagentFork, { providerName: 'fork' })
-  await ctx.plugin(ToolSubagent, { provider: 'spawn' })
+  await ctx.plugin(ToolSubagent, { provider: 'spawn', modelSelection })
   await ctx.plugin(TeamService)
   ctx.llm.registerAdapter(['mock'], new MockAdapter(Array.from({ length: 8 }, () => 'hang' as const)))
   const lead = await ctx.agentLoop.create(brandString<SessionId>('lifecycle-lead'), { provider: 'mock', model: 'mock' })
@@ -146,6 +146,15 @@ describe('Team lifecycle and shutdown handshake', () => {
     expect(replay(lead).definition?.name).toBe('alpha')
   })
 
+  it('seeds a member with the provider and model declared by the definition', async () => {
+    const { ctx, lead, home } = await setup(true)
+    writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({
+      members: [{ category: 'quick-task', provider: 'mock', model: 'mock', prompt: 'Review the diff.' }],
+    }))
+    const created = await ctx.agentTeams.createTeam(lead, { name: 'alpha' })
+    expect(created.seeded).toEqual(['agent-1'])
+  })
+
   it('enforces the bound definition limits after createTeam seeds the members', async () => {
     const { ctx, lead, home } = await setup()
     writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({ members: [], boundaries: { maxParallel: 1 } }))
@@ -161,6 +170,53 @@ describe('Team lifecycle and shutdown handshake', () => {
       taskId: second.id, expectedRevision: second.revision, action: 'claim',
     })).rejects.toBeInstanceOf(TeamBoundaryError)
     expect(ctx.agentTeams.getTask(lead, second.id)).toMatchObject({ status: 'pending', revision: 1 })
+  })
+
+  it('enforces a bound definition limit after the binding is replayed from the Lead log', async () => {
+    const { ctx, lead, home } = await setup()
+    writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({ members: [], boundaries: { maxParallel: 1 } }))
+    const definition = await ctx.agentTeams.getDefinition('alpha')
+    expect(definition).toBeDefined()
+    lead.session.append('team/definition', {
+      version: 1,
+      teamId: brandString<TeamId>(lead.id),
+      definition: definition!,
+    })
+    await ctx.sessions.flush(lead.session)
+    expect(() => { ctx.agentTeams.checkBoundary(lead, 'maxParallel', 1) }).not.toThrow()
+    expect(() => { ctx.agentTeams.checkBoundary(lead, 'maxParallel', 2) }).toThrow(TeamBoundaryError)
+  })
+
+  it('refuses a named definition whose members exceed maxMembers before seeding', async () => {
+    const { ctx, lead, home } = await setup()
+    writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({
+      members: [
+        { category: 'quick-task', prompt: 'one' },
+        { category: 'quick-task', prompt: 'two' },
+      ],
+      boundaries: { maxMembers: 1 },
+    }))
+    await expect(ctx.agentTeams.createTeam(lead, { name: 'alpha' })).rejects.toMatchObject({
+      name: 'TeamBoundaryError',
+      boundary: 'maxMembers',
+      limit: 1,
+      observed: 2,
+    })
+    expect(await ctx.subagents.listDescendants(lead.id)).toHaveLength(0)
+  })
+
+  it('refuses a broadcast larger than maxMessageBytes before recording the event', async () => {
+    const { ctx, lead, home } = await setup()
+    writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({ members: [], boundaries: { maxMessageBytes: 4 } }))
+    await ctx.agentTeams.createTeam(lead, { name: 'alpha' })
+    const before = lead.session.ownEvents().filter(event => event.type === 'team/broadcast').length
+    await expect(ctx.agentTeams.broadcast(lead, 'too long')).rejects.toMatchObject({
+      name: 'TeamBoundaryError',
+      boundary: 'maxMessageBytes',
+      limit: 4,
+      observed: 8,
+    })
+    expect(lead.session.ownEvents().filter(event => event.type === 'team/broadcast')).toHaveLength(before)
   })
 
   it('allows shutdown only after all tasks are terminal, then turns Team mode off while retaining tasks and subagents', async () => {

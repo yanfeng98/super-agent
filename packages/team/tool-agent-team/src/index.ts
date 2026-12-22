@@ -96,6 +96,7 @@ const DEFINITION_SCHEMA = {
         additionalProperties: false,
         properties: {
           category: { type: 'string', required: true },
+          provider: { type: 'string' },
           model: { type: 'string' },
           prompt: { type: 'string', required: true },
         },
@@ -190,6 +191,7 @@ function definitionView(definition: NamedTeamDefinition): InferValue<typeof DEFI
     sourcePath: definition.sourcePath,
     members: definition.members.map(member => ({
       category: member.category,
+      ...member.provider === undefined ? {} : { provider: member.provider },
       ...member.model === undefined ? {} : { model: member.model },
       prompt: member.prompt,
     })),
@@ -427,7 +429,11 @@ export function apply(ctx: Context, config: Config = {}): void {
     output: jsonOutput(CREATE_RESULT_SCHEMA),
     async execute(args, exec) {
       const caller = callingAgent(exec.agent, 'team_create')
-      const created = await ctx.agentTeams.createTeam(caller, { name: args.name }, exec.signal)
+      const cwd = caller.session.header.cwd
+      const created = await ctx.agentTeams.createTeam(caller, {
+        name: args.name,
+        ...cwd === undefined ? {} : { cwd },
+      }, exec.signal)
       return {
         definition: definitionView(created.definition),
         seeded: [...created.seeded],
@@ -516,8 +522,8 @@ export function apply(ctx: Context, config: Config = {}): void {
     output: jsonOutput(LIST_RESULT_SCHEMA),
     isConcurrencySafe: () => true,
     async execute(_args, exec) {
-      callingAgent(exec.agent, 'team_list')
-      return { definitions: (await ctx.agentTeams.listDefinitions()).map(definitionView) }
+      const caller = callingAgent(exec.agent, 'team_list')
+      return { definitions: (await ctx.agentTeams.listDefinitions(caller.session.header.cwd)).map(definitionView) }
     },
   })), 'tool-agent-team.team_list')
 

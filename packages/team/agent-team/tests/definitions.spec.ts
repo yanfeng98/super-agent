@@ -53,7 +53,7 @@ describe('Named team definition loading', () => {
     const cwd = root()
     writeDefinition(join(home, 'teams'), 'alpha', JSON.stringify({
       members: [
-        { category: 'quick-task', model: 'gpt-5', prompt: 'Review the diff.' },
+        { category: 'quick-task', provider: 'mock', model: 'gpt-5', prompt: 'Review the diff.' },
         { category: 'deep-analysis', prompt: 'Trace the failure.' },
       ],
       boundaries: { maxMembers: 8, maxParallel: 4, maxMessageBytes: 32_768 },
@@ -65,7 +65,7 @@ describe('Named team definition loading', () => {
       name: 'alpha',
       scope: 'user',
       members: [
-        { category: 'quick-task', model: 'gpt-5', prompt: 'Review the diff.' },
+        { category: 'quick-task', provider: 'mock', model: 'gpt-5', prompt: 'Review the diff.' },
         { category: 'deep-analysis', prompt: 'Trace the failure.' },
       ],
       boundaries: { maxMembers: 8, maxParallel: 4, maxMessageBytes: 32_768 },
@@ -111,6 +111,28 @@ describe('Named team definition loading', () => {
       )),
       'members[0].prompt',
     )
+  })
+
+  it('requires provider and model to be declared together', () => {
+    const path = '/definitions/broken/config.json'
+    expect(() => parseNamedTeamDefinition(
+      'broken',
+      JSON.stringify({ members: [{ category: 'c', model: 'm', prompt: 'p' }] }),
+      path,
+      'user',
+    )).toThrow('members[0].model requires provider')
+    expect(() => parseNamedTeamDefinition(
+      'broken',
+      JSON.stringify({ members: [{ category: 'c', provider: 'p', prompt: 'p' }] }),
+      path,
+      'user',
+    )).toThrow('members[0].provider requires model')
+    expect(parseNamedTeamDefinition(
+      'paired',
+      JSON.stringify({ members: [{ category: 'c', provider: 'p', model: 'm', prompt: 'p' }] }),
+      path,
+      'user',
+    ).members).toEqual([{ category: 'c', provider: 'p', model: 'm', prompt: 'p' }])
   })
 
   it('rejects unrecognized definition, member and boundary keys with the key named', async () => {

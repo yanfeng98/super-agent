@@ -71,15 +71,15 @@ A named team definition is an optional JSONC configuration that fixes a team's m
 ```jsonc
 {
   "members": [
-    { "category": "quick-task", "model": "gpt-5", "prompt": "Review the diff." }
+    { "category": "quick-task", "provider": "mock", "model": "gpt-5", "prompt": "Review the diff." }
   ],
   "boundaries": { "maxMembers": 8, "maxParallel": 4 }
 }
 ```
 
-Each member declares a `category` and a `prompt`, with an optional `model`. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. Every visible definition is validated when the Team service initializes, so an invalid one fails startup with the offending key stated. JSONC comments and trailing commas are accepted.
+Each member declares a `category` and a `prompt`, with an optional `provider` and `model` pair; `model` requires `provider`, and both are passed to the `subagent` tool when the member is seeded. Boundaries may declare `maxMembers`, `maxParallel`, `wallClockMs`, `maxTurnsPerMember`, `maxMessageBytes`, and `maxUnreadBytes`, each a positive integer. A malformed file or an unrecognized key fails to load with `TEAM_INVALID_DEFINITION`, naming the offending key. Every visible definition is validated when the Team service initializes, so an invalid one fails startup with the offending key stated. JSONC comments and trailing commas are accepted.
 
-At runtime the root binds a definition's limits with `bindBoundaries(agent, definition.boundaries)`. `checkBoundary(caller, boundary, observed)` enforces any declared limit against a prospective value and throws `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit before team state changes. Claims and Lead reassignments that move a task to `in_progress` consult `maxParallel`, so a rejected transition leaves the task pending.
+At runtime the root binds a definition's limits with `bindBoundaries(agent, definition.boundaries)`. `checkBoundary(caller, boundary, observed)` enforces any declared limit against a prospective value and throws `TeamBoundaryError` (`TEAM_BOUNDARY_LIMIT_REACHED`) with a `boundary` field naming the breached limit before team state changes. `team_create` checks `maxMembers` before seeding, `team_broadcast` checks `maxMessageBytes` before recording, and claims and Lead reassignments that move a task to `in_progress` consult `maxParallel`. A rejected operation leaves the Team state unchanged. Boundaries bound by replayed definitions stay in force after a session resumes.
 
 A definition only seeds members into a Team-enabled session tree. It grants no membership authority: the live session tree remains the only source of members, and `subagent`/`subagent_fork` still create them.
 

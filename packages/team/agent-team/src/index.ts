@@ -96,7 +96,7 @@ export class TeamService extends TypertRemoteService {
     const ctx = this.ctx
     this.projection = await ctx.sessionProjections.register(teamProjectionDefinition)
     this.journal = new TeamJournal(ctx, this.projection)
-    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks, root => this.guards.get(root))
+    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks, root => this.guardFor(root))
     if (this.defaultEnabled) {
       ctx.on('agent/created', async ({ agent, source, signal }) => {
         // Child activation ownership is registered after agent/created settles.
@@ -276,6 +276,7 @@ export class TeamService extends TypertRemoteService {
         description: `team member ${String(index + 1)} (${member.category})`,
         prompt: member.prompt,
         category: member.category,
+        ...member.provider === undefined ? {} : { provider: member.provider },
         ...member.model === undefined ? {} : { model: member.model },
       }),
     }))
@@ -326,6 +327,9 @@ export class TeamService extends TypertRemoteService {
     if (definition === undefined) {
       throw new TeamError(`team definition "${request.name}" was not found`, 'TEAM_DEFINITION_NOT_FOUND')
     }
+    const guard = new TeamBoundaryGuard(definition.boundaries)
+    const existing = await this.liveMemberIds(root, signal)
+    guard.assertMembers(existing.length + definition.members.length)
     await this.journal.transact(root.id, async () => {
       signal?.throwIfAborted()
       root.session.append('team/definition', {
@@ -351,6 +355,7 @@ export class TeamService extends TypertRemoteService {
   async broadcast(caller: Agent, message: string, signal?: AbortSignal): Promise<TeamBroadcastResult> {
     const root = this.requireEnabledRoot(caller)
     signal?.throwIfAborted()
+    this.guardFor(root)?.assertMessageBytes(new TextEncoder().encode(message).byteLength)
     const targetIds = await this.broadcastTargets(root, signal)
     const broadcastId = randomUUID()
     root.session.append('team/broadcast', {
@@ -492,6 +497,18 @@ export class TeamService extends TypertRemoteService {
   }
 
   /**
+   * Resolve one root's boundaries from the in-memory binding or the replayed definition.
+   * @param root - exact live Team root.
+   * @returns the guard in force for the root, or undefined when no limits are bound.
+   */
+  private guardFor(root: Agent): TeamBoundaryGuard | undefined {
+    const bound = this.guards.get(root)
+    if (bound !== undefined) return bound
+    const definition = this.journal.state(root).definition
+    return definition === undefined ? undefined : new TeamBoundaryGuard(definition.boundaries)
+  }
+
+  /**
    * Enforce one declared boundary against a prospective runtime value.
    * Call before mutating team state so a breach leaves no partial change.
    * @param caller - exact live Team root or descendant of the bounded team.
@@ -501,7 +518,7 @@ export class TeamService extends TypertRemoteService {
    */
   checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void {
     const root = this.ctx.subagents.rootOf(caller)
-    this.guards.get(root)?.assert(boundary, observed)
+    this.guardFor(root)?.assert(boundary, observed)
   }
 
 }

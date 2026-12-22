@@ -14357,7 +14357,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TeamMemberSpec',
-    declaration: 'export interface TeamMemberSpec {\n    readonly category: string;\n    readonly model?: string;\n    readonly prompt: string;\n}',
+    declaration: 'export interface TeamMemberSpec {\n    readonly category: string;\n    readonly provider?: string;\n    readonly model?: string;\n    readonly prompt: string;\n}',
   },
   {
     name: 'TeamShutdownRejection',
