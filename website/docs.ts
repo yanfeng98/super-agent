@@ -258,6 +258,14 @@ const homeAndGuide = pairedPages([
     section: { root: '集成', en: 'Integrations' },
     order: 5,
   },
+  {
+    source: 'docs/user/guide/integrated-capabilities.md',
+    route: 'guide/integrated-capabilities.md',
+    label: { root: '已集成能力使用指南', en: 'Integrated capabilities' },
+    sidebar: { root: 'zh-guide', en: 'en-guide' },
+    section: { root: '集成', en: 'Integrations' },
+    order: 6,
+  },
 ])
 
 const develop = pairedPages([

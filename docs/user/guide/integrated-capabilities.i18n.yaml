@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for integrated-capabilities.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/user/guide/integrated-capabilities.md
+/use-the-integrated-oh-my-openagent-capabilities:
+  en: 9b75916e49d6903c
+  zh: 13f8a6e6cd599742
+/use-the-integrated-oh-my-openagent-capabilities/choose-a-delegation-category:
+  en: d97b19f5842a9583
+  zh: 7c0131de055dedc9
+/use-the-integrated-oh-my-openagent-capabilities/configure-a-model-fallback-chain:
+  en: 31ede86c3b003a72
+  zh: 9e65da067d54cc8d
+/use-the-integrated-oh-my-openagent-capabilities/edit-files-with-line-anchors:
+  en: e2614b6d5746604e
+  zh: 7f62e7896af7b193
+/use-the-integrated-oh-my-openagent-capabilities/keep-context-across-sessions:
+  en: f28896761b8c8859
+  zh: 72636a7f8057e4e4
+/use-the-integrated-oh-my-openagent-capabilities/run-in-ultrawork-mode:
+  en: 3a569e277a07450d
+  zh: 95e2ded2424eecb2
+/use-the-integrated-oh-my-openagent-capabilities/run-a-parallel-workflow:
+  en: 9ff1a54ea124deb0
+  zh: dcf84165088682b9
+/use-the-integrated-oh-my-openagent-capabilities/coordinate-a-team:
+  en: 0e5a2b277c6c55a8
+  zh: 593bf20959ff804c

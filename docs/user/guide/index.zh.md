@@ -42,6 +42,7 @@ Agent（智能体）可以读取和编辑工作区文件、运行命令、委派
 - [使用跨会话记忆](../../subsystems/memory.zh.md)
 - [ultrawork 工作模式](../../subsystems/ultrawork-mode.zh.md)
 - [行锚点编辑与工具调用可靠性](../../upgrade-guide/v0.3.0-rc.2/hashline-edit-default/guide.zh.md)
+- [使用已集成的 oh-my-openagent 能力](./integrated-capabilities.zh.md)
 - [使用 Python SDK](./python-sdk.zh.md)
 - [在反向代理之后发布 Web UI](./public-deployments.zh.md)
 - [卸载 DSH 桌面端](./desktop-uninstall-cleanup.zh.md)

@@ -42,6 +42,7 @@ The composer keeps the newest 100 accepted inputs for the current workspace fold
 - [Use cross-session memory](../../subsystems/memory.md)
 - [Ultrawork mode](../../subsystems/ultrawork-mode.md)
 - [Hash-anchored editing and tool-call reliability](../../upgrade-guide/v0.3.0-rc.2/hashline-edit-default/guide.md)
+- [Use the integrated oh-my-openagent capabilities](./integrated-capabilities.md)
 - [Use the Python SDK](./python-sdk.md)
 - [Publish the Web UI behind a reverse proxy](./public-deployments.md)
 - [Uninstall DSH Desktop](./desktop-uninstall-cleanup.md)
