@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { existsSync, mkdirSync, statSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import { canDeleteThread, Engine, key, latestAssignment, latestReport, liveTicket, reasonText, reviewApproved, threadKey, UserError, type ActionOrigin, type ActorRef, type DesignArtifactImport, type DesignArtifactMerge, type DesignHandoff, type DomainEvent, type EngineForSettings, type ReceiveResult, type Ticket,
@@ -2816,10 +2816,13 @@ export class Runtime extends Service implements SourceHost {
     if (bound === null || bound === '') return
     const agent = this.ctx.agents.get(this.masterId as SessionId)
     if (agent === undefined) return
-    const workspace = await this.ctx.workspaceRegistry.create(bound)
+    // Grouping is a display hint; read the registration without creating one so
+    // a Workspace the operator deleted is not resurrected on startup or trigger.
+    const registered = await this.ctx.workspaceRegistry.resolveByPath(bound)
+    const path = registered?.path ?? await realpath(bound)
     const current = this.ctx.sessionController.workspaceGroupOf(agent.session)
-    if (current?.path === workspace.path && current.role === 'orchestrator') return
-    this.ctx.sessionController.appendWorkspaceGroup(agent.session, { path: workspace.path, role: 'orchestrator' })
+    if (current?.path === path && current.role === 'orchestrator') return
+    this.ctx.sessionController.appendWorkspaceGroup(agent.session, { path, role: 'orchestrator' })
   }
   /** Run one durable sidebar-group write for a Ticket's worker Session and record it for {@link idle} to await. */
   private queueTicketSession(ticket: Ticket): void {

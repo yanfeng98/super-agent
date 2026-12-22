@@ -1,6 +1,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { bindScopeParent } from '@deepseek-ai/dsh-scope'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
@@ -62,7 +63,7 @@ let agents: Map<string, { id: string; status: string; inbox: { nextTurn: UserMes
 /** The working-directory service the Runtime moves the main Session through: the last committed directory and the calls. */
 let workingDirectory: { current: string; get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> }
 /** The Workspace registry the Runtime creates a Session within, which records the directory each creation asked for. */
-let workspaces: { create: ReturnType<typeof vi.fn> }
+let workspaces: { create: ReturnType<typeof vi.fn>; resolveByPath: ReturnType<typeof vi.fn> }
 const runTool = async (sessionId: string, name: string, args: unknown) => {
   const tool = tools.get(sessionId)?.get(name)
   if (!tool) throw new Error(`Tool ${name} is not registered for ${sessionId}`)
@@ -259,7 +260,7 @@ beforeEach(async () => {
   jobs = jobRegistry()
   workingDirectory = { current: '', get: vi.fn((_session: Session) => workingDirectory.current),
     set: vi.fn(async (_agent: unknown, path: string) => { workingDirectory.current = path; return path }) }
-  workspaces = { create: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })) }
+  workspaces = { create: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })), resolveByPath: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })) }
   services = { agents, dshIm: im, workingDirectory, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, sessionProjections: { summaryKeys: () => new Set(), snapshot: () => ({ asOfSeq: -1, values: { workspaceGroup: projectedWorkspaceGroup } }) }, workspaceRegistry: workspaces, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
   for (const [name, service] of Object.entries(services)) ctx.reflect.provide(name, service)
   const store = new Store(join(directory, 'orchestrator.sqlite')); seed(store); store.close()
@@ -344,6 +345,26 @@ it('recreates the main Session once for concurrent Feishu messages and injects a
   expect(controller.create).toHaveBeenCalledTimes(created + 2)
   expect(agents.get(master)!.inject).toHaveBeenCalledOnce()
   expect(agents.get(master)!.inject.mock.calls[0]![0].source).toMatchObject({ kind: 'dsh-superagent', form: 'notice' })
+})
+
+it('does not re-register a deleted bot Workspace when grouping the orchestrator Session', async () => {
+  workspaces.resolveByPath.mockResolvedValue(undefined)
+  workspaces.create.mockClear()
+  botWorkspace = directory
+  const append = agents.get(runtime.masterId)!.session.append
+  append.mockClear()
+  await receive(feishu('54', '@bot hi'))
+  expect(workspaces.create).not.toHaveBeenCalled()
+  expect(append).toHaveBeenCalledWith('session/workspace-group', { path: await realpath(directory), role: 'orchestrator' })
+})
+
+it('uses the registered canonical Workspace path when grouping the orchestrator Session', async () => {
+  workspaces.resolveByPath.mockResolvedValue({ id: 'canonical', path: '/projects/canonical' })
+  botWorkspace = '/projects/link'
+  const append = agents.get(runtime.masterId)!.session.append
+  append.mockClear()
+  await receive(feishu('55', '@bot hi'))
+  expect(append).toHaveBeenCalledWith('session/workspace-group', { path: '/projects/canonical', role: 'orchestrator' })
 })
 
 it('restores the orchestrator workspace group when a removed main Session is recreated', async () => {
