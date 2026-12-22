@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount the browser plugin beside the memory Host stack and the Web client shell. The shipped `web-app` bundle carries the full feature as four disabled rows — `memory`, `memory-session`, `memory-automation`, and `ui-memory` — so a profile enables it without changing by default; add or override those rows with `disabled: false` in a profile patch.
+Mount the browser plugin beside the memory Host stack and the Web client shell. The shipped `web-app` bundle carries the full feature as four disabled rows — `memory`, `memory-session`, `memory-automation`, and `ui-memory` — so a profile enables it without changing by default. Open **Settings → Integrated capabilities** and turn on **Cross-session memory**: saving enables those four rows and adds the Memory panel at once, without editing a profile or JSONC file. A profile without the Web application can still add or override those rows with `disabled: false` in a profile patch:
 
 ```yaml
 - id: memory

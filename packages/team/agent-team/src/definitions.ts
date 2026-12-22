@@ -1,8 +1,9 @@
 /**
  * Loading and validation of named team definitions.
  *
- * Definitions are JSONC files at `$DSH_HOME/teams/{name}/config.json` (user scope) and
- * `<cwd>/.dsh/teams/{name}/config.json` (project scope). The project scope wins. A
+ * Definitions can be edited in Web settings (user scope) or supplied as JSONC files at
+ * `$DSH_HOME/teams/{name}/config.json` (user scope) and `<cwd>/.dsh/teams/{name}/config.json`
+ * (project scope). Priority is project file > settings definition > user file. A
  * definition seeds members into a Team-enabled tree but never becomes a membership
  * authority: the live session tree remains the only source of membership.
  */

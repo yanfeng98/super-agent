@@ -6,7 +6,7 @@
 
 ## 命名团队定义
 
-命名团队定义是一份用户级或项目级 JSONC 文件，固定成员种子与边界以便跨会话复用。加载器解析 `$DSH_HOME/teams/{name}/config.json` 和 `<cwd>/.dsh/teams/{name}/config.json`，同名时项目级优先。它在加载时校验每个键，并抛出 `TEAM_INVALID_DEFINITION` 指出有问题的键。Team 服务初始化时会校验所有可见定义，非法定义会在启动时失败并指出有问题的键。定义只向存活会话树 seed 成员，不授予成员权威。
+命名团队定义固定成员种子与边界以便跨会话复用。可在**设置 → 集成能力 → 命名团队定义**中编辑（保存到 `agent-team` 设置命名空间，属于用户作用域），也可由 `$DSH_HOME/teams/{name}/config.json`（用户级）或 `<cwd>/.dsh/teams/{name}/config.json`（项目级）的 JSONC 文件提供。同名时优先级为项目文件 > 设置定义 > 用户文件。加载时校验每个键，并抛出 `TEAM_INVALID_DEFINITION` 指出有问题的键。Team 服务初始化时会校验所有可见定义，非法定义会在启动时失败并指出有问题的键。定义只向存活会话树 seed 成员，不授予成员权威。
 
 运行时通过 `bindBoundaries` 把已校验定义的边界绑定到根会话；`checkBoundary`、任务板的 `maxParallel` 转换检查、`agent/pre-step` 的 `wallClockMs` 与 `maxTurnsPerMember` 检查，以及 `agent/inbox/admit` 的 `maxUnreadBytes` 检查都会抛出 `TeamBoundaryError`（`TEAM_BOUNDARY_LIMIT_REACHED`），其 `boundary` 字段指出被突破的边界。
 

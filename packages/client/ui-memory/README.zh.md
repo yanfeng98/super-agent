@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-将浏览器插件与记忆 Host 栈及 Web 客户端外壳一起挂载。随附的 `web-app` bundle 以四条禁用行携带整套功能——`memory`、`memory-session`、`memory-automation` 与 `ui-memory`——因此默认不改变 profile 行为；在 profile patch 中添加这些行或覆盖为 `disabled: false` 即可启用。
+将浏览器插件与记忆 Host 栈及 Web 客户端外壳一起挂载。随附的 `web-app` bundle 以四条禁用行携带整套功能——`memory`、`memory-session`、`memory-automation` 与 `ui-memory`——因此默认不改变 profile 行为。打开**设置 → 集成能力**并开启**跨会话记忆**，保存即启用这四行并加入「记忆」面板，无需改 profile 或手写 JSONC。没有 Web 应用的 profile 仍可在 profile patch 中添加这些行或覆盖为 `disabled: false`：
 
 ```yaml
 - id: memory

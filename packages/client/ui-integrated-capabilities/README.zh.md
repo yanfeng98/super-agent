@@ -24,7 +24,7 @@ kind: "package-reference"
 
 通过 `dsh-web-app` bundle 挂载该包。页面在设置中作为独立分节出现；打开页面时从宿主读取插件、bundle 与团队设置的实时状态，并在每次写入后重新读取。定义名称须符合 Team 服务的规则，成员的类别与提示词不能为空，provider 与 model 必须同时填写。
 
-在此保存的团队定义属于用户作用域，优先于 `$DSH_HOME/teams/<名称>/config.json`；项目级 `<项目>/.dsh/teams/<名称>/config.json` 仍然优先于设置中的定义。
+在此保存的团队定义属于用户作用域。同名时优先级为项目文件（`<项目>/.dsh/teams/<名称>/config.json`）> 设置定义 > 用户文件（`$DSH_HOME/teams/<名称>/config.json`）。
 
 <a id="model-experience"></a>
 ## Model Experience
@@ -35,8 +35,8 @@ None, as the package is a browser-side UI plugin layer that registers nothing mo
 
 None; this package neither assembles nor sends a provider request.
 
-<a id="known-limitations-and-deferred-work"></a>
 ## Known Limitations and Deferred Work
+<a id="known-limitations-and-deferred-work"></a>
 
 - 启用或禁用记忆与工作流会改变 profile 级的组合；启用 HMR 的运行中宿主会立即应用，否则在下次启动时生效。
 - 团队模式的单会话开关仍在模型与推理菜单中；设置页的开关控制未来会话的默认值。

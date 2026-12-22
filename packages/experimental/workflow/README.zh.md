@@ -25,7 +25,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在插件页面启用「工作流编排」bundle。没有 Web 应用的 profile 可以在 `dsh.profile.bundles` 中选择 `@deepseek-ai/dsh-workflow`；补丁会同时加载实验性工作树运行时和本插件。关闭该 bundle 会卸载 workflow 工具与 `/workflow` 命令，但不会改动任何已保存的会话。
+打开**设置 → 集成能力**并开启**并行工作流**，或在插件页面启用 **Workflow orchestration** bundle，保存即生效，无需改 profile 或手写 JSONC。没有 Web 应用的 profile 可以在 `dsh.profile.bundles` 中选择 `@deepseek-ai/dsh-workflow`；补丁会同时加载实验性工作树运行时和本插件。关闭该 bundle 会卸载 workflow 工具与 `/workflow` 命令，但不会改动任何已保存的会话。
 
 模型通过 `workflow` 工具传入 `action`。`define` 校验由稳定 `key`、人类可读的 `name` 以及节点组成的定义；每个节点包含 `id`、自包含的英文 `prompt`、委派 `category`、可选的 `dependsOn`、可选的 `label`、可选的 `writesFiles` 标志与可选的 `load_skills`。`start` 按 key 幂等：相同 key 与定义复用已有运行，定义变化则启动新运行。会话重启中断的运行会暂停；使用相同 key 与定义的 `start` 或带运行 id 的 `attach` 会恢复该运行并复用已完成节点的结果。`attach` 只重绑调用会话中运行中的运行，定义不匹配或已终态的运行会被拒绝。`snapshot` 按运行 id 或 key 一次性读取当前状态。`verify` 记录主代理执行的真实检查，并在所有节点验收后才把运行标记为完成。`retry` 重新尝试失败或取消的节点，也可指定子集并附带改后提示词，同时复用已完成节点的结果；跳过的节点只有在同批重试其失败祖先时才可重试。`cancel` 以带原因的方式停止运行，原因记入仅日志的节点事件。`send` 就地纠正运行中的节点子代理，或带其先前结果作为上下文唤醒已完成但仍驻留的子代理；不可续的子代理会被类型化拒绝。`amend` 重跑变更或新增节点及其传递依赖，保留未变节点的缓存结果；仅修改 `load_skills` 不重跑任何节点，修改运行中的节点会被拒绝。
 

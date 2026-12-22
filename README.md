@@ -108,10 +108,10 @@ pnpm dsh web
 1. **委派类别提示词**：让智能体委派任务时，在 `subagent` 调用里加可选 `category`（九个 id，如 `quick-task`、`deep-analysis`，不确定时用 `general-simple`）；它只追加提示词块，不改模型与权限，仅进程内 spawn 后端支持。
 2. **模型回退链**：在**设置 → 模型 → 回退链**选**添加回退链**，填标识符与名称、加至少两个不同模型条目并设重试上限，保存后在输入框模型选择器或 `/model` 中选中；可用性故障耗尽每项预算才切换到下一档。
 3. **编辑可靠性**：`read` 默认输出 `LINE#HASH|` 锚点，定点编辑调用 `hashline_edit` 并引用精确锚点；锚点过期会返回带 `>>>` 标记的新锚点供重新读取重试。要恢复普通行号，在 profile patch 的 `tool-fs` 行设 `hashlineEdit: false`。
-4. **Kibitzer 跨会话记忆**：在**设置 → 集成能力**开启**跨会话记忆**，Web 会启用四条记忆插件并加入「记忆」面板；让模型用 `memory` 工具写笔记并提交，用 `/memory status|list|search` 查看，召回提醒在活跃会话中自动投递，空闲会话不会被唤醒。
+4. **Kibitzer 跨会话记忆**：在**设置 → 集成能力**开启**跨会话记忆**，保存即生效，无需改 profile 或手写 JSONC；Web 会启用四条记忆插件并加入「记忆」面板。让模型用 `memory` 工具写笔记并提交，用 `/memory status|list|search` 查看，召回提醒在活跃会话中自动投递，空闲会话不会被唤醒。
 5. **ultrawork 工作模式**：输入 `/ultrawork`（或 `/ultrawork <消息>`）进入，按指令在真实界面证明每个增量并整理成待批准的提交提案；用 `/ultrawork off` 或让智能体调用 `ultrawork_done` 退出。
-6. **mass ulw 并行工作流**：在**设置 → 集成能力**开启**并行工作流**（或在插件页启用 Workflow orchestration bundle），让模型用 `workflow` 的 `define`／`start` 启动依赖有序的节点；写节点各自在独立 worktree，主 agent 亲自跑测试再 `verify`，提交仍需本人批准。
-7. **团队模式**：在**设置 → 集成能力**开启**为新会话启用团队模式**，或在根会话模型与推理菜单选择**智能体团队协作**切换当前会话；同名具名定义可在设置的「命名团队定义」中直接添加，无需手写 JSONC。Lead 用 `team_create` 播种、`team_task_*` 管任务、`team_status` 查看状态，任务全部结束后用关闭握手退出。三处循环强制点是 `wallClockMs`、`maxTurnsPerMember` 与 `maxUnreadBytes`。
+6. **mass ulw 并行工作流**：在**设置 → 集成能力**开启**并行工作流**（或在插件页启用 Workflow orchestration bundle），保存即生效，无需改 profile 或手写 JSONC；让模型用 `workflow` 的 `define`／`start` 启动依赖有序的节点，写节点各自在独立 worktree，主 agent 亲自跑测试再 `verify`，提交仍需本人批准。
+7. **团队模式**：在**设置 → 集成能力**开启**为新会话启用团队模式**，或在根会话模型与推理菜单选择**智能体团队协作**切换当前会话；同名具名定义可在设置的「命名团队定义」中直接添加，保存即生效，无需手写 JSONC，同名时优先级为项目文件 > 设置定义 > 用户文件。Lead 用 `team_create` 播种、`team_task_*` 管任务、`team_status` 查看状态，任务全部结束后用关闭握手退出。三处循环强制点是 `wallClockMs`、`maxTurnsPerMember` 与 `maxUnreadBytes`。
 
 四个 MCP 服务各有随包技能（`dsh-rust-anything`、`dsh-fast-anything`、`dsh-rea`、`dsh-craft-anything`），在 `standard` 会话里已经挂好，说一句「把这个模块重写成 Rust」或「分析这个应用里的搜索是怎么实现的」就会命中。它们的 CLI 由 `pnpm run build` 现场编译到各自的 `bin/` 下，终端里可以直接用同一套命令。这些 CLI 会以你的用户身份执行目标项目的代码（`fast_enable` 还会改写调用点，`rea` 会采集运行时数据），所以只在副本上使用，并避免把生产凭据放进环境。
 

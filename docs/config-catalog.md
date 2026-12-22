@@ -180,15 +180,18 @@ export interface Config {
 ## `@deepseek-ai/dsh-agent-team`
 
 - `inject`: `agents` · `sessions` · `sessionPersistence` · `sessionProjections` · `subagents` · `tools`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
 - `source`: [`packages/team/agent-team/src/types.ts`](../packages/team/agent-team/src/types.ts)
 
 ```ts config-catalog
-/** Team-service defaults and deployment limits. */
+/** Team-service resolved configuration. */
 export interface Config {
   /** Enable new roots without a saved selection before their first step; defaults to false. Resumes retain saved mode. */
-  readonly defaultEnabled?: boolean
+  readonly defaultEnabled: Volatile<boolean>
   /** Maximum non-deleted tasks retained by one Team. */
-  readonly maxTasks?: number
+  readonly maxTasks: number
+  /** JSON array of named team definitions editable from Web settings. */
+  readonly definitions: Volatile<string>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-team -->
@@ -7249,6 +7252,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-goal` | — | [`packages/client/ui-goal/src/index.ts`](../packages/client/ui-goal/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-im-connector` | `imConnector` | [`packages/experimental/client-ui-im-connector/src/index.ts`](../packages/experimental/client-ui-im-connector/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-input-trigger` | — | [`packages/client/ui-input-trigger/src/index.ts`](../packages/client/ui-input-trigger/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-integrated-capabilities` | — | [`packages/client/ui-integrated-capabilities/src/index.ts`](../packages/client/ui-integrated-capabilities/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-jobs` | — | [`packages/client/ui-jobs/src/index.ts`](../packages/client/ui-jobs/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-layout` | — | [`packages/client/ui-layout/src/index.ts`](../packages/client/ui-layout/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-memory` | — | [`packages/client/ui-memory/src/index.ts`](../packages/client/ui-memory/src/index.ts) |
