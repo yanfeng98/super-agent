@@ -298,4 +298,26 @@ describe('ReactLoopInbox', () => {
     agent.inbox.clear()
     expect(session.snapshotEvents()).toHaveLength(beforeClear + 2)
   })
+
+  it('admits splices through agent/inbox/admit before appending durable events', async () => {
+    const { ctx, session, agent } = await inboxAgent('admit-inbox')
+    const first = createUserMessage({ content: [{ type: 'text', text: 'first' }], source: { kind: 'user' } })
+    const second = createUserMessage({ content: [{ type: 'text', text: 'second' }], source: { kind: 'user' } })
+    const seen: string[] = []
+    ctx.on('agent/inbox/admit', ({ agent: subject, target, inserted, prospective }) => {
+      expect(subject).toBe(agent)
+      expect(target).toBe('next-turn')
+      seen.push(...inserted.map(message => message.id))
+      if (prospective['next-turn'].length > 1) throw new Error('inbox full')
+    })
+    const before = session.snapshotEvents().length
+
+    agent.inbox.append('next-turn', first)
+    expect(seen).toEqual([first.id])
+    expect(session.snapshotEvents()).toHaveLength(before + 1)
+    expect(() => { agent.inbox.append('next-turn', second) }).toThrow('inbox full')
+    expect(seen).toEqual([first.id, second.id])
+    expect(agent.inbox.nextTurn).toEqual([first])
+    expect(session.snapshotEvents()).toHaveLength(before + 1)
+  })
 })

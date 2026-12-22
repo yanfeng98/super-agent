@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: 750072a678de12c4
-  zh: 866444c54a5b6c22
+  en: 451ad6b601870d05
+  zh: 87f2df6967e03761
 /session-persistence-event-catalog/event-envelope:
   en: dca22aee6198fb9f
   zh: af68e3e4c44ee5c7
@@ -1419,11 +1419,11 @@
   en: 44d4e84079208db1
   zh: 76ffdeb94b73d3dd
 /session-persistence-event-catalog/resolved-persistence-types/modelselection:
-  en: 5cb6666c01f4da55
-  zh: 5becaca470bc3869
+  en: 3b9f00dc950d7e8b
+  zh: b8e8cd1f3e7b5f58
 /session-persistence-event-catalog/resolved-persistence-types/namedteamdefinition:
-  en: 05bb4229f12026c5
-  zh: 4c053334ee14f4b9
+  en: 2e1731428c5e30df
+  zh: ce30edf528b63d6d
 /session-persistence-event-catalog/resolved-persistence-types/oneshotscheduledispatchchange:
   en: a9b72a31dac47a3d
   zh: 735d5dcfd6388f5c
@@ -1542,14 +1542,14 @@
   en: bff868a44f8e791d
   zh: 3ef96314b60f2506
 /session-persistence-event-catalog/resolved-persistence-types/teammembersnapshot:
-  en: da463b499518d70c
-  zh: 23bc28dc4064dcb2
+  en: 8298cc248e905e06
+  zh: a34e7a0be5f0da98
 /session-persistence-event-catalog/resolved-persistence-types/teammemberspec:
-  en: 74267f1a022e4dbf
-  zh: 4d9fbd815410e899
+  en: 6f8639e1083574b3
+  zh: 9fe6224d0caa67de
 /session-persistence-event-catalog/resolved-persistence-types/teammemberspec~2:
-  en: f1cbdf1842197300
-  zh: 5bf3e139d0bed78f
+  en: e17a6196b29787de
+  zh: a8bd77b71bd3021f
 /session-persistence-event-catalog/resolved-persistence-types/teammessagesnapshot:
   en: 6fcf3f8fef89a742
   zh: 2d7070d5c6180040
@@ -1827,11 +1827,11 @@
   en: 24e4ee86190ae8ea
   zh: a6bf1da9b42ab746
 /session-persistence-event-catalog/resolved-persistence-types/decision-durationms-exitcode-handlerid:
-  en: 13a6e56ed4e95f3d
-  zh: d009688267d4fe70
+  en: 9f138bc2ed73c1ba
+  zh: 4802cdf06ebcc027
 /session-persistence-event-catalog/resolved-persistence-types/definition-teamid-version:
-  en: 655f72ed16f499ad
-  zh: 7c0f08a52a91c9bc
+  en: d9e7969f79cf67ce
+  zh: 45856dbc774c6640
 /session-persistence-event-catalog/resolved-persistence-types/delayms-failure-maxretries-mode:
   en: 3516bbc1612e22bd
   zh: 52d1938377280e0a
@@ -2679,11 +2679,11 @@
   en: 0f004d89bb4b0bd7
   zh: 92150ed89e08d68d
 /session-persistence-event-catalog/resolved-persistence-types/type-team-broadcast:
-  en: 4bc6e34d4bc46d8e
-  zh: 9ef3b5837c67bb8d
+  en: 3d34c80986291aac
+  zh: f28d884ea45aee9e
 /session-persistence-event-catalog/resolved-persistence-types/type-team-definition:
-  en: cc212b45dfaf79ea
-  zh: 1affad2ee017788e
+  en: bc62b5519bee47dc
+  zh: 0af34d45d086e2e3
 /session-persistence-event-catalog/resolved-persistence-types/type-team-member:
   en: d21fd23a5254e74f
   zh: effe5a8971aaeef5

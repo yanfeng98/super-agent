@@ -62,6 +62,14 @@ export interface AgentEventDispatch {
    */
   emit<K extends AgentSubjectEvent>(name: K, payload: PayloadRest<K>): void
   /**
+   * Synchronous first-bail dispatch (Cordis `bail`) in the agent's scope.
+   * A listener that throws rejects the proposed operation before it commits.
+   * @param name - the agent-subject event to dispatch.
+   * @param payload - the event's payload fields; `agent` is injected.
+   * @returns the first bail value, when the event declares one.
+   */
+  bail<K extends AgentSubjectEvent>(name: K, payload: PayloadRest<K>): Return<Events[K]>
+  /**
    * Awaited in-order dispatch (Cordis `serial`) in the agent's scope.
    * @param name - the agent-subject event to dispatch.
    * @param payload - the event's payload fields; `agent` is injected.
@@ -139,6 +147,10 @@ export function agentEvents(ctx: Context, agent: Agent, carrier: Scoped<Agent> =
       // oxlint-disable-next-line typescript/unbound-method -- the events mixin accessor returns a pre-bound function
       const serial = ctx.serial as (thisArg: Scoped<Agent>, name: string, ...args: unknown[]) => Promise<never>
       return await serial(carrier, name, fused(payload))
+    },
+    bail(name, payload) {
+      const bail = ctx.bail as (thisArg: Scoped<Agent>, name: string, ...args: unknown[]) => never
+      return bail(carrier, name, fused(payload))
     },
     waterfall(name, payload, ...rest) {
       // oxlint-disable-next-line typescript/unbound-method -- the events mixin accessor returns a pre-bound function

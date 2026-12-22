@@ -188,6 +188,11 @@
     },
     {
       "doc": "docs/subsystems/core.md",
+      "symbol": "InboxState",
+      "source": "packages/core/agent/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/core.md",
       "symbol": "CancelOptions",
       "source": "packages/core/agent/src/runtime-types.ts"
     },

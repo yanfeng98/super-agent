@@ -552,3 +552,42 @@ it('rejects a persisted owner name without an owner id', () => {
   expect(state.failure).toContain('payload is invalid')
   expect(state.tasks).toEqual([])
 })
+
+it('records the wall-clock anchor from a team/definition event', () => {
+  const definition = {
+    name: 'alpha', scope: 'project' as const, sourcePath: '/tmp/config.json',
+    members: [], boundaries: { wallClockMs: 5_000 },
+  }
+  const bound: SessionEvent<'team/definition'> = {
+    type: 'team/definition',
+    data: { version: 1, teamId: TEAM, definition },
+    seq: SessionSeq(0),
+    time: 1_700_000_000_000,
+  }
+  const state = projectTeam(ROOT, [bound])
+  expect(state.definition).toEqual(definition)
+  expect(state.definitionStartedAt).toBe(1_700_000_000_000)
+})
+
+it('restores the wall-clock anchor from a definition suffix after a version-7 checkpoint', async () => {
+  const ctx = await replayContext()
+  const definition = {
+    name: 'alpha', scope: 'project' as const, sourcePath: '/tmp/config.json',
+    members: [], boundaries: { wallClockMs: 5_000 },
+  }
+  const bound: SessionEvent<'team/definition'> = {
+    type: 'team/definition',
+    data: { version: 1, teamId: TEAM, definition },
+    seq: SessionSeq(1),
+    time: 1_700_000_000_000,
+  }
+  const records = [event('team/mode', { enabled: true }, SessionSeq(0)), bound]
+  const checkpoint = { agentTeam: { ver: 7, seq: SessionSeq(0), val: {
+    id: TEAM, inheritedEventCount: 0, enabled: true, nextTaskNumber: 1, tasks: [],
+  } } }
+  const restored = restoreCheckpoint(ctx, checkpoint, restoreLog(records))
+  const full = restoreCheckpoint(ctx, {}, restoreLog(records))
+  expect(restored).toEqual(full)
+  expect(restored.checkpoint['agentTeam']!.ver).toBe(7)
+  expect(restored.checkpoint['agentTeam']!.val).toMatchObject({ definitionStartedAt: 1_700_000_000_000 })
+})

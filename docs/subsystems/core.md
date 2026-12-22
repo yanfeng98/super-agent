@@ -359,6 +359,14 @@ interface Inbox {
 type InboxTarget = 'next-turn' | 'next-step'
 ```
 
+```ts type-equiv
+/** Complete pending Inbox value reconstructed from durable splices. */
+interface InboxState {
+  readonly 'next-turn': readonly UserMessage[]
+  readonly 'next-step': readonly UserMessage[]
+}
+```
+
 Every pending occurrence is its `UserMessage`; `MessageId` is the sole identity. The structural `Inbox` methods record normalized durable `agent/inbox/spliced` mutations and reject duplicate pending ids. `replace(messageId, newMessage)` and `remove(messageId)` locate the pending message across both lists; replacement may change identity and emits the old message as discarded followed by the new message as inserted. Ordinary removals and `clear()` are cancellations. At a step boundary, dsh-agent-loop's package-internal `ReactLoopInbox` removes the proposed batch — all `next-step` input plus, at a turn boundary, one `next-turn` message — through pure deletion splices without discarded notifications, then emits per-message claimed notifications. Loop-only pending detection and claiming are not part of `Agent.inbox`. The `AgentLoop` service registers the standard `inbox` projection before publishing its factory; its cell is the sole live state, and the same fold serves cold consumers even when no Agent exists. The fold rejects unsafe or out-of-range splice coordinates and duplicate identities across both lists, identifying malformed durable history by event seq. Consumers following one message use the exact `agent/inbox/inserted`, `claimed`, and `discarded` notifications.
 
 Cancellation:
@@ -941,6 +949,31 @@ A step or turn errored. The machine reports a failure here even when the error h
 ```
 
 Types: [Scoped](scope.md)
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
+<a id="agentinboxadmit--bail"></a>
+
+#### `agent/inbox/admit` — bail
+
+Admit one proposed inbox splice synchronously before it is recorded in the Session log. A listener that throws rejects the mutation and leaves the inbox unchanged.
+
+```ts cordis-catalog
+/**
+ * Admit one proposed inbox splice synchronously before it is recorded in the
+ * Session log. A listener that throws rejects the mutation and leaves the
+ * inbox unchanged.
+ * @param payload.agent - the agent whose inbox would change.
+ * @param payload.target - pending list receiving the splice.
+ * @param payload.inserted - messages the splice would insert.
+ * @param payload.prospective - complete pending state after the splice.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode bail
+ */
+'agent/inbox/admit'(this: Scoped<Agent>, payload: { agent: Agent; target: InboxTarget; inserted: readonly UserMessage[]; prospective: InboxState }): void
+```
+
+Types: [Scoped](scope.md) · [UserMessage](session.md)
 
 Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
 

@@ -7216,6 +7216,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'payload', description: '.error - the failure, verbatim. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
   },
   {
+    name: 'agent/inbox/admit',
+    mode: 'bail',
+    signature: '\'agent/inbox/admit\'(this: Scoped<Agent>, payload: { agent: Agent; target: InboxTarget; inserted: readonly UserMessage[]; prospective: InboxState }): void',
+    summary: 'Admit one proposed inbox splice synchronously before it is recorded in the Session log.',
+    description: 'Admit one proposed inbox splice synchronously before it is recorded in the Session log. A listener that throws rejects the mutation and leaves the inbox unchanged.',
+    parameters: [{ name: 'payload', description: '.prospective - complete pending state after the splice. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
+  },
+  {
     name: 'agent/inbox/claimed',
     mode: 'emit',
     signature: '\'agent/inbox/claimed\'(this: Scoped<Agent>, payload: { agent: Agent; message: UserMessage; turn: number }): void',
@@ -10822,6 +10830,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ImStreamFrameOptions',
     declaration: 'export interface ImStreamFrameOptions {\n    readonly unclosedFences?: ReadonlySet<Element>;\n}',
+  },
+  {
+    name: 'InboxState',
+    declaration: 'export interface InboxState {\n    readonly \'next-turn\': readonly UserMessage[];\n    readonly \'next-step\': readonly UserMessage[];\n}',
+  },
+  {
+    name: 'InboxTarget',
+    declaration: 'export type InboxTarget = \'next-turn\' | \'next-step\';',
   },
   {
     name: 'IncompatiblePlugin',

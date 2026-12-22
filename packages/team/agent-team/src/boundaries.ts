@@ -1,5 +1,6 @@
 /** Runtime enforcement of the limits declared by a named team definition. */
 
+import type { UserMessage } from '@deepseek-ai/dsh-session'
 import { TeamError } from './error.ts'
 import type { TeamBoundaries } from './types.ts'
 
@@ -39,6 +40,15 @@ export class TeamBoundaryError extends TeamError {
     this.limit = limit
     this.observed = observed
   }
+}
+
+/**
+ * UTF-8 byte length of one serialized pending message, including protocol metadata.
+ * @param message - durable inbox message.
+ * @returns serialized byte length.
+ */
+export function serializedMessageBytes(message: UserMessage): number {
+  return new TextEncoder().encode(JSON.stringify(message)).byteLength
 }
 
 /**

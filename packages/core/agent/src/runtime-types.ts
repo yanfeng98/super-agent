@@ -12,7 +12,7 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 import type { AgentCancelCause, Session, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 export type { AgentCancelCause } from '@deepseek-ai/dsh-session'
-import type { Agent, InboxTarget, ModelChoice, ModelSelection } from './types.ts'
+import type { Agent, InboxState, InboxTarget, ModelChoice, ModelSelection } from './types.ts'
 export type { Agent } from './types.ts'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 declare module '@deepseek-ai/dsh-system-prompt' {
@@ -324,6 +324,18 @@ declare module '@deepseek-ai/cordis' {
      * @mode emit
      */
     'agent/inbox/inserted'(this: Scoped<Agent>, payload: { agent: Agent; message: UserMessage }): void
+    /**
+     * Admit one proposed inbox splice synchronously before it is recorded in the
+     * Session log. A listener that throws rejects the mutation and leaves the
+     * inbox unchanged.
+     * @param payload.agent - the agent whose inbox would change.
+     * @param payload.target - pending list receiving the splice.
+     * @param payload.inserted - messages the splice would insert.
+     * @param payload.prospective - complete pending state after the splice.
+     * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+     * @mode bail
+     */
+    'agent/inbox/admit'(this: Scoped<Agent>, payload: { agent: Agent; target: InboxTarget; inserted: readonly UserMessage[]; prospective: InboxState }): void
     /**
      * One message left the inbox inside its open turn. If the proposed step
      * is rejected, the claimed message ends here: it is neither discarded nor

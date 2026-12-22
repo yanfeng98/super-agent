@@ -20,6 +20,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import TeamService, { TeamBoundaryError } from '../src/index.ts'
 import type { TeamId, TeamTaskId } from '../src/types.ts'
 import { teamProjectionDefinition } from '../src/projection.ts'
+import { serializedMessageBytes } from '../src/boundaries.ts'
 import type { TeamProjectionState } from '../src/projection.ts'
 import { TestSessionQuery } from './test-session-query.ts'
 
@@ -981,6 +982,73 @@ describe('Task-board persistence', () => {
         taskId: task.id, expectedRevision: claimed.revision, action: 'reassign', owner: lead.id,
       })
       expect(reassigned.status).toBe('in_progress')
+    })
+
+    it('stops member steps and team mutations after wallClockMs', async () => {
+      const { ctx, lead } = await setup([])
+      const child = await resident(ctx, lead, 'wall-clock-child')
+      ctx.agentTeams.bindBoundaries(lead, { wallClockMs: 1 })
+      const failures: unknown[] = []
+      ctx.on('agent/error', ({ agent, error }) => { if (agent === child) failures.push(error) })
+      await new Promise(resolve => setTimeout(resolve, 5))
+
+      await expect(ctx.agentTeams.createTask(lead, { subject: 'late', description: 'too late' }))
+        .rejects.toMatchObject({ name: 'TeamBoundaryError', boundary: 'wallClockMs', limit: 1 })
+      child.followup(createUserMessage({ content: content('work'), source: { kind: 'user' } }))
+      await child.whenIdle()
+      expect(failures).toHaveLength(1)
+      expect(failures[0]).toBeInstanceOf(TeamBoundaryError)
+      expect(failures[0]).toMatchObject({ boundary: 'wallClockMs', limit: 1 })
+      expect(child.session.ownEvents().filter(event => event.type === 'step/start')).toHaveLength(0)
+    })
+
+    it('enforces maxTurnsPerMember on member turns without limiting the Lead', async () => {
+      const { ctx, lead } = await setup([textResponse('first turn'), textResponse('lead turn')])
+      const child = await resident(ctx, lead, 'turn-limit-child')
+      ctx.agentTeams.bindBoundaries(lead, { maxTurnsPerMember: 1 })
+      const failures: unknown[] = []
+      ctx.on('agent/error', ({ agent, error }) => { if (agent === child) failures.push(error) })
+
+      child.followup(createUserMessage({ content: content('first'), source: { kind: 'user' } }))
+      await child.whenIdle()
+      expect(failures).toHaveLength(0)
+      expect(child.session.ownEvents().filter(event => event.type === 'step/start')).toHaveLength(1)
+
+      child.followup(createUserMessage({ content: content('second'), source: { kind: 'user' } }))
+      await child.whenIdle()
+      expect(failures).toHaveLength(1)
+      expect(failures[0]).toBeInstanceOf(TeamBoundaryError)
+      expect(failures[0]).toMatchObject({ boundary: 'maxTurnsPerMember', limit: 1, observed: 2 })
+      expect(child.session.ownEvents().filter(event => event.type === 'step/start')).toHaveLength(1)
+
+      lead.followup(createUserMessage({ content: content('lead second turn'), source: { kind: 'user' } }))
+      await lead.whenIdle()
+      expect(lead.session.ownEvents().filter(event => event.type === 'step/start')).toHaveLength(1)
+    })
+
+    it('rejects pending inbox messages that would exceed maxUnreadBytes before splicing', async () => {
+      const { ctx, lead } = await setup([])
+      const child = await resident(ctx, lead, 'unread-limit-child')
+      const first = createUserMessage({ content: content('small'), source: { kind: 'user' } })
+      const limit = serializedMessageBytes(first)
+      ctx.agentTeams.bindBoundaries(lead, { maxUnreadBytes: limit })
+      child.inbox.append('next-turn', first)
+      expect(child.inbox.nextTurn).toEqual([first])
+      const before = child.session.ownEvents().filter(event => event.type === 'agent/inbox/spliced').length
+      const second = createUserMessage({ content: content('other'), source: { kind: 'user' } })
+      expect(serializedMessageBytes(second)).toBe(limit)
+
+      try {
+        child.inbox.append('next-turn', second)
+        expect.unreachable('expected a boundary failure')
+      } catch (error) {
+        expect(error).toBeInstanceOf(TeamBoundaryError)
+        expect(error).toMatchObject({ boundary: 'maxUnreadBytes', limit, observed: limit * 2 })
+      }
+      await expect(ctx.subagents.sendMessage(lead, child.id, content('delivered'), { signal: SIGNAL }))
+        .rejects.toBeInstanceOf(TeamBoundaryError)
+      expect(child.inbox.nextTurn).toEqual([first])
+      expect(child.session.ownEvents().filter(event => event.type === 'agent/inbox/spliced')).toHaveLength(before)
     })
   })
 

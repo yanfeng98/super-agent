@@ -128,8 +128,11 @@ export interface TeamState {
   readonly id: TeamId
   readonly tasks: readonly TeamTaskSnapshot[]
   readonly nextTaskNumber: number
-  /** Named definition bound by `team_create`; absent until one is selected. */
+  /** Named definition bound by `team_create`;
+absent until one is selected. */
   readonly definition?: NamedTeamDefinition
+  /** Unix epoch milliseconds of the `team/definition` event that bound the limits. */
+  readonly definitionStartedAt?: number
   /** Current cooperative shutdown handshake; absent until the Lead requests one. */
   readonly shutdown?: TeamShutdownState
 }
@@ -164,6 +167,7 @@ const teamProjectionEntrySchema = z.object({
   tasks: z.array(teamTaskSnapshotSchema),
   nextTaskNumber: positiveSafeInteger,
   definition: teamDefinitionSchema.optional(),
+  definitionStartedAt: nonNegativeSafeInteger.optional(),
   shutdown: teamShutdownStateSchema.optional(),
   failure: z.string().optional(),
 }).strict() as z.ZodType<TeamProjectionState>
@@ -208,7 +212,11 @@ function applyProjectionEvent(state: TeamProjectionState, event: SessionEvent): 
       return applyTask(state, parsePersisted(event.type, teamTaskEventSchema, event.data).task)
     }
     if (event.type === 'team/definition') {
-      return { ...state, definition: parsePersisted(event.type, teamDefinitionEventSchema, event.data).definition }
+      return {
+        ...state,
+        definition: parsePersisted(event.type, teamDefinitionEventSchema, event.data).definition,
+        definitionStartedAt: event.time,
+      }
     }
     if (event.type === 'team/shutdown/request') {
       const data = parsePersisted(event.type, teamShutdownRequestEventSchema, event.data)

@@ -10,9 +10,9 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-persistence'
-import type {} from '@deepseek-ai/dsh-subagent'
+import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import { TeamError } from './error.ts'
-import { TeamBoundaryGuard } from './boundaries.ts'
+import { TeamBoundaryGuard, serializedMessageBytes } from './boundaries.ts'
 import { TeamJournal } from './journal.ts'
 import { teamProjectionDefinition, type TeamProjectionState } from './projection.ts'
 import { TeamTaskBoard } from './task-board.ts'
@@ -47,6 +47,11 @@ declare module '@deepseek-ai/cordis' {
 }
 
 const DEFAULT_MAX_TASKS = 256
+/** Bound limits plus the wall-clock anchor for one live Team root. */
+interface Boundaries {
+  readonly guard: TeamBoundaryGuard
+  readonly startedAt: number
+}
 
 /** Configuration keys removed when Team reused subagent creation and messaging. */
 const REMOVED_CONFIG_KEYS = ['maxMembers', 'maxMessageBytes', 'disposalTimeoutMs'] as const
@@ -75,7 +80,7 @@ export class TeamService extends TypertRemoteService {
   private tasks!: TeamTaskBoard
 
   /** Limits bound to a live root; the root Agent keys the entry so disposal drops it. */
-  private readonly guards = new WeakMap<Agent, TeamBoundaryGuard>()
+  private readonly guards = new WeakMap<Agent, Boundaries>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'agentTeams')
@@ -96,7 +101,22 @@ export class TeamService extends TypertRemoteService {
     const ctx = this.ctx
     this.projection = await ctx.sessionProjections.register(teamProjectionDefinition)
     this.journal = new TeamJournal(ctx, this.projection)
-    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks, root => this.guardFor(root))
+    this.tasks = new TeamTaskBoard(ctx, this.journal, this.maxTasks, root => this.guardFor(root)?.guard)
+    ctx.on('agent/pre-step', async ({ agent, turn }, next) => {
+      const bound = this.boundFor(agent)
+      if (bound !== undefined) {
+        this.assertWallClock(bound)
+        if (this.ctx.subagents.rootOf(agent) !== agent) bound.guard.assertTurns(turn)
+      }
+      return next()
+    })
+    ctx.on('agent/inbox/admit', ({ agent, prospective }) => {
+      const bound = this.boundFor(agent)
+      if (bound === undefined) return
+      const bytes = [...prospective['next-turn'], ...prospective['next-step']]
+        .reduce((total, message) => total + serializedMessageBytes(message), 0)
+      bound.guard.assertUnreadBytes(bytes)
+    })
     if (this.defaultEnabled) {
       ctx.on('agent/created', async ({ agent, source, signal }) => {
         // Child activation ownership is registered after agent/created settles.
@@ -147,7 +167,9 @@ export class TeamService extends TypertRemoteService {
    * @throws TEAM_TASK_PERSISTENCE_UNCONFIRMED when the task is visible but durability is unknown; read it before retrying.
    */
   async createTask(caller: Agent, request: CreateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView> {
-    return await this.tasks.create(caller, this.ctx.subagents.rootOf(caller), request, signal)
+    const root = this.ctx.subagents.rootOf(caller)
+    this.assertWithinWallClock(root)
+    return await this.tasks.create(caller, root, request, signal)
   }
 
   /**
@@ -178,7 +200,9 @@ export class TeamService extends TypertRemoteService {
    * @throws TEAM_TASK_PERSISTENCE_UNCONFIRMED when the task is visible but durability is unknown; read it before retrying.
    */
   async updateTask(caller: Agent, request: UpdateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView> {
-    return await this.tasks.update(caller, this.ctx.subagents.rootOf(caller), request, signal)
+    const root = this.ctx.subagents.rootOf(caller)
+    this.assertWithinWallClock(root)
+    return await this.tasks.update(caller, root, request, signal)
   }
 
   /**
@@ -332,12 +356,12 @@ export class TeamService extends TypertRemoteService {
     guard.assertMembers(existing.length + definition.members.length)
     await this.journal.transact(root.id, async () => {
       signal?.throwIfAborted()
-      root.session.append('team/definition', {
+      const bound = root.session.append('team/definition', {
         version: 1, teamId: brandString<TeamId>(root.id), definition,
       })
       await this.journal.flushLifecycle(root, 'team definition binding')
+      this.guards.set(root, { guard, startedAt: bound.time })
     })
-    this.bindBoundaries(root, definition.boundaries)
     const seeded = await this.seedMembers(root, definition.members, signal)
     return { definition, seeded }
   }
@@ -355,7 +379,11 @@ export class TeamService extends TypertRemoteService {
   async broadcast(caller: Agent, message: string, signal?: AbortSignal): Promise<TeamBroadcastResult> {
     const root = this.requireEnabledRoot(caller)
     signal?.throwIfAborted()
-    this.guardFor(root)?.assertMessageBytes(new TextEncoder().encode(message).byteLength)
+    const bound = this.guardFor(root)
+    if (bound !== undefined) {
+      this.assertWallClock(bound)
+      bound.guard.assertMessageBytes(new TextEncoder().encode(message).byteLength)
+    }
     const targetIds = await this.broadcastTargets(root, signal)
     const broadcastId = randomUUID()
     root.session.append('team/broadcast', {
@@ -493,7 +521,7 @@ export class TeamService extends TypertRemoteService {
   bindBoundaries(agent: Agent, boundaries: TeamBoundaries): void {
     const root = this.ctx.subagents.rootOf(agent)
     if (root !== agent) throw new TeamError('bind team boundaries from the root Session', 'TEAM_LEAD_REQUIRED')
-    this.guards.set(root, new TeamBoundaryGuard(boundaries))
+    this.guards.set(root, { guard: new TeamBoundaryGuard(boundaries), startedAt: Date.now() })
   }
 
   /**
@@ -501,11 +529,41 @@ export class TeamService extends TypertRemoteService {
    * @param root - exact live Team root.
    * @returns the guard in force for the root, or undefined when no limits are bound.
    */
-  private guardFor(root: Agent): TeamBoundaryGuard | undefined {
+  private guardFor(root: Agent): Boundaries | undefined {
     const bound = this.guards.get(root)
     if (bound !== undefined) return bound
-    const definition = this.journal.state(root).definition
-    return definition === undefined ? undefined : new TeamBoundaryGuard(definition.boundaries)
+    const state = this.journal.state(root)
+    return state.definition === undefined
+      ? undefined
+      : { guard: new TeamBoundaryGuard(state.definition.boundaries), startedAt: state.definitionStartedAt ?? Date.now() }
+  }
+
+  /**
+   * Resolve the limits in force for one live Team-enabled agent.
+   * @param agent - exact live root or descendant.
+   * @returns the bound limits and wall-clock anchor, or undefined when none apply.
+   */
+  private boundFor(agent: Agent): Boundaries | undefined {
+    let root: Agent
+    try {
+      root = this.ctx.subagents.rootOf(agent)
+    } catch (error: unknown) {
+      if (error instanceof SubagentError && error.code === 'UNAUTHORIZED') return undefined
+      throw error
+    }
+    if (this.projection.stateOf(root.session).enabled !== true) return undefined
+    return this.guardFor(root)
+  }
+
+  /** Enforce the root's wall-clock limit against the current time. */
+  private assertWithinWallClock(root: Agent): void {
+    const bound = this.guardFor(root)
+    if (bound !== undefined) this.assertWallClock(bound)
+  }
+
+  /** Enforce one bound root's elapsed wall-clock time. */
+  private assertWallClock(bound: Boundaries): void {
+    bound.guard.assertWallClock(Math.max(0, Date.now() - bound.startedAt))
   }
 
   /**
@@ -518,7 +576,7 @@ export class TeamService extends TypertRemoteService {
    */
   checkBoundary(caller: Agent, boundary: keyof TeamBoundaries, observed: number): void {
     const root = this.ctx.subagents.rootOf(caller)
-    this.guardFor(root)?.assert(boundary, observed)
+    this.guardFor(root)?.guard.assert(boundary, observed)
   }
 
 }

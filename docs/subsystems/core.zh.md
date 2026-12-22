@@ -363,6 +363,14 @@ interface Inbox {
 type InboxTarget = 'next-turn' | 'next-step'
 ```
 
+```ts type-equiv
+/** Complete pending Inbox value reconstructed from durable splices. */
+interface InboxState {
+  readonly 'next-turn': readonly UserMessage[]
+  readonly 'next-step': readonly UserMessage[]
+}
+```
+
 每个待处理入队项就是其 `UserMessage`；`MessageId` 是唯一标识。结构化 `Inbox` 方法会记录规范化的持久 `agent/inbox/spliced` 变更，并拒绝重复的待处理 id。`replace(messageId, newMessage)` 与 `remove(messageId)` 通过 `MessageId` 跨两份列表定位待处理消息；替换可以改变标识，并先将旧消息作为 discarded 发布，再将新消息作为 inserted 发布。普通删除和 `clear()` 都表示取消。在步骤边界，dsh-agent-loop 包内部的 `ReactLoopInbox` 会通过纯删除 splice 移除拟进入步骤的批次——全部 `next-step` 输入，外加轮次边界上的一条 `next-turn` 消息——且不发出 discarded 通知，随后逐条发出 claimed 通知。仅供循环使用的待处理检测与领取操作不属于 `Agent.inbox`。`AgentLoop` 服务在发布工厂之前注册标准 `inbox` 投影；其 cell 是唯一 live 状态，同一份折叠在没有 Agent 时也服务于冷消费方。该 fold 会拒绝不安全或越界的 splice 坐标，以及跨两份列表重复的标识，并通过事件 seq 指出格式错误的持久历史。跟踪单条消息的消费方使用精确的 `agent/inbox/inserted`、`claimed` 与 `discarded` 通知。
 
 取消：
@@ -953,6 +961,31 @@ A step or turn errored. The machine reports a failure here even when the error h
 ```
 
 Types: [Scoped](scope.zh.md)
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
+<a id="agentinboxadmit--bail"></a>
+
+#### `agent/inbox/admit` — bail
+
+Admit one proposed inbox splice synchronously before it is recorded in the Session log. A listener that throws rejects the mutation and leaves the inbox unchanged.
+
+```ts cordis-catalog
+/**
+ * Admit one proposed inbox splice synchronously before it is recorded in the
+ * Session log. A listener that throws rejects the mutation and leaves the
+ * inbox unchanged.
+ * @param payload.agent - the agent whose inbox would change.
+ * @param payload.target - pending list receiving the splice.
+ * @param payload.inserted - messages the splice would insert.
+ * @param payload.prospective - complete pending state after the splice.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode bail
+ */
+'agent/inbox/admit'(this: Scoped<Agent>, payload: { agent: Agent; target: InboxTarget; inserted: readonly UserMessage[]; prospective: InboxState }): void
+```
+
+Types: [Scoped](scope.zh.md) · [UserMessage](session.zh.md)
 
 Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
 
