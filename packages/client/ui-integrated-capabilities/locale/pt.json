@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "O bundle de fluxo de trabalho não está instalado neste perfil.",
   "status.teamUnavailable": "Este perfil não permite gravar configurações de equipe.",
   "status.writeFailed": "O host recusou a alteração.",
+  "status.invalidDefinition": "Verifique o nome da definição, os campos dos membros e os limites.",
   "memory.title": "Memória entre sessões",
   "memory.description": "Mantém um repositório Git privado de notas, recupera notas relevantes em sessões ativas e ativa o painel Memória.",
   "memory.toggle": "Ativar memória entre sessões",

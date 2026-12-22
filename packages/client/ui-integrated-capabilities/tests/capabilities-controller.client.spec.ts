@@ -11,8 +11,10 @@ import {
 function bench(options: {
   readonly plugins?: readonly Record<string, unknown>[]
   readonly bundles?: readonly Record<string, unknown>[]
+  readonly active?: boolean
+  readonly memoryEnabled?: boolean
 } = {}) {
-  const plugins = options.plugins ?? MEMORY_PLUGIN_IDS.map(id => ({ patchId: id, entryId: id, enabled: false }))
+  const plugins = options.plugins ?? MEMORY_PLUGIN_IDS.map(id => ({ patchId: id, entryId: id, enabled: options.memoryEnabled ?? false }))
   const bundles = options.bundles ?? [{ name: WORKFLOW_BUNDLE, enabled: false }]
   const team = stubConfigForm<{ defaultEnabled?: boolean; definitions?: string }>()
   team.publish({ status: 'ready', writable: true, value: { defaultEnabled: false, definitions: '[]' }, user: {} })
@@ -29,6 +31,7 @@ function bench(options: {
     configForms: { get: vi.fn(() => team.scope) },
   } as never
   const controller = new CapabilitiesController(ctx)
+  if (options.active !== false) controller.activate()
   return { controller, remote, team, ctx }
 }
 
@@ -71,6 +74,18 @@ describe('CapabilitiesController', () => {
     })
   })
 
+  it('does not read Host state until the settings section is active', async () => {
+    const { controller, remote } = bench({ active: false })
+    expect(remote.pluginManager.listPlugins).not.toHaveBeenCalled()
+    expect(remote.pluginManager.listBundles).not.toHaveBeenCalled()
+    controller.reconnect()
+    expect(remote.pluginManager.listPlugins).not.toHaveBeenCalled()
+    controller.activate()
+    await vi.waitFor(() => { expect(remote.pluginManager.listPlugins).toHaveBeenCalledOnce() })
+    controller.activate()
+    expect(remote.pluginManager.listBundles).toHaveBeenCalledOnce()
+  })
+
   it('enables all four memory rows on one action', async () => {
     const { controller, remote } = bench()
     await vi.waitFor(() => { expect(controller.getSnapshot().loading).toBe(false) })
@@ -81,6 +96,18 @@ describe('CapabilitiesController', () => {
     expect(remote.pluginManager.setPluginEnabled.mock.calls.map(call => call[0]))
       .toEqual([...MEMORY_PLUGIN_IDS])
     expect(remote.pluginManager.setPluginEnabled.mock.calls.every(call => call[1])).toBe(true)
+  })
+
+  it('disables memory plugins in reverse dependency order', async () => {
+    const { controller, remote } = bench({ memoryEnabled: true })
+    await vi.waitFor(() => { expect(controller.getSnapshot().loading).toBe(false) })
+    controller.setMemoryEnabled(false)
+    await vi.waitFor(() => {
+      expect(remote.pluginManager.setPluginEnabled).toHaveBeenCalledTimes(MEMORY_PLUGIN_IDS.length)
+    })
+    expect(remote.pluginManager.setPluginEnabled.mock.calls.map(call => call[0]))
+      .toEqual([...MEMORY_PLUGIN_IDS].reverse())
+    expect(remote.pluginManager.setPluginEnabled.mock.calls.every(call => call[1])).toBe(false)
   })
 
   it('toggles the workflow bundle', async () => {

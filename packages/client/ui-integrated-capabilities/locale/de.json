@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "Das Workflow-Bundle ist in diesem Profil nicht installiert.",
   "status.teamUnavailable": "Team-Einstellungen sind in diesem Profil nicht schreibbar.",
   "status.writeFailed": "Der Host hat die Änderung abgelehnt.",
+  "status.invalidDefinition": "Prüfen Sie den Definitionsnamen, die Mitgliederfelder und die Grenzen.",
   "memory.title": "Sitzungsübergreifendes Gedächtnis",
   "memory.description": "Verwaltet ein privates Git-Notizrepository, ruft relevante Notizen in aktiven Sitzungen ab und aktiviert das Gedächtnis-Panel.",
   "memory.toggle": "Sitzungsübergreifendes Gedächtnis aktivieren",

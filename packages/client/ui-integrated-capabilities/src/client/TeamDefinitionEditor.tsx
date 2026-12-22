@@ -16,6 +16,9 @@ const BOUNDARY_FIELDS = [
   { key: 'maxUnreadBytes', label: 'team.maxUnreadBytes' },
 ] as const satisfies readonly { readonly key: string; readonly label: CapabilitiesLocaleKey }[]
 
+/** Matches the Team service's definition-name rule. */
+const DEFINITION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
+
 /** Localized text function supplied by the slot renderer. */
 type Translate = (key: CapabilitiesLocaleKey, params?: Record<string, string | number>) => string
 
@@ -38,24 +41,30 @@ function toDraft(definition: TeamDefinitionDraft): Draft {
 /** Convert an editable draft back into a persisted definition. */
 function fromDraft(draft: Draft): TeamDefinitionDraft | undefined {
   const name = draft.name.trim()
-  if (name.length === 0) return undefined
-  const members = draft.members.flatMap((member): TeamMemberDraft[] => {
+  if (!DEFINITION_NAME.test(name)) return undefined
+  const members: TeamMemberDraft[] = []
+  for (const member of draft.members) {
     const category = member.category.trim()
     const prompt = member.prompt.trim()
-    if (category.length === 0 || prompt.length === 0) return []
-    return [{
+    const provider = member.provider?.trim() ?? ''
+    const model = member.model?.trim() ?? ''
+    if (category.length === 0 || prompt.length === 0) return undefined
+    if ((provider.length === 0) !== (model.length === 0)) return undefined
+    members.push({
       category,
       prompt,
-      ...member.provider?.trim() ? { provider: member.provider.trim() } : {},
-      ...member.model?.trim() ? { model: member.model.trim() } : {},
-    }]
-  })
+      ...provider ? { provider } : {},
+      ...model ? { model } : {},
+    })
+  }
   const boundaries: Record<string, number> = {}
   for (const [key, text] of Object.entries(draft.boundaries)) {
     const trimmed = text.trim()
     if (trimmed.length === 0) continue
+    if (!BOUNDARY_FIELDS.some(field => field.key === key)) return undefined
     const value = Number(trimmed)
-    if (Number.isSafeInteger(value) && value > 0) boundaries[key] = value
+    if (!Number.isSafeInteger(value) || value < 1) return undefined
+    boundaries[key] = value
   }
   return { name, members, boundaries }
 }
@@ -81,36 +90,37 @@ export function TeamDefinitionEditor(props: TeamDefinitionEditorProps): ReactNod
   const { t, definitions, disabled, onSave } = props
   const [draft, setDraft] = useState<Draft | null>(null)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
+  const [invalid, setInvalid] = useState(false)
   const locked = disabled
 
   const startAdd = (): void => {
     setEditingIndex(-1)
-    setDraft({ name: '', members: [{ category: '', prompt: '' }], boundaries: {} })
+    setInvalid(false)
+    setDraft({ name: '', members: [], boundaries: {} })
   }
   const startEdit = (index: number): void => {
     const definition = definitions[index]
     if (definition === undefined) return
     setEditingIndex(index)
+    setInvalid(false)
     setDraft(toDraft(definition))
   }
   const cancel = (): void => {
     setDraft(null)
     setEditingIndex(null)
+    setInvalid(false)
   }
   const save = (): void => {
     if (draft === null) return
     const next = fromDraft(draft)
-    if (next === undefined) return
-    const updated = [...definitions]
-    if (editingIndex !== null && editingIndex >= 0 && editingIndex < updated.length) {
-      updated[editingIndex] = next
-    } else if (!updated.some(item => item.name === next.name)) {
-      updated.push(next)
-    } else {
-      const existing = updated.findIndex(item => item.name === next.name)
-      if (existing >= 0) updated[existing] = next
+    if (next === undefined || definitions.some((item, index) => index !== editingIndex && item.name === next.name)) {
+      setInvalid(true)
+      return
     }
-    updated.sort((left, right) => left.name.localeCompare(right.name))
+    const updated = definitions
+      .filter((_, index) => index !== editingIndex)
+      .concat(next)
+      .sort((left, right) => left.name.localeCompare(right.name))
     onSave(updated)
     cancel()
   }
@@ -152,6 +162,7 @@ export function TeamDefinitionEditor(props: TeamDefinitionEditorProps): ReactNod
         </div>
       ) : (
         <div className={css.editor}>
+          {invalid ? <p className={css.error}>{t('status.invalidDefinition')}</p> : null}
           <label className={css.field}>
             <span className={css.fieldLabel}>{t('team.name')}</span>
             <input

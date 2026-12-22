@@ -22,7 +22,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## Use this package
 
-通过 `dsh-web-app` bundle 挂载该包。页面在设置中作为独立分节出现，从宿主读取插件、bundle 与团队设置的实时状态，并在每次写入后重新读取。
+通过 `dsh-web-app` bundle 挂载该包。页面在设置中作为独立分节出现；打开页面时从宿主读取插件、bundle 与团队设置的实时状态，并在每次写入后重新读取。定义名称须符合 Team 服务的规则，成员的类别与提示词不能为空，provider 与 model 必须同时填写。
 
 在此保存的团队定义属于用户作用域，优先于 `$DSH_HOME/teams/<名称>/config.json`；项目级 `<项目>/.dsh/teams/<名称>/config.json` 仍然优先于设置中的定义。
 

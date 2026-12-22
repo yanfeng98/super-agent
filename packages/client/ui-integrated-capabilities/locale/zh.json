@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "当前 profile 未安装工作流 bundle。",
   "status.teamUnavailable": "当前 profile 不支持写入团队设置。",
   "status.writeFailed": "宿主拒绝了本次修改。",
+  "status.invalidDefinition": "请检查定义名称、成员字段和边界设置。",
   "memory.title": "跨会话记忆",
   "memory.description": "维护私有的 Git 笔记仓库，在活跃会话中召回相关笔记，并启用「记忆」面板。",
   "memory.toggle": "启用跨会话记忆",

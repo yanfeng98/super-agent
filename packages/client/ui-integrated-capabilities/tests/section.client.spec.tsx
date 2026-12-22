@@ -68,9 +68,9 @@ describe('CapabilitiesSection', () => {
 
   it('disables switches that the Host cannot write', () => {
     renderSection({ memoryAvailable: false, workflowAvailable: false, teamWritable: false })
-    expect(screen.getByRole('switch', { name: en['memory.toggle'] }).disabled).toBe(true)
-    expect(screen.getByRole('switch', { name: en['workflow.toggle'] }).disabled).toBe(true)
-    expect(screen.getByRole('switch', { name: en['team.defaultEnabled'] }).disabled).toBe(true)
+    expect(screen.getByRole('switch', { name: en['memory.toggle'] }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('switch', { name: en['workflow.toggle'] }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('switch', { name: en['team.defaultEnabled'] }).hasAttribute('disabled')).toBe(true)
   })
 
   it('shows a persisted definition and saves a new one from the editor', () => {
@@ -84,6 +84,39 @@ describe('CapabilitiesSection', () => {
     expect(actions.saveTeamDefinitions).toHaveBeenCalledWith([
       { name: 'alpha', members: [{ category: 'quick-task', prompt: 'Review' }], boundaries: { maxMembers: 4 } },
       { name: 'beta', members: [], boundaries: {} },
+    ])
+  })
+
+  it('rejects an invalid or duplicate definition without overwriting existing ones', () => {
+    const actions = renderSection({
+      teamDefinitions: [{ name: 'alpha', members: [], boundaries: {} }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: en['team.addDefinition'] }))
+    fireEvent.change(screen.getByLabelText(en['team.name']), { target: { value: 'has space' } })
+    fireEvent.click(screen.getByRole('button', { name: en['team.saveDefinition'] }))
+    expect(screen.getByText(en['status.invalidDefinition'])).toBeTruthy()
+    expect(actions.saveTeamDefinitions).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText(en['team.name']), { target: { value: 'alpha' } })
+    fireEvent.click(screen.getByRole('button', { name: en['team.saveDefinition'] }))
+    expect(screen.getByText(en['status.invalidDefinition'])).toBeTruthy()
+    expect(actions.saveTeamDefinitions).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText(en['team.name']), { target: { value: 'beta' } })
+    fireEvent.click(screen.getByRole('button', { name: en['team.addMember'] }))
+    fireEvent.change(screen.getByLabelText(en['team.category']), { target: { value: 'quick-task' } })
+    fireEvent.change(screen.getByLabelText(en['team.prompt']), { target: { value: 'Review' } })
+    fireEvent.change(screen.getByLabelText(en['team.provider']), { target: { value: 'deepseek' } })
+    fireEvent.click(screen.getByRole('button', { name: en['team.saveDefinition'] }))
+    expect(screen.getByText(en['status.invalidDefinition'])).toBeTruthy()
+    expect(actions.saveTeamDefinitions).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText(en['team.model']), { target: { value: 'deepseek-chat' } })
+    fireEvent.click(screen.getByRole('button', { name: en['team.saveDefinition'] }))
+    expect(actions.saveTeamDefinitions).toHaveBeenCalledWith([
+      { name: 'alpha', members: [], boundaries: {} },
+      {
+        name: 'beta',
+        members: [{ category: 'quick-task', provider: 'deepseek', model: 'deepseek-chat', prompt: 'Review' }],
+        boundaries: {},
+      },
     ])
   })
 })

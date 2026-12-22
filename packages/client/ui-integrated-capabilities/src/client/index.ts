@@ -42,20 +42,24 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS)
   const controller = new CapabilitiesController(ctx)
   ctx.effect(() => () => { controller.dispose() }, 'ui-integrated-capabilities: controller')
+  ctx.effect(() => ctx.on('connection/reset', () => { controller.reconnect() }), 'ui-integrated-capabilities: connection')
   ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'integrated-capabilities',
     order: 45,
     label: () => t('section.label'),
     locale: NS,
-    inject: () => ({
-      hooks: controller.hooks,
-      setMemoryEnabled: (enabled: boolean) => { controller.setMemoryEnabled(enabled) },
-      setWorkflowEnabled: (enabled: boolean) => { controller.setWorkflowEnabled(enabled) },
-      setTeamDefaultEnabled: (enabled: boolean) => { controller.setTeamDefaultEnabled(enabled) },
-      saveTeamDefinitions: (definitions: Parameters<CapabilitiesFace['saveTeamDefinitions']>[0]) => {
-        controller.saveTeamDefinitions(definitions)
-      },
-    }),
+    inject: () => {
+      controller.activate()
+      return {
+        hooks: controller.hooks,
+        setMemoryEnabled: (enabled: boolean) => { controller.setMemoryEnabled(enabled) },
+        setWorkflowEnabled: (enabled: boolean) => { controller.setWorkflowEnabled(enabled) },
+        setTeamDefaultEnabled: (enabled: boolean) => { controller.setTeamDefaultEnabled(enabled) },
+        saveTeamDefinitions: (definitions: Parameters<CapabilitiesFace['saveTeamDefinitions']>[0]) => {
+          controller.saveTeamDefinitions(definitions)
+        },
+      }
+    },
   }, CapabilitiesSection)), 'ui-integrated-capabilities: page')
 }

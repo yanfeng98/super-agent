@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "Le bundle de flux de travail n’est pas installé dans ce profil.",
   "status.teamUnavailable": "Ce profil n’autorise pas l’écriture des paramètres d’équipe.",
   "status.writeFailed": "L’hôte a refusé la modification.",
+  "status.invalidDefinition": "Vérifiez le nom de la définition, les champs des membres et les limites.",
   "memory.title": "Mémoire inter-sessions",
   "memory.description": "Conserve un dépôt Git privé de notes, rappelle les notes pertinentes dans les sessions actives et active le panneau Mémoire.",
   "memory.toggle": "Activer la mémoire inter-sessions",

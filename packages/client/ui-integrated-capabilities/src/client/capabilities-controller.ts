@@ -121,15 +121,14 @@ export class CapabilitiesController implements CapabilitiesFace {
     errorDetail: undefined,
   })
   private readonly teamForm: ConfigForm<{ defaultEnabled?: boolean; definitions?: string }>
-  private readonly unsubscribe: () => void
+  private unsubscribe?: () => void
   private disposed = false
+  private activated = false
   private tail: Promise<void> = Promise.resolve()
 
   /** @param ctx - browser plugin context supplying Remote and configForms. */
   constructor(private readonly ctx: ClientContext) {
     this.teamForm = ctx.configForms.get<{ defaultEnabled?: boolean; definitions?: string }>(TEAM_NAMESPACE)
-    this.unsubscribe = this.teamForm.subscribe(() => { void this.refresh() })
-    void this.refresh()
   }
 
   /** Publish one immutable partial snapshot. */
@@ -152,10 +151,24 @@ export class CapabilitiesController implements CapabilitiesFace {
     return { capabilities: this.store }
   }
 
-  /** Release subscriptions and wait for any in-flight serialization. */
+  /** Release subscriptions and stop reading Host state. */
   dispose(): void {
     this.disposed = true
-    this.unsubscribe()
+    this.activated = false
+    this.unsubscribe?.()
+  }
+
+  /** Start reading Host state when the settings section is rendered. */
+  activate(): void {
+    if (this.activated || this.disposed) return
+    this.activated = true
+    this.unsubscribe = this.teamForm.subscribe(() => { void this.refresh() })
+    void this.refresh()
+  }
+
+  /** Re-read Host state after a connection reset while the section is active. */
+  reconnect(): void {
+    if (this.activated) void this.refresh()
   }
 
   /** Re-read the Host's plugin, bundle, and Team settings state. */
@@ -215,7 +228,8 @@ export class CapabilitiesController implements CapabilitiesFace {
     this.run(async () => {
       const result = await this.ctx.remote.pluginManager.listPlugins()
       if (!result.ok) return 'status.failed'
-      for (const id of MEMORY_PLUGIN_IDS) {
+      const ids = enabled ? MEMORY_PLUGIN_IDS : [...MEMORY_PLUGIN_IDS].reverse()
+      for (const id of ids) {
         const row = result.value.find(item => item.patchId === id)
         if (row === undefined || row.readOnlyReason !== undefined) {
           return 'status.memoryUnavailable'

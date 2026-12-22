@@ -22,7 +22,7 @@ This browser plugin registers the **Integrated capabilities** page in Settings. 
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount the package through the `dsh-web-app` bundle. The page appears in Settings as a section; it reads live plugin, bundle, and Team settings state from the Host and re-reads after every write.
+Mount the package through the `dsh-web-app` bundle. The page appears in Settings as a section; opening it reads live plugin, bundle, and Team settings state from the Host, and every write triggers a fresh read. A definition name must match the Team service's rule, a member's category and prompt cannot be blank, and a member's provider and model must be set together.
 
 Team definitions saved here are user-scoped and take precedence over `$DSH_HOME/teams/<name>/config.json`; project-scoped `<project>/.dsh/teams/<name>/config.json` files still take precedence over settings definitions.
 

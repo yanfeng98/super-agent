@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "Este perfil no tiene instalado el paquete de flujo de trabajo.",
   "status.teamUnavailable": "Este perfil no permite escribir la configuración de equipos.",
   "status.writeFailed": "El host rechazó el cambio.",
+  "status.invalidDefinition": "Revisa el nombre de la definición, los campos de los miembros y los límites.",
   "memory.title": "Memoria entre sesiones",
   "memory.description": "Mantiene un repositorio Git privado de notas, recuerda notas relevantes en sesiones activas y habilita el panel Memoria.",
   "memory.toggle": "Habilitar memoria entre sesiones",

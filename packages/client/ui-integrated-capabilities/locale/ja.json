@@ -7,6 +7,7 @@
   "status.workflowUnavailable": "このプロファイルにはワークフローバンドルがインストールされていません。",
   "status.teamUnavailable": "このプロファイルではチーム設定を書き込めません。",
   "status.writeFailed": "ホストが変更を拒否しました。",
+  "status.invalidDefinition": "定義名、メンバー項目、境界設定を確認してください。",
   "memory.title": "セッション間メモリー",
   "memory.description": "非公開の Git ノートリポジトリを管理し、アクティブなセッションに関連ノートを提示して「メモリー」パネルを有効にします。",
   "memory.toggle": "セッション間メモリーを有効化",

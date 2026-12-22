@@ -10,6 +10,7 @@ export type CapabilitiesLocaleKey =
   | 'status.workflowUnavailable'
   | 'status.teamUnavailable'
   | 'status.writeFailed'
+  | 'status.invalidDefinition'
   | 'memory.title'
   | 'memory.description'
   | 'memory.toggle'
@@ -55,6 +56,7 @@ export const en: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'The workflow bundle is not installed in this profile.',
   'status.teamUnavailable': 'Team settings are not writable in this profile.',
   'status.writeFailed': 'The Host refused the change.',
+  'status.invalidDefinition': 'Check the definition name, member fields, and boundaries.',
   'memory.title': 'Cross-session memory',
   'memory.description': 'Keeps a private Git repository of notes, surfaces relevant notes in active sessions, and enables the Memory panel.',
   'memory.toggle': 'Enable cross-session memory',
@@ -101,6 +103,7 @@ export const zh: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': '当前 profile 未安装工作流 bundle。',
   'status.teamUnavailable': '当前 profile 不支持写入团队设置。',
   'status.writeFailed': '宿主拒绝了本次修改。',
+  'status.invalidDefinition': '请检查定义名称、成员字段和边界设置。',
   'memory.title': '跨会话记忆',
   'memory.description': '维护私有的 Git 笔记仓库，在活跃会话中召回相关笔记，并启用「记忆」面板。',
   'memory.toggle': '启用跨会话记忆',
@@ -148,6 +151,7 @@ export const ja: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'このプロファイルにはワークフローバンドルがインストールされていません。',
   'status.teamUnavailable': 'このプロファイルではチーム設定を書き込めません。',
   'status.writeFailed': 'ホストが変更を拒否しました。',
+  'status.invalidDefinition': '定義名、メンバー項目、境界設定を確認してください。',
   'memory.title': 'セッション間メモリー',
   'memory.description': '非公開の Git ノートリポジトリを管理し、アクティブなセッションに関連ノートを提示して「メモリー」パネルを有効にします。',
   'memory.toggle': 'セッション間メモリーを有効化',
@@ -186,6 +190,7 @@ export const es: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'Este perfil no tiene instalado el paquete de flujo de trabajo.',
   'status.teamUnavailable': 'Este perfil no permite escribir la configuración de equipos.',
   'status.writeFailed': 'El host rechazó el cambio.',
+  'status.invalidDefinition': 'Revisa el nombre de la definición, los campos de los miembros y los límites.',
   'memory.title': 'Memoria entre sesiones',
   'memory.description': 'Mantiene un repositorio Git privado de notas, recuerda notas relevantes en sesiones activas y habilita el panel Memoria.',
   'memory.toggle': 'Habilitar memoria entre sesiones',
@@ -224,6 +229,7 @@ export const fr: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'Le bundle de flux de travail n’est pas installé dans ce profil.',
   'status.teamUnavailable': 'Ce profil n’autorise pas l’écriture des paramètres d’équipe.',
   'status.writeFailed': 'L’hôte a refusé la modification.',
+  'status.invalidDefinition': 'Vérifiez le nom de la définition, les champs des membres et les limites.',
   'memory.title': 'Mémoire inter-sessions',
   'memory.description': 'Conserve un dépôt Git privé de notes, rappelle les notes pertinentes dans les sessions actives et active le panneau Mémoire.',
   'memory.toggle': 'Activer la mémoire inter-sessions',
@@ -262,6 +268,7 @@ export const de: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'Das Workflow-Bundle ist in diesem Profil nicht installiert.',
   'status.teamUnavailable': 'Team-Einstellungen sind in diesem Profil nicht schreibbar.',
   'status.writeFailed': 'Der Host hat die Änderung abgelehnt.',
+  'status.invalidDefinition': 'Prüfen Sie den Definitionsnamen, die Mitgliederfelder und die Grenzen.',
   'memory.title': 'Sitzungsübergreifendes Gedächtnis',
   'memory.description': 'Verwaltet ein privates Git-Notizrepository, ruft relevante Notizen in aktiven Sitzungen ab und aktiviert das Gedächtnis-Panel.',
   'memory.toggle': 'Sitzungsübergreifendes Gedächtnis aktivieren',
@@ -300,6 +307,7 @@ export const ru: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'Пакет workflow не установлен в этом профиле.',
   'status.teamUnavailable': 'Настройки команд недоступны для записи в этом профиле.',
   'status.writeFailed': 'Узел отклонил изменение.',
+  'status.invalidDefinition': 'Проверьте имя определения, поля участников и ограничения.',
   'memory.title': 'Память между сессиями',
   'memory.description': 'Ведёт закрытый Git-репозиторий заметок, подсказывает релевантные заметки в активных сессиях и включает панель «Память».',
   'memory.toggle': 'Включить память между сессиями',
@@ -338,6 +346,7 @@ export const pt: Record<CapabilitiesLocaleKey, string> = {
   'status.workflowUnavailable': 'O bundle de fluxo de trabalho não está instalado neste perfil.',
   'status.teamUnavailable': 'Este perfil não permite gravar configurações de equipe.',
   'status.writeFailed': 'O host recusou a alteração.',
+  'status.invalidDefinition': 'Verifique o nome da definição, os campos dos membros e os limites.',
   'memory.title': 'Memória entre sessões',
   'memory.description': 'Mantém um repositório Git privado de notas, recupera notas relevantes em sessões ativas e ativa o painel Memória.',
   'memory.toggle': 'Ativar memória entre sessões',
