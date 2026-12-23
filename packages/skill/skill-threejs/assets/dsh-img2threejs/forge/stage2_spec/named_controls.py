@@ -359,9 +359,9 @@ def derive_anatomy_fields(controls: Mapping[str, float]) -> dict[str, Any]:
     leg_percent = value("legLength")
     face_percent = value("faceWidth")
     nose_percent = value("noseLength")
-    if head_percent <= 0.0 or leg_percent + head_percent >= 100.0:
+    if head_percent <= 0.0 or leg_percent + 1.3 * head_percent >= 100.0:
         raise NamedControlError(
-            "headHeight and legLength percentages must leave room for a torso "
+            "headHeight and legLength percentages must leave room for a neck and torso "
             f"(head={head_percent}, leg={leg_percent})"
         )
 
@@ -424,14 +424,15 @@ def apply_controls_to_anatomy(anatomy: Mapping[str, Any] | None, payload: Any) -
     existing_landmarks = updated.get("faceLandmarks")
     landmarks: dict[str, Any] = dict(existing_landmarks) if isinstance(existing_landmarks, Mapping) else {}
     eye_line = landmarks.get("eyeLine")
-    if not _is_number(eye_line) or not 0.0 <= float(eye_line) <= 1.0:
+    if not _is_number(eye_line) or not 0.0 <= float(eye_line) <= 0.95:
         eye_line = derived["faceLandmarks"]["eyeLine"]
-    nose_base = min(0.95, float(eye_line) + values["noseLength"] / 100.0)
+    eye_line = float(eye_line)
+    nose_base = min(0.98, eye_line + values["noseLength"] / 100.0)
     mouth_line = landmarks.get("mouthLine")
     if not _is_number(mouth_line) or not nose_base < float(mouth_line) <= 1.0:
         mouth_line = derived["faceLandmarks"]["mouthLine"]
         if float(mouth_line) <= nose_base:
-            mouth_line = min(0.98, nose_base + 0.05)
+            mouth_line = min(1.0, nose_base + 0.05)
     hairline = landmarks.get("hairline")
     if not _is_number(hairline):
         hairline = 0.05

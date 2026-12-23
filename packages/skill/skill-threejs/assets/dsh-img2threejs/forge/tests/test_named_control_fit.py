@@ -243,6 +243,17 @@ class NamedFitParamsTest(unittest.TestCase):
             )
         self.assertEqual(raised.exception.field, "protected_by_control['x']")
 
+    def test_missing_protected_metric_fails_loud(self) -> None:
+        control = [NamedControl("x", 0.0, -1.0, 1.0)]
+        with self.assertRaises(FitInputError) as raised:
+            fit_named_controls(
+                control,
+                lambda values: ProbeEvaluation(1.0 - abs(values["x"]), {}),
+                protected_by_control={"x": ["head"]},
+            )
+        self.assertEqual(raised.exception.field, "protected_by_control")
+        self.assertIn("head", str(raised.exception))
+
 
 class CharacterControlFitTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -283,6 +294,20 @@ class CharacterControlFitTest(unittest.TestCase):
         self.assertEqual(len(front_before["front"]), 8)
         self.assertNotEqual(front_before["front"], front_after["front"])
 
+    def test_template_landmarks_keep_mouth_below_nose_for_long_nose(self) -> None:
+        values = self.true_values
+        derived = apply_controls_to_anatomy(None, default_controls_payload())["faceLandmarks"]
+        default_landmarks = template_landmarks(values)
+        self.assertAlmostEqual(
+            default_landmarks["mouth-line"][1],
+            values["height"] / 1000.0 - derived["mouthLine"] * values["height"] / 1000.0 * values["headHeight"] / 100.0,
+        )
+
+        long_nose = dict(values, noseLength=40.0)
+        landmarks = template_landmarks(long_nose)
+        self.assertLess(landmarks["mouth-line"][1], landmarks["nose-base"][1])
+        self.assertLess(landmarks["nose-base"][1], landmarks["eye-left"][1])
+
     def test_evaluation_scores_reprojection_and_silhouette_gaps(self) -> None:
         exact = evaluate_controls(self.true_values, observed_landmarks=self.observed, camera=self.camera)
         self.assertAlmostEqual(exact.score, 1.0)
@@ -306,6 +331,14 @@ class CharacterControlFitTest(unittest.TestCase):
         )
         self.assertAlmostEqual(with_profiles.score, 1.0)
         self.assertEqual(with_profiles.silhouette_gaps, {"front": 0.0, "side": 0.0})
+        profile_objects = {
+            "front": {"widths": profiles["front"], "bands": 10},
+            "side": {"widths": profiles["side"], "bands": 10},
+        }
+        from_objects = evaluate_controls(
+            self.true_values, silhouette_profiles=profile_objects, bands=10
+        )
+        self.assertAlmostEqual(from_objects.score, 1.0)
 
         wrong_profiles = {
             "front": [width + 0.05 for width in profiles["front"]],
@@ -382,6 +415,30 @@ class CharacterControlFitTest(unittest.TestCase):
         self.assertEqual(report["silhouette"]["views"], ["front", "side"])
         self.assertTrue(all(value >= 0.0 for value in report["final"]["silhouetteGaps"].values()))
 
+    def test_custom_controls_do_not_consume_fit_budget(self) -> None:
+        payload = default_controls_payload()
+        payload["controls"].append(
+            {
+                "name": "earLength",
+                "unit": "percent",
+                "value": 20.0,
+                "min": 10.0,
+                "max": 30.0,
+                "default": 20.0,
+                "locked": False,
+            }
+        )
+        report = fit_character_controls(
+            payload,
+            silhouette_profiles=predict_profiles(self.true_values, 8),
+            bands=8,
+            config=NamedFitConfig(max_iterations=1, max_evaluations=3, probe_fraction=0.1),
+        )
+        self.assertEqual(report["fit"]["evaluations"], 3)
+        self.assertTrue(all(probe["control"] != "earLength" for probe in report["fit"]["probes"]))
+        fitted = {record["name"]: record for record in report["controls"]["fitted"]["controls"]}
+        self.assertEqual(fitted["earLength"]["value"], 20.0)
+
     def test_silhouette_profile_from_image_and_normalize_profile(self) -> None:
         image = self.dir / "front.png"
         write_png(image, (20, 44, 8, 56))
@@ -448,7 +505,7 @@ class CharacterControlFitTest(unittest.TestCase):
                 "coordinateSpace": "normalized-image",
                 "imageWidth": 640,
                 "imageHeight": 480,
-                "points": {"head-top": [0.5, 0.1], "eye-left": None},
+                "points": {"head-top": [0.5, 0.1], "eye-left": None, "note": "front view"},
             }
         }
         points = parse_observed_landmarks(document)

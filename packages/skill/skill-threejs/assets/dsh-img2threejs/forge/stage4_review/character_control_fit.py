@@ -41,6 +41,7 @@ from forge.stage2_spec.named_controls import (  # noqa: E402
     CANONICAL_CONTROLS,
     NamedControlError,
     apply_controls_to_spec,
+    derive_anatomy_fields,
     normalize_control_payload,
 )
 from forge.stage4_review.fit_params import (  # noqa: E402
@@ -82,8 +83,8 @@ LANDMARK_REGIONS: Final[dict[str, str]] = {
 
 REGION_NAMES: Final = ("head", "torso", "legs")
 
-# Neighborhood metrics a control is allowed to change. Every other reported region stays
-# protected: a probe that improves the primary score while degrading one of those regions is
+# Neighborhood metrics protected from degradation for each control. Every other reported region
+# may change: a probe that improves the primary score while degrading a protected metric is
 # rejected by `fit_named_controls`.
 CONTROL_PROTECTED_NEIGHBORHOOD: Final[dict[str, tuple[str, ...]]] = {
     "height": (),
@@ -152,14 +153,14 @@ def template_landmarks(values: Mapping[str, float]) -> dict[str, Point3]:
     waist_w = hip_w * resolved["waistHipRatio"] / 100.0
     leg_len = height_m * resolved["legLength"] / 100.0
     face_w = head_h * resolved["faceWidth"] / 100.0
-    nose_len = head_h * resolved["noseLength"] / 100.0
     neck_len = 0.3 * head_h
+    face_landmarks = derive_anatomy_fields(resolved)["faceLandmarks"]
 
     head_top_y = height_m
     chin_y = head_top_y - head_h
-    eye_y = head_top_y - 0.5 * head_h
-    nose_base_y = eye_y - nose_len
-    mouth_y = head_top_y - 0.85 * head_h
+    eye_y = head_top_y - float(face_landmarks["eyeLine"]) * head_h
+    nose_base_y = head_top_y - float(face_landmarks["noseBase"]) * head_h
+    mouth_y = head_top_y - float(face_landmarks["mouthLine"]) * head_h
     neck_y = chin_y - 0.5 * neck_len
     shoulder_y = chin_y - neck_len
     torso_span = shoulder_y - leg_len
@@ -439,7 +440,7 @@ def parse_observed_landmarks(
         entries: list[tuple[str, Any]] = [
             (str(name), value)
             for name, value in points_payload.items()
-            if not (flat_block and name in metadata_keys)
+            if name not in metadata_keys
         ]
     elif isinstance(points_payload, list):
         entries = []
@@ -454,8 +455,6 @@ def parse_observed_landmarks(
         raise ValueError("landmarks2d.points must be an object or an array of named points")
 
     for name, raw in entries:
-        # `points` nested in a document-level object can include metadata keys when the caller
-        # passed a flat map; ignore non-coordinate keys only if they are clearly metadata.
         if raw is None:
             continue
         if isinstance(raw, Mapping):
@@ -550,7 +549,7 @@ def evaluate_controls(
         for view in ("front", "side"):
             if view not in silhouette_profiles:
                 continue
-            observed_profile = normalize_profile(list(silhouette_profiles[view]), bands, label=f"{view} silhouette")
+            observed_profile = normalize_profile(silhouette_profiles[view], bands, label=f"{view} silhouette")
             predicted_profile = predicted[view]
             gap = sum(abs(a - b) for a, b in zip(predicted_profile, observed_profile, strict=True)) / bands
             score = max(0.0, 1.0 - gap)
@@ -579,6 +578,8 @@ def evaluate_controls(
 
 
 def _named_controls(payload: Mapping[str, Any]) -> list[NamedControl]:
+    # Custom controls are preserved in the document but do not drive template landmarks or
+    # silhouette profiles, so probing them would only consume the evaluation budget.
     return [
         NamedControl(
             name=record["name"],
@@ -589,6 +590,7 @@ def _named_controls(payload: Mapping[str, Any]) -> list[NamedControl]:
             unit=record["unit"],
         )
         for record in payload["controls"]
+        if record["name"] in CANONICAL_CONTROLS
     ]
 
 
@@ -622,12 +624,23 @@ def fit_character_controls(
     payload = normalize_control_payload(controls_payload)
     controls = _named_controls(payload)
     fit_config = config or NamedFitConfig()
+    initial_values = {control.name: control.value for control in controls}
+    initial_eval = evaluate_controls(
+        initial_values,
+        observed_landmarks=observed_landmarks,
+        camera=camera,
+        silhouette_profiles=silhouette_profiles,
+        bands=bands,
+        reprojection_scale_pixels=reprojection_scale_pixels,
+    )
     protected = protected_by_control
     if protected is None:
         protected = {
-            control.name: CONTROL_PROTECTED_NEIGHBORHOOD[control.name]
+            control.name: tuple(
+                name for name in CONTROL_PROTECTED_NEIGHBORHOOD.get(control.name, ())
+                if name in initial_eval.neighborhood
+            )
             for control in controls
-            if control.name in CONTROL_PROTECTED_NEIGHBORHOOD
         }
 
     def objective(values: Mapping[str, float]) -> ProbeEvaluation:
@@ -641,15 +654,6 @@ def fit_character_controls(
         )
         return ProbeEvaluation(evaluated.score, evaluated.neighborhood)
 
-    initial_values = {control.name: control.value for control in controls}
-    initial_eval = evaluate_controls(
-        initial_values,
-        observed_landmarks=observed_landmarks,
-        camera=camera,
-        silhouette_profiles=silhouette_profiles,
-        bands=bands,
-        reprojection_scale_pixels=reprojection_scale_pixels,
-    )
     fit_result = fit_named_controls(controls, objective, fit_config, protected_by_control=protected)
     final_values = fit_result.values()
     final_eval = evaluate_controls(

@@ -197,7 +197,7 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    what makes projection safe), then project the de-lit crop and bake it into UVs
    (`stage3_build/bake_projected_texture.py --mesh-id <id>`). For a painted skin the projected de-lit
    crop IS the finish — no procedural Doppler material. For characters, first capture landmarks
-   (`stage1_intake/extract_landmarks.py --out anatomy.json`), fill `preSpecAssessment.anatomy`
+   (`stage1_intake/extract_landmarks.py refs/front.png --out anatomy.json`), fill `preSpecAssessment.anatomy`
    and the visible `landmarks2d.points`, route `grimoire/character/reconstruction.md`. Define
    named controls with units, bounds, defaults and locks
    (`stage2_spec/named_controls.py init --set NAME=VALUE --lock NAME --out controls.json`), then

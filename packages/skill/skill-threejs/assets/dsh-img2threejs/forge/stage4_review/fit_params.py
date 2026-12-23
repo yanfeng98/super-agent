@@ -530,9 +530,11 @@ def fit_named_controls(
     """Fit named controls with bounded plus/minus probes and a protected neighborhood.
 
     Each unlocked control is probed one small step down and up from its current value. A probe is
-    kept only when it strictly improves the primary score and every reported protected metric
-    stays within `neighborhood_tolerance` of the current value. Locked controls are never probed.
-    Every probe and every committed before/after change is recorded in the result.
+    kept only when it strictly improves the primary score and every metric named in
+    `protected_by_control` for that control stays at or above its baseline within
+    `neighborhood_tolerance`; every reported metric is protected when the control has no entry.
+    Protected metrics must be reported by the baseline objective. Locked controls are never
+    probed. Every probe and every committed before/after change is recorded in the result.
     """
     if not callable(objective):
         raise FitInputError("objective", "must be callable")
@@ -548,6 +550,14 @@ def fit_named_controls(
         return _finite_score(evaluated.score), _normalize_neighborhood(evaluated.neighborhood)
 
     current_score, current_neighborhood = evaluate(values)
+    missing_protected = sorted(
+        {name for names in (protected or {}).values() for name in names} - set(current_neighborhood)
+    )
+    if missing_protected:
+        raise FitInputError(
+            "protected_by_control",
+            f"protected metric(s) missing from the baseline objective.neighborhood: {', '.join(missing_protected)}",
+        )
     evaluations = 1
     probes: list[NamedProbe] = []
     changes: list[NamedChange] = []
@@ -574,7 +584,7 @@ def fit_named_controls(
             if protected is None:
                 protected_names = tuple(baseline_neighborhood)
             elif control.name in protected:
-                protected_names = tuple(name for name in protected[control.name] if name in baseline_neighborhood)
+                protected_names = protected[control.name]
             else:
                 protected_names = tuple(baseline_neighborhood)
             step = step_sizes[control.name]

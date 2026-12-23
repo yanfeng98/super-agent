@@ -22,6 +22,18 @@ DOMAIN: Final[dict[str, Any]] = {
             "character-landmarks",
             "python3 {base}/forge/stage1_intake/extract_landmarks.py {reference} --out anatomy.json --overlay landmarks.png",
         ),
+        (
+            "character-named-controls",
+            "python3 {base}/forge/stage2_spec/named_controls.py init --out controls.json"
+            " (set confirmed values and locks, then apply to anatomy.json with named_controls.py apply)",
+        ),
+        (
+            "character-control-fit",
+            "python3 {base}/forge/stage4_review/character_control_fit.py --controls controls.json"
+            " --landmarks anatomy.json --camera reference-camera.json --front-image refs/front.png"
+            " --side-image refs/profile.png --controls-out fitted-controls.json --json"
+            " (a single-view fit remains a plausibility check)",
+        ),
     ),
     "setupAnchorBefore": "local-spec-search",
 }

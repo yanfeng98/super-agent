@@ -116,8 +116,13 @@ class WorkflowStateTest(unittest.TestCase):
         self.assertLess(ids.index("character-contract-read"), ids.index("character-landmarks"))
         self.assertLess(ids.index("character-landmarks"), ids.index("pre-spec-assessment"))
         self.assertLess(ids.index("character-landmarks"), ids.index("projection-route"))
+        self.assertLess(ids.index("character-landmarks"), ids.index("character-named-controls"))
+        self.assertLess(ids.index("character-named-controls"), ids.index("character-control-fit"))
+        self.assertLess(ids.index("character-control-fit"), ids.index("spec-authoring"))
         by_id = {entry["id"]: entry for entry in state["checklist"]}
         self.assertIn("validate reference-set.json --subject character", by_id["reference-set-approval"]["command"])
+        self.assertIn("named_controls.py init", by_id["character-named-controls"]["command"])
+        self.assertIn("character_control_fit.py", by_id["character-control-fit"]["command"])
 
     def test_pass_commands_follow_executable_gate_order(self):
         state = new_state("reference.png", spec="spec.json")

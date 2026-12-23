@@ -135,6 +135,26 @@ class NamedControlSchemaTest(unittest.TestCase):
         self.assertEqual(anatomy["measurements"]["heightMm"], 1800.0)
         self.assertEqual(anatomy["measurements"]["shoulderWidthMm"], 486.0)
 
+    def test_derivation_rejects_torso_inverting_control_combinations(self) -> None:
+        payload = default_controls_payload()
+        for record in payload["controls"]:
+            if record["name"] == "headHeight":
+                record["value"] = 25.0
+            if record["name"] == "legLength":
+                record["value"] = 70.0
+        with self.assertRaises(NamedControlError) as raised:
+            apply_controls_to_anatomy(None, payload)
+        self.assertIn("neck and torso", str(raised.exception))
+
+    def test_apply_controls_keeps_face_landmarks_ordered(self) -> None:
+        anatomy = apply_controls_to_anatomy(
+            {"faceLandmarks": {"eyeLine": 0.97, "mouthLine": 0.98}}, default_controls_payload()
+        )
+        landmarks = anatomy["faceLandmarks"]
+        self.assertLess(landmarks["eyeLine"], landmarks["noseBase"])
+        self.assertLess(landmarks["noseBase"], landmarks["mouthLine"])
+        self.assertLessEqual(landmarks["mouthLine"], 1.0)
+
     def test_controls_from_anatomy_derives_values_and_roundtrips(self) -> None:
         anatomy = {
             "applies": True,
@@ -213,6 +233,12 @@ class NamedControlSchemaTest(unittest.TestCase):
         errors = []
         validate_character_track(stale, errors, warnings)
         self.assertTrue(any("anatomy.proportions.shoulderWidth" in error for error in errors), errors)
+
+        stale_measurements = copy.deepcopy(spec)
+        stale_measurements["preSpecAssessment"]["anatomy"]["measurements"]["chestDepthMm"] = 999.0
+        errors = []
+        validate_character_track(stale_measurements, errors, warnings)
+        self.assertTrue(any("anatomy.measurements.chestDepthMm" in error for error in errors), errors)
 
         malformed = copy.deepcopy(spec)
         malformed["preSpecAssessment"]["anatomy"]["controls"]["controls"][0]["unit"] = "cm"
@@ -294,6 +320,21 @@ class NamedControlsCliTest(unittest.TestCase):
         self.assertAlmostEqual(chest_depth, anatomy["measurements"]["chestDepthMm"] / 1000.0, places=5)
         self.assertAlmostEqual(head_width, anatomy["measurements"]["faceWidthMm"] / 1000.0, places=5)
         self.assertAlmostEqual(head_depth, 0.85 * anatomy["measurements"]["headHeightMm"] / 1000.0, places=5)
+        # Attachment cylinders drive the emitted geometry; scale is schema-metadata fallback only.
+        self.assertAlmostEqual(
+            by_id["chest"]["attachment"]["baseRadius"],
+            anatomy["measurements"]["chestDepthMm"] / 2000.0,
+            places=5,
+        )
+        self.assertLess(
+            by_id["chest"]["attachment"]["endRadius"],
+            by_id["chest"]["attachment"]["baseRadius"],
+        )
+        self.assertAlmostEqual(
+            by_id["abdomen"]["attachment"]["baseRadius"],
+            anatomy["measurements"]["waistWidthMm"] / 2000.0,
+            places=5,
+        )
 
         from validate_sculpt_spec import validate_spec  # noqa: PLC0415
 

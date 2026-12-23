@@ -101,7 +101,12 @@ TESTS_DIR = Path(__file__).resolve().parent
 # character landmark reprojection and silhouette profiles, fitter improvement and before/after
 # records, profile extraction and refusal, camera and landmark parsing, CLI spec update and
 # extract_landmarks 2D point scaffolding).
-COLLECTED_FLOOR = 1518
+# 1518 -> 1523 for the named control fit audit: test_named_controls.py (2: torso-inverting control
+# combination refusal and ordered face landmarks) and test_named_control_fit.py (3: missing
+# protected metric rejection, mouth/nose order under long nose, custom controls excluded from the
+# fit budget); attachment-driven chest/waist geometry, measurements drift, profile objects,
+# metadata keys and character workflow steps are covered in existing test cases.
+COLLECTED_FLOOR = 1523
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

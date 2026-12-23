@@ -50,20 +50,23 @@ protected_by_control=...)` for character work, where parameters are named physic
 rather than anonymous coordinates. Each `NamedControl` carries `name`, `value`, `lower`, `upper`,
 `locked` and optional `unit` (`mm` or `percent`). The canonical set lives in
 `forge/stage2_spec/named_controls.py`: `height` (mm), `headHeight`, `shoulderWidth`, `chestDepth`,
-`waistHipRatio`, `hipWidth`, `legLength`, `faceWidth` and `noseLength` (percent of stature or head
-height). `named_controls.py init|validate|apply|from-anatomy` writes, checks and applies the
-document; `new_sculpt_spec.py --controls` derives `preSpecAssessment.anatomy` proportions,
-millimetre measurements and face landmarks from it, and `make_character_component_tree()` builds
-the torso, head, waist, chest depth and nose geometry from those measurements. `validate_sculpt_spec.py`
-rejects a malformed `anatomy.controls` block or `anatomy` proportions that drift from the controls.
+`hipWidth` and `legLength` (percent of stature), `waistHipRatio` (percent of hip width), and
+`faceWidth` and `noseLength` (percent of head height). `named_controls.py` writes, checks and
+applies the document with `init|validate|apply|from-anatomy`; `new_sculpt_spec.py --controls`
+derives `preSpecAssessment.anatomy` proportions, millimetre measurements and face landmarks from
+it, and `make_character_component_tree()` builds the torso, head, waist, chest depth and nose
+geometry from those measurements. `validate_sculpt_spec.py` rejects a malformed `anatomy.controls`
+block or `anatomy` proportions/measurements that drift from the controls.
 
 `fit_named_controls()` takes a `NamedObjective` returning `ProbeEvaluation(score, neighborhood)`.
 For each unlocked control it evaluates one bounded minus step and one bounded plus step of
-`probe_fraction * (upper - lower)`. A probe is kept only if it strictly improves the primary score
-and every reported protected metric named in `protected_by_control` stays at or above its baseline
-within `neighborhood_tolerance`; locked controls are never probed. The returned `NamedFitResult`
-records every `NamedProbe` (direction, baseline/trial values, accepted/rejected reason,
-`scoreBefore`/`scoreAfter`, `neighborhoodBefore`/`neighborhoodAfter`) and every committed
+`probe_fraction * (upper - lower)`, halving the step after an iteration with no improvement. A probe
+is kept only if it strictly improves the primary score and every metric named in
+`protected_by_control` for that control stays at or above its baseline within
+`neighborhood_tolerance`; every reported metric is protected when the control has no entry, and
+protected metrics must be reported at baseline. Locked controls are never probed. The returned
+`NamedFitResult` records every `NamedProbe` (direction, baseline/trial values, accepted/rejected
+reason, `scoreBefore`/`scoreAfter`, `neighborhoodBefore`/`neighborhoodAfter`) and every committed
 `NamedChange` (before/after values, delta, unit, score and neighborhood delta).
 
 `forge/stage4_review/character_control_fit.py` supplies the character objective and CLI. It
@@ -72,10 +75,11 @@ projects 19 template landmarks (`template_landmarks`) through the reference came
 `stage1_intake/extract_landmarks.py` (`landmarks2d.points`, normalized image coordinates or
 image pixels), plus optional front/side silhouette width profiles (`--front-profile`,
 `--side-profile`, `--front-image`, `--side-image`) banded from the feet to the crown. The primary
-score weights reprojection RMS (0.5) and each supplied silhouette gap (0.25 each); the reported
-neighborhood holds `head`, `torso`, `legs` reprojection scores and `frontSilhouette` /
-`sideSilhouette` scores, and `CONTROL_PROTECTED_NEIGHBORHOOD` protects regions a control must not
-disturb. Run:
+score weights the transformed reprojection score `1/(1+rms/reprojection_scale_pixels)` (0.5) and
+each supplied silhouette score `max(0, 1-gap)` (0.25 each), normalized by the supplied weight
+total; the reported neighborhood holds `head`, `torso`, `legs` scores for regions with matched
+landmarks plus `frontSilhouette` / `sideSilhouette` scores for supplied views.
+`CONTROL_PROTECTED_NEIGHBORHOOD` protects regions a control must not disturb. Run:
 
 ```bash
 python3 <base>/forge/stage2_spec/named_controls.py init --set shoulderWidth=27 --lock height --out controls.json
@@ -87,8 +91,8 @@ python3 <base>/forge/stage4_review/character_control_fit.py \
 
 `--spec character-spec.json --in-place` reads `preSpecAssessment.anatomy.controls` and writes the
 fitted controls back into the spec's anatomy (proportions, measurements and face landmarks). The
-fit report keeps `initial`, `final`, `changes`, `probes`, `locked` and `evidence`; a single view is
-still a plausibility check, never multi-view measurement evidence.
+fit report keeps `initial`, `final`, `changes`, `locked` and `evidence`, with every probe in
+`fit.probes`; a single view is still a plausibility check, never multi-view measurement evidence.
 
 ## CLI Fixture Objective
 

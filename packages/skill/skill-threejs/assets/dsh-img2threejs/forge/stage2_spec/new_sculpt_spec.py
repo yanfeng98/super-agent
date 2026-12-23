@@ -572,7 +572,8 @@ def make_character_component_tree(
          hip_w * 0.8), material="shirt", role="shell",
         level="macro", importance=0.95,
         attachment=_limb_attachment(_rel(torso_bottom_pt, "pelvis"), _rel(waist_pt, "pelvis"),
-                                    (waist_world or hip_w) * 0.40, shoulder_w * 0.34,
+                                    (0.5 * waist_world if waist_world is not None else hip_w * 0.40),
+                                    shoulder_w * 0.34,
                                     socket="pelvis-waist", contact_type="rigid-weld"),
     ))
     world_anchor["abdomen"] = torso_bottom_pt
@@ -589,7 +590,10 @@ def make_character_component_tree(
         # measured 0.091 -> 0.262 with no intermediate value, where the reference slopes
         # 0.116 -> 0.229 over ~8% of its height. The shoulder mass belongs to the clavicles.
         attachment=_limb_attachment(_rel(waist_pt, "abdomen"), _rel(torso_top_pt, "abdomen"),
-                                    shoulder_w * 0.38, shoulder_w * 0.26,
+                                    (0.5 * chest_depth_world if chest_depth_world is not None
+                                     else shoulder_w * 0.38),
+                                    (0.5 * chest_depth_world * (0.26 / 0.38)
+                                     if chest_depth_world is not None else shoulder_w * 0.26),
                                     socket="abdomen-chest", contact_type="rigid-weld"),
     ))
     world_anchor["chest"] = waist_pt

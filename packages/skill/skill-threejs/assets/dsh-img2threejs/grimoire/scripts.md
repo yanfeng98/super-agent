@@ -68,8 +68,9 @@ the image. See `intake/quality_contract.md` for the scoring axes and contract ch
 
 ## stage2_spec/new_sculpt_spec.py
 `stage2_spec/new_sculpt_spec.py "Name" [--image IMG] [--assessment assessment.json]
-[--glb-probe glb-probe.json] --out object-sculpt-spec.json [--force]`
+[--glb-probe glb-probe.json] [--controls controls.json] --out object-sculpt-spec.json [--force]`
 Starter `ObjectSculptSpec` (schema 2.1). With `--assessment` it seeds from the completed gate.
+`--controls` derives character anatomy and geometry from a named-controls document.
 `--glb-probe` records an admitted GLB as a `generativeAssist` measurement reference:
 `meshSource` stays `procedural`, while `generativeAssist` carries `enabled: true`, role
 `measurement-reference` and the validated `asset-provenance` record (the probe must carry a

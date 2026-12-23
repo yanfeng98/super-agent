@@ -2678,6 +2678,18 @@ def validate_character_track(spec: dict[str, Any], errors: list[str], warnings: 
                             f"anatomy.proportions.{key} ({current}) does not match named controls ({expected}); "
                             "apply the controls to refresh derived anatomy"
                         )
+            measurements = anatomy.get("measurements")
+            derived_measurements = derived_anatomy["measurements"]
+            if isinstance(measurements, dict):
+                for key, expected in derived_measurements.items():
+                    current = measurements.get(key)
+                    if not is_number(current):
+                        continue
+                    if abs(float(current) - float(expected)) > max(0.01, abs(float(expected)) * 0.001):
+                        errors.append(
+                            f"anatomy.measurements.{key} ({current}) does not match named controls ({expected}); "
+                            "apply the controls to refresh derived anatomy"
+                        )
     targets = spec.get("featureReviewTargets", [])
     character_ids = {"anatomy-proportion", "face-landmark-placement", "pose-silhouette", "outfit-and-palette"}
     if not any(isinstance(t, dict) and t.get("id") in character_ids for t in targets):
