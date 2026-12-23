@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -177,6 +178,14 @@ def review_completes_pass(spec: dict, entry: dict, pass_id: str) -> bool:
             return False
         if not (isinstance(visual, dict) and visual.get("comparisonImage")):
             return False
+        matching = entry.get("matchingViewReview")
+        if (
+            not isinstance(matching, dict)
+            or matching.get("kind") != "matching-view-review"
+            or matching.get("passed") is not True
+            or matching.get("evidenceMode") not in {"multi-view-measurement", "plausibility-check"}
+        ):
+            return False
         if feature_gate_failures(spec, entry, pass_id):
             return False
     return True
@@ -203,6 +212,7 @@ def sync_pipeline(spec: dict) -> None:
             [
                 "browser render screenshot from your agent's browser/screenshot tool",
                 "single side-by-side full reference/render comparison sheet",
+                "matching-view review with approved reference views and per-branch matched views",
                 "all critical semantic feature scores at or above their thresholds",
                 "self-correction review appended with action=continue before the next pass",
             ]
@@ -263,6 +273,10 @@ def main(argv: list[str]) -> int:
         "--require-screenshot-files",
         action="store_true",
         help="Require local screenshot paths to exist before writing the review",
+    )
+    parser.add_argument(
+        "--matching-view-review-json",
+        help="matching-view-review report from stage4_review/matching_view_review.py, JSON or a file path",
     )
     parser.add_argument("--in-place", action="store_true", help="Write back to the input spec")
     parser.add_argument("--out", type=Path, help="Output JSON path when not using --in-place")
@@ -329,7 +343,43 @@ def main(argv: list[str]) -> int:
             not isinstance(score, (int, float)) or not 0 <= float(score) <= 1
         ):
             raise ValueError(f"feature review {index}.score must be from 0 to 1")
+    matching_view = load_json_argument(args.matching_view_review_json, "--matching-view-review-json")
+    if matching_view is not None:
+        if not isinstance(matching_view, dict):
+            raise ValueError("--matching-view-review-json must be a JSON object")
+        if matching_view.get("kind") != "matching-view-review":
+            raise ValueError(
+                "--matching-view-review-json must come from stage4_review/matching_view_review.py"
+            )
+        if matching_view.get("passed") is not True:
+            raise ValueError(
+                "matching-view review is blocking this review: "
+                + "; ".join(str(item) for item in matching_view.get("failures", []))
+            )
+        if matching_view.get("evidenceMode") not in {"multi-view-measurement", "plausibility-check"}:
+            raise ValueError("--matching-view-review-json has an unknown evidenceMode")
+        reference_info = matching_view.get("referenceSet")
+        if (
+            not isinstance(reference_info, dict)
+            or not isinstance(reference_info.get("path"), str)
+            or not isinstance(reference_info.get("sha256"), str)
+        ):
+            raise ValueError("--matching-view-review-json must carry referenceSet.path and referenceSet.sha256")
+        reference_path = Path(reference_info["path"]).expanduser()
+        if not reference_path.is_file():
+            raise ValueError(
+                "--matching-view-review-json cites a missing reference-set.json; rerun matching_view_review.py"
+            )
+        if hashlib.sha256(reference_path.read_bytes()).hexdigest() != reference_info["sha256"]:
+            raise ValueError(
+                "matching-view review is stale: reference-set.json changed; rerun stage4_review/matching_view_review.py"
+            )
     if args.pass_id in VISUAL_PASS_IDS and args.action == "continue":
+        if matching_view is None:
+            raise ValueError(
+                "visual pass cannot use action=continue without --matching-view-review-json; "
+                "approve reference-set.json and run stage4_review/matching_view_review.py first"
+            )
         if not args.comparison_image:
             raise ValueError(
                 "visual pass cannot use action=continue without --comparison-image; "
@@ -394,6 +444,14 @@ def main(argv: list[str]) -> int:
         "codeFixes": split_items(args.code_fixes),
         "evidence": split_items(args.evidence),
     }
+    if matching_view is not None:
+        entry["matchingViewReview"] = matching_view
+        entry["verificationLevel"] = (
+            "matching-view-measurement"
+            if matching_view.get("evidenceMode") == "multi-view-measurement"
+            and matching_view.get("measurementEvidence") is True
+            else "plausibility-check"
+        )
     if args.force_out_of_order:
         entry["outOfSequence"] = True
     if args.map_stripped_render:
@@ -430,6 +488,7 @@ def main(argv: list[str]) -> int:
         ]
     )
     if has_visual_evidence:
+        matching_info = matching_view or {}
         visual_evidence = {
             "referenceScreenshot": args.reference_screenshot or spec.get("sourceImage", ""),
             "renderScreenshot": args.render_screenshot or "",
@@ -437,6 +496,9 @@ def main(argv: list[str]) -> int:
             "cameraView": args.camera_view or "",
             "notes": args.visual_notes or "",
             "aiVisionNotes": args.ai_vision_notes or "",
+            "verificationLevel": entry.get("verificationLevel", ""),
+            "evidenceMode": matching_info.get("evidenceMode", ""),
+            "referenceSet": (matching_info.get("referenceSet") or {}).get("path", ""),
         }
         entry["visualEvidence"] = visual_evidence
 

@@ -53,6 +53,28 @@ def write_png(path, w=64, h=64):
     Path(path).write_bytes(png)
 
 
+def write_subject_png(path, rect, color, w=64, h=64):
+    """Write an isolable white-background subject image for reference admission."""
+    raw = bytearray()
+    x0, x1, y0, y1 = rect
+    for y in range(h):
+        raw.append(0)
+        for x in range(w):
+            pixel = color if (x0 <= x < x1 and y0 <= y < y1) else (255, 255, 255)
+            raw += bytes(pixel)
+
+    def chunk(tag, data):
+        c = struct.pack(">I", len(data)) + tag + data
+        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", ihdr)
+           + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+           + chunk(b"IEND", b""))
+    Path(path).write_bytes(png)
+
+
 class PipelineTest(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
@@ -639,17 +661,52 @@ class PipelineTest(unittest.TestCase):
         ] or [{"id": "overall-silhouette", "score": 0.8, "visible": True, "notes": "ok"}]
         freviews = self.dir / "features.json"
         freviews.write_text(json.dumps(reviews))
+        subject_ref = self.dir / "subject-reference.png"
+        subject_render = self.dir / "subject-render.png"
+        write_subject_png(subject_ref, (16, 48, 8, 56), (130, 40, 30))
+        write_subject_png(subject_render, (16, 48, 8, 56), (130, 40, 30))
+        reference_set = self.dir / "reference-set.json"
+        self.assertEqual(run("stage1_intake/reference_set.py", "init", reference_set,
+                             "--subject", "prop").returncode, 0)
+        add = run("stage1_intake/reference_set.py", "add", reference_set, "--role", "front",
+                  "--path", subject_ref)
+        self.assertEqual(add.returncode, 0, add.stderr + add.stdout)
+        approve = run("stage1_intake/reference_set.py", "approve", reference_set, "--role", "front",
+                       "--approved-by", "test user", "--user-confirmed")
+        self.assertEqual(approve.returncode, 0, approve.stderr + approve.stdout)
+        manifest = self.dir / "matching-views.json"
+        manifest.write_text(json.dumps({
+            "branches": [{
+                "branch": "body",
+                "pairs": [{
+                    "referenceView": "front",
+                    "render": str(subject_render),
+                    "cameraRole": "full-body",
+                    "azimuthDegrees": 0.0,
+                    "pose": "neutral",
+                    "scale": "full-body",
+                }],
+            }],
+        }))
+        matching_review = self.dir / "matching-view-review.json"
+        matching = run("stage4_review/matching_view_review.py", "--reference-set", reference_set,
+                       "--manifest", manifest, "--out", matching_review, "--json")
+        self.assertEqual(matching.returncode, 0, matching.stderr + matching.stdout)
         r = run("stage4_review/append_review.py", self.spec, "--pass-id", "blockout",
                 "--fidelity", "0.8", "--action", "continue",
                 "--summary", "Blockout silhouette acceptable.",
+                "--reference-screenshot", subject_ref,
                 "--render-screenshot", self.render, "--comparison-image", cmp,
                 "--map-stripped-render", self.render,
+                "--matching-view-review-json", matching_review,
                 "--ai-vision-score", "0.8", "--layer-scores-json", layers,
                 "--feature-reviews-json", freviews,
                 "--camera-view", "front", "--in-place")
         self.assertEqual(r.returncode, 0, r.stderr)
         spec = json.loads(self.spec.read_text())
-        self.assertTrue(len(spec.get("reviewHistory", [])) >= 1)
+        entry = spec["reviewHistory"][-1]
+        self.assertEqual(entry["verificationLevel"], "plausibility-check")
+        self.assertEqual(entry["matchingViewReview"]["kind"], "matching-view-review")
 
     def test_pbr_extraction_runs(self):
         # low-detail synthetic image: either passes or refuses (non-zero) — both are valid,

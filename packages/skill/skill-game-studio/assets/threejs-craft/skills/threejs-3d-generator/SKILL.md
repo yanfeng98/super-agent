@@ -38,6 +38,10 @@ Keys defined only in a shell profile can be absent from the process env. If the 
 
 Download URLs expire quickly — download immediately after a task succeeds.
 
+## Reference set first
+
+For characters and complex props, use an approved multi-view turnaround rather than a lone single image: `front`, `profile` (side) and `rear` (back), plus head or hand detail views when they matter, generated with `<base>/../threejs-image-generator/SKILL.md` (`threejs-image-generator`) or supplied by the user. Show the views, get explicit user approval, and record them in `reference-set.json` (`dsh-img2threejs` `forge/stage1_intake/reference_set.py`): user-supplied views are observed; generated or derived views are `inferred` with a confidence value, and missing required views are declared with confidence. Review the generated mesh per branch (body, head, hair, outfit, accessory) against the matching approved view at the same view, camera, pose and scale (`forge/stage4_review/matching_view_review.py`), plus one unexposed-angle check for characters/complex props. A single view or incomplete set is only a `plausibility-check`, never measurement evidence.
+
 ## Commands
 
 ```bash
@@ -122,6 +126,6 @@ Hard-stop rules preventing the expensive failure modes (full measurements, prese
 
 Improve the user's prompt with material, silhouette, camera readability, scale, and game-use constraints. Request GLB/PBR with face limits and texture quality matched to the performance budget — H3.5 (`v3.5-20261108`) defaults to high-density triangle meshes (up to 2M standard / 5M detailed) and rejects `--quad` / `--smart-low-poly`, so set `--face-limit` (20k+ on H3.5) and/or run `postprocess --type decimate` for runtime assets, or switch to `P2-20260801` for native low-poly quads. Use generated 3D as hero content and build the surrounding prop kit procedurally.
 
-Inspect unpaused in-game motion after integration: clip transitions, deformation, root motion, foot sliding, and attack/contact timing. Use the QA motion pass for animated work; a successful download or skeleton check is not proof of good animation.
+Inspect unpaused in-game motion after integration: clip transitions, deformation, root motion, foot sliding, and attack/contact timing. Use the QA motion pass for animated work; a successful download or skeleton check is not proof of good animation. For characters and complex props, compare the delivered mesh per branch against the approved matching views before release; a single-view render is a plausibility check, not measurement evidence.
 
 Report task IDs, checkpoint/output paths, model version, texture and geometry settings, animations, conversion settings, Three.js import notes, renderer diagnostics before and after import, active-play screenshots, observed motion, and anything that failed. Put detailed evidence in the project artifact for the lead's consolidated report.

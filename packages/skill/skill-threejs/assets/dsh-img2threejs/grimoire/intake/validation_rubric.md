@@ -38,8 +38,8 @@ Do not blanket-reject a subject for being hair- or cloth-fold-dominant. If the f
 Before committing to a character spec:
 
 - confirm which stylization level the user accepts (realistic ~7.5 heads / stylized 5-6 / chibi 2-3) — do not assume realistic by default
-- request front, side, and back (or full-body) views whenever the visible view cannot support pose, proportion, or back-of-head/body inference
-- if maximum likeness is requested but only one low-quality view is available, say so explicitly and offer the stylized fallback as the practical alternative
+- request front, side, and back (or full-body) views whenever the visible view cannot support pose, proportion, or back-of-head/body inference; record the approved turnaround in `reference-set.json` (`grimoire/intake/reference_set.md`), marking generated/inferred views, hidden regions and missing required views with confidence
+- if maximum likeness is requested but only one low-quality view is available, say so explicitly, record the run as a `plausibility-check` (not measurement evidence), and offer the stylized fallback as the practical alternative
 
 ## Ask For Better Input
 

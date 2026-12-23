@@ -107,6 +107,13 @@ Image-to-3D reference:
 Riggable character or creature:
 > Create a full-body [T-pose / A-pose / side-view creature] reference for 3D rigging: [details]. Symmetric stance, visible hands/feet/limbs, plain background, readable costume and anatomy layers, no weapon fused to hands.
 
+Character / complex-prop turnaround sheet:
+> Create a consistent character turnaround reference sheet of [asset]. Six full-body views in
+> one row: front, three-quarter left, three-quarter right, left profile, rear three-quarter,
+> rear; plus two head close-ups: head front and head side. Same T-pose, same neutral expression,
+> same plain light background, same framing and scale in every view. Visible hands and feet,
+> readable anatomy and costume layers, no motion blur, no text.
+
 Texture or material (albedo + matched PBR maps):
 > Albedo: Create a seamless tileable game PBR albedo texture for [surface]. Orthographic flat top-down view, even diffuse overcast lighting, clear material variation, no perspective, no baked strong directional shadows, [style details].
 > Normal map (`--input-image albedo.png --thinking-level high`): Generate a pixel-aligned OpenGL tangent-space RGB normal map (+X red right, +Y green up, +Z blue out, flat neutral #8080FF) for this exact texture. Keep every feature strictly aligned 1:1 with zero warping or cropping.
@@ -121,9 +128,30 @@ Logo, icon, or UI art:
 Sky or background:
 > Create a wide game background plate of [environment]. Layered depth, readable horizon, [time/weather/style], suitable behind a real-time Three.js scene, no foreground subject.
 
+## Turnaround reference sheets for 3D
+
+For characters and complex props, generate a multi-view turnaround set before image-to-3D or
+procedural reconstruction, not a single default view:
+
+- Minimum required views: `front`, `profile` (side), `rear` (back), each a separate clean image.
+  Recommended full set: `front`, `three-quarter-right`, `three-quarter-left`, `profile`,
+  `rear-three-quarter`, `rear`, `head-front`, `head-three-quarter`, `head-side`, plus hand or
+  detail views when they matter.
+- Save each view under `assets/concepts/<name>/turnaround/` with view-named files. Use
+  `--input-image` with an earlier approved view, or one consistent turnaround prompt, to keep
+  identity and scale aligned across views. Inspect every output before spending on image-to-3D.
+- These are generated references, not observations: record them as `source: generated`,
+  `inferred: true` with a confidence value, and never present an inferred view as an observed
+  photograph. Show the turnaround to the user and wait for explicit confirmation before using it.
+- Hand the approved views to `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`) or the
+  `dsh-img2threejs` reference-set workflow (`stage1_intake/reference_set.py add ... --source
+  generated --confidence <0..1>` then `approve --approved-by <user> --user-confirmed`). A single
+  view is only a plausibility-check input, never measurement evidence; mismatch or missing views
+  must be recorded, not hidden.
+
 ## Integration
 
-Save concepts and image-to-3D sources under `assets/concepts/`; textures, decals, icons, and GUI sources under `assets/textures/`, `assets/decals/`, or `assets/ui/`. Hand image-to-3D sources to `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`) by path.
+Save concepts and image-to-3D sources under `assets/concepts/`; textures, decals, icons, and GUI sources under `assets/textures/`, `assets/decals/`, or `assets/ui/`. Hand image-to-3D sources to `../threejs-3d-generator/SKILL.md` (`threejs-3d-generator`) by path. For characters and complex props, hand the approved turnaround set (front/side/back plus head details), not a lone single-view image.
 
 Convert PNGs to runtime formats deliberately: PNG where alpha matters (UI, icons, decals), JPG/WebP/KTX2 for larger opaque textures where the pipeline supports it. The API is a tooling step — never called from game code.
 

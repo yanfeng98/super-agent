@@ -10,6 +10,20 @@ Hand-authored primitives (capsules, spheres, blend shapes tuned by eye) can appr
 
 ## Pipeline
 
+### (0) Approve a multi-view turnaround first
+
+Do not treat one supplied view as the default reference set. For a character or complex prop,
+establish and user-approve `front`/`profile`/`rear` (plus `head-front`/`head-side` and hand
+details when they matter) in `reference-set.json` (`grimoire/intake/reference_set.md`). Views
+may come from the user or be generated with `threejs-image-generator`; generated or derived
+views are `inferred` with confidence, hidden regions carry inferred confidence, and absent
+required views are declared missing with confidence. Show the views and get explicit user
+confirmation (`approve --approved-by USER --user-confirmed`) before reconstructing. With fewer
+than two approved observed views or missing required views the set is a `plausibility-check`,
+not measurement evidence. Compare each branch against its matching approved view (head to
+head front/side, hair to the corresponding view, outfit to the dressed view) at the same view,
+camera, pose and scale using `forge/stage4_review/matching_view_review.py`.
+
 ### (a) Fit a parametric template to landmarks
 
 Ship a lightweight, code-generated parametric humanoid/face template — a head-unit-parameterized body plus a morphable face, conceptually mirroring SMPL-X (body + hands + face, jaw/eye joints, linear blend skinning with corrective blendshapes) and FLAME (face-from-scans). This stays procedural: the template is code-generated and parameter-driven, never a downloaded art asset.
@@ -35,13 +49,21 @@ Solve projective/camera-projection texturing from the matched camera (Three.js `
 
 ### (e) Infer unseen regions, flag confidence
 
-Back/sides are not observed. Options, in order of preference:
+Back/sides are not observed when only the front view was supplied. Options, in order of preference
+while building the reference set:
 
-1. request an additional view (`request-input`: front/side/back) — always try this first for a real person
-2. mirror the front texture across the body's symmetry plane where anatomically valid (works reasonably for faces, poorly for asymmetric hair/clothing)
-3. palette-continue from the nearest observed edge as a last resort
+1. request an approved additional view (`request-input`: front/profile/rear or head details) —
+   always try this first for a real person; record the turnaround in `reference-set.json`
+2. if the user accepts a generated turnaround, generate side/back views with
+   `threejs-image-generator`, mark them `inferred` with confidence, and get user approval
+3. mirror the front texture across the body's symmetry plane where anatomically valid (works
+   reasonably for faces, poorly for asymmetric hair/clothing)
+4. palette-continue from the nearest observed edge as a last resort
 
-Every inferred region gets its own confidence score and a note of which strategy produced it. Never silently present an inferred back as if it were observed.
+Every inferred view, hidden region and missing view gets its own `inferred: true` and confidence
+score, with a note of which strategy produced it. Never silently present an inferred back as if
+it were observed. A single-view or incomplete set is only a `plausibility-check`, not measurement
+evidence.
 
 ### (f) Rig for deformation
 
@@ -53,7 +75,13 @@ Same recipes as `character/reconstruction.md`, dialed toward realism: skin keeps
 
 ## Honesty Note
 
-State plainly, every time this pipeline runs: a single image cannot yield a guaranteed 100 percent likeness. Back/sides, occluded geometry, and true skin/hair microstructure are not observable from one photo. This pipeline maximizes likeness through parametric fit + photo projection + de-lighting + camera match, reports per-region confidence, and requests additional views whenever the subject is a real person and fidelity matters. Never claim "100 percent match" as an output — report confidence per region instead.
+State plainly, every time this pipeline runs: a single image cannot yield a guaranteed 100 percent
+likeness. Back/sides, occluded geometry, and true skin/hair microstructure are not observable from
+one photo. This pipeline maximizes likeness through an approved multi-view reference set, parametric
+fit + photo projection + de-lighting + camera match, matching-view branch comparison, and per-region
+confidence; it requests additional views whenever the subject is a real person and fidelity
+matters. Never claim "100 percent match" or "measurement evidence" from a single view — report
+confidence per region and the evidence mode instead.
 
 An optional, explicitly-flagged `generativeAssist` mode (importing an external image-to-3D base mesh, e.g. TRELLIS/Tripo/Hunyuan3D/Rodin) sets the realistic ceiling higher (~80-95 percent front-face shape accuracy per current generators) but is non-procedural and never the silent default — see UPGRADE_PLAN.md section 5.9.
 

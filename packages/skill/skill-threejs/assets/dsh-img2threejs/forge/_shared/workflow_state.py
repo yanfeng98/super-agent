@@ -35,6 +35,13 @@ SETUP_STEPS: Final = (
     ("reference-admission",
      "python3 {base}/forge/stage1_intake/check_reference_admission.py {reference}"
      " --out admission.json --probe-out probe.json"),
+    (
+        "reference-set-approval",
+        "Read {base}/grimoire/intake/reference_set.md, build reference-set.json from approved multi-view"
+        " references (front/side/back plus needed head/hand details; generated views need explicit user"
+        " approval), then run python3 {base}/forge/stage1_intake/reference_set.py validate"
+        " reference-set.json --subject {profile} --json",
+    ),
     ("local-spec-search", "Run the local evidence search before authoring the assessment"),
     ("pre-spec-assessment",
      "python3 {base}/forge/stage2_spec/new_pre_spec_assessment.py \"<name>\" --image {reference}"
@@ -58,11 +65,16 @@ SETUP_STEPS: Final = (
 
 PASS_STEPS: Final = (
     ("build-current-pass", "python3 {base}/forge/stage3_build/generate_threejs_factory.py {spec} --out src/createObjectModel.ts --pass-id {pass_id}"),
-    ("render-capture", "Render {pass_id} and capture the fixed review view plus meaningful orbit views"),
+    ("render-capture", "Render {pass_id} and capture the fixed review view plus meaningful orbit views at the reference-set view/camera/pose/scale"),
     ("review-contract-read", "Read {base}/grimoire/review/gates_reference.md and {base}/grimoire/review/self_correction.md completely"),
     ("tier1-diagnostics", "python3 {base}/forge/stage4_review/diagnose_render.py --reference {reference} --render <shot> --spec {spec} --pass-id {pass_id} --in-place"),
     ("multi-angle-review", "python3 {base}/forge/stage4_review/diagnose_render_multi_angle.py --reference <fixed-shot> --orbit <orbit-shot> --orbit <orbit-shot>"),
     ("pass-gate-check", "python3 {base}/forge/stage3_build/orchestrate_passes.py check {spec} --pass-id {pass_id}"),
+    (
+        "matching-view-review",
+        "python3 {base}/forge/stage4_review/matching_view_review.py --reference-set reference-set.json"
+        " --manifest matching-views.json --out-dir matching-views --out matching-view-review.json --json",
+    ),
     ("ai-review-recorded", "Create the comparison sheet, inspect it with agent vision, and append exactly one review action"),
     ("pipeline-sync", "python3 {base}/forge/stage3_build/orchestrate_passes.py sync {spec} --in-place"),
 )

@@ -39,6 +39,7 @@ For a complete game use the full pass below. For narrow edits select checks cove
 8. Decide on a visual test harness. For premium, release-ready, UI-heavy, or generated-asset work a harness is usually worth it; say so either way.
 9. Run the bot playtest (`tests/bot-playtest.template.ts` in scaffold games) for release-ready gameplay claims and report its metrics JSON.
 10. When animation or signature multi-phase VFX changed, capture a short unpaused sequence and inspect locomotion, clip transitions, feet, rig deformation, VFX anticipation → impact → aftermath timing, selective bloom readability, and attack/contact sync using `references/visual-test-harness.md`.
+11. For 3D characters and complex props, verify the approved multi-view reference set first, then check each branch (body, head, hair, outfit, accessory) against its matching approved view at the same view, camera, pose and scale, plus one unexposed-angle render. Record a single-view or incomplete set as a plausibility check, never measurement evidence.
 
 Screenshots alone do not cover gameplay changes.
 

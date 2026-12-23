@@ -47,6 +47,7 @@ const RECORD = {
     'Three.js baseline: the scaffold pins `three` 0.186.1 and `@types/three` 0.186.0 exactly with its committed package-lock.json, and the packaged references state that baseline instead of an older range.',
     'Starter contract: the scaffold\'s package.json declares a `smoke` script that runs its Playwright canvas check, so create-web-starter satisfies the studio\'s run/build/test/smoke command contract.',
     'Evidence locations: the canvas inspector defaults under production/qa/evidence/, the verification run writes its manifest, one run directory, reports and screenshots there and a dated production/qa/smoke-<date>-<runId>.md verdict, and check_evidence.py requires declared capture reports under production/qa/evidence/.',
+    'Reference matching: characters and complex props use a user-approved multi-view turnaround reference set (front/profile/rear plus head/hand details); generated views are inferred with confidence, each branch is compared against its matching approved view at the same view/camera/pose/scale with one unexposed-angle render, and single-view or incomplete sets are plausibility checks only, never measurement evidence.',
   ],
   resync: [
     'Clone https://github.com/majidmanzarpour/threejs-game-skills and check out the commit recorded here.',

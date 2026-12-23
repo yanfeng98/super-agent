@@ -105,7 +105,9 @@ Most image-to-3D agent loops burn tokens by asking the model to do mechanical wo
 - **Zero dependencies, zero install churn.** Every script is pure Python 3.10+ standard library. No pip, no PIL, no numpy, no Playwright. PNG read/write is done with `struct` and `zlib`. Nothing to install means nothing to debug in-context.
 - **Pass-gated generation.** The code generator emits only the currently unlocked build pass. The model does not regenerate or re-read the entire model on every iteration — each step is small and scoped.
 - **Fail fast, before codegen.** A strict-quality gate blocks shallow specs before a single line of Three.js is generated, so you never spend tokens rendering a model that was underspecified from the start.
-- **One image per review.** Each pass is judged from exactly one packaged comparison sheet (reference beside render), not a scattering of screenshots.
+- **Matched views per branch.** Each pass is judged from per-branch comparison sheets at
+  matching reference view/camera/pose/scale plus one packaged overview sheet, not a scattering
+  of unmatched screenshots; single-view or incomplete sets stay a plausibility check.
 - **Text output, not binaries.** The result is diffable TypeScript plus a JSON spec — small, reviewable, and version-controllable, instead of multi-megabyte mesh files.
 
 The net effect: you still get a faithful 3D model from an image, but the expensive model context is reserved for visual judgment and code, not bookkeeping. For the full per-stage and per-cycle token breakdown, see [TOKEN_COST.md](TOKEN_COST.md).
@@ -116,6 +118,8 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 
 | Script | Role |
 | --- | --- |
+| `stage1_intake/reference_set.py` | Build, approve and validate the multi-view `reference-set.json`: required views per subject, user approval, inferred/generated confidence, hidden regions, declared missing views and evidence mode. |
+| `stage4_review/matching_view_review.py` | Verify per-branch matching-view pairs (same view/camera/pose/scale and dimensions), create paired sheets and require an unexposed-angle check for characters/complex props. |
 | `stage1_intake/probe_image.py` | Image metadata and obvious technical issues (not a visual check). |
 | `stage1_intake/probe_glb.py` | GLB provenance, bounds, scene inventory and conservative semantic-readiness assessment. |
 | `stage2_spec/new_pre_spec_assessment.py` | Classify the object, score complexity, emit a quality contract. |
@@ -127,7 +131,7 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage3_build/orchestrate_passes.py` | Locked pass state: status, check, sync. |
 | `stage3_build/generate_threejs_factory.py` | Emit the Three.js `Group` factory for the current unlocked pass. |
 | `stage4_review/make_comparison_sheet.py` | Package one reference-vs-render sheet for review. |
-| `stage4_review/append_review.py` | Record a per-pass review: scores, decision, evidence. |
+| `stage4_review/append_review.py` | Record a per-pass review: scores, decision, evidence and matching-view verification level. |
 | `stage4_review/material_views.py` | Deterministic material camera/crop/microscope plan and capture readback validation. |
 | `stage4_review/material_comparator.py` | Per-region crop metrics and mismatch tags. |
 | `stage4_review/material_gate.py` | Blocking material acceptance and cross-pass compatibility gate. |

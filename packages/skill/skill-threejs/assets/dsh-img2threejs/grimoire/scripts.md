@@ -30,12 +30,15 @@ Defaults are 3 `refine-spec`/`refine-code` decisions per pass and 6 total. These
 not targets; stop earlier on success, repeated defects, oscillation, or plateau.
 
 The pass checklist is executable in dependency order: generate, render, Tier 1, multi-angle,
-`orchestrate_passes.py check`, profile-specific review, AI review, then sync. A domain plugin inserts its own review before the AI review; the checklist names it.
+`orchestrate_passes.py check`, matching-view review, AI review, then sync. A domain plugin inserts its own review before the AI review; the checklist names it.
 
 a domain plugin's review tool, with its manifest, metrics and scene fixture (the plugin's review checklist step carries the resolved paths)
 
-The character profile requires the reconstruction/likeness contracts, landmark evidence, and an
-explicit stylized-versus-projection route decision before pre-spec authoring.
+The character profile requires the reconstruction/likeness contracts, landmark evidence, an
+approved multi-view `reference-set.json` (front/side/back plus needed head/hand details), and an
+explicit stylized-versus-projection route decision before pre-spec authoring. Every subject
+records a reference-set evidence mode: single-view or incomplete sets are `plausibility-check`,
+never measurement evidence (`intake/reference_set.md`).
 Every profile also records a reference-suitability verdict, a projection-route decision, and a
 material/PBR evidence decision. A non-applicable conditional gate must be skipped with a reason.
 
@@ -191,6 +194,31 @@ Use `--force` for the next pass only after preserving valid hand refinements in 
 Do not regenerate after `refine-code`; edit the existing artifact. Regenerate with `--force` after
 `refine-spec` or when advancing to a new pass.
 
+## stage1_intake/reference_set.py
+`stage1_intake/reference_set.py init|add|approve|missing|validate reference-set.json ...`
+Builds the approved multi-view reference artifact: `init --subject character|complex-prop|prop`;
+`add --role front|profile|rear|head-front|head-side|... --path IMG [--source user|generated|inferred
+--confidence 0..1] [--camera-role full-body|head|detail] [--azimuth DEG] [--pose LABEL]
+[--scale LABEL] [--hidden-region REGION=CONFIDENCE]` runs admission (resolution, isolable
+subject, duplicate pHash) and records hash/dimensions/provenance; `approve --role ROLE|--all
+--approved-by USER --user-confirmed` records explicit user approval; `missing --role ROLE
+--confidence 0..1` declares an absent required view as inferred; `validate --subject <profile>
+--json [--require-measurement]` reports approved/missing/inferred views, failures and
+`evidenceMode` (`multi-view-measurement` only with all required views approved and at least two
+approved observed views; otherwise `plausibility-check`). Full contract:
+`intake/reference_set.md`.
+
+## stage4_review/matching_view_review.py
+`stage4_review/matching_view_review.py --reference-set reference-set.json --manifest matching-views.json
+[--out-dir DIR] [--out review.json] [--azimuth-tolerance 5] [--panel-width N] [--panel-height N]
+[--no-sheets] [--json]`
+Validates per-branch matching-view pairs (body/head/hair/outfit/accessory or custom): the
+reference view must be approved, allowed for that branch, and paired with a render declaring the
+same cameraRole, azimuth, pose and scale and matching pixel dimensions. Writes one side-by-side
+sheet per pair and requires an unexposed-angle render for characters/complex props. Exits 0 only
+when every branch is covered and no mismatch/unapproved view exists; carries `evidenceMode` and
+`measurementEvidence` from the reference set.
+
 ## stage4_review/make_comparison_sheet.py
 `stage4_review/make_comparison_sheet.py --reference IMG --render SHOT --out cmp.png [--panel-width N] [--panel-height N] [--gutter N] [--json]`
 Aligns + packages one side-by-side sheet. It does **not** compute an acceptance score — inspect
@@ -199,10 +227,14 @@ Aligns + packages one side-by-side sheet. It does **not** compute an acceptance 
 ## stage4_review/append_review.py
 `stage4_review/append_review.py spec.json --pass-id PASS --fidelity 0-1 --action continue|refine-spec|refine-code|request-input|stop --summary "..." [evidence flags] --in-place`
 Evidence flags: `--matched --mismatches --spec-fixes --code-fixes --evidence --reference-screenshot
---render-screenshot --comparison-image --ai-vision-score 0-1 --layer-scores-json '{...}'
---feature-reviews-json f.json --ai-vision-notes "..." --visual-threshold 0-1 --camera-view NAME
---require-screenshot-files`. Layer keys: `silhouetteProportion, componentStructure, formDetail,
-materialSurface, lightingCamera`. Records one self-correction entry into `reviewHistory`.
+--render-screenshot --comparison-image --matching-view-review-json review.json --ai-vision-score 0-1
+--layer-scores-json '{...}' --feature-reviews-json f.json --ai-vision-notes "..." --visual-threshold 0-1
+--camera-view NAME --require-screenshot-files`. A visual `continue` requires
+`--matching-view-review-json` from `stage4_review/matching_view_review.py`; the report must pass
+and its reference-set hash must still match the current `reference-set.json`. The entry records
+`verificationLevel` (`matching-view-measurement` or `plausibility-check`) plus `matchingViewReview`.
+Layer keys: `silhouetteProportion, componentStructure, formDetail, materialSurface,
+lightingCamera`. Records one self-correction entry into `reviewHistory`.
 
 ## GLB-mediated v2 render profile
 

@@ -227,6 +227,11 @@ class ReferenceTargetSocketEndToEnd(unittest.TestCase):
                 for target in feature_targets_for_pass(spec, FROZEN_PASS_ID)
                 if isinstance(target.get("id"), str)
             ],
+            "matchingViewReview": {
+                "kind": "matching-view-review",
+                "passed": True,
+                "evidenceMode": "plausibility-check",
+            },
         }]
         old_home = os.environ.get("IMG2_HOME")
         with tempfile.TemporaryDirectory() as tmp:

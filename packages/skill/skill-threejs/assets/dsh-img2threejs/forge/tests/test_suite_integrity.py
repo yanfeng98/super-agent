@@ -74,7 +74,15 @@ TESTS_DIR = Path(__file__).resolve().parent
 # skill tree absolutely, generic spec-authoring omits a domain augmentation, a domain run appends
 # one only when the workspace holds it) plus test_textureless_material (1: material-pass honors
 # the textureless exemption).
-COLLECTED_FLOOR = 1458
+# 1458 -> 1474 for multi-view reference matching: test_reference_set.py (8: approved turnaround reaches
+# measurement mode, approval requires explicit user confirmation, single view stays plausibility-check,
+# generated/inferred views require confidence and stay labeled, missing required views must be declared,
+# profile/subject mismatch refused, duplicate/undecodable image rejected, modified image invalidates
+# the set) and test_matching_view_review.py (8: matched per-branch sheets + measurement mode, pose/
+# camera/dimension mismatches fail, character head branch + unexposed view required, duplicate
+# unexposed angle fails, wrong head view role refused, inferred coverage stays plausibility, pending
+# view blocks, append_review requires a fresh matching-view review).
+COLLECTED_FLOOR = 1474
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

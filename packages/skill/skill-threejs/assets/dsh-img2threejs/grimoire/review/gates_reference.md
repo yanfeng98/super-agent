@@ -8,6 +8,17 @@ only the executable order and one-line summary; this file defines the mandatory 
   `forge/stage1_intake/check_reference_admission.py` (rejects empty/fragmented/tiny/duplicate/
   undecodable refs with a reason). Intake understanding cross-checked by
   `forge/stage1_intake/check_intake_correctness.py` (halts on a confident class contradiction).
+- **Multi-view reference set and matching-view comparison**: characters and complex props need an
+  approved `reference-set.json` with front/side/back (plus head/hand detail views when needed)
+  before spec authoring (`forge/stage1_intake/reference_set.py`,
+  `grimoire/intake/reference_set.md`). Every view carries user approval; generated or derived
+  views and hidden regions carry `inferred: true` with confidence; absent required views are
+  declared missing with confidence. Fewer than two approved observed views, or missing required
+  views, is `plausibility-check` — never measurement evidence. `forge/stage4_review/matching_view_review.py`
+  must cover each branch with an approved reference view at the same view role, camera role,
+  azimuth, pose and scale and identical pixel dimensions, plus one unexposed-angle render for
+  characters/complex props. Wrong view role, mismatched camera/pose/scale/dimensions, unapproved
+  views, missing branches or duplicate unexposed angles block `continue`.
 - **Divine Eye (the harness heart) — deterministic-first, model-last**: the render evaluator is
   `forge/stage4_review/divine_eye.py` — a zero-token multi-signal ensemble (IoU/scale HARD gates;
   proportion/symmetry-parity/pHash/SSIM/edge/blowout/flat/tonal-parity soft) with self-uncertainty
@@ -73,7 +84,9 @@ only the executable order and one-line summary; this file defines the mandatory 
 - **Tier 1 (legacy, still valid)**: "Tier 2 (AI-vision) never runs against a render that has not passed Tier 1." Run `forge/stage4_review/diagnose_render.py` (silhouette IoU/proportion/symmetry/per-part color) and record it (`--spec ... --in-place`) before requesting a comparison sheet; `orchestrate_passes.py check` refuses otherwise.
 - **Pre-spec / strict-quality**: blocks code gen until the spec is deep enough for its contract.
 - **Screenshot feedback**: `continue` is allowed only with a render + comparison sheet + global
-  AI-vision score ≥ threshold (default 0.7) AND every critical feature ≥ its own threshold.
+  AI-vision score ≥ threshold (default 0.7) AND every critical feature ≥ its own threshold AND a
+  passing, non-stale `--matching-view-review-json` from an approved `reference-set.json` (single-view
+  or incomplete sets record `verificationLevel: plausibility-check`, never measurement evidence).
   Details + per-layer scorecard: `grimoire/feedback/render_capture.md`.
 - **Action-ready**: build a runtime hierarchy (pivots, sockets, colliders, destruction groups),
   never an inert lump; expose `root.userData.sculptRuntime`. `grimoire/readiness/action_rigging.md`.

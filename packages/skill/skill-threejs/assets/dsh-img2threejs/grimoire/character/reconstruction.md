@@ -2,6 +2,13 @@
 
 Use this reference when `objectClass.primaryDomain` is `character` or `hybrid`. It replaces guesswork proportions with a measured system so a generated humanoid actually resembles the reference pose and build.
 
+Before shaping anything, establish and user-approve the multi-view turnaround in `reference-set.json`
+(`grimoire/intake/reference_set.md`): front/profile/rear plus head/hand detail views when they
+matter. Generated or derived views are `inferred` with confidence; never mark user approval
+without explicit confirmation. A single-view or incomplete set is a `plausibility-check`, not
+measurement evidence. Review head, hair and outfit against their matching approved views
+(`stage4_review/matching_view_review.py`).
+
 ## Proportion System (head-units)
 
 Measure everything in head-units (HU): total body height divided by head height. Pick the style axis from the image, do not assume realistic by default:

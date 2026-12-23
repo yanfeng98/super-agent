@@ -156,6 +156,13 @@ Every claim that rests on inference rather than code is marked as such.
 4. Give a verdict per story — ready, ready with conditions (named), or not ready (with the blocker).
 5. Run the QA lead review over the set, then report and close.
 
+## 3D asset reference matching
+
+1. Load the multi-view reference set (`reference-set.json`) and its approval record before reviewing a 3D character or complex prop.
+2. Require an approved front/side/back turnaround (plus head/hand details when they matter) with inferred or generated views marked `inferred` and given confidence; a lone single view is a plausibility check, not measurement evidence.
+3. Compare each branch — body, head, hair, outfit, accessory — against its matching approved view at the same view, camera, pose and scale, plus one unexposed-angle render for characters and complex props.
+4. Report missing branches, unapproved or mismatched views, and inferred-only coverage as unverified; never accept a review that pairs different viewpoints or dimensions. Do not copy the reference sheet into the game package without source and license records.
+
 ## Upstream reference
 
 The pinned upstream instruction for every workflow this skill routes is one `game_studio_artifacts` call away:
