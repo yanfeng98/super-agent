@@ -57,7 +57,8 @@ The browser route must expose an explicit reference mode that loads the local GL
 `GLTFLoader`, applies the same renderer/camera/lighting contract, and captures the GLB baseline.
 The GLB reference is a `generativeAssist` measurement reference: its provenance record (file hash,
 `meshSource`, role `measurement-reference`, method, provider/model, task id and license) is
-required by both `probe_glb.py` and `render_bridge.py init`; a delivered generated mesh instead
+recorded by `probe_glb.py` (which warns when the record is absent) and required by
+`render_bridge.py init`; a delivered generated mesh instead
 sets `meshSource: "generative"` and role `delivered-asset` with the same record and is never
 reported as the procedural factory. A missing or mismatched record is refused rather than
 silently assumed procedural.

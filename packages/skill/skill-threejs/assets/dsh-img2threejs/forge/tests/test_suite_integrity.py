@@ -87,11 +87,13 @@ TESTS_DIR = Path(__file__).resolve().parent
 # validate_sculpt_spec/generate_threejs_factory requiring a passing matching-view review, and
 # append_review rejecting changed reference or render files after the matching review.
 # 1477 -> 1488 for generated-mesh provenance and generativeAssist: test_asset_provenance.py
-# (11: probe provenance flags/fields, license/source requirements, hash mismatch, GLB probe to spec
-# factory marker, delivered-asset role refusal on reference/procedural specs, hand-authored
+# (8: probe provenance flags/fields, license/source requirements, hash mismatch, GLB probe to
+# spec factory marker, delivered-asset role refusal on reference/procedural specs, hand-authored
 # reference provenance) plus test_glb_reference.py (3: probe records the generative-assist marker,
 # hash mismatch rejection, render manifest requires a measurement-reference provenance record).
-COLLECTED_FLOOR = 1488
+# 1488 -> 1491 for the provenance audit fixes: test_asset_provenance.py (3: default
+# measurement-reference role, record-file/flags conflict refusal, non-object asset record refusal).
+COLLECTED_FLOOR = 1491
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

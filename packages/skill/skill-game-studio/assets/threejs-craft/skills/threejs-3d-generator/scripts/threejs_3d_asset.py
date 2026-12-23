@@ -635,7 +635,7 @@ def write_asset_provenance(
     path: Path,
     *,
     mesh_source: str = "generative",
-    role: str = "delivered-asset",
+    role: str | None = None,
     method: str,
     provider: str | None = None,
     model: str | None = None,
@@ -650,12 +650,13 @@ def write_asset_provenance(
     """Write an asset-provenance sidecar beside a generated or authored asset."""
     path = path.expanduser().resolve()
     assisted = mesh_source == "generative"
+    resolved_role = role or ("measurement-reference" if assisted else "delivered-asset")
     record: dict[str, Any] = {
         "schemaVersion": PROVENANCE_SCHEMA_VERSION,
         "kind": PROVENANCE_KIND,
         "meshSource": mesh_source,
         "generativeAssist": assisted,
-        "role": role,
+        "role": resolved_role,
         "method": method,
         "asset": {
             "path": str(path),
@@ -702,7 +703,7 @@ def write_download_provenance(path: Path, task: dict[str, Any], *, stage_name: s
     return write_asset_provenance(
         path,
         mesh_source="generative",
-        role=getattr(args, "asset_role", None) or "delivered-asset",
+        role=getattr(args, "asset_role", None) or "measurement-reference",
         method=method,
         provider="Tripo",
         model=getattr(args, "model_version", None) or DEFAULT_MODEL_VERSION,
@@ -1052,7 +1053,7 @@ def cmd_provenance(args: argparse.Namespace) -> None:
     target = write_asset_provenance(
         path,
         mesh_source=mesh_source,
-        role=args.asset_role,
+        role=args.asset_role or ("measurement-reference" if mesh_source == "generative" else "delivered-asset"),
         method=method or "procedural",
         provider=args.provider,
         model=args.model,
@@ -1700,9 +1701,14 @@ def cmd_probe(args: argparse.Namespace) -> None:
             print("VALID_ACCOUNT=ok")
 
 
-def add_provenance_args(parser: argparse.ArgumentParser, *, default_license: str | None = "provider terms (unverified)") -> None:
-    parser.add_argument("--asset-role", choices=["measurement-reference", "delivered-asset"], default="delivered-asset",
-                        help="provenance role: delivered-asset for shipped output or measurement-reference for a reconstruction reference")
+def add_provenance_args(
+    parser: argparse.ArgumentParser,
+    *,
+    default_license: str | None = "provider terms (unverified)",
+    default_role: str | None = "measurement-reference",
+) -> None:
+    parser.add_argument("--asset-role", choices=["measurement-reference", "delivered-asset"], default=default_role,
+                        help="provenance role: measurement-reference for a reconstruction reference (default) or delivered-asset when the generated mesh itself ships")
     parser.add_argument("--asset-license", default=default_license,
                         help="license name or SPDX id recorded for the generated asset")
     parser.add_argument("--asset-license-url", help="license terms URL recorded in the provenance sidecar")
@@ -1822,7 +1828,7 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--model")
     record.add_argument("--task-id")
     record.add_argument("--source-image")
-    add_provenance_args(record, default_license=None)
+    add_provenance_args(record, default_license=None, default_role=None)
     record.set_defaults(func=cmd_provenance)
 
     pipeline = sub.add_parser("character-pipeline", help="generate, rig-check, rig, retarget, and download a character (v3)")

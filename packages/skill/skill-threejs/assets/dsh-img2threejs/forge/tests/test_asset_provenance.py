@@ -84,6 +84,46 @@ class ProbeProvenanceCliTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("license", proc.stdout + proc.stderr)
 
+    def test_cli_flags_default_to_measurement_reference(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable, str(PROBE), str(self.glb),
+                "--generative-assist", "--method", "image-to-3d",
+                "--provider", "Tripo", "--model", "v3.5-20261108",
+                "--license", "Tripo provider terms",
+            ],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+        probe = json.loads(proc.stdout)
+        self.assertEqual(probe["provenanceRole"], "measurement-reference")
+        self.assertEqual(probe["provenance"]["role"], "measurement-reference")
+
+    def test_provenance_file_cannot_be_combined_with_provenance_flags(self) -> None:
+        provenance_path = self.dir / "provenance.json"
+        provenance_path.write_text(json.dumps(generated_provenance(self.glb)), encoding="utf-8")
+        proc = subprocess.run(
+            [
+                sys.executable, str(PROBE), str(self.glb),
+                "--provenance", str(provenance_path), "--role", "measurement-reference",
+            ],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("cannot be combined", proc.stdout + proc.stderr)
+
+    def test_non_object_asset_record_is_rejected(self) -> None:
+        record = generated_provenance(self.glb)
+        record["asset"] = "not-an-object"
+        provenance_path = self.dir / "provenance.json"
+        provenance_path.write_text(json.dumps(record), encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(PROBE), str(self.glb), "--provenance", str(provenance_path)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("asset must be an object", proc.stdout + proc.stderr)
+
     def test_cli_provenance_file_is_revalidated_and_can_build_the_spec(self) -> None:
         provenance_path = self.dir / "provenance.json"
         provenance_path.write_text(json.dumps(generated_provenance(self.glb)), encoding="utf-8")

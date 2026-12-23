@@ -161,9 +161,11 @@ def _normalize_provenance(
     """Bind a provenance record to the probed file without assuming its license or source."""
     normalized = json.loads(json.dumps(record))
     asset = normalized.get("asset")
-    if not isinstance(asset, dict):
+    if asset is None:
         asset = {}
         normalized["asset"] = asset
+    elif not isinstance(asset, dict):
+        raise ValueError("invalid asset provenance: asset provenance asset must be an object")
     existing_sha = asset.get("sha256")
     if existing_sha is not None and existing_sha != digest:
         raise ValueError(
@@ -425,10 +427,21 @@ def main(argv: list[str]) -> int:
             raise ValueError(f"GLB does not exist: {asset_path}")
         digest = sha256_file(asset_path)
         if args.provenance is not None:
+            if (
+                args.generative_assist or args.mesh_source is not None or args.role is not None
+                or args.method is not None or args.provider is not None or args.model is not None
+                or args.task_id is not None or args.license is not None or args.license_url is not None
+                or args.license_notes is not None or args.license_verified or bool(args.source_image)
+            ):
+                raise ValueError(
+                    "--provenance cannot be combined with provenance flags; edit or re-record the record file instead"
+                )
             provenance = json.loads(args.provenance.expanduser().read_text(encoding="utf-8"))
         else:
             provenance = _provenance_from_flags(args, asset_path, digest)
         result = probe_glb(args.glb, provenance=provenance)
+        if args.provenance_out and result.get("provenance") is None:
+            raise ValueError("--provenance-out requires --provenance or provenance flags")
         rendered = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
         if args.out:
             output = args.out.expanduser().resolve()
@@ -436,8 +449,6 @@ def main(argv: list[str]) -> int:
             temporary = output.with_suffix(output.suffix + ".tmp")
             temporary.write_text(rendered, encoding="utf-8")
             temporary.replace(output)
-        if args.provenance_out and result.get("provenance") is None:
-            raise ValueError("--provenance-out requires --provenance or provenance flags")
         if args.provenance_out and result.get("provenance") is not None:
             output = args.provenance_out.expanduser().resolve()
             output.parent.mkdir(parents=True, exist_ok=True)
