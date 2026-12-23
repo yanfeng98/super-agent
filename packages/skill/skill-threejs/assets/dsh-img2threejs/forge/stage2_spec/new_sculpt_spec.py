@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
+from asset_provenance import validate_asset_provenance
 from spec_augmentation import SpecAugmentationError, merge_spec_augmentation
 from pipeline_routing import resolve_pipeline_routing
 from status_banner import emit_status
@@ -1892,8 +1893,38 @@ def make_spec(target_name: str, image: str | None, assessment_payload: dict | No
         spec["localSpecSearch"] = local_spec_search
     if assessment_payload and isinstance(assessment_payload.get("pipelineRouting"), dict):
         spec["pipelineRouting"] = assessment_payload["pipelineRouting"]
+    spec["meshSource"] = "procedural"
+    spec["generativeAssist"] = {"enabled": False}
     inject_geometry_rules(spec, target_name)
     return spec
+
+
+def apply_glb_probe(spec: dict, probe_path: Path) -> None:
+    """Record an admitted GLB reference in the spec as a generative-assist measurement reference."""
+    payload = json.loads(probe_path.expanduser().read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("kind") != "glb-reference":
+        raise ValueError("--glb-probe must be a GLB probe artifact from stage1_intake/probe_glb.py")
+    record = payload.get("provenance")
+    if not isinstance(record, dict):
+        raise ValueError(
+            "--glb-probe has no provenance record; rerun probe_glb.py with --provenance or the "
+            "provenance flags before using the GLB as a reference"
+        )
+    expected_sha = payload.get("sha256") if isinstance(payload.get("sha256"), str) else None
+    failures = validate_asset_provenance(record, expected_sha256=expected_sha)
+    if failures:
+        raise ValueError("--glb-probe provenance is invalid: " + "; ".join(failures))
+    if record.get("role") != "measurement-reference":
+        raise ValueError(
+            "--glb-probe provenance role must be measurement-reference to use the mesh as a "
+            "reconstruction reference; a delivered-asset record is not a measurement reference"
+        )
+    spec["meshSource"] = "procedural"
+    spec["generativeAssist"] = {
+        "enabled": True,
+        "role": "measurement-reference",
+        "provenance": record,
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -1912,6 +1943,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--accessories", action="store_true",
                         help="Character template only: add the opt-in accessory set (glasses, headphones, chest "
                              "decal). Off by default so the baseline humanoid carries no reference-person traits.")
+    parser.add_argument("--glb-probe", type=Path,
+                        help="GLB probe JSON from probe_glb.py; records the generative-assist measurement "
+                             "reference and its source/license provenance in the spec")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
@@ -1971,6 +2005,11 @@ def main(argv: list[str]) -> int:
                 parser.error(f"cannot read spec augmentation {args.augmentation}: {exc}")
             except SpecAugmentationError as exc:
                 parser.error(str(exc))
+    if args.glb_probe is not None:
+        try:
+            apply_glb_probe(spec, args.glb_probe)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
     payload = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
 
     if args.out:

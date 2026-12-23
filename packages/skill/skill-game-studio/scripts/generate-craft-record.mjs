@@ -48,12 +48,13 @@ const RECORD = {
     'Starter contract: the scaffold\'s package.json declares a `smoke` script that runs its Playwright canvas check, so create-web-starter satisfies the studio\'s run/build/test/smoke command contract.',
     'Evidence locations: the canvas inspector defaults under production/qa/evidence/, the verification run writes its manifest, one run directory, reports and screenshots there and a dated production/qa/smoke-<date>-<runId>.md verdict, and check_evidence.py requires declared capture reports under production/qa/evidence/.',
     'Reference matching: characters and complex props use a user-approved multi-view turnaround reference set (front/profile/rear plus head/hand details); generated views are inferred with confidence, each branch is compared against its matching approved view at the same view/camera/pose/scale with one unexposed-angle render, and single-view or incomplete sets are plausibility checks only, never measurement evidence.',
+    'Source records: every 3D generator download writes a source/license record sidecar (meshSource, generativeAssist, role, method, provider/model, task id, license); a generated mesh is a measurement reference by default (handed to dsh-img2threejs probe and carried as a generativeAssist spec/factory marker) and only a delivered-asset when explicitly requested; generated or imported assets never present as procedural, and QA/review verify source and license records.',
   ],
   resync: [
     'Clone https://github.com/majidmanzarpour/threejs-game-skills and check out the commit recorded here.',
     'Replace skills/ with the upstream skills/ directory, then delete every agents/ directory inside it.',
     'Copy the upstream LICENSE over the packaged LICENSE.',
-    'Reapply the recorded adaptations to the addressing paragraphs, the packaged paths, the evidence locations, the director body and the scaffold scripts.',
+    'Reapply the recorded adaptations to the addressing paragraphs, the packaged paths, the evidence locations, the source-record rules, the director body and the scaffold scripts.',
     'Pin the scaffold\'s three and @types/three to the recorded baseline and refresh its package-lock.json, then run this generator to rewrite the shipped file list and run the package tests.',
   ],
 }

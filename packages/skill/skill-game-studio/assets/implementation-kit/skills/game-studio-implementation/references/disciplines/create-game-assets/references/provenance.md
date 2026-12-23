@@ -23,6 +23,17 @@ production recordkeeping workflow, not legal advice.
 The bundled `assets/asset-manifest.json` has fields for these records. Keep proof of purchase and
 license snapshots outside a public repository when they contain personal or account data.
 
+## Generated and imported 3D meshes
+
+Record `mesh_source` (`procedural` or `generative`), `generative_assist` and `provenance_file` for
+every mesh, rig, animation or texture. A generated asset is never presented as procedural or
+hand-authored. A generated mesh used as a reference for a procedural reconstruction is a
+`measurement-reference` and stays out of the shipped package; when a generated mesh itself ships,
+record `delivered-asset`, its generation method, provider/model, task ID, source hash and the
+actual license terms in the sidecar named by `provenance_file` (for example
+`<asset>.provenance.json` written by the 3D generator or the `dsh-img2threejs` probe). "Generated"
+is not a license.
+
 ## Decision rules
 
 1. Do not treat “free,” “royalty-free,” search-engine-visible, or model-generated as a license.

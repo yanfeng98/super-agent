@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 import tempfile
@@ -83,12 +84,39 @@ def write_triangle_glb(path: Path) -> None:
     )
 
 
+def generated_provenance(
+    glb: Path,
+    *,
+    role: str = "measurement-reference",
+    mesh_source: str = "generative",
+    assisted: bool = True,
+) -> dict:
+    digest = hashlib.sha256(glb.read_bytes()).hexdigest()
+    record = {
+        "schemaVersion": 1,
+        "kind": "asset-provenance",
+        "meshSource": mesh_source,
+        "generativeAssist": assisted,
+        "role": role,
+        "method": "image-to-3d" if assisted else "hand-authored",
+        "asset": {"path": str(glb), "sha256": digest, "bytes": glb.stat().st_size, "kind": "mesh"},
+        "license": {"name": "Tripo provider terms", "verified": False, "notes": "fixture"},
+    }
+    if assisted:
+        record.update({"provider": "Tripo", "model": "v3.5-20261108", "taskId": "task-fixture"})
+    return record
+
+
 class GlbReferenceProbeTest(unittest.TestCase):
     def test_probe_extracts_reference_inventory_and_bounds(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "reference.glb"
             write_triangle_glb(path)
             result = probe_glb(path)
+            self.assertEqual(result["provenanceStatus"], "missing")
+            self.assertEqual(result["meshSource"], "unrecorded")
+            self.assertIsNone(result["generativeAssist"])
+            self.assertTrue(any("no asset provenance record" in warning for warning in result["warnings"]))
             self.assertEqual(result["kind"], "glb-reference")
             self.assertEqual(result["referenceReadiness"], "pass")
             self.assertEqual(result["scene"]["meshCount"], 1)
@@ -98,6 +126,30 @@ class GlbReferenceProbeTest(unittest.TestCase):
             self.assertEqual(result["bounds"]["max"], [1.0, 1.0, 0.0])
             self.assertEqual(result["semanticDecomposition"]["status"], "insufficient")
             self.assertEqual(result["semanticDecomposition"]["reliableSemanticBoundary"], "multipart-glb-required")
+
+    def test_probe_records_generative_assist_measurement_reference(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.glb"
+            write_triangle_glb(path)
+            record = generated_provenance(path)
+            result = probe_glb(path, provenance=record)
+            self.assertEqual(result["provenanceStatus"], "recorded")
+            self.assertEqual(result["meshSource"], "generative")
+            self.assertIs(result["generativeAssist"], True)
+            self.assertEqual(result["provenanceRole"], "measurement-reference")
+            self.assertEqual(result["provenance"]["provider"], "Tripo")
+            self.assertEqual(result["provenance"]["asset"]["sha256"], result["sha256"])
+            self.assertTrue(any("generative-assist measurement reference" in warning for warning in result["warnings"]))
+
+    def test_probe_rejects_provenance_hash_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.glb"
+            write_triangle_glb(path)
+            record = generated_provenance(path)
+            record["asset"]["sha256"] = "0" * 64
+            with self.assertRaises(ValueError) as ctx:
+                probe_glb(path, provenance=record)
+            self.assertIn("does not match the probed file", str(ctx.exception))
 
     def test_render_manifest_requires_browser_glb_baseline(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -113,7 +165,11 @@ class GlbReferenceProbeTest(unittest.TestCase):
                 1.0,
                 "captures",
                 reference_glb=glb,
+                reference_provenance=generated_provenance(glb),
             )
+            self.assertEqual(manifest["reference"]["meshSource"], "generative")
+            self.assertIs(manifest["reference"]["generativeAssist"], True)
+            self.assertEqual(manifest["reference"]["provenance"]["role"], "measurement-reference")
             write_manifest(manifest_path, manifest)
             incomplete = validate_manifest(manifest_path, require_complete=True)
             self.assertFalse(incomplete["passed"])
@@ -142,6 +198,7 @@ class GlbReferenceProbeTest(unittest.TestCase):
                 1.0,
                 "captures",
                 reference_glb=glb,
+                reference_provenance=generated_provenance(glb),
                 render_profile=PROFILE,
             )
             self.assertEqual(manifest["fidelityTrack"], "glb-mediated-v2")
@@ -149,6 +206,26 @@ class GlbReferenceProbeTest(unittest.TestCase):
                 list(manifest["captures"][0]["passes"]),
                 ["beauty", "alpha-silhouette", "semantic-id", "depth", "normal", "roughness-material-id"],
             )
+
+    def test_glb_reference_requires_a_measurement_reference_provenance_record(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            glb = root / "reference.glb"
+            write_triangle_glb(glb)
+            manifest_path = root / "manifest.json"
+            with self.assertRaises(ValueError) as missing:
+                init_manifest(
+                    None, "http://127.0.0.1:5173/#/character", manifest_path,
+                    (620, 1000), 1.0, "captures", reference_glb=glb,
+                )
+            self.assertIn("--reference-provenance", str(missing.exception))
+            with self.assertRaises(ValueError) as delivered:
+                init_manifest(
+                    None, "http://127.0.0.1:5173/#/character", manifest_path,
+                    (620, 1000), 1.0, "captures", reference_glb=glb,
+                    reference_provenance=generated_provenance(glb, role="delivered-asset"),
+                )
+            self.assertIn("measurement-reference", str(delivered.exception))
 
 
 class GlbContainerRefusesDuplicateBinChunks(unittest.TestCase):

@@ -89,20 +89,39 @@ def init_manifest(
     reference_glb: Path | None = None,
     reference_browser_url: str | None = None,
     render_profile: Path | None = None,
+    reference_provenance: Path | str | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if (reference is None) == (reference_glb is None):
         raise ValueError("provide exactly one of reference image or reference GLB")
 
     if reference_glb is not None:
         reference_glb = reference_glb.expanduser().resolve()
-        reference_probe: dict[str, Any] = probe_glb(reference_glb)
+        if reference_provenance is None:
+            raise ValueError(
+                "reference GLB requires a provenance record (--reference-provenance): "
+                "source, method, provider/model and license must be recorded"
+            )
+        if isinstance(reference_provenance, dict):
+            provenance_record = reference_provenance
+        else:
+            provenance_path = Path(reference_provenance).expanduser().resolve()
+            provenance_record = json.loads(provenance_path.read_text(encoding="utf-8"))
+        reference_probe: dict[str, Any] = probe_glb(reference_glb, provenance=provenance_record)
         if reference_probe.get("referenceReadiness") != "pass":
             raise ValueError(f"reference GLB is not usable: {reference_glb}")
+        if reference_probe.get("provenanceRole") != "measurement-reference":
+            raise ValueError(
+                "reference GLB provenance role must be measurement-reference; a delivered-asset "
+                "record is not a measurement reference"
+            )
         reference_record: dict[str, Any] = {
             "kind": "glb",
             "path": portable_path(output, reference_glb),
             "sha256": reference_probe["sha256"],
             "probe": reference_probe,
+            "provenance": reference_probe.get("provenance"),
+            "meshSource": reference_probe.get("meshSource"),
+            "generativeAssist": reference_probe.get("generativeAssist"),
             "comparisonBasis": "browser-rendered-glb",
             "renderRequired": True,
         }
@@ -319,10 +338,15 @@ def validate_manifest(path: Path, require_complete: bool = False) -> dict[str, A
         elif reference.get("sha256") and reference["sha256"] != sha256(reference_path):
             errors.append(f"reference hash changed: {reference_path}")
         if reference.get("kind") == "glb":
+            manifest_provenance = reference.get("provenance")
+            if not isinstance(manifest_provenance, dict):
+                errors.append("reference GLB manifest is missing its provenance record")
             try:
-                current_probe = probe_glb(reference_path)
+                current_probe = probe_glb(reference_path, provenance=manifest_provenance)
                 if current_probe.get("referenceReadiness") != "pass":
                     errors.append("reference GLB is no longer usable")
+                elif current_probe.get("provenanceRole") != "measurement-reference":
+                    errors.append("reference GLB provenance role must be measurement-reference")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"reference GLB probe failed: {exc}")
 
@@ -460,6 +484,8 @@ def main(argv: list[str]) -> int:
     init.add_argument("--device-pixel-ratio", type=float, default=1.0)
     init.add_argument("--output-dir", default="captures")
     init.add_argument("--reference-browser-url", help="browser-visible URL/path for the GLB reference mode")
+    init.add_argument("--reference-provenance", type=Path,
+                      help="asset provenance JSON record for a GLB reference (required with --reference-glb)")
     init.add_argument("--render-profile", type=Path, help="validated render-profile.v2 shared by GLB and procedural routes")
 
     record = commands.add_parser("record", help="record a browser-produced screenshot into the manifest")
@@ -512,6 +538,7 @@ def main(argv: list[str]) -> int:
                     reference_glb=args.reference_glb,
                     reference_browser_url=args.reference_browser_url,
                     render_profile=args.render_profile,
+                    reference_provenance=args.reference_provenance,
                 ),
             )
             print(json.dumps({"manifest": str(output), "captures": len(CAPTURE_PLAN)}, indent=2))

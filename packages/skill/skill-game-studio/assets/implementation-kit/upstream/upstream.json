@@ -44,7 +44,7 @@
     {
       "path": "references/disciplines/create-game-assets/assets/asset-manifest.json",
       "upstreamPath": "skills/disciplines/create-game-assets/assets/asset-manifest.json",
-      "sha256": "051f6acdad62137d0c0651f484c3621b2c0c7bf66fa81ec089d375f42709e9a1",
+      "sha256": "7a8a4ba98752498c8a83641268357e44f70c87f17656078c4753c10567076ffd",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
@@ -56,7 +56,7 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "eb9e4ecaa09d0a58f20b3047799c003b6b00f5265f816f7d729d9dc559e1ed3c",
+      "sha256": "e43c69ec041f5e8b1fe72c31d430134339a0460fcd7a241fc05da2e58645d3cd",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
@@ -169,7 +169,7 @@
     {
       "path": "references/disciplines/create-game-assets/assets/asset-manifest.json",
       "upstreamPath": "skills/disciplines/create-game-assets/assets/asset-manifest.json",
-      "sha256": "051f6acdad62137d0c0651f484c3621b2c0c7bf66fa81ec089d375f42709e9a1",
+      "sha256": "7a8a4ba98752498c8a83641268357e44f70c87f17656078c4753c10567076ffd",
       "modified": true
     },
     {
@@ -186,7 +186,7 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "eb9e4ecaa09d0a58f20b3047799c003b6b00f5265f816f7d729d9dc559e1ed3c",
+      "sha256": "e43c69ec041f5e8b1fe72c31d430134339a0460fcd7a241fc05da2e58645d3cd",
       "modified": true
     },
     {

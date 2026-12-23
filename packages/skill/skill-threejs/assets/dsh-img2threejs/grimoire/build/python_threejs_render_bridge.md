@@ -39,9 +39,12 @@ image (optional provenance)
 Initialize this route with:
 
 ```bash
-python3 forge/stage1_intake/probe_glb.py /path/to/reference.glb
+python3 forge/stage1_intake/probe_glb.py /path/to/reference.glb \
+  --provenance /path/to/reference.glb.provenance.json \
+  --out glb-probe.json --provenance-out glb-provenance.json
 python3 forge/stage4_review/render_bridge.py init \
   --reference-glb /path/to/reference.glb \
+  --reference-provenance glb-provenance.json \
   --reference-browser-url /references/reference.glb \
   --runtime-url http://127.0.0.1:5173/#/character-demo \
   --out work/character/render-manifest.json
@@ -52,6 +55,12 @@ python3 scripts/capture_threejs_playwright.py \
 
 The browser route must expose an explicit reference mode that loads the local GLB with
 `GLTFLoader`, applies the same renderer/camera/lighting contract, and captures the GLB baseline.
+The GLB reference is a `generativeAssist` measurement reference: its provenance record (file hash,
+`meshSource`, role `measurement-reference`, method, provider/model, task id and license) is
+required by both `probe_glb.py` and `render_bridge.py init`; a delivered generated mesh instead
+sets `meshSource: "generative"` and role `delivered-asset` with the same record and is never
+reported as the procedural factory. A missing or mismatched record is refused rather than
+silently assumed procedural.
 The optional Playwright adapter uses `setReferenceMode({kind: "glb", url})` and records those
 images with `render_bridge.py record-reference` semantics. Chrome DevTools MCP integrations must
 provide the same mode switch and write to the same manifest fields. Only then may

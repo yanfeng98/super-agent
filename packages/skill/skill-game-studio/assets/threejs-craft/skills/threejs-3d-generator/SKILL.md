@@ -107,6 +107,12 @@ The helper retries safe status/download reads with bounded backoff, never paid t
 
 For coordinated games follow `<base>/../threejs-game-director/references/asset-recovery.md`; continue independent implementation while generation runs. Explicitly procedural or no-external-service requests override generated-asset defaults. Record pending jobs and user corrections in the project note, preserving completed assets instead of repeating generation.
 
+## Provenance, license and measurement reference
+
+Every downloaded file gets a `<file>.provenance.json` sidecar recording its hash, `meshSource: "generative"`, `generativeAssist: true`, role (`measurement-reference` or `delivered-asset`), method, provider, model, task ID, source image and license record. Set `--asset-role`, `--asset-license`, `--asset-license-url`, `--asset-license-notes` and `--asset-license-verified` on the generation or download command; confirm the provider's actual terms instead of assuming generated output is unrestricted, and record the license you verified. `threejs_3d_asset.py record <asset>` writes the same sidecar for an already-downloaded or edited asset.
+
+A generated mesh is a **measurement reference by default, not a default deliverable**. For characters and complex props that must be editable, riggable code, hand the generated GLB and its sidecar to `dsh-img2threejs`: `probe_glb.py <glb> --provenance <glb>.provenance.json --role measurement-reference --out glb-probe.json`, then use it through the GLB route (`new_sculpt_spec.py --glb-probe`, `render_bridge.py init --reference-provenance`). The reference stays an explicit `generativeAssist` input and is never shipped as the procedural output. When the user explicitly asks for the generated mesh itself as the shipped asset, use `--asset-role delivered-asset`, keep its provenance and license sidecar with it, and label it generative (`meshSource: "generative"`); never describe a generated mesh as a procedural `THREE.Group` or a hand-authored model.
+
 ## Rigging and animation guardrails
 
 Hard-stop rules preventing the expensive failure modes (full measurements, preset tables, and engine fixes live in `references/api-notes.md` and `references/threejs-integration.md`):
@@ -128,4 +134,4 @@ Improve the user's prompt with material, silhouette, camera readability, scale, 
 
 Inspect unpaused in-game motion after integration: clip transitions, deformation, root motion, foot sliding, and attack/contact timing. Use the QA motion pass for animated work; a successful download or skeleton check is not proof of good animation. For characters and complex props, compare the delivered mesh per branch against the approved matching views before release; a single-view render is a plausibility check, not measurement evidence.
 
-Report task IDs, checkpoint/output paths, model version, texture and geometry settings, animations, conversion settings, Three.js import notes, renderer diagnostics before and after import, active-play screenshots, observed motion, and anything that failed. Put detailed evidence in the project artifact for the lead's consolidated report.
+Report task IDs, checkpoint/output paths, provenance sidecars, model version, texture and geometry settings, animations, conversion settings, Three.js import notes, renderer diagnostics before and after import, active-play screenshots, observed motion, and anything that failed. Put detailed evidence in the project artifact for the lead's consolidated report.

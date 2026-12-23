@@ -11,7 +11,6 @@ Pure Python 3.10+ standard library; no PIL, numpy, Blender, or glTF dependency.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import struct
@@ -26,6 +25,25 @@ try:
 except ImportError:  # pragma: no cover - direct script execution
     from semantic_decomposition import assess_semantic_decomposition
 
+try:
+    from .._shared.asset_provenance import (
+        KIND as PROVENANCE_KIND,
+        MESH_SOURCES,
+        ROLES,
+        SCHEMA_VERSION as PROVENANCE_SCHEMA_VERSION,
+        sha256_file,
+        validate_asset_provenance,
+    )
+except ImportError:  # pragma: no cover - direct script execution
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
+    from asset_provenance import (  # noqa: E402
+        KIND as PROVENANCE_KIND,
+        MESH_SOURCES,
+        ROLES,
+        SCHEMA_VERSION as PROVENANCE_SCHEMA_VERSION,
+        sha256_file,
+        validate_asset_provenance,
+    )
 # The container parse (magic/version/chunk table) is shared with the emission-target socket's tier-1
 # GLB verification (task 3.6, establish-the-emission-target-contract) -- it lives in
 # forge/_shared/glb_container.py rather than here, because this module also imports the
@@ -38,14 +56,6 @@ except ImportError:  # pragma: no cover - direct script execution
     from glb_container import GLB_MAGIC, parse_glb  # noqa: E402
 
 MAX_FALLBACK_BOUND_SAMPLES = 1_000_000
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _buffer_view_bytes(document: dict[str, Any], bin_payload: bytes, view_index: int) -> bytes:
@@ -145,7 +155,80 @@ def _merge_bounds(bounds: list[tuple[list[float], list[float]]]) -> dict[str, An
     }
 
 
-def probe_glb(path: Path) -> dict[str, Any]:
+def _normalize_provenance(
+    record: dict[str, Any], path: Path, digest: str
+) -> dict[str, Any]:
+    """Bind a provenance record to the probed file without assuming its license or source."""
+    normalized = json.loads(json.dumps(record))
+    asset = normalized.get("asset")
+    if not isinstance(asset, dict):
+        asset = {}
+        normalized["asset"] = asset
+    existing_sha = asset.get("sha256")
+    if existing_sha is not None and existing_sha != digest:
+        raise ValueError(
+            "invalid asset provenance: asset provenance sha256 does not match the probed file "
+            f"({existing_sha!r} != {digest!r})"
+        )
+    asset["path"] = str(path)
+    asset["sha256"] = digest
+    asset["bytes"] = path.stat().st_size
+    asset.setdefault("kind", "mesh")
+    failures = validate_asset_provenance(normalized, expected_sha256=digest)
+    if failures:
+        raise ValueError("invalid asset provenance: " + "; ".join(failures))
+    return normalized
+
+
+def _provenance_from_flags(args: argparse.Namespace, path: Path, digest: str) -> dict[str, Any] | None:
+    flag_values = (
+        args.mesh_source, args.role, args.method, args.provider, args.model, args.task_id,
+        args.license, args.license_url, args.license_notes, args.source_image,
+    )
+    if not args.generative_assist and not any(value not in (None, [], "") for value in flag_values):
+        return None
+    mesh_source = args.mesh_source or ("generative" if args.generative_assist else None)
+    if mesh_source not in MESH_SOURCES:
+        raise ValueError("--mesh-source or --generative-assist is required to record provenance")
+    if args.generative_assist and mesh_source != "generative":
+        raise ValueError("--generative-assist contradicts --mesh-source procedural")
+    assisted = mesh_source == "generative"
+    method = args.method or (None if assisted else "procedural")
+    record: dict[str, Any] = {
+        "schemaVersion": PROVENANCE_SCHEMA_VERSION,
+        "kind": PROVENANCE_KIND,
+        "meshSource": mesh_source,
+        "generativeAssist": assisted,
+        "role": args.role or "measurement-reference",
+        "method": method,
+        "asset": {"path": str(path), "sha256": digest, "bytes": path.stat().st_size, "kind": "mesh"},
+    }
+    for key, value in (("provider", args.provider), ("model", args.model), ("taskId", args.task_id)):
+        if value:
+            record[key] = value
+    if args.license or args.license_url or args.license_notes or args.license_verified:
+        license_record: dict[str, Any] = {
+            "name": args.license or "",
+            "verified": bool(args.license_verified),
+        }
+        if args.license_url:
+            license_record["url"] = args.license_url
+        if args.license_notes:
+            license_record["notes"] = args.license_notes
+        record["license"] = license_record
+    if args.source_image:
+        source_images = []
+        for raw in args.source_image:
+            image_path = Path(raw).expanduser()
+            item: dict[str, Any] = {"path": str(image_path.resolve()) if image_path.exists() else raw}
+            if image_path.is_file():
+                item["sha256"] = sha256_file(image_path)
+            source_images.append(item)
+        record["sourceImages"] = source_images
+    return _normalize_provenance(record, path, digest)
+
+
+def probe_glb(path: Path, *, provenance: dict[str, Any] | None = None) -> dict[str, Any]:
     path = path.expanduser().resolve()
     if not path.is_file():
         raise ValueError(f"GLB does not exist: {path}")
@@ -249,11 +332,36 @@ def probe_glb(path: Path) -> dict[str, Any]:
     )
     if semantic_decomposition["status"] == "insufficient":
         warnings.append("GLB metadata has no reliable semantic part boundaries; request multipart GLB or capture ID masks")
+    asset_sha = sha256_file(path)
+    provenance_record: dict[str, Any] | None = None
+    if provenance is not None:
+        if not isinstance(provenance, dict):
+            raise ValueError("asset provenance must be a JSON object")
+        provenance_record = _normalize_provenance(provenance, path, asset_sha)
+    mesh_source = provenance_record.get("meshSource") if provenance_record else "unrecorded"
+    assisted = provenance_record.get("generativeAssist") if provenance_record else None
+    role = provenance_record.get("role") if provenance_record else None
+    if provenance_record is None:
+        warnings.append(
+            "no asset provenance record supplied; record source, method, provider/model and license "
+            "with --provenance or the provenance flags before using a generated mesh as a "
+            "measurement reference or delivering it"
+        )
+    elif assisted is True and role == "measurement-reference":
+        warnings.append(
+            "generative-assist measurement reference: keep the delivered output procedural and "
+            "do not ship the source mesh as the procedural deliverable"
+        )
+    elif assisted is True and role == "delivered-asset":
+        warnings.append(
+            "generated mesh marked delivered-asset: label it generative (meshSource: generative) "
+            "with its source and license; never present it as a procedural THREE.Group"
+        )
     return {
         "schemaVersion": 1,
         "kind": "glb-reference",
         "path": str(path),
-        "sha256": sha256(path),
+        "sha256": asset_sha,
         "bytes": path.stat().st_size,
         "binary": binary,
         "asset": {
@@ -277,6 +385,11 @@ def probe_glb(path: Path) -> dict[str, Any]:
         "bounds": bounds,
         "semanticDecomposition": semantic_decomposition,
         "referenceReadiness": "pass" if meshes and bin_payload else "reject",
+        "provenanceStatus": "recorded" if provenance_record else "missing",
+        "meshSource": mesh_source,
+        "generativeAssist": assisted,
+        "provenanceRole": role,
+        "provenance": provenance_record,
         "warnings": sorted(set(warnings)),
         "note": "Metadata only. Render the GLB through the target Three.js route before using it as a visual baseline; do not copy its topology into a procedural factory.",
     }
@@ -286,15 +399,51 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("glb", type=Path)
     parser.add_argument("--out", type=Path, help="also write the machine-readable probe artifact")
+    parser.add_argument("--provenance", type=Path, help="asset provenance JSON record to validate and include")
+    parser.add_argument("--provenance-out", type=Path, help="write the normalized provenance record here")
+    parser.add_argument("--generative-assist", action="store_true",
+                        help="mark the mesh as a generated/imported asset (meshSource=generative, generativeAssist=true)")
+    parser.add_argument("--mesh-source", choices=sorted(MESH_SOURCES),
+                        help="explicit mesh source when building a provenance record")
+    parser.add_argument("--role", choices=sorted(ROLES), default=None,
+                        help="provenance role: measurement-reference or delivered-asset (default measurement-reference)")
+    parser.add_argument("--method", help="generation method, e.g. image-to-3d, text-to-3d, procedural")
+    parser.add_argument("--provider", help="generator provider, e.g. Tripo or local")
+    parser.add_argument("--model", help="generator/tool model and version")
+    parser.add_argument("--task-id", help="provider task or job id")
+    parser.add_argument("--license", help="license name or SPDX id for the generated asset")
+    parser.add_argument("--license-url", help="license terms URL")
+    parser.add_argument("--license-notes", help="license notes or restrictions")
+    parser.add_argument("--license-verified", action="store_true",
+                        help="mark the license terms as manually verified")
+    parser.add_argument("--source-image", action="append", default=[],
+                        help="source image path used by image-to-3d (repeatable)")
     args = parser.parse_args(argv)
     try:
-        result = probe_glb(args.glb)
+        asset_path = args.glb.expanduser().resolve()
+        if not asset_path.is_file():
+            raise ValueError(f"GLB does not exist: {asset_path}")
+        digest = sha256_file(asset_path)
+        if args.provenance is not None:
+            provenance = json.loads(args.provenance.expanduser().read_text(encoding="utf-8"))
+        else:
+            provenance = _provenance_from_flags(args, asset_path, digest)
+        result = probe_glb(args.glb, provenance=provenance)
         rendered = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
         if args.out:
             output = args.out.expanduser().resolve()
             output.parent.mkdir(parents=True, exist_ok=True)
             temporary = output.with_suffix(output.suffix + ".tmp")
             temporary.write_text(rendered, encoding="utf-8")
+            temporary.replace(output)
+        if args.provenance_out and result.get("provenance") is None:
+            raise ValueError("--provenance-out requires --provenance or provenance flags")
+        if args.provenance_out and result.get("provenance") is not None:
+            output = args.provenance_out.expanduser().resolve()
+            output.parent.mkdir(parents=True, exist_ok=True)
+            rendered_provenance = json.dumps(result["provenance"], indent=2, ensure_ascii=False) + "\n"
+            temporary = output.with_suffix(output.suffix + ".tmp")
+            temporary.write_text(rendered_provenance, encoding="utf-8")
             temporary.replace(output)
         print(rendered, end="")
         return 0

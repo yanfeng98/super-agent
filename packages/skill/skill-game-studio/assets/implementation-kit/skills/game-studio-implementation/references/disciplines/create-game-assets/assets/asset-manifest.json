@@ -10,6 +10,9 @@
       "path": "assets/player/player-idle.png",
       "status": "planned",
       "collision": "none",
+      "mesh_source": "procedural",
+      "generative_assist": false,
+      "provenance_file": "",
       "palette": [
         "#1b1b2f",
         "#e94560",

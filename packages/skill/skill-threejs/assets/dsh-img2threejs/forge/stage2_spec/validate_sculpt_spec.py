@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage3_build"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chirality import CHARACTER_LEFT_SIGN, check_pair, find_pairs  # noqa: E402
 from feature_acceptance_policy import feature_gate_failures, feature_review_policy
+from asset_provenance import validate_generative_assist_block
 from matching_view_policy import matching_view_review_ok
 from hair_profile import REJECTED_HAIR_PRIMITIVES, validate_hair_profile
 from material_physics import check_material_physics, check_open_boundary_sides
@@ -2808,6 +2809,21 @@ def validate_rig_admission(
                     f"height ({limit:.4f})"
                 )
 
+def validate_mesh_provenance(spec: dict[str, Any], errors: list[str], warnings: list[str]) -> None:
+    """Require generated meshes and generative-assist references to be labeled with provenance."""
+    mesh_source = spec.get("meshSource", "procedural")
+    if mesh_source not in {"procedural", "generative"}:
+        errors.append("meshSource must be procedural or generative")
+        return
+    if "meshSource" not in spec:
+        warnings.append("meshSource is absent; treating the delivered model as procedural")
+    block = spec.get("generativeAssist")
+    if block is None:
+        if mesh_source == "generative":
+            errors.append("meshSource 'generative' requires a generativeAssist provenance block")
+        return
+    errors.extend(validate_generative_assist_block(block, mesh_source=mesh_source))
+
 
 def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     errors: list[str] = []
@@ -2852,6 +2868,7 @@ def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     validate_detail_inventory(spec, errors, warnings)
     validate_character_track(spec, errors, warnings)
     validate_rig_admission(spec, errors, warnings)
+    validate_mesh_provenance(spec, errors, warnings)
     if suitability == "pass" and spec.get("risks"):
         warnings.append("suitability is pass but risks are present; confirm they are acceptable")
     return errors, warnings

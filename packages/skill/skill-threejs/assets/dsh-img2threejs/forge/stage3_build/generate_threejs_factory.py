@@ -3465,6 +3465,8 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         f"  root.userData.reconstructionEvidence = {json_literal(reconstruction_evidence)};",
         f"  root.userData.materialPipeline = {json_literal(spec.get('materialPipeline', {}))};",
         f"  root.userData.materialReferenceRegistry = {json_literal(spec.get('materialReference', spec.get('materialPipeline', {}).get('registry') if isinstance(spec.get('materialPipeline'), dict) else None))};",
+        f"  root.userData.meshSource = {json_literal(spec.get('meshSource', 'procedural'))};",
+        f"  root.userData.generativeAssist = {json_literal(spec.get('generativeAssist') if isinstance(spec.get('generativeAssist'), dict) else {'enabled': False})};",
         "",
         "  const materialMap: Record<string, THREE.Material> = {};",
         ]

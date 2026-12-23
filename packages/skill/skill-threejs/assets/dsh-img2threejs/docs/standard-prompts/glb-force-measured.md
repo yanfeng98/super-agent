@@ -79,7 +79,8 @@ the rig's own and must NOT carry that caveat.
 
 ## Step 1 — Ask the bytes what the file is, before decoding it
 
-    python3 forge/stage1_intake/probe_glb.py <glb> --out glb-probe.json
+    python3 forge/stage1_intake/probe_glb.py <glb> --provenance <glb>.provenance.json \
+      --out glb-probe.json --provenance-out glb-provenance.json
 
 `skinCount` and `animationCount` decide the route:
   · skinCount == 0        static: parts stay separate, an LOD ladder is allowed

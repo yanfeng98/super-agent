@@ -46,14 +46,32 @@ material/PBR evidence decision. A non-applicable conditional gate must be skippe
 `stage1_intake/probe_image.py <image>` — image type, dimensions, aspect ratio, obvious technical
 issues. Metadata only; not a substitute for visual inspection.
 
+## stage1_intake/probe_glb.py
+`stage1_intake/probe_glb.py GLB [--provenance provenance.json | --generative-assist --method M
+--provider P --model M --license NAME [--license-url URL] [--license-notes TEXT]
+[--license-verified] --role measurement-reference|delivered-asset --task-id ID
+[--source-image IMG ...]] [--out glb-probe.json] [--provenance-out provenance.json]`
+Probes a GLB as an explicit reference mesh: hash, bounds, scene inventory, semantic readiness and
+provenance. A provenance record (`kind: asset-provenance`, schema 1) binds the file hash to
+`meshSource` (`procedural` or `generative`), `generativeAssist`, `role`, `method`, provider/model,
+task id and a license record; `--generative-assist` marks a generated mesh as
+`meshSource=generative, generativeAssist=true`. An invalid or hash-mismatched record exits 2; a
+missing record records `provenanceStatus: missing` with a warning and must be fixed before the mesh
+is used as a generated reference or delivered. `--provenance-out` writes the normalized record.
+
 ## stage2_spec/new_pre_spec_assessment.py
 `stage2_spec/new_pre_spec_assessment.py "Name" [--image IMG] [--complexity simple|moderate|complex|ultra-complex] --out assessment.json [--force]`
 Emits a pre-spec assessment + `qualityContract` skeleton. Refine `--complexity` after looking at
 the image. See `intake/quality_contract.md` for the scoring axes and contract checklist.
 
 ## stage2_spec/new_sculpt_spec.py
-`stage2_spec/new_sculpt_spec.py "Name" [--image IMG] [--assessment assessment.json] --out object-sculpt-spec.json [--force]`
-Starter `ObjectSculptSpec` (schema 2.0). With `--assessment` it seeds from the completed gate.
+`stage2_spec/new_sculpt_spec.py "Name" [--image IMG] [--assessment assessment.json]
+[--glb-probe glb-probe.json] --out object-sculpt-spec.json [--force]`
+Starter `ObjectSculptSpec` (schema 2.1). With `--assessment` it seeds from the completed gate.
+`--glb-probe` records an admitted GLB as a `generativeAssist` measurement reference:
+`meshSource` stays `procedural`, while `generativeAssist` carries `enabled: true`, role
+`measurement-reference` and the validated `asset-provenance` record (the probe must carry a
+`measurement-reference` record; the mesh is never reported as a delivered procedural asset).
 Always replace generic starter `featureReviewTargets` with real identity-defining systems.
 
 ## stage2_spec/validate_sculpt_spec.py
@@ -81,7 +99,11 @@ optionally writes it with `--blocked-report`, and does not create or overwrite t
 a TypeScript Three.js `Group` factory for the **current unlocked pass only**. Passing a
 future `--pass-id` fails until earlier passes are reviewed `continue`. Output exposes
 `root.userData.sculptRuntime` (nodes/meshes/sockets/colliders/destructionGroups) — hand-refine it.
-`--allow-nonstrict` is reserved for legacy test fixtures and must not be used for production output.
+It also records `root.userData.meshSource` (`procedural` or `generative`) and
+`root.userData.generativeAssist` (the spec block, including the reference provenance and license
+when present); `meshSource: "generative"` requires `generativeAssist.role: "delivered-asset"` and a
+full source/license provenance record, so a generated deliverable never masquerades as a
+procedural `THREE.Group`. `--allow-nonstrict` is reserved for legacy test fixtures and must not be used for production output.
 
 ### Executed geometry gates before browser capture
 
@@ -247,7 +269,11 @@ the GLB-mediated route. `regions` must name the actual subject regions; list the
 under `extensions.requiredSemanticRegions`. The validator rejects missing declared regions and does
 not impose the example subject's names on another reconstruction:
 
-`stage4_review/render_bridge.py init --reference-glb GLB --render-profile PROFILE --runtime-url URL --out render-manifest.json`
+`stage4_review/render_bridge.py init --reference-glb GLB --reference-provenance PROVENANCE.json --render-profile PROFILE --runtime-url URL --out render-manifest.json`
+`--reference-provenance` is required for a GLB reference: it must be a validated `asset-provenance`
+record with role `measurement-reference` (and the process refuses a missing record or a
+`delivered-asset` record). The manifest stores the probe, `meshSource`, `generativeAssist` and
+provenance; validation re-hashes the GLB and re-checks the record.
 
 Record each pass with `stage4_review/render_bridge.py record-pass --manifest MANIFEST
 --capture-id hero --pass-id semantic-id --image semantic-id.png [--reference]`. Required passes
@@ -497,7 +523,7 @@ a gate with no exemption list flags them until someone switches the gate off ent
 The upstream `integrations/mesh3d/generate_reference_mesh.py` is not packaged: it called a hosted
 Space, this skill ships no image-to-GLB provider, and nothing here calls a hosted service. Produce a
 reference GLB with a local tool (Blender, TripoSR, Hunyuan3D) or by hand, keep it in the workspace,
-and admit it with `stage1_intake/probe_glb.py`. GLB is the transport format so the reference can be
+and admit it with `stage1_intake/probe_glb.py --provenance` (or the provenance flags). GLB is the transport format so the reference can be
 rendered with the same camera and shader as the candidate — comparing a PBR render against a
 photograph is what pins `ssim` at 0. Its output is an input to review, not evidence that a gate
 passed.

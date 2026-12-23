@@ -92,15 +92,18 @@ Build a rigged, animated procedural Three.js character from a GLB reference usin
 ```
 python3 forge/state.py init --state .img2threejs/state.json --reference <glb> \
   --profile animated-character --spec object-sculpt-spec.json
-python3 forge/stage1_intake/probe_glb.py <glb> --out glb-probe.json
+python3 forge/stage1_intake/probe_glb.py <glb> \
+  --provenance <glb>.provenance.json --out glb-probe.json --provenance-out glb-provenance.json
 python3 forge/stage1_intake/label_glb_nodes.py <glb> --out nodes.json --min-confidence 0.6
 ```
 `--profile animated-character` is what puts Stage R on the checklist. On `character` the rig gates
 are absent and the build will complete without ever running them.
 
-Read `glb-probe.json` for `skinCount` and `animationCount` before anything else. `skinCount > 1`
-means you must choose a skin explicitly and say why. `animationCount: 0` means Stage R4 authoring,
-not R3 identification — a different route with different gates.
+Read `glb-probe.json` for `skinCount` and `animationCount` before anything else, and confirm
+`provenanceStatus: recorded` with a `measurement-reference` role (`meshSource`, provider/model,
+task ID and license are in the record). `skinCount > 1` means you must choose a skin explicitly and
+say why. `animationCount: 0` means Stage R4 authoring, not R3 identification — a different route
+with different gates.
 
 ### Stages 1–3 — Reconstruction
 Follow `docs/standard-prompts/build.md` for the geometry route (cross-section loft, implicit surface

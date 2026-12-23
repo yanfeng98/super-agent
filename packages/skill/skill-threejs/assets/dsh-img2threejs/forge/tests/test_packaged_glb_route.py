@@ -36,7 +36,7 @@ from forge.stage4_review.render_bridge import (  # noqa: E402
     validate_manifest,
     write_manifest,
 )
-from test_glb_reference import write_png, write_triangle_glb  # noqa: E402
+from test_glb_reference import generated_provenance, write_png, write_triangle_glb  # noqa: E402
 
 
 class PackagedGlbRoute(unittest.TestCase):
@@ -46,8 +46,11 @@ class PackagedGlbRoute(unittest.TestCase):
             glb = root / "reference.glb"
             write_triangle_glb(glb)
 
-            probe = probe_glb(glb)
+            provenance = generated_provenance(glb)
+            probe = probe_glb(glb, provenance=provenance)
             self.assertEqual(probe["referenceReadiness"], "pass")
+            self.assertEqual(probe["provenanceRole"], "measurement-reference")
+            self.assertEqual(probe["meshSource"], "generative")
 
             manifest_path = root / "manifest.json"
             manifest = init_manifest(
@@ -58,6 +61,7 @@ class PackagedGlbRoute(unittest.TestCase):
                 1.0,
                 "captures",
                 reference_glb=glb,
+                reference_provenance=provenance,
                 render_profile=PROFILE,
             )
             write_manifest(manifest_path, manifest)

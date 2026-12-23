@@ -60,8 +60,9 @@ previous two passes measured, and no motion quality makes that acceptable.
 ## Step 0 — Confirm there is no rig to copy
 
 ```bash
-python3 forge/stage1_intake/probe_glb.py <glb> --out glb-probe.json
-python3 -c "import json;d=json.load(open('glb-probe.json'));print({k:d.get(k) for k in ('skinCount','animationCount')})"
+python3 forge/stage1_intake/probe_glb.py <glb> \
+  --provenance <glb>.provenance.json --out glb-probe.json
+python3 -c "import json;d=json.load(open('glb-probe.json'));print({k:d.get(k) for k in ('skinCount','animationCount','meshSource','generativeAssist','provenanceStatus')})"
 ```
 
 A baseline asset typically reports `skinCount: 0`, `animationCount: 0` and carries no `JOINTS_0` or

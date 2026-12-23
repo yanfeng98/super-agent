@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from email.utils import parsedate_to_datetime
 import hashlib
 from http.client import IncompleteRead
@@ -21,6 +23,21 @@ from urllib import error, parse, request
 
 BASE_URL = "https://openapi.tripo3d.ai/v3"
 FINAL_STATUSES = {"success", "failed", "banned", "expired", "cancelled", "unknown"}
+PROVENANCE_SCHEMA_VERSION = 1
+PROVENANCE_KIND = "asset-provenance"
+ASSET_MESH_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".stl", ".usdz", ".3mf"}
+TASK_METHODS = {
+    "text_to_model": "text-to-3d",
+    "image_to_model": "image-to-3d",
+    "multiview_to_model": "multiview-to-3d",
+    "texture_model": "texture-model",
+    "conversion": "format-conversion",
+    "highpoly_to_lowpoly": "decimation",
+    "animate_prerigcheck": "rig-check",
+    "animate_rig": "rigging",
+    "animate_retarget": "animation-retarget",
+}
+STAGE_METHODS = {"model": "text-to-3d", "rig": "rigging", "animations": "animation-retarget"}
 
 # Map canonical local keys to (v3 primary key, legacy v2 fallback key).
 DOWNLOAD_KEY_MAP: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -253,7 +270,11 @@ animate_in_place no_bake_animation no_export_with_geometry format texture_size t
 bake force_symmetry flatten_bottom flatten_bottom_threshold pivot_to_center_bottom
 scale_factor export_orientation texture_packaging smart_uv style block_size model_task_id
 rig_retries rig_model_version force_rig wait download out_dir interval timeout
+asset_role asset_license asset_license_url asset_license_notes asset_license_verified
 """.split())
+OPTIONAL_CHECKPOINT_KEYS = {
+    "asset_role", "asset_license", "asset_license_url", "asset_license_notes", "asset_license_verified",
+}
 
 
 def atomic_write(path: Path, content: bytes) -> None:
@@ -438,7 +459,7 @@ def finish_stage(api_key: str, job: Checkpoint, name: str, args: argparse.Namesp
             job.record_task(name, task)
             if task.get("status") != "success":
                 return task, []
-        paths = download_outputs(task, out_dir, job=job, stage_name=name)
+        paths = download_outputs(task, out_dir, job=job, stage_name=name, args=args)
         return task, paths
     except TripoError as exc:
         stage["last_error"] = exc.category
@@ -598,7 +619,103 @@ def extract_output_urls(output: dict[str, Any]) -> dict[str, str]:
     return urls
 
 
-def download_outputs(task: dict[str, Any], out_dir: Path, *, job: Checkpoint | None = None, stage_name: str = "task") -> list[Path]:
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _asset_kind(path: Path) -> str:
+    return "mesh" if path.suffix.lower() in ASSET_MESH_EXTENSIONS else "image"
+
+
+def write_asset_provenance(
+    path: Path,
+    *,
+    mesh_source: str = "generative",
+    role: str = "delivered-asset",
+    method: str,
+    provider: str | None = None,
+    model: str | None = None,
+    task_id: str | None = None,
+    license_name: str | None = None,
+    license_url: str | None = None,
+    license_notes: str | None = None,
+    license_verified: bool = False,
+    source_image: str | None = None,
+    out: Path | None = None,
+) -> Path:
+    """Write an asset-provenance sidecar beside a generated or authored asset."""
+    path = path.expanduser().resolve()
+    assisted = mesh_source == "generative"
+    record: dict[str, Any] = {
+        "schemaVersion": PROVENANCE_SCHEMA_VERSION,
+        "kind": PROVENANCE_KIND,
+        "meshSource": mesh_source,
+        "generativeAssist": assisted,
+        "role": role,
+        "method": method,
+        "asset": {
+            "path": str(path),
+            "sha256": _sha256_file(path),
+            "bytes": path.stat().st_size,
+            "kind": _asset_kind(path),
+        },
+        "recordedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    if assisted:
+        record["provider"] = provider or "Tripo"
+        record["model"] = model or DEFAULT_MODEL_VERSION
+    if task_id:
+        record["taskId"] = task_id
+    if assisted or license_name:
+        license_record: dict[str, Any] = {
+            "name": license_name or "provider terms (unverified)",
+            "verified": bool(license_verified),
+        }
+        if license_url:
+            license_record["url"] = license_url
+        notes = license_notes or (
+            "" if license_verified else
+            "Confirm the provider's current commercial and redistribution terms before release."
+        )
+        if notes:
+            license_record["notes"] = notes
+        record["license"] = license_record
+    if source_image:
+        source = Path(source_image).expanduser()
+        item: dict[str, Any] = {"path": str(source.resolve()) if source.exists() else source_image}
+        if source.is_file():
+            item["sha256"] = _sha256_file(source)
+        record["sourceImages"] = [item]
+    target = out.expanduser().resolve() if out is not None else Path(str(path) + ".provenance.json")
+    atomic_write(target, (json.dumps(record, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return target
+
+
+def write_download_provenance(path: Path, task: dict[str, Any], *, stage_name: str, args: argparse.Namespace) -> Path:
+    """Record provider, model, task id, license and source image beside a downloaded asset."""
+    task_type = str(task.get("type") or "")
+    method = TASK_METHODS.get(task_type) or STAGE_METHODS.get(stage_name) or "generative-3d"
+    return write_asset_provenance(
+        path,
+        mesh_source="generative",
+        role=getattr(args, "asset_role", None) or "delivered-asset",
+        method=method,
+        provider="Tripo",
+        model=getattr(args, "model_version", None) or DEFAULT_MODEL_VERSION,
+        task_id=str(task.get("task_id") or "") or None,
+        license_name=getattr(args, "asset_license", None) or "provider terms (unverified)",
+        license_url=getattr(args, "asset_license_url", None),
+        license_notes=getattr(args, "asset_license_notes", None),
+        license_verified=bool(getattr(args, "asset_license_verified", False)),
+        source_image=getattr(args, "image", None),
+    )
+
+
+def download_outputs(task: dict[str, Any], out_dir: Path, *, job: Checkpoint | None = None, stage_name: str = "task", args: argparse.Namespace | None = None) -> list[Path]:
     task_id = task["task_id"]
     output = task.get("output") or {}
     paths: list[Path] = []
@@ -616,6 +733,9 @@ def download_outputs(task: dict[str, Any], out_dir: Path, *, job: Checkpoint | N
                 job.save()
         paths.append(path)
         print(path)
+    if args is not None:
+        for path in paths:
+            write_download_provenance(path, task, stage_name=stage_name, args=args)
     if job is not None:
         job.stage(stage_name)["downloads_complete"] = True
         job.save()
@@ -866,7 +986,7 @@ def maybe_wait_and_download(api_key: str, task_id: str, args: argparse.Namespace
     print(json.dumps(task, indent=2))
     require_success(task)
     if args.download and job is None:
-        download_outputs(task, Path(args.out_dir))
+        download_outputs(task, Path(args.out_dir), args=args)
     return task
 
 
@@ -914,12 +1034,45 @@ def cmd_status(args: argparse.Namespace) -> None:
     print(json.dumps(get_task(api_key, args.task_id), indent=2))
 
 
+def cmd_provenance(args: argparse.Namespace) -> None:
+    path = Path(args.asset).expanduser().resolve()
+    if not path.is_file():
+        raise TripoError(f"Asset not found: {path}", "invalid_input")
+    mesh_source = args.mesh_source
+    method = args.method or ("procedural" if mesh_source == "procedural" else None)
+    if mesh_source == "generative":
+        missing = [flag for flag, value in (
+            ("--method", method), ("--provider", args.provider), ("--model", args.model),
+            ("--asset-license", args.asset_license),
+        ) if not value]
+        if missing:
+            raise TripoError("generative provenance requires " + ", ".join(missing), "invalid_input")
+    if (args.asset_license_url or args.asset_license_notes or args.asset_license_verified) and not args.asset_license:
+        raise TripoError("--asset-license is required when license metadata is supplied", "invalid_input")
+    target = write_asset_provenance(
+        path,
+        mesh_source=mesh_source,
+        role=args.asset_role,
+        method=method or "procedural",
+        provider=args.provider,
+        model=args.model,
+        task_id=args.task_id,
+        license_name=args.asset_license,
+        license_url=args.asset_license_url,
+        license_notes=args.asset_license_notes,
+        license_verified=bool(args.asset_license_verified),
+        source_image=args.source_image,
+        out=args.out,
+    )
+    print(target)
+
+
 def cmd_download(args: argparse.Namespace) -> None:
     api_key = api_key_from(args)
     task = get_task(api_key, args.task_id)
     if task.get("status") != "success":
         raise TripoError(f"Task is {task.get('status')}; download URLs are available after success.")
-    download_outputs(task, Path(args.out_dir))
+    download_outputs(task, Path(args.out_dir), args=args)
 
 
 def normalized_post_type(value: str) -> str:
@@ -1345,12 +1498,12 @@ def validate_checkpoint(data: Any) -> None:
         invalid("args and stages must be objects")
     defaults = vars(build_parser().parse_args(defaults_argv[command]))
     expected_keys = CHECKPOINT_ARGS.intersection(defaults)
-    if set(options) != expected_keys or options.get("command") != command:
+    required_keys = expected_keys - OPTIONAL_CHECKPOINT_KEYS
+    if not required_keys.issubset(options) or not set(options).issubset(expected_keys) or options.get("command") != command:
         invalid("missing, unknown, or mismatched command arguments")
     integer_keys = {"model_seed", "image_seed", "texture_seed", "face_limit", "texture_size", "block_size", "rig_retries", "interval", "timeout"}
     numeric_keys = {"flatten_bottom_threshold", "scale_factor"}
-    for key in expected_keys:
-        value = options[key]
+    for key, value in options.items():
         default = defaults[key]
         if value is None:
             if default is not None and key != "image":
@@ -1547,6 +1700,17 @@ def cmd_probe(args: argparse.Namespace) -> None:
             print("VALID_ACCOUNT=ok")
 
 
+def add_provenance_args(parser: argparse.ArgumentParser, *, default_license: str | None = "provider terms (unverified)") -> None:
+    parser.add_argument("--asset-role", choices=["measurement-reference", "delivered-asset"], default="delivered-asset",
+                        help="provenance role: delivered-asset for shipped output or measurement-reference for a reconstruction reference")
+    parser.add_argument("--asset-license", default=default_license,
+                        help="license name or SPDX id recorded for the generated asset")
+    parser.add_argument("--asset-license-url", help="license terms URL recorded in the provenance sidecar")
+    parser.add_argument("--asset-license-notes", default="", help="license restrictions or verification notes")
+    parser.add_argument("--asset-license-verified", action="store_true",
+                        help="mark the license terms as manually verified")
+
+
 def add_shared_runtime_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--api-key")
     parser.add_argument("--wait", action="store_true")
@@ -1555,6 +1719,7 @@ def add_shared_runtime_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--interval", type=int, default=8)
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--checkpoint", metavar="PATH", help="create a resumable job journal; existing paths require resume")
+    add_provenance_args(parser)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1590,6 +1755,7 @@ def build_parser() -> argparse.ArgumentParser:
     download.add_argument("task_id")
     download.add_argument("--api-key")
     download.add_argument("--out-dir", default="tripo-output")
+    add_provenance_args(download)
     download.set_defaults(func=cmd_download)
 
     resume = sub.add_parser("resume", help="resume a checkpoint; wait/download single tasks or continue the saved character chain")
@@ -1647,6 +1813,18 @@ def build_parser() -> argparse.ArgumentParser:
     validate_anim.add_argument("glb_path")
     validate_anim.set_defaults(func=cmd_validate_animation)
 
+    record = sub.add_parser("record", help="write a source/license record sidecar for a generated or authored asset")
+    record.add_argument("asset", type=Path)
+    record.add_argument("--out", type=Path)
+    record.add_argument("--mesh-source", choices=["generative", "procedural"], default="generative")
+    record.add_argument("--method", help="e.g. image-to-3d, text-to-3d, hand-authored, procedural")
+    record.add_argument("--provider")
+    record.add_argument("--model")
+    record.add_argument("--task-id")
+    record.add_argument("--source-image")
+    add_provenance_args(record, default_license=None)
+    record.set_defaults(func=cmd_provenance)
+
     pipeline = sub.add_parser("character-pipeline", help="generate, rig-check, rig, retarget, and download a character (v3)")
     pipeline.add_argument("--prompt")
     pipeline.add_argument("--model-task-id",
@@ -1678,6 +1856,7 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline.add_argument("--checkpoint", metavar="PATH", help="create a resumable character chain; accepted stages are never regenerated on resume")
     pipeline.add_argument("--stop-after", choices=["model", "rig", "animations"], default="animations",
                           help="stop after downloading this stage for inspection (default: animations); use --checkpoint to continue later")
+    add_provenance_args(pipeline)
     pipeline.set_defaults(func=cmd_character_pipeline)
 
     return parser

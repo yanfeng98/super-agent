@@ -146,13 +146,21 @@ Normals are not carried — recompute them from the rebuilt triangles.
 ```bash
 python3 forge/state.py init --state .img2threejs/state.json --reference <glb> \
   --profile character --spec object-sculpt-spec.json
-python3 forge/stage1_intake/probe_glb.py <glb> --out glb-probe.json
+python3 forge/stage1_intake/probe_glb.py <glb> \
+  --provenance <glb>.provenance.json --out glb-probe.json --provenance-out glb-provenance.json
 python3 forge/stage1_intake/label_glb_nodes.py <glb> --out nodes.json --min-confidence 0.6
 ```
 
 Baseline assets name nodes `root.0..root.N`, so any name-reading labeller produces confident
 nonsense. Labels come from measured world-space bounds and stay
 `hypothesis-requires-render-confirmation` until a render confirms them.
+
+The probe must carry a `measurement-reference` provenance record (`meshSource`, method,
+provider/model, task id and license); when the GLB has no sidecar, pass the `--generative-assist`
+and license flags to `probe_glb.py` instead. Record the admitted reference with
+`new_sculpt_spec.py ... --glb-probe glb-probe.json` so the spec and factory expose the
+`generativeAssist` marker, and pass `--reference-provenance glb-provenance.json` when
+initializing the render bridge.
 
 Record per node: vertex and triangle count, whether `NORMAL` exists (**required** — the SDF
 splat takes its sign from the normal, so a missing or flipped normal inverts the surface

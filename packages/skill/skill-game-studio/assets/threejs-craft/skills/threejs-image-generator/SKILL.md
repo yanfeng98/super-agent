@@ -148,6 +148,11 @@ procedural reconstruction, not a single default view:
   generated --confidence <0..1>` then `approve --approved-by <user> --user-confirmed`). A single
   view is only a plausibility-check input, never measurement evidence; mismatch or missing views
   must be recorded, not hidden.
+- Generated images that enter the game package or feed image-to-3D need a provenance record beside
+  the files: provider/model, prompt or source reference, generation date, and the license or terms
+  that apply. Record them in the asset manifest rather than treating "generated" as permission;
+  keep generated references out of the shipped package unless they are explicitly approved for
+  delivery with their source and license records.
 
 ## Integration
 

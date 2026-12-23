@@ -86,6 +86,13 @@ the ObjectSculptSpec, render evidence, review history, and deterministic gates s
 - **Action-ready** — the model exposes a runtime hierarchy (pivots, sockets, colliders, destruction groups) via `root.userData.sculptRuntime`.
 - **Attachment correctness** — child parts (handles, limbs, tubes) declare how they join their parent, so nothing floats in mid-air.
 - **Material and lighting realism** — independent PBR channels and real lights, never albedo aliased into roughness.
+- **Generated/imported mesh provenance** — a generated mesh used as a reference is an explicit
+  `generativeAssist` measurement reference: `probe_glb.py` requires a source/license provenance
+  record, `new_sculpt_spec.py --glb-probe` writes the marker into the spec and factory
+  (`root.userData.meshSource` / `root.userData.generativeAssist`), and `render_bridge.py init`
+  requires `--reference-provenance`. A directly delivered generated mesh must declare
+  `meshSource: "generative"` and `role: "delivered-asset"` with the full provenance record; it is
+  never presented as a procedural `THREE.Group`.
 - **Rig payload** — for character builds, the joint/parent/matrix payload is validated before a `THREE.Skeleton` is bound. It proves structural integrity only; pose stress and likeness stay separate gates.
 
 The ordering matters more than the list. Everything measurable on geometry runs *before* the browser,
@@ -121,7 +128,7 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage1_intake/reference_set.py` | Build, approve and validate the multi-view `reference-set.json`: required views per subject, user approval, inferred/generated confidence, hidden regions, declared missing views and evidence mode. |
 | `stage4_review/matching_view_review.py` | Verify per-branch matching-view pairs (same view/camera/pose/scale and dimensions), create paired sheets and require an unexposed-angle check for characters/complex props. |
 | `stage1_intake/probe_image.py` | Image metadata and obvious technical issues (not a visual check). |
-| `stage1_intake/probe_glb.py` | GLB provenance, bounds, scene inventory and conservative semantic-readiness assessment. |
+| `stage1_intake/probe_glb.py` | GLB bounds, scene inventory, semantic readiness and asset provenance (`meshSource`, `generativeAssist`, source/license record); refuses a mismatched or invalid provenance record. |
 | `stage2_spec/new_pre_spec_assessment.py` | Classify the object, score complexity, emit a quality contract. |
 | `stage2_spec/new_sculpt_spec.py` | Author the ObjectSculptSpec from the assessment. |
 | `stage2_spec/validate_sculpt_spec.py` | Validate the spec; `--strict-quality` blocks shallow specs before codegen. |

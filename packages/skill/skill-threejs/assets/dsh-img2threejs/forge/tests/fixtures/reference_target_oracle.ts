@@ -575,6 +575,8 @@ export function createTradeItHardCaseModel(options: ProceduralModelOptions = {})
   root.userData.reconstructionEvidence = {"itemFamily": null, "subtype": null, "componentAdapter": null, "route": null, "exactnessTier": null, "referenceCamera": {"solved": false, "fovDegrees": 35.0, "aspect": 1.0, "orientation": {"yaw": 28.0, "pitch": 12.0, "roll": 0.0}, "positionHint": [1.1, 0.55, 1.8], "note": "3/4 front-left studio framing, not solved via solve_camera_pose.py (flat print decal route does not require pixel-exact projection); used only as a review-render hint."}, "approximationNotes": []};
   root.userData.materialPipeline = {};
   root.userData.materialReferenceRegistry = null;
+  root.userData.meshSource = "procedural";
+  root.userData.generativeAssist = {"enabled": false};
 
   const materialMap: Record<string, THREE.Material> = {};
   materialMap["shellMatte"] = createSculptMaterial(

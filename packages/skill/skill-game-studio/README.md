@@ -83,6 +83,8 @@ The generated game keeps `three` 0.186.1 and `@types/three` 0.186.0 exactly with
 
 Verification evidence lands where the studio reads it. `production/qa/evidence/evidence.json` declares the capture set; each run writes its reports and screenshots under `production/qa/evidence/<runId>/`, the validator checks them, and `production/qa/smoke-<date>-<runId>.md` carries the `Verdict:` line that `game-studio-verify` and the stage gate grade. The director's `verify_evidence.py` records a named refusal when node, Python or Playwright Chromium is missing.
 
+Generated 3D meshes carry a source/license record sidecar (JSON) with source, model, task ID, license and role: a generated mesh is a `measurement-reference` for procedural reconstruction by default and a `delivered-asset` only when explicitly marked so. QA and review verify the record, and no generated mesh is presented as procedural.
+
 <a id="model-experience"></a>
 ## Model Experience
 
