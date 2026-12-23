@@ -42,6 +42,7 @@ Pure Python 3.10+ standard library.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 VALID_REPRESENTATION_TIERS = ("shell", "masses", "locks")
@@ -103,6 +104,7 @@ DEFAULT_GROUP = {
     "strandCount": 1,
 }
 
+HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 
 def _is_number(value: Any) -> bool:
@@ -351,6 +353,10 @@ def _validate_group(index: int, group: Any, tier: str, errors: list[str], warnin
     ):
         errors.append(f"{label}.strandCount must be an integer in [1,32]")
 
+    color = group.get("color")
+    if color is not None and not (isinstance(color, str) and HEX_COLOR.match(color)):
+        errors.append(f"{label}.color must be a #RGB or #RRGGBB hex string")
+
     if group.get("standProud") is not None:
         _validate_stand_proud(group["standProud"], f"{label}.standProud", errors)
 
@@ -470,11 +476,6 @@ def validate_hair_profile(profile: Any, errors: list[str], warnings: list[str]) 
                     if group["id"] in seen:
                         errors.append(f"hairProfile.groups has a duplicate id {group['id']!r}")
                     seen.add(group["id"])
-            if tier == "shell" and groups:
-                warnings.append(
-                    "quality: hairProfile.groups is non-empty with representationTier 'shell'; "
-                    "use 'masses' or 'locks' to compile the groups"
-                )
     elif masses is None:
         if tier != "shell":
             errors.append(

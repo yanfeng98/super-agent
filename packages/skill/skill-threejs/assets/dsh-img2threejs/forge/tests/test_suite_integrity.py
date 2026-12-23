@@ -128,7 +128,10 @@ TESTS_DIR = Path(__file__).resolve().parent
 # and CLI integration), test_hair_geometry_gate.py (10: exact vertex reconstruction, z-centre
 # clearance march, hard/calibrated failures) and test_hair_lock_calibration.py (6: derived bounds,
 # merged-GLB refusal and multipart-GLB measurement).
-COLLECTED_FLOOR = 1614
+# 1614 -> 1625 for the hairProfile compiler integration audit: unique ids for explicit roots,
+# strandCount fanning across tiers, group color/primitive rejection, undescribable scalp failure,
+# gate id deduplication, head-height calibration normalisation and --derived CLI without a GLB.
+COLLECTED_FLOOR = 1625
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

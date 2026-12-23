@@ -110,6 +110,24 @@ class BuildGate(unittest.TestCase):
         self.assertEqual(report["verdict"], "fail")
         self.assertTrue(any("missing from componentTree" in f for f in report["hardFailures"]))
 
+    def test_undescribable_scalp_returns_a_structured_failure(self) -> None:
+        spec = compile_hair_profile(head_spec(), profile=editable_profile())
+        scalp = spec["componentTree"][0]
+        scalp["primitive"] = "parametric-humanoid"
+        scalp["geometryDescriptor"] = {"humanoidTemplate": {}}
+        report = hair_geometry_gate(spec)
+        self.assertEqual(report["verdict"], "fail")
+        self.assertTrue(any("cannot describe a hair surface" in f for f in report["hardFailures"]),
+                        report["hardFailures"])
+
+    def test_duplicate_compiler_ids_do_not_double_count_vertices(self) -> None:
+        spec = compile_hair_profile(head_spec(), profile=editable_profile())
+        spec["hairProfile"]["compiler"]["componentIds"].append("hair-crown")
+        report = hair_geometry_gate(spec)
+        self.assertEqual(report["hairComponentIds"].count("hair-crown"), 1)
+        self.assertEqual(report["hairVertexCount"],
+                         sum(item["vertexCount"] for item in report["perComponent"].values()))
+
     def test_calibrated_limits_grade_tip_radius_and_aspect(self) -> None:
         calibration = {
             "calibrated": True,

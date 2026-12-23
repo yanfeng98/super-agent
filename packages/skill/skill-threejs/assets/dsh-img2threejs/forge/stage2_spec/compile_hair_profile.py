@@ -3,7 +3,7 @@
 
 THE CONTRACT. The profile is the editable parameter layer: region, fringe, flow, length, curl and
 strand count live in `hairProfile.groups` (or the legacy `hairProfile.masses`). This compiler owns
-topology and emits a finite set of named components with `tapered-sweep` stations and a `lathe`
+topology and emits a finite set of named components with `tapered-sweep` stations and a conforming
 scalp shell. Every root is bound to `scalpField.sample(u, v)` on the head component's own ring
 stack; no absolute root is ever constructed.
 
@@ -47,6 +47,7 @@ from hair_profile import (  # noqa: E402
     DEFAULT_GROUP,
     DEFAULT_SHELL,
     DEFAULT_STAND_PROUD,
+    HEX_COLOR,
     validate_hair_profile,
 )
 from scalp_field import ScalpField  # noqa: E402
@@ -451,7 +452,10 @@ def compile_hair_profile(
     scalp = next((item for item in components if str(item.get("id")) == scalp_id), None)
     if scalp is None:
         raise HairCompileError(f"scalp component {scalp_id!r} is missing from componentTree")
-    field = scaled_scalp_field(scalp)
+    try:
+        field = scaled_scalp_field(scalp)
+    except ValueError as exc:
+        raise HairCompileError(f"scalp component {scalp_id!r} cannot describe a hair surface: {exc}") from exc
     height = field.y_max - field.y_min
     if height <= 0.0:
         raise HairCompileError("scalp component has no height")
@@ -459,9 +463,6 @@ def compile_hair_profile(
     global_proud = dict(DEFAULT_STAND_PROUD)
     if isinstance(hair_profile.get("standProud"), dict):
         global_proud.update(hair_profile["standProud"])
-    shell_cfg = dict(DEFAULT_SHELL)
-    if isinstance(hair_profile.get("shell"), dict):
-        shell_cfg.update(hair_profile["shell"])
     clearance = _num(global_proud["clearance"])
     max_push = _num(global_proud["maxPush"])
     if max_push < clearance:
@@ -474,6 +475,16 @@ def compile_hair_profile(
     if groups is None and hair_profile.get("masses") is not None:
         groups = [_group_as_dict(m) for m in hair_profile["masses"]]
     groups = groups or []
+    unsupported = [
+        str(group.get("primitive"))
+        for group in groups
+        if isinstance(group, dict) and group.get("primitive") not in (None, "tapered-sweep")
+    ]
+    if unsupported:
+        raise HairCompileError(
+            "compile_hair_profile only emits 'tapered-sweep' stations; unsupported group "
+            f"primitive(s): {', '.join(sorted(set(unsupported)))}"
+        )
 
     compiled = deepcopy(spec)
     previous_compiler = hair_profile.get("compiler") if isinstance(hair_profile.get("compiler"), dict) else {}
@@ -503,8 +514,11 @@ def compile_hair_profile(
             group_proud.update(group["standProud"])
         group_clearance = _num(group_proud["clearance"])
         group_max_push = _num(group_proud["maxPush"])
-        strand_count = int(group.get("strandCount", 1)) if tier == "locks" else len(group.get("roots", []) or [1])
-        strand_count = max(1, strand_count)
+        explicit_roots = group.get("roots")
+        if isinstance(explicit_roots, list) and explicit_roots:
+            strand_count = len(explicit_roots)
+        else:
+            strand_count = max(1, int(group.get("strandCount", 1)))
         roots = _roots_for_group(group, strand_count)
         for index, root in enumerate(roots):
             suffix = f"-{index + 1}" if strand_count > 1 else ""
@@ -521,7 +535,7 @@ def compile_hair_profile(
             )
             group_material = material
             color = group.get("color")
-            if isinstance(color, str) and color.startswith("#") and len(color) in {4, 7}:
+            if isinstance(color, str) and HEX_COLOR.match(color):
                 group_material = f"hair-{gid}"
                 if group_material not in existing_material_ids:
                     materials.append({"id": group_material, "baseColor": color})

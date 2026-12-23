@@ -124,6 +124,17 @@ class EditableGroupSchema(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("not marked uncalibrated" in w for w in warnings), warnings)
 
+    def test_invalid_group_color_is_rejected(self) -> None:
+        profile = editable_profile()
+        profile["groups"][0]["color"] = "#GGGGGG"
+        errors, _ = [], []
+        validate_hair_profile(profile, errors, _)
+        self.assertTrue(any("color" in e for e in errors), errors)
+        profile["groups"][0]["color"] = "brown"
+        errors, _ = [], []
+        validate_hair_profile(profile, errors, _)
+        self.assertTrue(any("color" in e for e in errors), errors)
+
     def test_invalid_curl_and_stand_proud_are_rejected(self) -> None:
         profile = editable_profile()
         profile["groups"][0]["curl"] = {"amplitude": -1, "frequency": 1, "twistDegrees": 120}
@@ -307,6 +318,63 @@ class Compiler(unittest.TestCase):
         field = scaled_scalp_field(spec["componentTree"][0])
         marched = march_stations_proud(stations, field, 0.012, 0.04, 24)
         self.assertEqual(marched, stations)
+
+    def test_shell_tier_compiles_groups_without_a_stale_warning(self) -> None:
+        profile = editable_profile()
+        del profile["representationTier"]
+        errors, warnings = [], []
+        validate_hair_profile(profile, errors, warnings)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+        spec = compile_hair_profile(head_spec(), profile=profile)
+        self.assertEqual(spec["hairProfile"]["compiler"]["componentIds"][1:],
+                         [f"hair-{g['id']}" for g in profile["groups"]])
+
+    def test_explicit_roots_array_emits_unique_masses_per_root(self) -> None:
+        profile = editable_profile()
+        profile["representationTier"] = "locks"
+        profile["groups"] = [{"id": "crown", "region": "crown",
+                              "roots": [{"u": 0.45, "v": 0.85},
+                                        {"u": 0.50, "v": 0.85},
+                                        {"u": 0.55, "v": 0.85}],
+                              "length": 0.4, "width": 0.25, "thickness": 0.2}]
+        spec = compile_hair_profile(head_spec(), profile=profile)
+        ids = spec["hairProfile"]["compiler"]["componentIds"]
+        self.assertEqual(ids, ["hair-shell", "hair-crown-1", "hair-crown-2", "hair-crown-3"])
+        self.assertEqual(spec["hairBuildGate"]["verdict"], "pass",
+                         spec["hairBuildGate"]["hardFailures"])
+        self.assertEqual(len(spec["hairBuildGate"]["perComponent"]), 4)
+        errors, _ = validate_spec(spec)
+        self.assertEqual(errors, [])
+
+    def test_strand_count_fans_a_single_root_in_masses_tier(self) -> None:
+        profile = editable_profile()
+        profile["representationTier"] = "masses"
+        profile["groups"] = [{"id": "crown", "region": "crown",
+                              "root": {"u": 0.5, "v": 0.85}, "strandCount": 3,
+                              "length": 0.4, "width": 0.25, "thickness": 0.2}]
+        spec = compile_hair_profile(head_spec(), profile=profile)
+        self.assertEqual(spec["hairProfile"]["compiler"]["componentIds"],
+                         ["hair-shell", "hair-crown-1", "hair-crown-2", "hair-crown-3"])
+        self.assertEqual(spec["hairBuildGate"]["verdict"], "pass",
+                         spec["hairBuildGate"]["hardFailures"])
+        errors, _ = validate_spec(spec)
+        self.assertEqual(errors, [])
+
+    def test_unsupported_group_primitive_is_rejected(self) -> None:
+        profile = editable_profile()
+        profile["groups"][0]["primitive"] = "lathe"
+        with self.assertRaises(HairCompileError) as ctx:
+            compile_hair_profile(head_spec(), profile=profile)
+        self.assertIn("'tapered-sweep'", str(ctx.exception))
+
+    def test_scalp_without_a_describable_surface_fails_loudly(self) -> None:
+        spec = head_spec()
+        spec["componentTree"][0]["primitive"] = "parametric-humanoid"
+        spec["componentTree"][0]["geometryDescriptor"] = {"humanoidTemplate": {}}
+        with self.assertRaises(HairCompileError) as ctx:
+            compile_hair_profile(spec, profile=editable_profile())
+        self.assertIn("cannot describe a hair surface", str(ctx.exception))
 
 
 class Cli(unittest.TestCase):

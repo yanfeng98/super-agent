@@ -2231,19 +2231,24 @@ def main(argv: list[str]) -> int:
         parser.error("--hair-calibration requires --hair-profile")
     if args.hair_profile is not None:
         try:
-            try:
-                from .compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
-            except ImportError:  # direct script execution
-                from compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
+            from .compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
+        except ImportError:  # direct script execution
+            from compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
 
+        try:
             profile = json.loads(args.hair_profile.expanduser().read_text(encoding="utf-8"))
-            calibration = (
-                json.loads(args.hair_calibration.expanduser().read_text(encoding="utf-8"))
-                if args.hair_calibration is not None else None
-            )
-            compiled = compile_hair_profile(spec, profile=profile, calibration=calibration)
         except (OSError, json.JSONDecodeError) as exc:
             parser.error(f"cannot read hair profile {args.hair_profile}: {exc}")
+        calibration = None
+        if args.hair_calibration is not None:
+            try:
+                calibration = json.loads(
+                    args.hair_calibration.expanduser().read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError) as exc:
+                parser.error(f"cannot read hair calibration {args.hair_calibration}: {exc}")
+        try:
+            compiled = compile_hair_profile(spec, profile=profile, calibration=calibration)
         except HairCompileError as exc:
             parser.error(str(exc))
         gate = compiled["hairBuildGate"]

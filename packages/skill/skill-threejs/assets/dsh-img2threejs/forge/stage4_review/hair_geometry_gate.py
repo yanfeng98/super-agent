@@ -370,12 +370,28 @@ def hair_geometry_gate(
             "calibrated": False,
         }
 
-    field = scaled_scalp_field(scalp)
-    hair_ids = (
+    try:
+        field = scaled_scalp_field(scalp)
+    except ValueError as exc:
+        return {
+            "schemaVersion": GATE_SCHEMA_VERSION,
+            "kind": "hair-geometry-build-gate",
+            "verdict": "fail",
+            "hardFailures": [f"scalp component {scalp_id!r} cannot describe a hair surface: {exc}"],
+            "softWarnings": [],
+            "calibrated": False,
+        }
+    hair_ids: list[str] = []
+    seen_hair_ids: set[str] = set()
+    candidates = (
         [str(cid) for cid in compiler.get("componentIds", []) if str(cid) in by_id]
         if compiler.get("componentIds")
         else [str(item["id"]) for item in components if str(item.get("role") or "").lower() == "hair"]
     )
+    for cid in candidates:
+        if cid not in seen_hair_ids:
+            seen_hair_ids.add(cid)
+            hair_ids.append(cid)
     hard: list[str] = []
     soft: list[str] = []
     all_points: list[Point] = []

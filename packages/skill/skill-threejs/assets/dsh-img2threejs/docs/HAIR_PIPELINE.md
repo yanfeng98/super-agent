@@ -108,6 +108,9 @@ flow overrides, length, width, thickness, curl and strand count. `masses[]` rema
 mass-level shorthand and is mutually exclusive with `groups[]`. Editing one group and recompiling
 regenerates only that group's named masses; `shell`, `standProud` and `calibration` govern the
 shared scalp layer and clearance.
+Each group compiles to one named `tapered-sweep` mass per root: `strandCount` fans a single
+`root` into numbered masses, an explicit `roots` array gives one mass per entry, and any other
+group primitive is rejected by the compiler because only `tapered-sweep` stations are emitted.
 
 **Roots are `(u, v)` on the scalp, never absolute positions.** An absolute root is a hard validation
 error. This is the same binding Blender uses for hair, where a curve root is a
@@ -148,9 +151,10 @@ are the only carriers left. A `rootTipGradient` emits vertex colours along the m
 those same vertices to `scalp_exposure`. The gate and the geometry are one point set, closing the
 gap where the old gate measured spec-derived points while the runtime march displaced vertices.
 
-`calibrate_hair_locks.py` measures taper ratio, cross-section aspect, tip radius and separated lock
-count from a multipart GLB with a named hair mesh; `derived_calibration()` supplies the derived
-head-height bounds explicitly marked `calibrated: false` until such a GLB exists.
+`calibrate_hair_locks.py` measures taper ratio, cross-section aspect and tip radius normalised by
+the head's own height, plus separated hair primitive count, from a multipart GLB with a named hair
+mesh; `derived_calibration()` supplies the derived head-height bounds explicitly marked
+`calibrated: false` until such a GLB exists.
 
 The hard/soft split is the point. A bald patch is always wrong; a coverage shortfall is often the
 right compromise. Conflating them is what produced the recorded regression: a shortfall was answered

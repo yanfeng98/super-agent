@@ -28,7 +28,8 @@ from calibrate_hair_locks import (  # noqa: E402
 )
 
 
-def make_glb(path: Path, *, head_name: str, hair_name: str, merged: bool = False) -> None:
+def make_glb(path: Path, *, head_name: str, hair_name: str, merged: bool = False,
+            hair_height: float = 1.0) -> None:
     """Write a tiny valid GLB with float32 POSITION accessors for a head and a hair lock."""
     head = [
         (-0.1, -0.5, -0.1), (0.1, -0.5, -0.1), (0.1, 0.5, -0.1), (-0.1, 0.5, -0.1),
@@ -36,8 +37,11 @@ def make_glb(path: Path, *, head_name: str, hair_name: str, merged: bool = False
     ]
     # A tapered lock: wide root at y=0, narrow tip at y=1.
     hair = [
-        (-0.04, 0.0, -0.02), (0.04, 0.0, -0.02), (0.04, 0.0, 0.02), (-0.04, 0.0, 0.02),
-        (-0.004, 1.0, -0.002), (0.004, 1.0, -0.002), (0.004, 1.0, 0.002), (-0.004, 1.0, 0.002),
+        (x, y * hair_height, z)
+        for x, y, z in [
+            (-0.04, 0.0, -0.02), (0.04, 0.0, -0.02), (0.04, 0.0, 0.02), (-0.04, 0.0, 0.02),
+            (-0.004, 1.0, -0.002), (0.004, 1.0, -0.002), (0.004, 1.0, 0.002), (-0.004, 1.0, 0.002),
+        ]
     ]
     points = head + hair
     bin_data = b"".join(struct.pack("<fff", *p) for p in points)
@@ -116,6 +120,16 @@ class Calibration(unittest.TestCase):
             self.assertEqual(thresholds["hairVertexCount"], 8)
             self.assertEqual(thresholds["headVertexCount"], 8)
 
+    def test_tip_radius_is_normalised_by_head_height(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "multipart.glb"
+            make_glb(path, head_name="Head", hair_name="Hair lock 01", hair_height=0.5)
+            report = calibrate_from_glb(path)
+            self.assertTrue(report["calibrated"])
+            threshold = report["thresholds"]["tipRadiusMax"]
+            self.assertAlmostEqual(threshold, 0.0045, places=4)
+            self.assertLess(threshold, 0.009)
+
     def test_cli_derived_mode(self) -> None:
         proc = subprocess.run(
             [sys.executable, str(FORGE / "stage1_intake" / "calibrate_hair_locks.py"),
@@ -124,6 +138,22 @@ class Calibration(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(json.loads(proc.stdout)["calibrated"])
+
+    def test_cli_derived_mode_needs_no_glb(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(FORGE / "stage1_intake" / "calibrate_hair_locks.py"), "--derived"],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(json.loads(proc.stdout)["calibrated"])
+
+    def test_cli_requires_a_glb_without_derived(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(FORGE / "stage1_intake" / "calibrate_hair_locks.py")],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("multipart GLB is required", proc.stderr)
 
     def test_cli_reports_a_merged_glb_failure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

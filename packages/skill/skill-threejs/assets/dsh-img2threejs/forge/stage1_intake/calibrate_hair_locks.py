@@ -140,7 +140,9 @@ def _slice_radius(points: Sequence[tuple[float, float, float]], lo: float, hi: f
     )
 
 
-def _primitive_metrics(points: Sequence[tuple[float, float, float]]) -> dict[str, float]:
+def _primitive_metrics(
+    points: Sequence[tuple[float, float, float]], head_height: float,
+) -> dict[str, float]:
     ys = [p[1] for p in points]
     height = max(ys) - min(ys)
     root_x, root_z = _slice_radius(points, 0.0, 0.12)
@@ -152,7 +154,7 @@ def _primitive_metrics(points: Sequence[tuple[float, float, float]]) -> dict[str
         "height": height,
         "taperRatio": tip / root if root > 1e-9 else 1.0,
         "aspect": max(mid_x, 1e-6) / max(mid_z, 1e-6),
-        "tipRadiusFraction": tip / height if height > 1e-9 else 1.0,
+        "tipRadiusFraction": tip / head_height if head_height > 1e-9 else 1.0,
     }
 
 
@@ -186,7 +188,7 @@ def calibrate_from_glb(
     metrics = []
     for label, pos in hair:
         points = _decode_positions(document, bin_payload, pos)
-        metrics.append((label, len(points), _primitive_metrics(points)))
+        metrics.append((label, len(points), _primitive_metrics(points, head_height)))
 
     aspects = [m["aspect"] for _, _, m in metrics]
     tip_fractions = [m["tipRadiusFraction"] for _, _, m in metrics]
@@ -220,11 +222,13 @@ def calibrate_from_glb(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("glb", type=Path, help="multipart GLB with separated hair and head meshes")
+    parser.add_argument("glb", type=Path, nargs="?", help="multipart GLB with separated hair and head meshes")
     parser.add_argument("--out", type=Path, help="write the hairCalibration JSON here")
     parser.add_argument("--derived", action="store_true", help="emit the derived, uncalibrated bounds instead")
     args = parser.parse_args(argv)
 
+    if args.glb is None and not args.derived:
+        parser.error("a multipart GLB is required unless --derived is set")
     try:
         report = derived_calibration() if args.derived else calibrate_from_glb(args.glb)
     except (HairCalibrationError, ValueError) as exc:

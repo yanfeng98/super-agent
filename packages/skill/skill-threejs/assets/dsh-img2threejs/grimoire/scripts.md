@@ -534,10 +534,11 @@ bare azimuth run on those same vertices. `validate_sculpt_spec.py` refuses a com
 `hairBuildGate` is missing or failed.
 
 ### stage1_intake/calibrate_hair_locks.py
-`stage1_intake/calibrate_hair_locks.py GLB [--out hair-calibration.json] [--derived]`
-Measures taper ratio, cross-section aspect, tip radius and separated lock count from a multipart
-GLB with named hair and head meshes; refuses a merged scan with `multipart-glb-required`. Without
-that evidence, `--derived` emits head-height bounds marked `calibrated: false`.
+`stage1_intake/calibrate_hair_locks.py [GLB] [--out hair-calibration.json] [--derived]`
+Measures taper ratio, cross-section aspect and tip radius normalised by the head's own height,
+plus separated hair primitive count, from a multipart GLB with named hair and head meshes; refuses
+a merged scan with `multipart-glb-required`. Without that evidence, `--derived` emits the derived
+head-height bounds marked `calibrated: false` and needs no GLB.
 
 ### Hair libraries (no CLI)
 - `_shared/scalp_field.py` — signed distance to a skull built as a stack of ellipse rings, derived
