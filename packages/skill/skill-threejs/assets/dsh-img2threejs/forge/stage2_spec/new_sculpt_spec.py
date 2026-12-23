@@ -17,9 +17,13 @@ from spec_augmentation import SpecAugmentationError, merge_spec_augmentation
 from pipeline_routing import resolve_pipeline_routing
 from status_banner import emit_status
 try:
-    from .named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
+    from . import parametric_humanoid
+    from .named_controls import (NamedControlError, apply_controls_to_anatomy,
+                                 controls_from_anatomy, normalize_control_payload)
 except ImportError:  # direct script execution
-    from named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
+    import parametric_humanoid
+    from named_controls import (NamedControlError, apply_controls_to_anatomy,
+                                controls_from_anatomy, normalize_control_payload)
 
 
 def slugify(value: str) -> str:
@@ -1181,26 +1185,112 @@ def apply_character_pose(component_tree: list, anatomy: dict | None) -> list[str
     return applied
 
 
+def make_parametric_character_component_tree(template: dict) -> list:
+    """Wrap a code-generated parametric humanoid template as one continuous componentTree.
+
+    The root is a hidden pivot; the single visible component carries the shared vertex, face, UV,
+    4-influence skin, landmark and morph-target buffers in `geometryDescriptor.humanoidTemplate`.
+    This replaces the primitive body-part component tree instead of adding another layer to it.
+    """
+    bounds = template["stats"]["bounds"]
+    width = bounds["max"][0] - bounds["min"][0]
+    height = bounds["max"][1] - bounds["min"][1]
+    depth = bounds["max"][2] - bounds["min"][2]
+    root = _cnode("root", "Character (root)", "box", None, (0, 0, 0), (1, 1, 1),
+                  material="hidden", role="body", level="macro", importance=1.0, anim_role="root")
+    body = _cnode(
+        "humanoid-body", "Parametric Humanoid Body and Face", "parametric-humanoid", "root",
+        (0, 0, 0), (round(width, 5), round(height, 5), round(depth, 5)),
+        material="skin", role="body", level="macro", importance=1.0, anim_role="root",
+        topology_class="continuous-sculpt",
+        topology_rationale=(
+            "Code-generated continuous parametric humanoid/face surface with one shared vertex, "
+            "UV, 4-influence skin and morph-target topology; not an assembly of primitive parts."
+        ),
+        transform_scale=(1.0, 1.0, 1.0),
+    )
+    body["geometryDescriptor"]["topologyIntent"] = "code-generated continuous parametric humanoid"
+    body["geometryDescriptor"]["humanoidTemplate"] = template
+    return [root, body]
+
+
+def derive_parametric_rig(template: dict) -> dict:
+    """Build a PLAN_1.5 bone-track rig from the template's own skinning skeleton."""
+    def chain_of(bone_id: str) -> str:
+        if bone_id in {"pelvis", "abdomen", "chest"}:
+            return "spine"
+        if bone_id in {"neck", "head"}:
+            return "head"
+        if "arm" in bone_id or "hand" in bone_id:
+            return "arm"
+        return "leg"
+
+    bones = [
+        {
+            "id": bone["id"],
+            "parent": bone["parent"],
+            "jointPos": [round(float(v), 6) for v in bone["jointPos"]],
+            "tipPos": [round(float(v), 6) for v in bone["tipPos"]],
+            "component": "humanoid-body",
+            "role": "skinned",
+            "chain": chain_of(bone["id"]),
+        }
+        for bone in template["bones"]
+    ]
+    return {
+        "bones": bones,
+        "source": "parametric-template",
+        "note": "Derived from the code-generated template's 4-influence skinning skeleton.",
+    }
+
+
 def apply_character_template(
     spec: dict,
     anatomy: dict | None = None,
     include_accessories: bool = False,
+    *,
+    parametric_template: bool = False,
+    face_controls: dict | None = None,
 ) -> dict:
     """Swap in the humanoid componentTree, character materials, build passes, and feature
-    targets. Object specs are untouched; only called when primaryDomain is character/hybrid."""
+    targets. Object specs are untouched; only called when primaryDomain is character/hybrid.
+
+    With `parametric_template=True`, the primitive component tree is replaced by one continuous
+    code-generated mesh driven by the named controls and optional face controls.
+    """
     if isinstance(anatomy, dict) and anatomy.get("controls") is not None:
         anatomy = apply_controls_to_anatomy(anatomy, anatomy["controls"])
         assessment = spec.setdefault("preSpecAssessment", {})
         assessment["anatomy"] = anatomy
-    spec["componentTree"] = make_character_component_tree(anatomy, include_accessories)
-    # Derived, never authored -- see derive_character_rig()'s docstring. Kept in step with
-    # the component tree by construction, so the skeleton cannot drift away from the parts.
-    spec["rig"] = derive_character_rig(spec["componentTree"])
-    # Strictly after the rig: a skeleton is bind-pose data, and derive_character_rig() now
-    # raises if handed a posed tree rather than mis-deriving it quietly.
-    posed = apply_character_pose(spec["componentTree"], anatomy)
-    if posed:
-        spec["rig"]["posedJoints"] = posed
+    if parametric_template:
+        controls_payload = controls_from_anatomy(anatomy)
+        values = {
+            record["name"]: record["value"]
+            for record in controls_payload["controls"]
+        }
+        template = parametric_humanoid.generate_template(values, face_controls)
+        spec["parametricTemplate"] = {
+            "kind": parametric_humanoid.KIND,
+            "schemaVersion": parametric_humanoid.SCHEMA_VERSION,
+            "provenance": dict(parametric_humanoid.PROVENANCE),
+            "controls": template["controls"],
+            "faceControls": template["faceControls"],
+            "landmarks": template["landmarks"],
+            "bones": template["bones"],
+            "stats": template["stats"],
+        }
+        spec["componentTree"] = make_parametric_character_component_tree(template)
+        spec["rig"] = derive_parametric_rig(template)
+    else:
+        spec["componentTree"] = make_character_component_tree(anatomy, include_accessories)
+        # Derived, never authored -- see derive_character_rig()'s docstring. Kept in step with
+        # the component tree by construction, so the skeleton cannot drift away from the parts.
+        spec["rig"] = derive_character_rig(spec["componentTree"])
+        # Strictly after the rig: a skeleton is bind-pose data, and derive_character_rig() now
+        # raises if handed a posed tree rather than mis-deriving it quietly.
+        posed = apply_character_pose(spec["componentTree"], anatomy)
+        if posed:
+            spec["rig"]["posedJoints"] = posed
     object_class = spec.setdefault("preSpecAssessment", {}).setdefault("objectClass", {})
     object_class["primaryDomain"] = "character"
     existing = {m.get("id"): m for m in spec.get("materials", []) if isinstance(m, dict)}
@@ -2015,6 +2105,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--controls", type=Path,
                         help="named-controls JSON from stage2_spec/named_controls.py init; derives anatomy "
                              "proportions, measurements and geometry from the named controls")
+    parser.add_argument("--parametric-template", action="store_true",
+                        help="Character template only: replace the primitive component tree with one "
+                             "continuous code-generated parametric humanoid/face mesh")
+    parser.add_argument("--face-controls", type=Path,
+                        help="Parametric template only: face-shape controls JSON (jawWidth, eyeSpacing, "
+                             "eyeLine, noseBase, mouthLine, noseProtrusion, browRidge, ...)")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
@@ -2068,7 +2164,20 @@ def main(argv: list[str]) -> int:
         anatomy = None
         if isinstance(assessment, dict) and isinstance(assessment.get("preSpecAssessment"), dict):
             anatomy = assessment["preSpecAssessment"].get("anatomy")
-        apply_character_template(spec, anatomy, include_accessories=args.accessories)
+        face_controls = None
+        if args.face_controls is not None:
+            try:
+                face_payload = json.loads(args.face_controls.expanduser().read_text(encoding="utf-8"))
+                face_controls = parametric_humanoid.normalize_face_controls(face_payload)
+            except (OSError, json.JSONDecodeError, parametric_humanoid.ParametricTemplateError) as exc:
+                parser.error(f"cannot read face controls {args.face_controls}: {exc}")
+        try:
+            apply_character_template(
+                spec, anatomy, include_accessories=args.accessories,
+                parametric_template=args.parametric_template, face_controls=face_controls,
+            )
+        except parametric_humanoid.ParametricTemplateError as exc:
+            parser.error(str(exc))
     if args.augmentation is not None:
         source = args.augmentation.expanduser()
         if not source.is_file():

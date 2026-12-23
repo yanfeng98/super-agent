@@ -37,6 +37,7 @@ if str(_SKILL_ROOT) not in sys.path:
 
 from forge.stage1_intake.camera_fitting_math import project_landmark  # noqa: E402
 from forge.stage1_intake.camera_fitting_types import CameraParameters, Point2, Point3  # noqa: E402
+from forge.stage2_spec import parametric_humanoid  # noqa: E402
 from forge.stage2_spec.named_controls import (  # noqa: E402
     CANONICAL_CONTROLS,
     NamedControlError,
@@ -139,141 +140,31 @@ def _resolve_values(values: Mapping[str, float]) -> dict[str, float]:
 
 
 def template_landmarks(values: Mapping[str, float]) -> dict[str, Point3]:
-    """World-space landmarks of the parametric humanoid template, in metres.
+    """World-space landmarks of the code-generated parametric humanoid template, in metres.
 
-    World axes follow the camera fitting convention: +X is the character's left, +Y is up and +Z
-    is forward toward the reference camera. The origin is on the floor between the feet.
+    Delegates to ``forge.stage2_spec.parametric_humanoid`` so the landmarks fitted here are the
+    exact anchors emitted on the generated mesh's vertex buffer. +X is the character's left, +Y
+    is up, +Z is forward toward the reference camera and the origin is on the floor between feet.
     """
     resolved = _resolve_values(values)
-    height_m = resolved["height"] / 1000.0
-    head_h = height_m * resolved["headHeight"] / 100.0
-    shoulder_w = height_m * resolved["shoulderWidth"] / 100.0
-    chest_d = height_m * resolved["chestDepth"] / 100.0
-    hip_w = height_m * resolved["hipWidth"] / 100.0
-    waist_w = hip_w * resolved["waistHipRatio"] / 100.0
-    leg_len = height_m * resolved["legLength"] / 100.0
-    face_w = head_h * resolved["faceWidth"] / 100.0
-    neck_len = 0.3 * head_h
-    face_landmarks = derive_anatomy_fields(resolved)["faceLandmarks"]
-
-    head_top_y = height_m
-    chin_y = head_top_y - head_h
-    eye_y = head_top_y - float(face_landmarks["eyeLine"]) * head_h
-    nose_base_y = head_top_y - float(face_landmarks["noseBase"]) * head_h
-    mouth_y = head_top_y - float(face_landmarks["mouthLine"]) * head_h
-    neck_y = chin_y - 0.5 * neck_len
-    shoulder_y = chin_y - neck_len
-    torso_span = shoulder_y - leg_len
-    waist_y = leg_len + 0.42 * torso_span
-    knee_y = leg_len * 0.52
-    ankle_y = max(0.0, leg_len * 0.06)
-    foot_y = max(0.0, leg_len * 0.03)
-
-    face_z = 0.42 * head_h
-    eye_z = 0.37 * head_h
-    mouth_z = 0.39 * head_h
-    nose_z = 0.46 * head_h
-    knee_x = 0.32 * hip_w
-    ankle_x = 0.30 * hip_w
-    eye_x = 0.24 * face_w
-
-    return {
-        "head-top": (0.0, head_top_y, 0.0),
-        "eye-left": (eye_x, eye_y, eye_z),
-        "eye-right": (-eye_x, eye_y, eye_z),
-        "nose-base": (0.0, nose_base_y, nose_z),
-        "mouth-line": (0.0, mouth_y, mouth_z),
-        "chin": (0.0, chin_y, face_z * 0.85),
-        "neck": (0.0, neck_y, 0.05 * chest_d),
-        "shoulder-left": (shoulder_w * 0.5, shoulder_y, 0.0),
-        "shoulder-right": (-shoulder_w * 0.5, shoulder_y, 0.0),
-        "waist-left": (waist_w * 0.5, waist_y, 0.0),
-        "waist-right": (-waist_w * 0.5, waist_y, 0.0),
-        "hip-left": (hip_w * 0.5, leg_len, 0.0),
-        "hip-right": (-hip_w * 0.5, leg_len, 0.0),
-        "knee-left": (knee_x, knee_y, 0.0),
-        "knee-right": (-knee_x, knee_y, 0.0),
-        "ankle-left": (ankle_x, ankle_y, 0.0),
-        "ankle-right": (-ankle_x, ankle_y, 0.0),
-        "foot-left": (ankle_x, foot_y, 0.05 * height_m),
-        "foot-right": (-ankle_x, foot_y, 0.05 * height_m),
-    }
-
-
-def _lerp(start: float, end: float, fraction: float) -> float:
-    clamped = min(1.0, max(0.0, fraction))
-    return start + (end - start) * clamped
+    return {name: tuple(point) for name, point in parametric_humanoid.landmark_positions(resolved).items()}
 
 
 def front_width_fraction(t: float, values: Mapping[str, float]) -> float:
-    """Approximate frontal silhouette width at normalized height `t` (0 sole, 1 crown), / stature."""
-    resolved = _resolve_values(values)
-    head_fraction = resolved["headHeight"] / 100.0
-    leg_fraction = resolved["legLength"] / 100.0
-    shoulder = resolved["shoulderWidth"] / 100.0
-    hip = resolved["hipWidth"] / 100.0
-    waist = hip * resolved["waistHipRatio"] / 100.0
-    face = head_fraction * resolved["faceWidth"] / 100.0
-    neck_len = 0.3 * head_fraction
-    chin_t = 1.0 - head_fraction
-    shoulder_t = chin_t - neck_len
-    leg_t = leg_fraction
-    torso_span = max(1e-6, shoulder_t - leg_t)
-    waist_t = leg_t + 0.42 * torso_span
-    if t <= leg_t:
-        bottom = max(0.02, 0.45 * hip)
-        return _lerp(bottom, 0.9 * hip, t / max(1e-6, leg_t))
-    if t <= waist_t:
-        return _lerp(hip, waist, (t - leg_t) / max(1e-6, waist_t - leg_t))
-    if t <= shoulder_t:
-        return _lerp(waist, shoulder, (t - waist_t) / max(1e-6, shoulder_t - waist_t))
-    if t <= chin_t:
-        return _lerp(shoulder, max(0.02, 0.32 * face), (t - shoulder_t) / max(1e-6, chin_t - shoulder_t))
-    return face
+    """Approximate frontal core silhouette width at normalized height `t` (0 sole, 1 crown), / stature."""
+    return parametric_humanoid.front_width_fraction(t, _resolve_values(values))
 
 
 def side_width_fraction(t: float, values: Mapping[str, float]) -> float:
-    """Approximate side silhouette depth at normalized height `t`, divided by stature."""
-    resolved = _resolve_values(values)
-    head_fraction = resolved["headHeight"] / 100.0
-    leg_fraction = resolved["legLength"] / 100.0
-    hip = resolved["hipWidth"] / 100.0
-    chest = resolved["chestDepth"] / 100.0
-    waist = hip * resolved["waistHipRatio"] / 100.0
-    face = head_fraction * resolved["faceWidth"] / 100.0
-    neck_len = 0.3 * head_fraction
-    chin_t = 1.0 - head_fraction
-    shoulder_t = chin_t - neck_len
-    leg_t = leg_fraction
-    torso_span = max(1e-6, shoulder_t - leg_t)
-    waist_t = leg_t + 0.42 * torso_span
-    hip_depth = max(0.02, 0.75 * hip)
-    waist_depth = max(0.02, 0.75 * waist)
-    neck_depth = max(0.015, 0.35 * face)
-    head_depth = max(0.03, 0.85 * head_fraction)
-    if t <= leg_t:
-        return _lerp(max(0.01, 0.35 * hip), hip_depth, t / max(1e-6, leg_t))
-    if t <= waist_t:
-        return _lerp(hip_depth, waist_depth, (t - leg_t) / max(1e-6, waist_t - leg_t))
-    if t <= shoulder_t:
-        return _lerp(waist_depth, max(waist_depth, chest), (t - waist_t) / max(1e-6, shoulder_t - waist_t))
-    if t <= chin_t:
-        return _lerp(max(waist_depth, chest), neck_depth, (t - shoulder_t) / max(1e-6, chin_t - shoulder_t))
-    return head_depth
+    """Approximate side core silhouette depth at normalized height `t`, divided by stature."""
+    return parametric_humanoid.side_width_fraction(t, _resolve_values(values))
 
 
 def predict_profiles(values: Mapping[str, float], bands: int = DEFAULT_BANDS) -> dict[str, list[float]]:
     """Sample the front (lateral width) and side (depth) silhouette profiles at band centres."""
     if not isinstance(bands, int) or isinstance(bands, bool) or bands <= 0:
         raise ValueError(f"bands must be a positive integer, got {bands!r}")
-    resolved = _resolve_values(values)
-    front: list[float] = []
-    side: list[float] = []
-    for index in range(bands):
-        t = (index + 0.5) / bands
-        front.append(front_width_fraction(t, resolved))
-        side.append(side_width_fraction(t, resolved))
-    return {"front": front, "side": side}
+    return parametric_humanoid.predict_profiles(_resolve_values(values), bands)
 
 
 def normalize_profile(raw: Any, expected_bands: int | None = None, *, label: str = "profile") -> list[float]:
@@ -672,6 +563,11 @@ def fit_character_controls(
     return {
         "schemaVersion": SCHEMA_VERSION,
         "kind": KIND,
+        "template": {
+            "kind": parametric_humanoid.KIND,
+            "schemaVersion": parametric_humanoid.SCHEMA_VERSION,
+            "provenance": dict(parametric_humanoid.PROVENANCE),
+        },
         "controls": {
             "input": payload,
             "fitted": fitted,

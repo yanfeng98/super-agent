@@ -34,6 +34,13 @@ DOMAIN: Final[dict[str, Any]] = {
             " --side-image refs/profile.png --controls-out fitted-controls.json --json"
             " (a single-view fit remains a plausibility check)",
         ),
+        (
+            "character-parametric-template",
+            "python3 {base}/forge/stage2_spec/parametric_humanoid.py generate --controls fitted-controls.json"
+            " --out parametric-template.json"
+            " (pass --parametric-template to new_sculpt_spec.py so the fitted controls drive the "
+            "continuous code-generated humanoid/face mesh)",
+        ),
     ),
     "setupAnchorBefore": "local-spec-search",
 }

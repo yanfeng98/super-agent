@@ -1866,6 +1866,11 @@ def geometry_for(
         # the descriptor (default box); guard against self-reference so we never recurse.
         base = resolve_instanced_cluster_base(primitive, descriptor, VALID_PRIMITIVES)
         return geometry_for(base, component, subdivision_requested, seg)
+    if primitive == "parametric-humanoid":
+        template = descriptor.get("humanoidTemplate")
+        if not isinstance(template, dict):
+            raise GeometryNotImplementedError(primitive)
+        return f"buildParametricHumanoidGeometry({json_literal(template)})"
     raise GeometryNotImplementedError(primitive)
 
 
@@ -2296,6 +2301,39 @@ def _rig_weight_function_lines(spec: dict[str, Any], ordered: list[dict[str, Any
         "    skinned.frustumCulled = false;",
         "    boundCount += 1;",
         "  }",
+        *(
+            [
+                "  // Parametric humanoid meshes carry their own 4-influence weights from",
+                "  // forge/stage2_spec/parametric_humanoid.py. Bind them to the same skeleton",
+                "  // without recomputing weights from positions.",
+                f"  for (const componentId of {json.dumps(parametric_skin_ids)}) {{",
+                "    const mesh = meshes[componentId];",
+                "    if (!mesh) continue;",
+                "    mesh.updateWorldMatrix(true, false);",
+                "    if (mesh.geometry.userData.worldBaked) {",
+                "      throw new Error(`geometry for '${componentId}' is already world-baked; build a fresh factory instead of re-binding.`);",
+                "    }",
+                "    mesh.geometry.applyMatrix4(mesh.matrixWorld);",
+                "    mesh.geometry.userData.worldBaked = true;",
+                "    root.add(mesh);",
+                "    mesh.position.set(0, 0, 0);",
+                "    mesh.quaternion.identity();",
+                "    mesh.scale.set(1, 1, 1);",
+                "    mesh.updateMatrixWorld(true);",
+                "    const skinned = mesh as THREE.SkinnedMesh;",
+                "    if (!skinned.isSkinnedMesh) continue;",
+                "    skinned.bind(skeleton, new THREE.Matrix4());",
+                "    skinned.frustumCulled = false;",
+                "    skinnedMeshNames.push(componentId);",
+                "    boundCount += 1;",
+                "  }",
+            ]
+            if (parametric_skin_ids := [
+                str(c.get("id"))
+                for c in spec.get("componentTree", [])
+                if isinstance(c, dict) and c.get("primitive") == "parametric-humanoid" and c.get("id")
+            ]) else []
+        ),
         *restore_pose_lines,
     ]
 
@@ -2910,6 +2948,77 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
                 "",
             ]
         )
+    if "parametric-humanoid" in used_primitives:
+        lines.extend([
+            "// Code-generated continuous parametric humanoid/face template: one shared vertex,",
+            "// UV, 4-influence skin and relative morph-target buffer, with no external assets.",
+            "type ParametricHumanoidTemplate = {",
+            "  vertices: number[][];",
+            "  faces: number[][];",
+            "  uvs: number[][];",
+            "  skinIndices: number[][];",
+            "  skinWeights: number[][];",
+            "  boneNames: string[];",
+            "  morphTargets: { name: string; relative: boolean; deltas: number[][] }[];",
+            "  shells: { name: string; faceStart: number; faceEnd: number }[];",
+            "};",
+            "function buildParametricHumanoidGeometry(",
+            "  template: ParametricHumanoidTemplate,",
+            "): THREE.BufferGeometry {",
+            "  const vertexCount = template.vertices.length;",
+            "  const positions = new Float32Array(vertexCount * 3);",
+            "  const uvs = new Float32Array(vertexCount * 2);",
+            "  const skinIndices = new Uint16Array(vertexCount * 4);",
+            "  const skinWeights = new Float32Array(vertexCount * 4);",
+            "  for (let v = 0; v < vertexCount; v += 1) {",
+            "    const point = template.vertices[v] ?? [0, 0, 0];",
+            "    const uv = template.uvs[v] ?? [0, 0];",
+            "    const indices = template.skinIndices[v] ?? [0, 0, 0, 0];",
+            "    const weights = template.skinWeights[v] ?? [1, 0, 0, 0];",
+            "    positions[v * 3] = point[0] ?? 0;",
+            "    positions[v * 3 + 1] = point[1] ?? 0;",
+            "    positions[v * 3 + 2] = point[2] ?? 0;",
+            "    uvs[v * 2] = uv[0] ?? 0;",
+            "    uvs[v * 2 + 1] = uv[1] ?? 0;",
+            "    for (let slot = 0; slot < 4; slot += 1) {",
+            "      skinIndices[v * 4 + slot] = indices[slot] ?? 0;",
+            "      skinWeights[v * 4 + slot] = weights[slot] ?? 0;",
+            "    }",
+            "  }",
+            "  const indexArray = new Uint32Array(template.faces.length * 3);",
+            "  for (let f = 0; f < template.faces.length; f += 1) {",
+            "    const face = template.faces[f] ?? [0, 0, 0];",
+            "    indexArray[f * 3] = face[0] ?? 0;",
+            "    indexArray[f * 3 + 1] = face[1] ?? 0;",
+            "    indexArray[f * 3 + 2] = face[2] ?? 0;",
+            "  }",
+            "  const geometry = new THREE.BufferGeometry();",
+            "  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));",
+            "  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));",
+            "  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));",
+            "  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));",
+            "  geometry.setIndex(new THREE.BufferAttribute(indexArray, 1));",
+            "  geometry.computeVertexNormals();",
+            "  geometry.morphTargetsRelative = true;",
+            "  geometry.morphAttributes.position = [];",
+            "  for (const target of template.morphTargets) {",
+            "    const deltas = new Float32Array(vertexCount * 3);",
+            "    for (const delta of target.deltas) {",
+            "      const index = delta[0] ?? 0;",
+            "      deltas[index * 3] = delta[1] ?? 0;",
+            "      deltas[index * 3 + 1] = delta[2] ?? 0;",
+            "      deltas[index * 3 + 2] = delta[3] ?? 0;",
+            "    }",
+            "    const attribute = new THREE.Float32BufferAttribute(deltas, 3);",
+            "    attribute.name = target.name;",
+            "    geometry.morphAttributes.position.push(attribute);",
+            "  }",
+            "  geometry.userData.boneNames = template.boneNames;",
+            "  geometry.userData.shells = template.shells;",
+            "  return geometry;",
+            "}",
+            "",
+        ])
 
     lines.extend(
         [
@@ -3662,9 +3771,14 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
                 # radius/length from the measured endpoints, so it is not re-scaled here.
                 # Every other primitive is authored unit-sized in geometry_for(); its real
                 # dimensions are applied to the vertex data now, not to the pivot's .scale.
-                f"  if (!{endpoint_var}) {{",
-                f"    {component_var}Geometry.scale({scale_vector(component, transform)});",
-                "  }",
+                *(
+                    [
+                        f"  if (!{endpoint_var}) {{",
+                        f"    {component_var}Geometry.scale({scale_vector(component, transform)});",
+                        "  }",
+                    ]
+                    if primitive != "parametric-humanoid" else []
+                ),
                 # After the scale, so the ramp spans the mass's real extent rather than its unit
                 # extent, and before the mesh, so the colour attribute exists when the material
                 # reads it.
@@ -3908,6 +4022,20 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         [
             "",
             "  root.userData.sculptRuntime = { nodes, meshes, sockets, colliders, destructionGroups } satisfies ProceduralModelRuntime;",
+            *(
+                [f"  root.userData.parametricTemplate = {json_literal(parametric_summary)};"]
+                if isinstance(spec.get("parametricTemplate"), dict)
+                and isinstance((parametric_summary := {
+                    **spec["parametricTemplate"],
+                    "morphTargetNames": [
+                        target.get("name")
+                        for component in all_components
+                        if component.get("primitive") == "parametric-humanoid"
+                        for target in (component.get("geometryDescriptor") or {})
+                        .get("humanoidTemplate", {}).get("mesh", {}).get("morphTargets", [])
+                    ],
+                }), dict) else []
+            ),
             f"  root.userData.lookDevTargets = {json_literal(look_dev_targets)};",
             "  root.userData.actionReadiness = {",
             "    note: 'Use root.userData.sculptRuntime.nodes for transforms, sockets for attachments, colliders for physics proxies, and destructionGroups for breakable sets.',",

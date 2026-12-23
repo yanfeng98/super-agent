@@ -124,8 +124,15 @@ KNOWN_DEFECT_WELDED_COUNTS = {
     "ground-blade": {"boundary": 6, "nonManifold": 0},
 }
 
+# `parametric-humanoid` is a code-generated continuous template whose geometry lives in
+# geometryDescriptor.humanoidTemplate, not a standalone primitive constructor; its own
+# invariants are covered in test_parametric_humanoid.py.
+EXCLUDED_FROM_PRIMITIVE_PROBE = {"parametric-humanoid"}
+PROBED_PRIMITIVES = sorted(set(PRIMITIVES) - EXCLUDED_FROM_PRIMITIVE_PROBE)
+
 assert set(PRIMITIVES) == (
     EXPECTED_WELDED_WATERTIGHT | EXPECTED_OPEN_BY_DESIGN | set(KNOWN_DEFECT_WELDED_COUNTS)
+    | EXCLUDED_FROM_PRIMITIVE_PROBE
 ), "every VALID_PRIMITIVES entry must be categorized in this test file"
 
 
@@ -154,7 +161,7 @@ def build_probe_spec() -> dict:
             "transform": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]},
         }
     ]
-    for index, primitive in enumerate(PRIMITIVES):
+    for index, primitive in enumerate(PROBED_PRIMITIVES):
         component = {
             "id": f"probe-{primitive}", "name": f"Probe {primitive}", "level": "macro", "role": "body",
             "primitive": primitive, "parent": None, "material": "clay",
@@ -326,7 +333,7 @@ class PrimitiveWatertightnessTest(unittest.TestCase):
         if compile_result.returncode != 0:
             raise RuntimeError(f"FAIL CLOSED: tsc did not compile the emitted module: {compile_result.stderr}")
 
-        eval_script = _EVAL_SCRIPT.replace("__PRIMITIVES_JSON__", json.dumps(PRIMITIVES))
+        eval_script = _EVAL_SCRIPT.replace("__PRIMITIVES_JSON__", json.dumps(PROBED_PRIMITIVES))
         runtime = subprocess.run(
             ["node", "--input-type=module", "--eval", eval_script],
             cwd=work_dir, capture_output=True, text=True,
@@ -343,7 +350,7 @@ class PrimitiveWatertightnessTest(unittest.TestCase):
         cls._tempdir_ctx.cleanup()
 
     def test_every_valid_primitive_was_measured(self) -> None:
-        for primitive in PRIMITIVES:
+        for primitive in PROBED_PRIMITIVES:
             self.assertIn(primitive, self.result, f"{primitive} produced no mesh to measure")
             self.assertNotIn("error", self.result[primitive], self.result[primitive])
 

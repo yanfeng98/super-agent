@@ -69,6 +69,7 @@ VALID_PRIMITIVES = {
     "tapered-sweep",
     "plane-card",
     "instanced-cluster",
+    "parametric-humanoid",
 }
 VALID_COMPONENT_LEVELS = {"macro", "meso", "micro"}
 # Roles that are expected to declare `standProud`. Hair is the only one so far, and it earned the
@@ -1483,6 +1484,21 @@ def validate_components(
             errors.append(
                 f"component {component_id!r} primitive must be one of: {', '.join(sorted(VALID_PRIMITIVES))}"
             )
+        if primitive == "parametric-humanoid":
+            descriptor = component.get("geometryDescriptor")
+            if not isinstance(descriptor, dict) or "humanoidTemplate" not in descriptor:
+                errors.append(
+                    f"component {component_id!r} requires geometryDescriptor.humanoidTemplate"
+                )
+            else:
+                try:
+                    from parametric_humanoid import (  # noqa: PLC0415
+                        ParametricTemplateError,
+                        validate_template,
+                    )
+                    validate_template(descriptor["humanoidTemplate"])
+                except (ImportError, ParametricTemplateError) as exc:
+                    errors.append(f"component {component_id!r} invalid humanoidTemplate: {exc}")
         # Plan 1.5: recessed-feature gate runs unconditionally (not schema-version gated like
         # topologyClass below) -- a flat patch faking a socket is a defect at any schema version.
         validate_recessed_feature_topology(component_id, component, errors)

@@ -115,7 +115,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # staleness in summary/status, Game Studio hash/unfinished-check/stale-review export,
 # accept-exception summary verification, partReviewSummary verdict consistency, and
 # required-evidence guidance for part-and-revision reviews.
-COLLECTED_FLOOR = 1545
+# 1545 -> 1560 for the code-generated parametric humanoid/face template: test_parametric_humanoid.py
+# (15: deterministic buffers, skin weights, outward normals, landmark/fitter parity, face controls,
+# canonical extremes, validation, morph targets, silhouette profiles, CLI, spec/rig derivation,
+# factory emission, helper omission, validator rejection and fitter provenance).
+COLLECTED_FLOOR = 1560
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

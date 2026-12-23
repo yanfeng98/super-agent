@@ -244,6 +244,21 @@ controls and derived `anatomy` (proportions, millimetre measurements, face landm
 `from-anatomy SPEC [--height-mm MM]` seeds controls from recorded anatomy ratios. `new_sculpt_spec.py
 --controls CONTROLS` applies the controls before generating the humanoid template.
 
+## stage2_spec/parametric_humanoid.py
+`stage2_spec/parametric_humanoid.py generate|validate|landmarks [--controls CONTROLS|--spec SPEC]
+[--face-controls FACE.json] [--out FILE] [--json]`
+Generates the code-only continuous parametric humanoid/face template from the canonical named
+controls plus optional face controls (`jawWidth`, `cheekboneWidth`, `eyeSpacing`, `eyeLine`,
+`noseBase`, `mouthLine`, `noseProtrusion`, `browRidge`, `jawDepth`). Output carries one shared
+vertex/face/UV buffer, 4-influence skin weights over 17 bones, the 19 canonical landmark anchors
+(12 surface vertices pinned to exact fitted coordinates, 7 skeletal joints), and sparse relative
+facial morph targets (`jawOpen`, `blink`, `smile`, `browRaise`). `validate` checks geometry,
+UVs, weight normalization, landmark positions and morph deltas; `landmarks` prints the 19
+world-space landmark positions. No external weights or art assets are used. `new_sculpt_spec.py
+--character --parametric-template [--controls CONTROLS] [--face-controls FACE.json]` embeds the
+template as a single `parametric-humanoid` component and derives the skeleton from its bones;
+`character_control_fit.py` fits against the same landmark and profile math.
+
 ## stage4_review/character_control_fit.py
 `stage4_review/character_control_fit.py --controls CONTROLS|--spec SPEC [--landmarks ANATOMY.json
 --camera CAMERA.json] [--front-profile JSON|--front-image PNG] [--side-profile JSON|--side-image PNG]

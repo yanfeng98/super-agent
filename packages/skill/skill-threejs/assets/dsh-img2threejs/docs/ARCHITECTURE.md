@@ -98,6 +98,14 @@ the ObjectSculptSpec, render evidence, review history, and deterministic gates s
   and face landmarks, and `character_control_fit.py` fits unlocked controls with bounded ± probes
   against landmark reprojection and front/side silhouette gaps while protecting neighboring body
   regions. Every probe and before/after value is recorded; locked controls are never proposed.
+- **Parametric humanoid/face template** — `parametric_humanoid.py` generates a continuous code-only
+  surface from the canonical named controls plus optional face controls (`jawWidth`, `eyeSpacing`,
+  `eyeLine`, `noseBase`, `mouthLine`, `noseProtrusion`, `browRidge`, `jawDepth`, ...), with one
+  shared vertex/face/UV buffer, 4-influence skin weights over 17 bones, 19 landmark anchors and
+  four relative facial morph targets. `new_sculpt_spec.py --character --parametric-template`
+  replaces the primitive component tree with this single component; the factory emits the geometry
+  and binds its authored weights, and `character_control_fit.py` optimizes the same landmark and
+  profile math. No external template weights are used.
 - **Rig payload** — for character builds, the joint/parent/matrix payload is validated before a `THREE.Skeleton` is bound. It proves structural integrity only; pose stress and likeness stay separate gates.
 
 The ordering matters more than the list. Everything measurable on geometry runs *before* the browser,
@@ -156,6 +164,7 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage1_intake/build_detail_inventory.py` | Slice the reference into zones and scaffold a detail inventory. |
 | `stage1_intake/extract_landmarks.py` | Overlay a landmark grid and scaffold an anatomy block plus 19 named 2D landmark placeholders for characters. |
 | `stage2_spec/named_controls.py` | Validate named character controls (physical units, bounds, defaults, locks) and derive `anatomy` proportions, millimetre measurements and face landmarks. |
+| `stage2_spec/parametric_humanoid.py` | Generate and validate the continuous parametric humanoid/face template (shared buffers, 4-influence skin weights, landmark anchors, facial morph targets) from named and face controls. |
 | `stage4_review/character_control_fit.py` | Fit unlocked named controls with bounded ± probes against landmark reprojection and front/side silhouette gaps, recording before/after values and protected-region checks. |
 | `stage1_intake/solve_camera_pose.py` | Emit a reference-camera block so the render can be camera-matched. |
 | `stage1_intake/delight_albedo.py` | Approximate a neutral albedo from the photo before texture projection. |
