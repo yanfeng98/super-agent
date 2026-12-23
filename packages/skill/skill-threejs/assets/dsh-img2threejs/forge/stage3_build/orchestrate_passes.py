@@ -157,6 +157,7 @@ def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
         evidence.append("browser render screenshot from your agent's browser/screenshot tool")
         evidence.append("side-by-side reference/render comparison sheet for AI vision review")
         evidence.append("matching-view review with approved reference views and per-branch matched views")
+        evidence.append("part-and-revision review with REWORK/UNVERIFIED/PASS verdicts for every part (forge/stage4_review/part_revision_review.py)")
         # Silhouette IoU is computed from the ~11% of figure cells on the outline. A model with its
         # face deleted scored 0.8803 against the finished face's 0.8803 -- so an outline score is
         # not evidence about anything inside the outline, and a loop optimising it will spend its

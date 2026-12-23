@@ -243,6 +243,12 @@ def validate_user_exception(exception: object) -> list[str]:
         failures.append(f"user exception {error}")
     if not isinstance(exception.get("revisionId"), str) or not exception["revisionId"].strip():
         failures.append("user exception revisionId is required")
+    for field in ("renderSha256", "modelSha256", "referenceSetSha256"):
+        value = exception.get(field)
+        if value not in (None, "") and not is_sha256(value):
+            failures.append(f"user exception {field} must be a 64-character lowercase hex SHA-256")
+    if not (is_sha256(exception.get("renderSha256")) or is_sha256(exception.get("modelSha256"))):
+        failures.append("user exception must bind at least one of renderSha256 or modelSha256")
     verdict = exception.get("acceptedVerdict")
     if verdict not in {"REWORK", "UNVERIFIED"}:
         failures.append("user exception acceptedVerdict must be REWORK or UNVERIFIED, never PASS")
@@ -269,12 +275,25 @@ def validate_user_exception(exception: object) -> list[str]:
     return failures
 
 
+def exception_matches_revision(exception: dict[str, Any], revision: dict[str, Any]) -> bool:
+    """Return whether every hash bound on the exception still matches the revision."""
+    for field in ("renderSha256", "modelSha256", "referenceSetSha256"):
+        bound = exception.get(field)
+        current = revision.get(field)
+        bound_hash = bound.strip().lower() if is_sha256(bound) else None
+        current_hash = current.strip().lower() if is_sha256(current) else None
+        if bound_hash != current_hash and (bound_hash is not None or current_hash is not None):
+            return False
+    return True
+
+
 def accepted_exception_for(
     exceptions: list[dict[str, Any]],
     *,
     part_id: str,
     revision_id: str,
     verdict: str,
+    revision: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Return the current user exception covering this part, revision and verdict."""
     for exception in exceptions:
@@ -284,6 +303,7 @@ def accepted_exception_for(
             exception["partId"] == part_id
             and exception["revisionId"] == revision_id
             and exception["acceptedVerdict"] == verdict
+            and (revision is None or exception_matches_revision(exception, revision))
         ):
             return exception
     return None
@@ -304,7 +324,7 @@ def part_review_gate_failures(
         if verdict == "PASS":
             continue
         part_id = normalize_part_id(part["partId"])
-        if accepted_exception_for(carried, part_id=part_id, revision_id=revision_id, verdict=verdict):
+        if accepted_exception_for(carried, part_id=part_id, revision_id=revision_id, verdict=verdict, revision=report["revision"]):
             continue
         failures.append(f"part {part_id!r} is {verdict} on revision {revision_id!r}")
     return failures
@@ -336,9 +356,23 @@ def refresh_part_review_summary(
     for exception in exceptions or []:
         if validate_user_exception(exception):
             raise PartRevisionReviewError("; ".join(validate_user_exception(exception)))
-        key = (exception["partId"], exception["revisionId"], exception["acceptedVerdict"])
+        key = (
+            exception["partId"],
+            exception["revisionId"],
+            exception["acceptedVerdict"],
+            str(exception.get("renderSha256") or "").strip().lower(),
+            str(exception.get("modelSha256") or "").strip().lower(),
+            str(exception.get("referenceSetSha256") or "").strip().lower(),
+        )
         if not any(
-            (item.get("partId"), item.get("revisionId"), item.get("acceptedVerdict")) == key
+            (
+                item.get("partId"),
+                item.get("revisionId"),
+                item.get("acceptedVerdict"),
+                str(item.get("renderSha256") or "").strip().lower(),
+                str(item.get("modelSha256") or "").strip().lower(),
+                str(item.get("referenceSetSha256") or "").strip().lower(),
+            ) == key
             for item in merged
         ):
             merged.append(dict(exception))
@@ -348,6 +382,7 @@ def refresh_part_review_summary(
         exception
         for exception in merged
         if exception.get("revisionId") == revision_id
+        and exception_matches_revision(exception, revision)
         and any(
             exception.get("partId") == part.get("partId")
             and exception.get("acceptedVerdict") == part.get("verdict")
@@ -358,7 +393,7 @@ def refresh_part_review_summary(
     for part in report["parts"]:
         part_id = normalize_part_id(part["partId"])
         exception = accepted_exception_for(
-            carried, part_id=part_id, revision_id=revision_id, verdict=part["verdict"]
+            carried, part_id=part_id, revision_id=revision_id, verdict=part["verdict"], revision=revision
         )
         parts.append(
             {
@@ -374,6 +409,7 @@ def refresh_part_review_summary(
         "revisionId": revision_id,
         "renderSha256": revision.get("renderSha256", ""),
         "modelSha256": revision.get("modelSha256", ""),
+        "referenceSetSha256": revision.get("referenceSetSha256", ""),
         "parts": parts,
         "qualityVerdict": verdict,
         "carriedExceptions": carried,
@@ -394,7 +430,7 @@ def part_review_ok(entry: dict[str, Any]) -> bool:
         return False
     if not isinstance(exceptions, list) or any(validate_user_exception(item) for item in exceptions):
         return False
-    if verdict == "PASS" and not all(part["verdict"] == "PASS" for part in report["parts"]):
+    if verdict != quality_verdict(report, exceptions):
         return False
     return not part_review_gate_failures(report, exceptions)
 
@@ -405,6 +441,7 @@ def stale_summary_failures(
     revision_id: str | None = None,
     render_sha256: str | None = None,
     model_sha256: str | None = None,
+    reference_set_sha256: str | None = None,
 ) -> list[str]:
     """Report prior verdicts invalidated by a new revision or changed artifact hash."""
     if not isinstance(summary, dict):
@@ -422,4 +459,8 @@ def stale_summary_failures(
     if is_sha256(bound_model) and model_sha256 is not None:
         if bound_model.lower() != model_sha256.lower():
             failures.append("part review is stale: model changed; re-review the current revision")
+    bound_reference = summary.get("referenceSetSha256")
+    if is_sha256(bound_reference) and reference_set_sha256 is not None:
+        if bound_reference.lower() != reference_set_sha256.lower():
+            failures.append("part review is stale: reference-set.json changed; re-review the current revision")
     return failures

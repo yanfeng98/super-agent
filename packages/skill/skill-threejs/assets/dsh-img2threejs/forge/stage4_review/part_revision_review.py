@@ -26,6 +26,8 @@ from part_revision_policy import (  # noqa: E402
     PartRevisionReviewError,
     accepted_exception_for,
     check_report_freshness,
+    exception_matches_revision,
+    is_sha256,
     normalize_part_id,
     normalize_verdict,
     part_review_gate_failures,
@@ -176,12 +178,28 @@ def cmd_accept_exception(args: argparse.Namespace) -> int:
     unfinished = []
     if part_record:
         unfinished = list(part_record.get("visibleDifferences") or []) + list(part_record.get("missingEvidence") or [])
+    render_sha256 = (args.render_sha256 or revision.get("renderSha256", "") or "").strip().lower()
+    model_sha256 = (args.model_sha256 or revision.get("modelSha256", "") or "").strip().lower()
+    reference_sha256 = (
+        args.reference_set_sha256 or revision.get("referenceSetSha256", "") or ""
+    ).strip().lower()
+    for field, value in (
+        ("renderSha256", render_sha256),
+        ("modelSha256", model_sha256),
+        ("referenceSetSha256", reference_sha256),
+    ):
+        if value and not is_sha256(value):
+            raise ValueError(f"{field} must be a 64-character lowercase hex SHA-256")
+        bound = revision.get(field)
+        if value and is_sha256(bound) and value != bound.strip().lower():
+            raise ValueError(f"{field} disagrees with the report revision; re-review the current revision")
     exception = {
         "kind": EXCEPTION_KIND,
         "partId": part_id,
         "revisionId": revision_id,
-        "renderSha256": args.render_sha256 or revision.get("renderSha256", ""),
-        "modelSha256": args.model_sha256 or revision.get("modelSha256", ""),
+        "renderSha256": render_sha256,
+        "modelSha256": model_sha256,
+        "referenceSetSha256": reference_sha256,
         "acceptedVerdict": verdict,
         "qualityVerdict": verdict,
         "acceptedAs": "user",
@@ -196,9 +214,16 @@ def cmd_accept_exception(args: argparse.Namespace) -> int:
     if failures:
         raise ValueError("; ".join(failures))
     exceptions = spec_exceptions(spec)
-    key = (part_id, revision_id, verdict)
+    key = (part_id, revision_id, verdict, render_sha256, model_sha256, reference_sha256)
     if not any(
-        (item.get("partId"), item.get("revisionId"), item.get("acceptedVerdict")) == key
+        (
+            item.get("partId"),
+            item.get("revisionId"),
+            item.get("acceptedVerdict"),
+            str(item.get("renderSha256") or "").strip().lower(),
+            str(item.get("modelSha256") or "").strip().lower(),
+            str(item.get("referenceSetSha256") or "").strip().lower(),
+        ) == key
         for item in exceptions
     ):
         exceptions.append(exception)
@@ -208,10 +233,34 @@ def cmd_accept_exception(args: argparse.Namespace) -> int:
     else:
         summary = spec.get("partReviewSummary")
         if isinstance(summary, dict) and summary.get("revisionId") == revision_id:
+            summary_parts = summary.get("parts")
+            if not isinstance(summary_parts, list) or not any(
+                isinstance(part, dict)
+                and part.get("partId") == part_id
+                and part.get("verdict") == verdict
+                for part in summary_parts
+            ):
+                raise ValueError(
+                    f"no {verdict} verdict for part {part_id!r} in partReviewSummary; "
+                    "supply --report to accept an exception"
+                )
             summary["carriedExceptions"] = [
                 item for item in exceptions if item.get("revisionId") == revision_id
+                and exception_matches_revision(item, summary)
             ]
             summary["qualityVerdict"] = "EXCEPTION-ACCEPTED"
+            for part in summary_parts:
+                if not isinstance(part, dict):
+                    continue
+                match = accepted_exception_for(
+                    exceptions,
+                    part_id=part.get("partId"),
+                    revision_id=revision_id,
+                    verdict=part.get("verdict"),
+                    revision=summary,
+                )
+                part["acceptedByUser"] = match is not None
+                part["exceptionReason"] = match["reason"] if match else ""
     output = args.spec if args.in_place else (args.out.expanduser().resolve() if args.out else None)
     payload = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
     if output:
@@ -227,9 +276,15 @@ def cmd_status(args: argparse.Namespace) -> int:
     spec = load_spec(args.spec)
     summary = spec.get("partReviewSummary")
     exceptions = spec_exceptions(spec)
-    current_revision = (summary or {}).get("revisionId", "") if isinstance(summary, dict) else ""
-    carried = [item for item in exceptions if item.get("revisionId") == current_revision]
-    stale = [item for item in exceptions if item.get("revisionId") != current_revision]
+    current_revision = summary.get("revisionId", "") if isinstance(summary, dict) else ""
+    summary_revision = summary if isinstance(summary, dict) else {}
+    carried = [
+        item
+        for item in exceptions
+        if item.get("revisionId") == current_revision
+        and exception_matches_revision(item, summary_revision)
+    ]
+    stale = [item for item in exceptions if item not in carried]
     stale_history = []
     for entry in spec.get("reviewHistory", []):
         if not isinstance(entry, dict) or not isinstance(entry.get("partReview"), dict):
@@ -245,7 +300,10 @@ def cmd_status(args: argparse.Namespace) -> int:
                 }
             )
     staleness = stale_summary_failures(
-        summary, render_sha256=args.render_sha256, model_sha256=args.model_sha256
+        summary,
+        render_sha256=args.render_sha256,
+        model_sha256=args.model_sha256,
+        reference_set_sha256=args.reference_set_sha256,
     )
     payload = {
         "kind": "part-review-status",
@@ -266,6 +324,9 @@ def cmd_status(args: argparse.Namespace) -> int:
             "# 3D part review summary",
             "",
             f"Revision: {current_revision or '(none)'}",
+            f"Render SHA-256: {summary_revision.get('renderSha256') or '(none)'}",
+            f"Model SHA-256: {summary_revision.get('modelSha256') or '(none)'}",
+            f"Reference-set SHA-256: {summary_revision.get('referenceSetSha256') or '(none)'}",
             f"Quality verdict: {payload['qualityVerdict']}",
             "",
             "## Parts",
@@ -281,11 +342,23 @@ def cmd_status(args: argparse.Namespace) -> int:
                 f"- {exception['partId']} on {exception['revisionId']}: "
                 f"{exception['acceptedVerdict']} accepted by {exception['acceptedBy']} — {exception['reason']}"
             )
+            unfinished = exception.get("unfinishedChecks") or []
+            lines.append(
+                f"  Unfinished checks: {'; '.join(unfinished) if unfinished else '(none)'}"
+            )
         if not carried:
             lines.append("- (none)")
         if stale or stale_history or staleness:
             lines.extend(["", "## Stale evidence"])
-            for item in staleness + [f"stale exception on {item.get('revisionId')}" for item in stale]:
+            for item in (
+                staleness
+                + [f"stale exception on {item.get('revisionId')}" for item in stale]
+                + [
+                    f"stale review on {item.get('passId') or '(unknown pass)'} "
+                    f"revision {item.get('revisionId') or '(none)'}: {item.get('qualityVerdict')}"
+                    for item in stale_history
+                ]
+            ):
                 lines.append(f"- {item}")
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if args.out:
@@ -332,6 +405,7 @@ def main(argv: list[str]) -> int:
     accept.add_argument("--accepted-by", required=True, help="Name of the user accepting the draft")
     accept.add_argument("--render-sha256", help="Bound render SHA-256")
     accept.add_argument("--model-sha256", help="Bound model SHA-256")
+    accept.add_argument("--reference-set-sha256", help="Bound reference-set SHA-256")
     accept.add_argument("--user-confirmed", action="store_true", help="Explicit user confirmation")
     accept.add_argument("--in-place", action="store_true")
     accept.add_argument("--out", type=Path)
@@ -341,6 +415,7 @@ def main(argv: list[str]) -> int:
     status.add_argument("spec", type=Path)
     status.add_argument("--render-sha256", help="Current render SHA-256 for staleness check")
     status.add_argument("--model-sha256", help="Current model SHA-256 for staleness check")
+    status.add_argument("--reference-set-sha256", help="Current reference-set SHA-256 for staleness check")
     status.add_argument("--game-studio-out", type=Path, help="Write a Game Studio readable summary here")
     status.add_argument("--out", type=Path, help="Write the JSON status here")
     status.set_defaults(func=cmd_status)

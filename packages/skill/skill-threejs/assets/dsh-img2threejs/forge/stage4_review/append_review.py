@@ -221,6 +221,7 @@ def sync_pipeline(spec: dict) -> None:
                 "browser render screenshot from your agent's browser/screenshot tool",
                 "single side-by-side full reference/render comparison sheet",
                 "matching-view review with approved reference views and per-branch matched views",
+                "part-and-revision review with REWORK/UNVERIFIED/PASS verdicts for every part and any user-accepted exceptions",
                 "all critical semantic feature scores at or above their thresholds",
                 "self-correction review appended with action=continue before the next pass",
             ]
@@ -275,6 +276,7 @@ def load_part_review(spec: dict, args: argparse.Namespace, reference_sha256: str
             part_id=normalize_part_id(part["partId"]),
             revision_id=revision_id,
             verdict=part["verdict"],
+            revision=raw["revision"],
         )
         if exception is not None and exception not in carried:
             carried.append(exception)

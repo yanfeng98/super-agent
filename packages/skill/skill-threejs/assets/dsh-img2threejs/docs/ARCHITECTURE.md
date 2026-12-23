@@ -152,6 +152,7 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage4_review/compare_region_passes.py` | Compare paired browser diagnostic passes and block unsupported per-region claims. |
 | `stage4_review/cs2_review.py` | Evaluate the blocking CS2 knife review contract and versioned scene thresholds. |
 | `_shared/part_revision_policy.py` | Internal helper enforcing part-and-revision verdicts, independent role order and user exception carry-forward. |
+| `_shared/feature_acceptance_policy.py` | Internal helper enforcing per-feature score thresholds. |
 | `stage1_intake/build_detail_inventory.py` | Slice the reference into zones and scaffold a detail inventory. |
 | `stage1_intake/extract_landmarks.py` | Overlay a landmark grid and scaffold an anatomy block plus 19 named 2D landmark placeholders for characters. |
 | `stage2_spec/named_controls.py` | Validate named character controls (physical units, bounds, defaults, locks) and derive `anatomy` proportions, millimetre measurements and face landmarks. |

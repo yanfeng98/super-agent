@@ -173,6 +173,7 @@ class PartRevisionPolicyTest(unittest.TestCase):
             "kind": policy.EXCEPTION_KIND,
             "partId": "body",
             "revisionId": "rev-001",
+            "renderSha256": report["revision"]["renderSha256"],
             "acceptedVerdict": "REWORK",
             "qualityVerdict": "PASS",
             "acceptedAs": "user",
@@ -189,11 +190,51 @@ class PartRevisionPolicyTest(unittest.TestCase):
         self.assertEqual(policy.part_review_gate_failures(report, [exception]), [])
 
     def test_stale_summary_flags_new_revision_or_changed_hash(self) -> None:
-        summary = {"revisionId": "rev-001", "renderSha256": sha256_bytes(b"v1"), "modelSha256": sha256_bytes(b"m1")}
-        self.assertEqual(policy.stale_summary_failures(summary, revision_id="rev-001", render_sha256=sha256_bytes(b"v1")), [])
+        summary = {"revisionId": "rev-001", "renderSha256": sha256_bytes(b"v1"), "modelSha256": sha256_bytes(b"m1"), "referenceSetSha256": sha256_bytes(b"r1")}
+        self.assertEqual(policy.stale_summary_failures(
+            summary, revision_id="rev-001", render_sha256=sha256_bytes(b"v1"), reference_set_sha256=sha256_bytes(b"r1")
+        ), [])
         self.assertIn("not the current revision", "; ".join(policy.stale_summary_failures(summary, revision_id="rev-002")))
         self.assertIn("render changed", "; ".join(policy.stale_summary_failures(summary, render_sha256=sha256_bytes(b"v2"))))
         self.assertIn("model changed", "; ".join(policy.stale_summary_failures(summary, model_sha256=sha256_bytes(b"m2"))))
+        self.assertIn("reference-set.json changed", "; ".join(policy.stale_summary_failures(summary, reference_set_sha256=sha256_bytes(b"r2"))))
+
+    def test_exception_is_invalidated_by_changed_artifact_hash(self) -> None:
+        report = make_report(b"render-v1", verdict="REWORK", reference_sha256=sha256_bytes(b"refs-v1"))
+        exception = {
+            "kind": policy.EXCEPTION_KIND,
+            "partId": "body",
+            "revisionId": "rev-001",
+            "renderSha256": report["revision"]["renderSha256"],
+            "referenceSetSha256": sha256_bytes(b"refs-v1"),
+            "acceptedVerdict": "REWORK",
+            "qualityVerdict": "REWORK",
+            "acceptedAs": "user",
+            "userConfirmed": True,
+            "carriedToFinal": True,
+            "acceptedBy": "Owner",
+            "acceptedAt": "2026-12-23T12:00:00Z",
+            "reason": "accept current style",
+        }
+        self.assertEqual(policy.validate_user_exception(exception), [])
+        self.assertEqual(policy.part_review_gate_failures(report, [exception]), [])
+        self.assertEqual(policy.quality_verdict(report, [exception]), "EXCEPTION-ACCEPTED")
+        changed = make_report(b"render-v2", verdict="REWORK", reference_sha256=sha256_bytes(b"refs-v1"))
+        self.assertTrue(policy.part_review_gate_failures(changed, [exception]))
+        self.assertEqual(policy.quality_verdict(changed, [exception]), "REWORK")
+        changed_refs = make_report(b"render-v1", verdict="REWORK", reference_sha256=sha256_bytes(b"refs-v2"))
+        self.assertTrue(policy.part_review_gate_failures(changed_refs, [exception]))
+        self.assertEqual(policy.quality_verdict(changed_refs, [exception]), "REWORK")
+
+    def test_summary_records_render_model_and_reference_hashes(self) -> None:
+        report = make_report(
+            b"render-v1", model_sha256=sha256_bytes(b"glb-v1"),
+            reference_sha256=sha256_bytes(b"refs-v1"),
+        )
+        summary = policy.refresh_part_review_summary({}, report)
+        self.assertEqual(summary["renderSha256"], sha256_bytes(b"render-v1"))
+        self.assertEqual(summary["modelSha256"], sha256_bytes(b"glb-v1"))
+        self.assertEqual(summary["referenceSetSha256"], sha256_bytes(b"refs-v1"))
 
 
 class PartRevisionCliTest(unittest.TestCase):
@@ -294,6 +335,8 @@ class PartRevisionCliTest(unittest.TestCase):
                 "userReviewExceptions": json.loads(self.spec.read_text())["userReviewExceptions"],
                 "partReviewSummary": {
                     "revisionId": "rev-002", "qualityVerdict": "EXCEPTION-ACCEPTED",
+                    "renderSha256": sha256_bytes(b"render-002"),
+                    "referenceSetSha256": sha256_bytes(b"refs-002"),
                     "parts": [{"partId": "body", "verdict": "REWORK", "acceptedByUser": True}],
                 },
             }),
@@ -310,6 +353,49 @@ class PartRevisionCliTest(unittest.TestCase):
         self.assertIn("Quality verdict: EXCEPTION-ACCEPTED", text)
         self.assertIn("user exception carried to final", text)
         self.assertNotIn("Verdict: PASS", text)
+
+    def test_status_exports_hashes_unfinished_checks_and_stale_reference(self) -> None:
+        report = make_report(self.render.read_bytes(), verdict="REWORK", reference_sha256=sha256_bytes(b"refs-v1"))
+        self.report.write_text(json.dumps(report), encoding="utf-8")
+        accept = run(PART_REVIEW, "accept-exception", self.spec, "--report", self.report,
+            "--part-id", "body", "--revision-id", "rev-001", "--verdict", "REWORK",
+            "--reason", "accept draft", "--accepted-by", "Owner", "--user-confirmed", "--in-place")
+        self.assertEqual(accept.returncode, 0, accept.stderr)
+        out = self.dir / "production" / "qa" / "part-review-summary.md"
+        status = run(PART_REVIEW, "status", self.spec, "--game-studio-out", out,
+            "--reference-set-sha256", sha256_bytes(b"refs-v2"))
+        self.assertEqual(status.returncode, 1, status.stdout)
+        self.assertIn("reference-set.json changed", status.stdout)
+        text = out.read_text(encoding="utf-8")
+        self.assertIn(f"Render SHA-256: {report['revision']['renderSha256']}", text)
+        self.assertIn(f"Reference-set SHA-256: {sha256_bytes(b'refs-v1')}", text)
+        self.assertIn("Unfinished checks: visible gap", text)
+        current = run(PART_REVIEW, "status", self.spec, "--reference-set-sha256", sha256_bytes(b"refs-v1"))
+        self.assertEqual(current.returncode, 0, current.stdout)
+
+    def test_accept_exception_without_report_requires_matching_summary_part(self) -> None:
+        render_sha = sha256_bytes(b"render-v1")
+        spec = {
+            "reviewHistory": [],
+            "partReviewSummary": {
+                "revisionId": "rev-001", "renderSha256": render_sha, "qualityVerdict": "PASS",
+                "parts": [{"partId": "body", "verdict": "PASS"}],
+            },
+        }
+        self.spec.write_text(json.dumps(spec), encoding="utf-8")
+        args = [PART_REVIEW, "accept-exception", self.spec, "--part-id", "body", "--revision-id", "rev-001",
+            "--verdict", "REWORK", "--render-sha256", render_sha, "--reason", "accept draft",
+            "--accepted-by", "Owner", "--user-confirmed", "--in-place"]
+        rejected = run(*args)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual(json.loads(self.spec.read_text())["partReviewSummary"]["qualityVerdict"], "PASS")
+        spec["partReviewSummary"]["parts"][0]["verdict"] = "REWORK"
+        self.spec.write_text(json.dumps(spec), encoding="utf-8")
+        accepted = run(*args)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        updated = json.loads(self.spec.read_text())
+        self.assertEqual(updated["partReviewSummary"]["qualityVerdict"], "EXCEPTION-ACCEPTED")
+        self.assertTrue(updated["partReviewSummary"]["parts"][0]["acceptedByUser"])
 
 
 class AppendReviewIntegrationTest(unittest.TestCase):
@@ -432,6 +518,22 @@ class AppendReviewIntegrationTest(unittest.TestCase):
         self.assertIn("part-revision-review", ids)
         self.assertLess(ids.index("part-revision-review"), ids.index("ai-review-recorded"))
         self.assertLess(ids.index("matching-view-review"), ids.index("part-revision-review"))
+
+    def test_part_review_ok_rejects_inconsistent_quality_verdict(self) -> None:
+        report = make_report(self.render.read_bytes())
+        self.assertTrue(policy.part_review_ok({"partReview": report, "qualityVerdict": "PASS"}))
+        self.assertFalse(policy.part_review_ok({"partReview": report, "qualityVerdict": "EXCEPTION-ACCEPTED"}))
+
+    def test_required_evidence_names_part_review(self) -> None:
+        sys.path.insert(0, str(FORGE / "stage3_build"))
+        sys.path.insert(0, str(FORGE / "stage4_review"))
+        import append_review
+        import orchestrate_passes
+        self.assertIn("part-and-revision review", " ".join(orchestrate_passes.next_required_evidence({}, "blockout")))
+        spec = json.loads(self.spec.read_text(encoding="utf-8"))
+        spec["sculptPipeline"] = {}
+        append_review.sync_pipeline(spec)
+        self.assertIn("part-and-revision review", " ".join(spec["sculptPipeline"]["nextRequiredEvidence"]))
 
 
 if __name__ == "__main__":

@@ -298,21 +298,26 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
     reference view and record `REWORK` (visible difference), `UNVERIFIED` (missing view, screenshot
     or independent review) or `PASS` (no visible difference on this revision) in a manifest bound to
     the current render/model hash; run
-    `forge/stage4_review/part_revision_review.py record part-review-manifest.json --render <shot> --out part-review.json`
-    then `... validate part-review.json --render <shot> --spec object-sculpt-spec.json`. `PASS`
+    `forge/stage4_review/part_revision_review.py record part-review-manifest.json --render <shot> --reference-set reference-set.json --model-sha256 <hex> --out part-review.json`
+    then `... validate part-review.json --render <shot> --spec object-sculpt-spec.json` (pass
+    `--render-sha256`, `--model-sha256` and `--reference-set` when the report binds those hashes). `PASS`
     requires maker, an independent critic who inspected the original target before maker notes, and
-    lead in order; changed render/model/reference hashes invalidate earlier verdicts. Only the user
-    can accept an unfinished draft with `... accept-exception object-sculpt-spec.json --report part-review.json
-    --part-id <id> --revision-id <rev> --verdict REWORK|UNVERIFIED --reason "..." --accepted-by <user>
-    --user-confirmed --in-place`; the exception carries to the final artifact with
-    `qualityVerdict: EXCEPTION-ACCEPTED`, never a quality PASS. Export a review summary with
-    `... status object-sculpt-spec.json --game-studio-out production/qa/part-review-summary.md`.
+    lead in order; changed render/model/reference hashes invalidate earlier verdicts and user
+    exceptions. Only the user can accept an unfinished draft with
+    `... accept-exception object-sculpt-spec.json --report part-review.json --part-id <id> --revision-id <rev>
+    --verdict REWORK|UNVERIFIED --reason "..." --accepted-by <user> --user-confirmed --in-place`;
+    the exception keeps its rejected verdict and carries to the final artifact while the review
+    entry and `partReviewSummary` record `qualityVerdict: EXCEPTION-ACCEPTED`, never a quality PASS.
 11. Record the review (overall + per-layer + per-feature scores + decision):
     `forge/stage4_review/append_review.py object-sculpt-spec.json --pass-id <pass> --fidelity <0-1> --action <continue|refine-spec|refine-code|request-input|stop> --summary "..." --render-screenshot <shot> --comparison-image cmp.png --matching-view-review-json matching-view-review.json --part-review-json part-review.json --ai-vision-score <0-1> --layer-scores-json '{...}' --feature-reviews-json <f.json> --in-place`.
-    A visual `continue` requires both `--matching-view-review-json` and `--part-review-json`;
-    failed, stale or unexceptioned REWORK/UNVERIFIED reports block the review. When the reference
-    set validates as `plausibility-check`, the entry records that verification level and is never
-    measurement evidence.
+    A visual `continue` requires both `--matching-view-review-json` and `--part-review-json` (plus
+    `--render-sha256` / `--model-sha256` when the report binds those hashes); failed, stale or
+    unexceptioned REWORK/UNVERIFIED reports block the review. After appending the review, export
+    the verdicts and carried exceptions for Game Studio with
+    `... status object-sculpt-spec.json --game-studio-out production/qa/part-review-summary.md`
+    (pass `--render-sha256`, `--model-sha256` and `--reference-set-sha256` to check staleness).
+    When the reference set validates as `plausibility-check`, the entry records that verification
+    level and is never measurement evidence.
     When a domain plugin contributes a review gate, produce its versioned report first with
     the command that plugin's review step names, then attach it with
     `--domain-review-json <report>.json --review-scene-json <the plugin's scene fixture>`. The

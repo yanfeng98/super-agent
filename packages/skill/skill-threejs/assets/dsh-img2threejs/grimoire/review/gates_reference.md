@@ -104,11 +104,12 @@ only the executable order and one-line summary; this file defines the mandatory 
   independent critic (who inspected the original target before maker notes) and lead in order with
   distinct reviewers; the conservative role verdict wins. `append_review.py` requires
   `--part-review-json` alongside `--matching-view-review-json` for a visual `continue` and refuses
-  stale reports whose render, model or reference hashes changed. Only the user can accept an
-  unfinished draft via `accept-exception --user-confirmed`, with the exception and unfinished
-  checks carried into `partReviewSummary` / `userReviewExceptions` and exported for Game Studio
-  review (`status --game-studio-out`); the recorded `qualityVerdict` is `EXCEPTION-ACCEPTED`,
-  never a quality PASS. A domain plugin's review gate remains separate and additive.
+  unfinished draft via `accept-exception --user-confirmed`, with the exception (bound to the
+  accepted render/model/reference hashes), its rejected verdict and unfinished checks carried into
+  `partReviewSummary` / `userReviewExceptions` and exported for Game Studio review after
+  `append_review.py` (`status --game-studio-out`); the review entry and `partReviewSummary` record
+  `qualityVerdict: EXCEPTION-ACCEPTED`, never a quality PASS. Changed hashes invalidate the
+  exception. A domain plugin's review gate remains separate and additive.
   Details + per-layer scorecard: `grimoire/feedback/render_capture.md`.
 - **Action-ready**: build a runtime hierarchy (pivots, sockets, colliders, destruction groups),
   never an inert lump; expose `root.userData.sculptRuntime`. `grimoire/readiness/action_rigging.md`.

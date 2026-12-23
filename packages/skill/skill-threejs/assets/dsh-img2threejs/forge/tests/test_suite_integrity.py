@@ -111,7 +111,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # evidence requirements, render/reference/model freshness, user exception never becoming PASS,
 # stale revision summaries, CLI record/validate/accept-exception/status, Game Studio summary
 # export, append_review gate and exception carry-forward, and workflow checklist order).
-COLLECTED_FLOOR = 1539
+# 1539 -> 1545 for the integration audit: hash-bound exception invalidation, reference-set
+# staleness in summary/status, Game Studio hash/unfinished-check/stale-review export,
+# accept-exception summary verification, partReviewSummary verdict consistency, and
+# required-evidence guidance for part-and-revision reviews.
+COLLECTED_FLOOR = 1545
 
 
 REPO_ROOT = TESTS_DIR.parents[1]
