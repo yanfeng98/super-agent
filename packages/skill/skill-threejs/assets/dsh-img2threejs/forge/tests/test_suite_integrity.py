@@ -123,7 +123,12 @@ TESTS_DIR = Path(__file__).resolve().parent
 # corrupt template rejection, canonical noseLength monotonicity and smooth facial profile,
 # linear/continuous jawWidth, CLI error handling, emitted mesh-buffer payload, absence of the
 # spurious attachment contract, --face-controls guard and in-place fit template/rig sync.
-COLLECTED_FLOOR = 1569
+# 1569 -> 1614 for the hairProfile compiler and editable hair groups: test_hair_profile_compiler.py
+# (29: editable group schema, root binding, compiled shell/masses/locks, gate parity, validator
+# and CLI integration), test_hair_geometry_gate.py (10: exact vertex reconstruction, z-centre
+# clearance march, hard/calibrated failures) and test_hair_lock_calibration.py (6: derived bounds,
+# merged-GLB refusal and multipart-GLB measurement).
+COLLECTED_FLOOR = 1614
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

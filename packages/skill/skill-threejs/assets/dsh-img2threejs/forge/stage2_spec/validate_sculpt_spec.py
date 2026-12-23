@@ -2914,6 +2914,33 @@ def validate_mesh_provenance(spec: dict[str, Any], errors: list[str], warnings: 
     errors.extend(validate_generative_assist_block(block, mesh_source=mesh_source))
 
 
+def validate_compiled_hair_gate(spec: dict[str, Any], errors: list[str], warnings: list[str]) -> None:
+    """A compiled hair profile must carry a passing build-time geometry gate.
+
+    Only compiled profiles are gated here, so spec-authored hair components and every non-hair
+    subject keep their existing contract. The gate measures the vertices the factory emits, which
+    is why `validate_spec` refuses a compiled spec whose gate is missing or failed.
+    """
+    profile = spec.get("hairProfile")
+    compiler = profile.get("compiler") if isinstance(profile, dict) else None
+    if not isinstance(compiler, dict) or compiler.get("compiled") is not True:
+        return
+    gate = spec.get("hairBuildGate")
+    if not isinstance(gate, dict):
+        errors.append("hairBuildGate is required when hairProfile.compiler.compiled is true")
+        return
+    if gate.get("verdict") != "pass":
+        failures = gate.get("hardFailures")
+        detail = "; ".join(str(item) for item in failures) if isinstance(failures, list) else "no reason recorded"
+        errors.append(f"hairBuildGate verdict must be pass, got {gate.get('verdict')!r}: {detail}")
+    ids = {str(item.get("id")) for item in spec.get("componentTree", []) if isinstance(item, dict)}
+    for cid in compiler.get("componentIds", []):
+        if str(cid) not in ids:
+            errors.append(f"hairProfile.compiler names missing component {cid!r}")
+    if gate.get("scalpComponentId") != compiler.get("scalpComponentId"):
+        errors.append("hairBuildGate.scalpComponentId disagrees with hairProfile.compiler")
+
+
 def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -2935,6 +2962,7 @@ def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     validate_feature_review_targets(spec, errors, warnings)
     validate_chirality(spec, errors, warnings)
     validate_hair_profile(spec.get("hairProfile"), errors, warnings)
+    validate_compiled_hair_gate(spec, errors, warnings)
     validate_review_history(spec, errors, warnings)
     validate_visual_evidence_history(spec, errors)
     build_pass_ids = validate_build_passes(spec, errors, warnings)

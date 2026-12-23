@@ -216,8 +216,12 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    - **Parts** — `grimoire/character/structure_decomposition.md`
    - **Head** — `grimoire/character/head_construction.md` (what the likeness gate reads against)
    - **Hair** — `grimoire/character/stylized_hair_threejs.md` + parameter contract in
-     `grimoire/character/threejs_hair_parameter_contract.json`. Lock topology only after the
-     silhouette review passes: material tuning cannot repair wrong lock topology.
+     `grimoire/character/threejs_hair_parameter_contract.json`. Author editable `hairProfile.groups`
+     and compile them with `forge/stage2_spec/compile_hair_profile.py` (or pass
+     `--hair-profile PROFILE.json` to `new_sculpt_spec.py`); a multipart GLB with a separated hair
+     mesh calibrates lock thresholds via `forge/stage1_intake/calibrate_hair_locks.py`. Lock
+     topology only after the silhouette review passes: material tuning cannot repair wrong lock
+     topology.
 2d. **Reference-free humanoid** — a generic figure with no reference image has nothing to measure,
    so fill anatomy from public canon:
    `forge/stage2_spec/humanoid_proportions.py <spec> --style-heads 8 --in-place`. It writes
@@ -483,7 +487,11 @@ Hair has its own subsystem because it has failure modes no other gate can see. F
 measurements and non-goals: `docs/HAIR_PIPELINE.md`. The hard rules:
 
 - Roots bind to the scalp as `(u, v)`, never absolute positions (hard validation error).
-- `standProud` is enforced by the generator, not advisory.
+- Editable groups (`hairProfile.groups`: region, fringe, flow, length, curl, strand count) compile to
+  named masses via `forge/stage2_spec/compile_hair_profile.py`, or inline at spec authoring with
+  `new_sculpt_spec.py --hair-profile PROFILE.json [--hair-calibration CAL.json]`.
+- `standProud` runs in Python at compile time on the emitted stations; `hair_geometry_gate.py` checks
+  the exact emitted vertices and blocks a failed build in `validate_sculpt_spec.py`.
 - `scalp_exposure.py` is a HARD gate on geometry before any render; a coverage shortfall never on
   its own authorises widening the masses.
 - Default representation tier is `shell`, not locks; strand impression comes from faceting and

@@ -518,14 +518,34 @@ as "add more hair", the masses were widened, and the widening pushed them off th
 closure from 42.2% to 40.9%, worse on all six views, with crown exposure up 14.9 points on the worst.
 **A coverage shortfall never authorises widening the masses on its own.**
 
+### stage2_spec/compile_hair_profile.py — HARD
+`stage2_spec/compile_hair_profile.py SPEC.json [--profile PROFILE.json] [--calibration CAL.json] [--in-place | --out OUT.json] [--gate-report REPORT.json]`
+Compiles `hairProfile.groups` (or the legacy `masses`) into named `tapered-sweep` masses plus a
+conforming scalp shell, binding every root to scalp `(u, v)` and running the `standProud` clearance
+march in Python before writing the stations. Refuses to write on a failed `hair_geometry_gate`
+unless `--allow-failed-gate`. Also available inline at spec authoring via
+`new_sculpt_spec.py --hair-profile PROFILE.json [--hair-calibration CAL.json]`.
+
+### stage4_review/hair_geometry_gate.py — HARD
+`stage4_review/hair_geometry_gate.py SPEC.json [--profile PROFILE.json] [--calibration CAL.json] [--out REPORT.json]`
+Reconstructs the exact vertices the factory emits from the compiled stations, checks per-vertex
+`standProud` clearance and scalp `(u, v)` roots, and measures `scalp_exposure` plus the longest
+bare azimuth run on those same vertices. `validate_sculpt_spec.py` refuses a compiled spec whose
+`hairBuildGate` is missing or failed.
+
+### stage1_intake/calibrate_hair_locks.py
+`stage1_intake/calibrate_hair_locks.py GLB [--out hair-calibration.json] [--derived]`
+Measures taper ratio, cross-section aspect, tip radius and separated lock count from a multipart
+GLB with named hair and head meshes; refuses a merged scan with `multipart-glb-required`. Without
+that evidence, `--derived` emits head-height bounds marked `calibrated: false`.
+
 ### Hair libraries (no CLI)
 - `_shared/scalp_field.py` — signed distance to a skull built as a stack of ellipse rings, derived
   from the head component so it is never authored twice. Sign is exact; magnitude is the first-order
   estimate `f / |grad f|`, so treat the sign as authoritative and the magnitude as approximate.
-- `stage2_spec/hair_profile.py` — the hairstyle schema and its validation rules. Roots are `(u, v)`
+- `stage2_spec/hair_profile.py` — the hairstyle schema, editable groups and validation rules. Roots are `(u, v)`
   on the scalp; an absolute root is a hard error. `plane-card`, `tube` and `box` are rejected for
-  hair. Default representation tier is `shell`. **This module validates a profile; it does not
-  compile one into components** — no profile-to-`componentTree` compiler exists yet.
+  hair. Default representation tier is `shell`. Compilation is in `compile_hair_profile.py`.
 
 ## Left and right
 

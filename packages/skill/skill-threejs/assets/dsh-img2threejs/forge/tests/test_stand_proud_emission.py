@@ -105,7 +105,8 @@ class HelperEmission(unittest.TestCase):
         """Along its OWN radial direction, not the field gradient: that is what keeps a ring a ring
         rather than letting neighbouring vertices settle at different radii."""
         source = generate(spec(hair_extra={"standProud": PROUD}), "blockout")
-        self.assertIn("const spokeLength = Math.hypot(p.x, p.z);", source)
+        self.assertIn("const dz = p.z - ringStackZCentre(stack, p.y);", source)
+        self.assertIn("const spokeLength = Math.hypot(p.x, dz);", source)
         self.assertIn("p.x += sx * move;", source)
         self.assertIn("p.z += sz * move;", source)
 

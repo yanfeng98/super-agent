@@ -2125,6 +2125,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--face-controls", type=Path,
                         help="Parametric template only: face-shape controls JSON (jawWidth, eyeSpacing, "
                              "eyeLine, noseBase, mouthLine, noseProtrusion, browRidge, ...)")
+    parser.add_argument("--hair-profile", type=Path,
+                        help="hairProfile JSON (editable groups or legacy masses) to compile into named "
+                             "hair components with a build-time geometry gate")
+    parser.add_argument("--hair-calibration", type=Path,
+                        help="multipart-GLB hairCalibration JSON from calibrate_hair_locks.py; "
+                             "requires --hair-profile")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
@@ -2221,6 +2227,29 @@ def main(argv: list[str]) -> int:
             apply_glb_probe(spec, args.glb_probe)
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             parser.error(str(exc))
+    if args.hair_calibration is not None and args.hair_profile is None:
+        parser.error("--hair-calibration requires --hair-profile")
+    if args.hair_profile is not None:
+        try:
+            try:
+                from .compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
+            except ImportError:  # direct script execution
+                from compile_hair_profile import HairCompileError, compile_hair_profile  # noqa: PLC0415
+
+            profile = json.loads(args.hair_profile.expanduser().read_text(encoding="utf-8"))
+            calibration = (
+                json.loads(args.hair_calibration.expanduser().read_text(encoding="utf-8"))
+                if args.hair_calibration is not None else None
+            )
+            compiled = compile_hair_profile(spec, profile=profile, calibration=calibration)
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot read hair profile {args.hair_profile}: {exc}")
+        except HairCompileError as exc:
+            parser.error(str(exc))
+        gate = compiled["hairBuildGate"]
+        if gate["verdict"] != "pass":
+            parser.error("hair geometry gate failed: " + "; ".join(gate["hardFailures"]))
+        spec = compiled
     payload = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
 
     if args.out:

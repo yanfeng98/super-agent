@@ -191,9 +191,12 @@ tests.
 | Script | Role |
 | --- | --- |
 | `stage1_intake/extract_hair_evidence.py` | Otsu hair/skin split, banded coverage, the hairline, highlight band, root-to-tip delta. Unseen views report `notObserved`. |
-| `stage2_spec/hair_profile.py` | The hairstyle schema and its validation. Roots are scalp `(u, v)`; an absolute root is a hard error. |
+| `stage2_spec/hair_profile.py` | The hairstyle schema, editable groups and validation. Roots are scalp `(u, v)`; an absolute root is a hard error. |
+| `stage2_spec/compile_hair_profile.py` | Compiles `hairProfile` groups or masses into named `componentTree` masses, running the `standProud` clearance march in Python. |
 | `_shared/scalp_field.py` | Signed distance to a skull built from the head component's own ring stack. |
+| `stage4_review/hair_geometry_gate.py` | **HARD** gate: measures the exact emitted vertices for clearance, roots, bald patches and bare strips. |
 | `stage4_review/scalp_exposure.py` | **HARD** gate: finds bald patches on geometry, before any render. |
+| `stage1_intake/calibrate_hair_locks.py` | Measures lock thresholds from a multipart GLB, or reports derived bounds as uncalibrated. |
 | `stage4_review/hair_gate.py` | Soft gate: banded coverage, hairline and highlight offsets. Subordinate to scalp exposure. |
 
 ### Chirality, review and structure

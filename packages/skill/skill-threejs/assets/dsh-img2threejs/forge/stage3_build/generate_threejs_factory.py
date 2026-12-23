@@ -1470,6 +1470,25 @@ function ringStackDistance(stack: ProudRingStack, x: number, y: number, z: numbe
   return Math.hypot(Math.max(radial, 0), Math.max(axial, 0)) + Math.min(Math.max(radial, axial), 0);
 }
 
+// Interpolated z centre of the ring stack at height y, clamped to the stack's own extent.
+function ringStackZCentre(stack: ProudRingStack, y: number): number {
+  const rings = stack.rings;
+  const yMin = rings[0][0];
+  const yMax = rings[rings.length - 1][0];
+  if (y <= yMin) return rings[0][3];
+  if (y >= yMax) return rings[rings.length - 1][3];
+  for (let i = 0; i + 1 < rings.length; i += 1) {
+    const lo = rings[i];
+    const hi = rings[i + 1];
+    if (y >= lo[0] && y <= hi[0]) {
+      const span = hi[0] - lo[0];
+      const t = span > 1e-9 ? (y - lo[0]) / span : 0;
+      return lo[3] + (hi[3] - lo[3]) * t;
+    }
+  }
+  return rings[rings.length - 1][3];
+}
+
 // Push every vertex outward until it stands `clearance` clear of the target's surface.
 //
 // WHY THE AUTHORED NUMBERS ARE ONLY A LOWER BOUND. A ring is an ELLIPSE, and the surface it has to
@@ -1513,11 +1532,15 @@ function applyStandProud(
     // one place a bald patch is most visible. Skipping it leaves the exact failure this function
     // exists to prevent. So a degenerate spoke marches axially instead, out through whichever cap
     // it is nearer, which is the direction the field itself measures there.
-    const spokeLength = Math.hypot(p.x, p.z);
+    // The spoke starts at the section's own z centre, not at z = 0. A skull with zOffsets has its
+    // axis at (0, zc); measuring from z = 0 made an on-axis crown vertex look off-axis and march
+    // sideways through the cap, exhausting maxPush without ever reaching clearance.
+    const dz = p.z - ringStackZCentre(stack, p.y);
+    const spokeLength = Math.hypot(p.x, dz);
     const onAxis = spokeLength < 1e-9;
     const midHeight = (stack.rings[0][0] + stack.rings[stack.rings.length - 1][0]) / 2;
     const sx = onAxis ? 0 : p.x / spokeLength;
-    const sz = onAxis ? 0 : p.z / spokeLength;
+    const sz = onAxis ? 0 : dz / spokeLength;
     const sy = onAxis ? (p.y >= midHeight ? 1 : -1) : 0;
 
     let travelled = 0;

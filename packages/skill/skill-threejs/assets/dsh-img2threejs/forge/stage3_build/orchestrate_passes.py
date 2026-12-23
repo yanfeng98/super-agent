@@ -174,6 +174,13 @@ def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
         # took closure from 42.2% to 40.9%, worse on all six views, and the cause -- masses sliding
         # off the skull -- was invisible to every gate that existed at the time.
         if spec_has_hair(spec):
+            profile = spec.get("hairProfile")
+            compiler = profile.get("compiler") if isinstance(profile, dict) else None
+            if isinstance(compiler, dict) and compiler.get("compiled") is True:
+                evidence.append(
+                    "build-time hair geometry gate passed on the exact emitted vertices "
+                    "(forge/stage4_review/hair_geometry_gate.py; recorded in hairBuildGate)"
+                )
             evidence.append(
                 "scalp exposure below the hard maximum, measured on geometry before rendering "
                 "(forge/stage4_review/scalp_exposure.py)"

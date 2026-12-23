@@ -93,29 +93,38 @@ seen, so nothing downstream authors a nape as if it were measured.
 > between-class variance split fixed it, and the same three views now read 0.387 / 0.592 / 0.747 —
 > front lowest because the face occupies it, rear highest.
 
-### Stage 2 — `hair_profile.py`
+### Stage 2 — `hair_profile.py` and `compile_hair_profile.py`
 
-**This stage defines and validates a schema. It does not compile one.** There is no
-profile-to-`componentTree` compiler yet; a spec still authors its hair components directly, and the
-profile's rules are enforced by the validator plus the `standProud` march the generator emits.
-Writing that compiler is the next piece of work, and it is called out here because a schema reads
-exactly like a working feature and this one is not one yet.
+`hair_profile.py` defines and validates the schema; `compile_hair_profile.py` turns it into a
+finite, named, readable `componentTree` hair layer. The distinction still matters: a schema reads
+like a working feature, so the compiler, the emitted masses and the build-time gate are what make
+it one.
 
-The schema has four blocks: `scalpComponentId` (the head component whose ring stack the scalp is
-derived from, never authored twice), `hairline` (control points in scalp `(u, v)`), `flowField`
-(part line, whorls, gravity, sweep — about six numbers, which is what makes a wide range of styles
-reachable without authoring a direction per mass), and `masses[]`.
+The schema has `scalpComponentId` (the head component whose ring stack the scalp is derived from,
+never authored twice), `hairline` (control points in scalp `(u, v)`), `flowField` (part line,
+whorls, gravity, sweep — about six numbers, which is what makes a wide range of styles reachable
+without authoring a direction per mass), and an editable layer: `groups[]` with region, fringe,
+flow overrides, length, width, thickness, curl and strand count. `masses[]` remains as the original
+mass-level shorthand and is mutually exclusive with `groups[]`. Editing one group and recompiling
+regenerates only that group's named masses; `shell`, `standProud` and `calibration` govern the
+shared scalp layer and clearance.
 
 **Roots are `(u, v)` on the scalp, never absolute positions.** An absolute root is a hard validation
 error. This is the same binding Blender uses for hair, where a curve root is a
 `surface_uv_coordinate` on the emitter mesh, and it makes the recorded failure structurally
-impossible rather than a matter of authoring care.
+impossible rather than a matter of authoring care. The compiler samples the head's scaled ring
+stack at each root and carries `(u, v)` on the emitted component as `hairRoot`.
 
 ### Stage 3 — `standProud` and the clearance march
 
 A component declares `standProud: {againstComponentId, clearance, maxPush}`. The generator emits
-`applyStandProud`, which pushes every vertex outward along its **own radial spoke** until a signed
-distance field reads at least `clearance`, capped at `maxPush`.
+`applyStandProud`, which pushes every vertex outward along its **own radial spoke** from the ring
+stack's z centre until a signed distance field reads at least `clearance`, capped at `maxPush`.
+
+The compiler now runs the same march in Python before writing the stations (`march_stations_proud`),
+so the geometry that ships is already clear of the skull and the runtime march is a no-op. The
+spoke starts at the section's z centre, not at z = 0: a skull with z offsets has its axis at
+`(0, zc)`, and measuring from z = 0 made an on-axis crown vertex march sideways through the cap.
 
 This is `hug` from the hand-written showcase demo, generalised into the skill. In that demo the
 garment held its clearance as a measurement and worked; the hair held the same requirement as a
@@ -130,8 +139,18 @@ are the only carriers left. A `rootTipGradient` emits vertex colours along the m
 
 | gate | kind | catches |
 | --- | --- | --- |
+| `hair_geometry_gate.py` | **hard** | unresolved clearance, exposed scalp and bare strips on the exact emitted vertices |
 | `scalp_exposure.py` | **hard** | skull showing through, geometrically, before any render |
 | `hair_gate.py` | soft | banded coverage delta, hairline offset, highlight-band offset |
+
+`hair_geometry_gate.py` reconstructs the exact vertices the factory emits from the compiled
+`tapered-sweep` stations, checks per-vertex `standProud` clearance and absolute roots, and feeds
+those same vertices to `scalp_exposure`. The gate and the geometry are one point set, closing the
+gap where the old gate measured spec-derived points while the runtime march displaced vertices.
+
+`calibrate_hair_locks.py` measures taper ratio, cross-section aspect, tip radius and separated lock
+count from a multipart GLB with a named hair mesh; `derived_calibration()` supplies the derived
+head-height bounds explicitly marked `calibrated: false` until such a GLB exists.
 
 The hard/soft split is the point. A bald patch is always wrong; a coverage shortfall is often the
 right compromise. Conflating them is what produced the recorded regression: a shortfall was answered
@@ -159,18 +178,18 @@ per bone. Still no blended vertex weights.
   whorl strengths. Listed in `hair_profile.UNCALIBRATED_FIELDS`, and any mass setting one without
   `uncalibrated: true` gets a warning. Precedent for why: a recovered build had eleven hair locks
   sharing a tip radius of 0.0327 to four decimal places, and nothing objected.
-- **Every gate threshold in this subsystem is uncalibrated** and reports itself as such.
+- **Lock thresholds are derived, not measured**, while the available reference is one merged scan.
+  `calibrate_hair_locks.py` replaces them with measured bounds once a multipart GLB is supplied.
 - **Dynamics is out of scope.** A single image contains no motion, so any hair simulation would be
   invention rather than reconstruction.
 - **Strand-level hair is out of scope permanently**, by architecture. No textures, no alpha.
-- **There is no `hairProfile` compiler.** The schema is validated; nothing turns it into components.
-- **The `standProud` march can fail silently-ish.** A vertex that exhausts `maxPush` while still
-  inside the target is counted and warned about at runtime (`geometry.userData.standProud`), but
-  nothing fails the build over it. Measured on the shipped fixture: 2 of 8 sampled hair vertices sat
-  0.059 inside the skull against a 0.04 cap and could never have reached clear.
-- **`scalp_exposure` measures spec-derived points, while the march displaces vertices at runtime.**
-  So the gate does not measure the geometry that ships. Closing that means moving the march into
-  Python at build time — the single largest improvement still available here.
+- **The `standProud` march still warns at runtime** when a vertex exhausts `maxPush`
+  (`geometry.userData.standProud`), but a compiled profile now runs the same march in Python and
+  `hair_geometry_gate.py` fails the build on any unresolved vertex before code is emitted.
+- **A swept ring tangent to a convex skull cannot sit flush when its radius is large.** The
+  compiler pushes the station centre along its own radial spoke until the whole ring clears, so an
+  oversized group moves away from the skull rather than sinking through it, and the coverage gate
+  flags the resulting bare scalp.
 
 ## The recorded failure, in full
 
