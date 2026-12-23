@@ -324,5 +324,133 @@ class MatchingViewReviewTest(unittest.TestCase):
         self.assertIn("stale", stale.stderr + stale.stdout)
 
 
+    def test_missing_reference_image_still_writes_a_failed_review(self) -> None:
+        self.build_reference_set(subject="prop", roles=("front",))
+        manifest = self.write_manifest([{"branch": "body", "pairs": [self.pair("front")]}])
+        self.refs["front"].unlink()
+        result, payload = self.review(manifest, "--out-dir", self.dir / "sheets")
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+        self.assertFalse(payload["passed"])
+        self.assertIn("image does not exist", "\n".join(payload["failures"]))
+
+    def test_pass_completion_gates_require_a_passing_matching_view_review(self) -> None:
+        sys.path.insert(0, str(ROOT / "forge" / "_shared"))
+        sys.path.insert(0, str(ROOT / "forge" / "stage2_spec"))
+        sys.path.insert(0, str(ROOT / "forge" / "stage3_build"))
+        import generate_threejs_factory
+        import orchestrate_passes
+        import validate_sculpt_spec
+
+        spec = {"buildPasses": [{"id": "blockout"}], "reviewHistory": []}
+        entry = {
+            "passId": "blockout",
+            "action": "continue",
+            "mapStrippedRender": "render.png",
+            "visualEvidence": {"renderScreenshot": "render.png", "comparisonImage": "comparison.png"},
+            "aiVisionScore": 0.9,
+            "visualAcceptanceThreshold": 0.7,
+        }
+        self.assertFalse(orchestrate_passes.review_completes_pass(spec, entry, "blockout"))
+        self.assertFalse(validate_sculpt_spec.review_completes_pass(spec, entry, "blockout"))
+        self.assertFalse(generate_threejs_factory.review_completes_pass(entry, "blockout"))
+
+        entry["matchingViewReview"] = {
+            "kind": "matching-view-review",
+            "passed": True,
+            "evidenceMode": "plausibility-check",
+        }
+        self.assertTrue(orchestrate_passes.review_completes_pass(spec, entry, "blockout"))
+        self.assertTrue(validate_sculpt_spec.review_completes_pass(spec, entry, "blockout"))
+        self.assertTrue(generate_threejs_factory.review_completes_pass(entry, "blockout"))
+        history_spec = {**spec, "reviewHistory": [entry]}
+        self.assertEqual(
+            generate_threejs_factory.completed_passes(history_spec, ["blockout"]),
+            ["blockout"],
+        )
+        self.assertEqual(
+            orchestrate_passes.completed_passes(history_spec, ["blockout"]),
+            ["blockout"],
+        )
+        self.assertEqual(
+            validate_sculpt_spec.completed_passes_from_history(history_spec, ["blockout"]),
+            ["blockout"],
+        )
+        entry["matchingViewReview"]["passed"] = False
+        self.assertFalse(orchestrate_passes.review_completes_pass(spec, entry, "blockout"))
+
+    def test_append_review_rejects_changed_reference_or_render_after_matching_review(self) -> None:
+        self.build_reference_set(subject="prop", roles=("front",))
+        manifest = self.write_manifest([{"branch": "body", "pairs": [self.pair("front")]}])
+        result, _payload = self.review(manifest, "--out-dir", self.dir / "sheets")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        review_path = self.dir / "matching-view-review.json"
+
+        spec_path = self.dir / "spec.json"
+        spec_path.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": "2.1",
+                    "targetName": "Fixture",
+                    "buildPasses": [{"id": "blockout"}],
+                    "reviewHistory": [],
+                    "selfCorrectLoop": {},
+                    "sourceImage": str(self.refs["front"]),
+                    "featureReviewTargets": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        comparison = self.dir / "comparison.png"
+        write_subject_png(comparison, (16, 48, 8, 56), (130, 40, 30))
+        common = [
+            spec_path,
+            "--pass-id",
+            "blockout",
+            "--fidelity",
+            "0.8",
+            "--action",
+            "continue",
+            "--summary",
+            "Fixture review",
+            "--reference-screenshot",
+            self.refs["front"],
+            "--render-screenshot",
+            self.renders["front"],
+            "--comparison-image",
+            comparison,
+            "--map-stripped-render",
+            self.renders["front"],
+            "--matching-view-review-json",
+            review_path,
+            "--ai-vision-score",
+            "0.8",
+            "--in-place",
+        ]
+        original_reference = self.refs["front"].read_bytes()
+        original_render = self.renders["front"].read_bytes()
+        try:
+            write_subject_png(self.refs["front"], (10, 30, 10, 50), (10, 10, 200))
+            changed_reference = run(APPEND_REVIEW, *common)
+            self.assertNotEqual(changed_reference.returncode, 0)
+            self.assertIn("stale", changed_reference.stderr + changed_reference.stdout)
+            self.assertEqual(json.loads(spec_path.read_text())["reviewHistory"], [])
+            self.refs["front"].write_bytes(original_reference)
+
+            write_subject_png(self.renders["front"], (10, 30, 10, 50), (10, 10, 200))
+            changed_render = run(APPEND_REVIEW, *common)
+            self.assertNotEqual(changed_render.returncode, 0)
+            self.assertIn("stale", changed_render.stderr + changed_render.stdout)
+            self.assertEqual(json.loads(spec_path.read_text())["reviewHistory"], [])
+            self.renders["front"].write_bytes(original_render)
+
+            accepted = run(APPEND_REVIEW, *common)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr + accepted.stdout)
+            entry = json.loads(spec_path.read_text())["reviewHistory"][-1]
+            self.assertEqual(entry["verificationLevel"], "plausibility-check")
+        finally:
+            self.refs["front"].write_bytes(original_reference)
+            self.renders["front"].write_bytes(original_render)
+
+
 if __name__ == "__main__":
     unittest.main()

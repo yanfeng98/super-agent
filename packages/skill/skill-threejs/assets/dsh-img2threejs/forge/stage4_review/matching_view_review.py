@@ -283,17 +283,26 @@ def make_matching_view_review(
                 pair_failures.append(f"reference view {view_role!r} is not approved")
             comparison_image = ""
             if not pair_failures and create_sheets and out_dir is not None and render_path is not None:
-                reference_path = Path(view["path"])
-                comparison_path = out_dir / f"comparison-{branch}-{view_role}.png"
-                create_sheet(
-                    reference_path,
-                    render_path,
-                    comparison_path,
-                    max(128, int(panel_width)),
-                    max(128, int(panel_height)),
-                    12,
-                )
-                comparison_image = str(comparison_path)
+                reference_text = view.get("path")
+                if isinstance(reference_text, str) and reference_text.strip():
+                    reference_path = Path(reference_text).expanduser()
+                    if reference_path.is_file():
+                        comparison_path = out_dir / f"comparison-{branch}-{view_role}.png"
+                        try:
+                            create_sheet(
+                                reference_path,
+                                render_path,
+                                comparison_path,
+                                max(128, int(panel_width)),
+                                max(128, int(panel_height)),
+                                12,
+                            )
+                        except (OSError, ValueError) as error:
+                            pair_failures.append(f"comparison sheet could not be created: {error}")
+                        else:
+                            comparison_image = str(comparison_path)
+                    else:
+                        pair_failures.append(f"reference image does not exist: {reference_text}")
 
             inferred = view.get("inferred") is True
             confidence = view.get("confidence")

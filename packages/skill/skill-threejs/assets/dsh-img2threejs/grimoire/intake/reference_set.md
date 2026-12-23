@@ -196,8 +196,10 @@ The script does not score visuals. It verifies approvals, file hashes, metadata 
 writes `comparison-<branch>-<view>.png` per pair, and reports `passed`, `evidenceMode`,
 per-branch inferred flags and the unexposed-view verdict. `stage4_review/append_review.py`
 requires `--matching-view-review-json` for a visual `continue`, rejects failed or stale reports
-(reference-set hash changed), and records `verificationLevel` (`matching-view-measurement` or
-`plausibility-check`) on the review entry.
+(reference-set JSON changed, the reference set no longer validates because a view image changed or
+went missing, or a reviewed render no longer matches its recorded hash), and records
+`verificationLevel` (`matching-view-measurement` or `plausibility-check`) on the review entry.
+Pass completion and generation gates use the same matching-view requirement.
 
 ## Limits
 

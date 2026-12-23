@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage3_build"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chirality import CHARACTER_LEFT_SIGN, check_pair, find_pairs  # noqa: E402
 from feature_acceptance_policy import feature_gate_failures, feature_review_policy
+from matching_view_policy import matching_view_review_ok
 from hair_profile import REJECTED_HAIR_PRIMITIVES, validate_hair_profile
 from material_physics import check_material_physics, check_open_boundary_sides
 from sdf_primitives import validate_sdf_descriptor
@@ -1874,6 +1875,9 @@ def validate_visual_evidence_item(item: Any, label: str, errors: list[str]) -> N
         "cameraView",
         "notes",
         "aiVisionNotes",
+        "verificationLevel",
+        "evidenceMode",
+        "referenceSet",
     ):
         value = item.get(field)
         if value is not None and not isinstance(value, str):
@@ -2063,6 +2067,10 @@ def validate_review_history(spec: dict[str, Any], errors: list[str], warnings: l
                 f"reviewHistory[{index}] continues visual pass {pass_id!r} without a render screenshot"
             )
         if pass_id in VISUAL_PASS_IDS and action == "continue":
+            if not matching_view_review_ok(entry):
+                warnings.append(
+                    f"quality: reviewHistory[{index}] continues visual pass {pass_id!r} without a passing matching-view review"
+                )
             if not isinstance(visual, dict) or not visual.get("comparisonImage"):
                 warnings.append(
                     f"quality: reviewHistory[{index}] continues visual pass {pass_id!r} without an AI vision comparison image"
@@ -2176,6 +2184,8 @@ def review_completes_pass(
         if not is_number(score) or not is_number(threshold) or float(score) < float(threshold):
             return False
         if feature_gate_failures(spec, entry, pass_id):
+            return False
+        if not matching_view_review_ok(entry):
             return False
     return True
 

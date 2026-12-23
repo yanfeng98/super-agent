@@ -12,6 +12,7 @@ from typing import Any, Final
 
 DOMAIN: Final[dict[str, Any]] = {
     "id": "character",
+    "referenceSubject": "character",
     "setupSteps": (
         (
             "character-contract-read",

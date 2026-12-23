@@ -82,7 +82,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # camera/dimension mismatches fail, character head branch + unexposed view required, duplicate
 # unexposed angle fails, wrong head view role refused, inferred coverage stays plausibility, pending
 # view blocks, append_review requires a fresh matching-view review).
-COLLECTED_FLOOR = 1474
+# 1474 -> 1477 for the matching-view integration audit: test_matching_view_review.py adds missing
+# reference image still writing a failed review, pass completion gates in orchestrate_passes/
+# validate_sculpt_spec/generate_threejs_factory requiring a passing matching-view review, and
+# append_review rejecting changed reference or render files after the matching review.
+COLLECTED_FLOOR = 1477
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

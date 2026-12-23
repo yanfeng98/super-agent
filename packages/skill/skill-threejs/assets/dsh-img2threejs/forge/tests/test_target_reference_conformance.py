@@ -148,6 +148,12 @@ class ReferenceTargetEnvelopeParity(unittest.TestCase):
                     "visualEvidence": {"renderScreenshot": "x.png", "comparisonImage": "c.png"},
                     "aiVisionScore": 0.9,
                     "visualAcceptanceThreshold": 0.7,
+                    "matchingViewReview": {
+                        "kind": "matching-view-review",
+                        "passed": True,
+                        "evidenceMode": "plausibility-check",
+                    },
+                    "visualAcceptanceThreshold": 0.7,
                 }
             ],
             "suitability": "pass",

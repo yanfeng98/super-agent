@@ -37,6 +37,8 @@ class WorkflowStateTest(unittest.TestCase):
         self.assertLess(ids.index("detail-inventory"), ids.index("projection-route"))
         self.assertLess(ids.index("projection-route"), ids.index("spec-authoring"))
         self.assertLess(ids.index("material-evidence"), ids.index("strict-validation"))
+        by_id = {entry["id"]: entry for entry in state["checklist"]}
+        self.assertIn("validate reference-set.json --subject generic", by_id["reference-set-approval"]["command"])
 
     def test_material_reference_wiring_is_in_the_setup_checklist(self):
         """The material track is executable, not prose.
@@ -106,6 +108,7 @@ class WorkflowStateTest(unittest.TestCase):
         self.assertLess(ids.index("fx-review"), ids.index("ai-review-recorded"))
         by_id = {entry["id"]: entry for entry in state["checklist"]}
         self.assertIn(str(plugin_dir), by_id["fx-manifest"]["command"])
+        self.assertIn("validate reference-set.json --subject generic", by_id["reference-set-approval"]["command"])
 
     def test_character_state_requires_contract_landmarks_and_route_decision(self):
         state = new_state("character.png", profile="character")
@@ -113,6 +116,8 @@ class WorkflowStateTest(unittest.TestCase):
         self.assertLess(ids.index("character-contract-read"), ids.index("character-landmarks"))
         self.assertLess(ids.index("character-landmarks"), ids.index("pre-spec-assessment"))
         self.assertLess(ids.index("character-landmarks"), ids.index("projection-route"))
+        by_id = {entry["id"]: entry for entry in state["checklist"]}
+        self.assertIn("validate reference-set.json --subject character", by_id["reference-set-approval"]["command"])
 
     def test_pass_commands_follow_executable_gate_order(self):
         state = new_state("reference.png", spec="spec.json")

@@ -16,6 +16,8 @@ Optional keys, each defaulting to "contributes nothing":
     passSteps           ((step_id, command), ...) spliced into every correction pass
     passAnchorBefore    base step id to splice before; required when passSteps is non-empty
     specCollection      an extra local-evidence collection to search
+    referenceSubject    the `reference_set.py --subject` keyword for this domain's intake set;
+                        defaults to `generic` (the stored subject of reference-set.json)
     rigSteps            ((step_id, command), ...) appended after the FINAL steps as the rig track;
                         no anchor -- the rig phase always follows the terminal steps (v1.5.2)
 """
@@ -39,6 +41,7 @@ _ALLOWED: Final = {
     "passSteps",
     "passAnchorBefore",
     "specCollection",
+    "referenceSubject",
     "rigSteps",
 }
 
@@ -66,6 +69,9 @@ def _validate(entry: Any, source: Path) -> dict[str, Any]:
     if unknown:
         # Refused rather than ignored: a typo'd key would otherwise silently contribute nothing.
         raise DomainRegistryError(f"{source.name}: DOMAIN has unknown key(s) {unknown}")
+    subject = entry.get("referenceSubject")
+    if subject is not None and (not isinstance(subject, str) or not subject.strip()):
+        raise DomainRegistryError(f"{source.name}: referenceSubject must be a non-empty string")
     for steps_key, anchor_key in (("setupSteps", "setupAnchorBefore"), ("passSteps", "passAnchorBefore")):
         if entry.get(steps_key) and not entry.get(anchor_key):
             raise DomainRegistryError(f"{source.name}: {steps_key} needs {anchor_key}")

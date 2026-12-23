@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from feature_acceptance_policy import feature_gate_failures
+from matching_view_policy import matching_view_review_ok
 from status_banner import emit_status
 
 
@@ -99,6 +100,8 @@ def review_completes_pass(spec: dict[str, Any], entry: dict[str, Any], pass_id: 
             return False
         if feature_gate_failures(spec, entry, pass_id):
             return False
+        if not matching_view_review_ok(entry):
+            return False
     return True
 
 
@@ -150,6 +153,7 @@ def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
     if pass_id in VISUAL_PASS_IDS:
         evidence.append("browser render screenshot from your agent's browser/screenshot tool")
         evidence.append("side-by-side reference/render comparison sheet for AI vision review")
+        evidence.append("matching-view review with approved reference views and per-branch matched views")
         # Silhouette IoU is computed from the ~11% of figure cells on the outline. A model with its
         # face deleted scored 0.8803 against the finished face's 0.8803 -- so an outline score is
         # not evidence about anything inside the outline, and a loop optimising it will spend its

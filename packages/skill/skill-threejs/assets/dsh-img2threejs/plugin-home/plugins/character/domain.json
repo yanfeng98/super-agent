@@ -1,5 +1,6 @@
 {
   "id": "animated-character",
+  "referenceSubject": "character",
   "setupSteps": [
     [
       "character-contract-read",

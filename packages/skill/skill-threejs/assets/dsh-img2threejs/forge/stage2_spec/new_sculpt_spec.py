@@ -1428,6 +1428,7 @@ def make_spec(target_name: str, image: str | None, assessment_payload: dict | No
             "nextRequiredEvidence": [
                 "blockout browser render screenshot from your agent's browser/screenshot tool",
                 "side-by-side reference/render comparison sheet",
+                "matching-view review with approved reference views and per-branch matched views",
                 "AI vision score >= 0.7 with layer scores and mismatch critique",
                 "critical semantic feature scores from the same image pair meeting their individual thresholds",
                 "reviewHistory entry for blockout with action=continue",

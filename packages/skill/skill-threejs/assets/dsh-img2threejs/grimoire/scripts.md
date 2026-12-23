@@ -230,9 +230,12 @@ Evidence flags: `--matched --mismatches --spec-fixes --code-fixes --evidence --r
 --render-screenshot --comparison-image --matching-view-review-json review.json --ai-vision-score 0-1
 --layer-scores-json '{...}' --feature-reviews-json f.json --ai-vision-notes "..." --visual-threshold 0-1
 --camera-view NAME --require-screenshot-files`. A visual `continue` requires
-`--matching-view-review-json` from `stage4_review/matching_view_review.py`; the report must pass
-and its reference-set hash must still match the current `reference-set.json`. The entry records
+`--matching-view-review-json` from `stage4_review/matching_view_review.py`; the report must pass,
+the current `reference-set.json` must still validate (unchanged JSON and view image hashes), and
+every reviewed render file must still match its recorded hash. The entry records
 `verificationLevel` (`matching-view-measurement` or `plausibility-check`) plus `matchingViewReview`.
+Visual pass completion in `orchestrate_passes.py`, `validate_sculpt_spec.py` and
+`generate_threejs_factory.py` requires the same passing matching-view review.
 Layer keys: `silhouetteProportion, componentStructure, formDetail, materialSurface,
 lightingCamera`. Records one self-correction entry into `reviewHistory`.
 

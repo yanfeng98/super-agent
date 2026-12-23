@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -13,8 +12,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage1_intake"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from feature_acceptance_policy import feature_gate_failures
+from matching_view_policy import matching_view_review_ok, matching_view_verification_level
+from reference_set import ReferenceSetError, load_reference_set, sha256_file, validate_reference_set
 from status_banner import emit_status
 
 
@@ -178,13 +180,7 @@ def review_completes_pass(spec: dict, entry: dict, pass_id: str) -> bool:
             return False
         if not (isinstance(visual, dict) and visual.get("comparisonImage")):
             return False
-        matching = entry.get("matchingViewReview")
-        if (
-            not isinstance(matching, dict)
-            or matching.get("kind") != "matching-view-review"
-            or matching.get("passed") is not True
-            or matching.get("evidenceMode") not in {"multi-view-measurement", "plausibility-check"}
-        ):
+        if not matching_view_review_ok(entry):
             return False
         if feature_gate_failures(spec, entry, pass_id):
             return False
@@ -370,10 +366,48 @@ def main(argv: list[str]) -> int:
             raise ValueError(
                 "--matching-view-review-json cites a missing reference-set.json; rerun matching_view_review.py"
             )
-        if hashlib.sha256(reference_path.read_bytes()).hexdigest() != reference_info["sha256"]:
+        if sha256_file(reference_path) != reference_info["sha256"]:
             raise ValueError(
                 "matching-view review is stale: reference-set.json changed; rerun stage4_review/matching_view_review.py"
             )
+        try:
+            current_validation = validate_reference_set(load_reference_set(reference_path))
+        except (OSError, ReferenceSetError) as error:
+            raise ValueError(
+                f"matching-view review is stale: reference-set.json cannot be validated: {error}"
+            ) from error
+        if current_validation.get("valid") is not True:
+            raise ValueError(
+                "matching-view review is stale: reference-set.json no longer validates: "
+                + "; ".join(str(item) for item in current_validation.get("failures", []))
+            )
+        for branch in matching_view.get("branches", []):
+            if not isinstance(branch, dict) or not isinstance(branch.get("pairs"), list):
+                continue
+            for pair in branch["pairs"]:
+                if not isinstance(pair, dict):
+                    continue
+                render_text = pair.get("render")
+                expected_hash = pair.get("renderSha256")
+                if (
+                    not isinstance(render_text, str)
+                    or not render_text.strip()
+                    or not isinstance(expected_hash, str)
+                    or not expected_hash
+                ):
+                    continue
+                render_path = Path(render_text).expanduser()
+                if not render_path.is_file():
+                    raise ValueError(
+                        "matching-view review is stale: reviewed render no longer exists: "
+                        + render_text
+                    )
+                if sha256_file(render_path) != expected_hash:
+                    raise ValueError(
+                        "matching-view review is stale: reviewed render changed: "
+                        + render_text
+                        + "; rerun stage4_review/matching_view_review.py"
+                    )
     if args.pass_id in VISUAL_PASS_IDS and args.action == "continue":
         if matching_view is None:
             raise ValueError(
@@ -446,12 +480,7 @@ def main(argv: list[str]) -> int:
     }
     if matching_view is not None:
         entry["matchingViewReview"] = matching_view
-        entry["verificationLevel"] = (
-            "matching-view-measurement"
-            if matching_view.get("evidenceMode") == "multi-view-measurement"
-            and matching_view.get("measurementEvidence") is True
-            else "plausibility-check"
-        )
+        entry["verificationLevel"] = matching_view_verification_level(matching_view)
     if args.force_out_of_order:
         entry["outOfSequence"] = True
     if args.map_stripped_render:

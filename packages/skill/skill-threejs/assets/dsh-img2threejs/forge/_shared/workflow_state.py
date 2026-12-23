@@ -40,7 +40,7 @@ SETUP_STEPS: Final = (
         "Read {base}/grimoire/intake/reference_set.md, build reference-set.json from approved multi-view"
         " references (front/side/back plus needed head/hand details; generated views need explicit user"
         " approval), then run python3 {base}/forge/stage1_intake/reference_set.py validate"
-        " reference-set.json --subject {profile} --json",
+        " reference-set.json --subject {reference_subject} --json",
     ),
     ("local-spec-search", "Run the local evidence search before authoring the assessment"),
     ("pre-spec-assessment",
@@ -110,6 +110,7 @@ FINAL_STEPS: Final = (
     ("plugin-gates", "python3 {base}/forge/stage3_build/run_gates.py --workspace ."),
 )
 
+
 class WorkflowStateError(ValueError):
     pass
 
@@ -163,7 +164,16 @@ def new_state(
     if max_per_pass < 1 or max_total < 1 or max_per_pass > max_total:
         raise WorkflowStateError("loop limits require 1 <= max-per-pass <= max-total")
 
-    setup = [_step(sid, cmd.replace("{profile}", profile), scope="setup") for sid, cmd in SETUP_STEPS]
+    domain_subject = domain.get("referenceSubject") if isinstance(domain, dict) else None
+    reference_subject = domain_subject if isinstance(domain_subject, str) and domain_subject.strip() else "generic"
+    setup = [
+        _step(
+            sid,
+            cmd.replace("{profile}", profile).replace("{reference_subject}", reference_subject),
+            scope="setup",
+        )
+        for sid, cmd in SETUP_STEPS
+    ]
     pass_steps = list(PASS_STEPS)
     if domain is not None:
         setup = _splice(setup, domain.get("setupSteps"), domain.get("setupAnchorBefore"), profile, scope="setup")

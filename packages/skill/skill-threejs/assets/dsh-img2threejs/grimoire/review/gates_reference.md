@@ -85,8 +85,9 @@ only the executable order and one-line summary; this file defines the mandatory 
 - **Pre-spec / strict-quality**: blocks code gen until the spec is deep enough for its contract.
 - **Screenshot feedback**: `continue` is allowed only with a render + comparison sheet + global
   AI-vision score ≥ threshold (default 0.7) AND every critical feature ≥ its own threshold AND a
-  passing, non-stale `--matching-view-review-json` from an approved `reference-set.json` (single-view
-  or incomplete sets record `verificationLevel: plausibility-check`, never measurement evidence).
+  passing, non-stale `--matching-view-review-json` from an approved `reference-set.json` whose
+  views still validate and reviewed renders are unchanged (single-view or incomplete sets record
+  `verificationLevel: plausibility-check`, never measurement evidence).
   Details + per-layer scorecard: `grimoire/feedback/render_capture.md`.
 - **Action-ready**: build a runtime hierarchy (pivots, sockets, colliders, destruction groups),
   never an inert lump; expose `root.userData.sculptRuntime`. `grimoire/readiness/action_rigging.md`.
