@@ -29,7 +29,7 @@ Say in one sentence what you're about to do before your first tool call. While w
 
 The lead owns shared interfaces, integration, and the final verification pass. Use Game Studio's delegation workflow (`../../../game-studio-team/SKILL.md`, `game-studio-team`, and `game_studio_delegate` with the matching role preset) for independent work that saves time or improves quality: asset generation alongside gameplay, or isolated UI work after the intent/state interface is defined. Normally use a lead plus up to two workers. Give each worker a task, separate file ownership, input/output contract, and acceptance criteria. Keep the immediate blocking integration work with the lead.
 
-For substantial gameplay, graphics, or animation changes, one focused independent review can catch missed defects. Supply raw captures/code and the relevant rubric; ask for concrete defects rather than endorsement of the lead's score. Resolve findings without recursive review cycles. When delegation tools are absent, work directly.
+For substantial gameplay, graphics, or animation changes, one focused independent review can catch missed defects. Supply raw captures/code and the relevant rubric; ask for concrete defects rather than endorsement of the lead's score. For key character assets, have the critic inspect the original reference target before reading the maker's notes, and record each part's `REWORK` / `UNVERIFIED` / `PASS` verdict against the current revision hash; only an explicit user exception carries an unfinished draft forward as `acceptedRisks`, never as a quality PASS. Resolve findings without recursive review cycles. When delegation tools are absent, work directly.
 
 Report what you ran and what you saw. If you couldn't run something, say that instead.
 

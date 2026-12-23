@@ -19,6 +19,11 @@ from chirality import CHARACTER_LEFT_SIGN, check_pair, find_pairs  # noqa: E402
 from feature_acceptance_policy import feature_gate_failures, feature_review_policy
 from asset_provenance import validate_generative_assist_block
 from matching_view_policy import matching_view_review_ok
+from part_revision_policy import (
+    part_review_ok,
+    validate_part_review_report,
+    validate_user_exception,
+)
 from hair_profile import REJECTED_HAIR_PRIMITIVES, validate_hair_profile
 from material_physics import check_material_physics, check_open_boundary_sides
 from sdf_primitives import validate_sdf_descriptor
@@ -2076,6 +2081,10 @@ def validate_review_history(spec: dict[str, Any], errors: list[str], warnings: l
                 warnings.append(
                     f"quality: reviewHistory[{index}] continues visual pass {pass_id!r} without a passing matching-view review"
                 )
+            if not part_review_ok(entry):
+                warnings.append(
+                    f"quality: reviewHistory[{index}] continues visual pass {pass_id!r} without a passing part-revision review"
+                )
             if not isinstance(visual, dict) or not visual.get("comparisonImage"):
                 warnings.append(
                     f"quality: reviewHistory[{index}] continues visual pass {pass_id!r} without an AI vision comparison image"
@@ -2116,6 +2125,27 @@ def validate_review_history(spec: dict[str, Any], errors: list[str], warnings: l
                 warnings.append(
                     f"quality: reviewHistory[{index}] feature gate failed: {failure}"
                 )
+    exceptions = spec.get("userReviewExceptions", [])
+    if exceptions is not None:
+        if not isinstance(exceptions, list):
+            errors.append("userReviewExceptions must be an array")
+        else:
+            for index, exception in enumerate(exceptions):
+                for failure in validate_user_exception(exception):
+                    errors.append(f"userReviewExceptions[{index}].{failure}")
+    summary = spec.get("partReviewSummary")
+    if summary is not None:
+        if not isinstance(summary, dict):
+            errors.append("partReviewSummary must be an object")
+        elif summary.get("qualityVerdict") not in {"PASS", "EXCEPTION-ACCEPTED", "REWORK", "UNVERIFIED"}:
+            warnings.append("quality: partReviewSummary.qualityVerdict is unknown")
+    for index, entry in enumerate(history):
+        if not isinstance(entry, dict):
+            continue
+        part_review = entry.get("partReview")
+        if part_review is not None:
+            for failure in validate_part_review_report(part_review):
+                warnings.append(f"quality: reviewHistory[{index}].partReview: {failure}")
 
 
 def validate_visual_evidence_history(spec: dict[str, Any], errors: list[str]) -> None:
@@ -2191,6 +2221,8 @@ def review_completes_pass(
         if feature_gate_failures(spec, entry, pass_id):
             return False
         if not matching_view_review_ok(entry):
+            return False
+        if not part_review_ok(entry):
             return False
     return True
 

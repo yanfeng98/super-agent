@@ -27,6 +27,8 @@ sys.path.insert(0, str(ROOT / "forge"))
 sys.path.insert(0, str(ROOT / "forge" / "_shared"))
 sys.path.insert(0, str(ROOT / "forge" / "stage2_spec"))
 sys.path.insert(0, str(ROOT / "forge" / "stage3_build"))
+sys.path.insert(0, str(ROOT / "forge" / "tests"))
+from part_review_fixture import part_review  # noqa: E402
 
 import generate_threejs_factory as generator  # noqa: E402
 import emit_target  # noqa: E402
@@ -153,6 +155,8 @@ class ReferenceTargetEnvelopeParity(unittest.TestCase):
                         "passed": True,
                         "evidenceMode": "plausibility-check",
                     },
+                    "partReview": part_review(b"render.png"),
+                    "qualityVerdict": "PASS",
                     "visualAcceptanceThreshold": 0.7,
                 }
             ],
@@ -238,6 +242,8 @@ class ReferenceTargetSocketEndToEnd(unittest.TestCase):
                 "passed": True,
                 "evidenceMode": "plausibility-check",
             },
+            "partReview": part_review(b"render.png"),
+            "qualityVerdict": "PASS",
         }]
         old_home = os.environ.get("IMG2_HOME")
         with tempfile.TemporaryDirectory() as tmp:

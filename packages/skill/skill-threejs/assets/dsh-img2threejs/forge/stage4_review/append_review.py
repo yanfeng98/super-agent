@@ -16,6 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage1_intake")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from feature_acceptance_policy import feature_gate_failures
 from matching_view_policy import matching_view_review_ok, matching_view_verification_level
+from part_revision_policy import (
+    accepted_exception_for,
+    check_report_freshness,
+    normalize_part_id,
+    part_review_gate_failures,
+    part_review_ok,
+    quality_verdict,
+    refresh_part_review_summary,
+    validate_part_review_report,
+)
 from reference_set import ReferenceSetError, load_reference_set, sha256_file, validate_reference_set
 from status_banner import emit_status
 
@@ -182,6 +192,8 @@ def review_completes_pass(spec: dict, entry: dict, pass_id: str) -> bool:
             return False
         if not matching_view_review_ok(entry):
             return False
+        if not part_review_ok(entry):
+            return False
         if feature_gate_failures(spec, entry, pass_id):
             return False
     return True
@@ -230,6 +242,45 @@ def sync_pipeline(spec: dict) -> None:
     )
 
 
+def load_part_review(spec: dict, args: argparse.Namespace, reference_sha256: str | None) -> tuple[dict | None, list[dict]]:
+    raw = load_json_argument(args.part_review_json, "--part-review-json")
+    if raw is None:
+        return None, []
+    failures = validate_part_review_report(raw)
+    if failures:
+        raise ValueError("invalid --part-review-json: " + "; ".join(failures))
+    failures = check_report_freshness(
+        raw,
+        render_sha256=args.render_sha256,
+        render_path=args.render_screenshot,
+        reference_set_sha256=reference_sha256,
+        model_sha256=args.model_sha256,
+    )
+    if failures:
+        raise ValueError("; ".join(failures))
+    existing = spec.get("userReviewExceptions", [])
+    exceptions = [item for item in existing if isinstance(item, dict)] if isinstance(existing, list) else []
+    failures = part_review_gate_failures(raw, exceptions)
+    if failures:
+        raise ValueError(
+            "part revision review is blocking this review: " + "; ".join(failures)
+            + "; record a user exception with stage4_review/part_revision_review.py accept-exception "
+            + "only when the user accepts the unfinished draft"
+        )
+    revision_id = raw["revision"]["revisionId"]
+    carried: list[dict] = []
+    for part in raw["parts"]:
+        exception = accepted_exception_for(
+            exceptions,
+            part_id=normalize_part_id(part["partId"]),
+            revision_id=revision_id,
+            verdict=part["verdict"],
+        )
+        if exception is not None and exception not in carried:
+            carried.append(exception)
+    return raw, carried
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path)
@@ -274,6 +325,12 @@ def main(argv: list[str]) -> int:
         "--matching-view-review-json",
         help="matching-view-review report from stage4_review/matching_view_review.py, JSON or a file path",
     )
+    parser.add_argument(
+        "--part-review-json",
+        help="part-revision-review report from stage4_review/part_revision_review.py, JSON or a file path",
+    )
+    parser.add_argument("--render-sha256", help="Current render SHA-256 for part-review freshness")
+    parser.add_argument("--model-sha256", help="Current model/GLB SHA-256 for part-review freshness")
     parser.add_argument("--in-place", action="store_true", help="Write back to the input spec")
     parser.add_argument("--out", type=Path, help="Output JSON path when not using --in-place")
     args = parser.parse_args(argv)
@@ -339,6 +396,7 @@ def main(argv: list[str]) -> int:
             not isinstance(score, (int, float)) or not 0 <= float(score) <= 1
         ):
             raise ValueError(f"feature review {index}.score must be from 0 to 1")
+    reference_sha256 = None
     matching_view = load_json_argument(args.matching_view_review_json, "--matching-view-review-json")
     if matching_view is not None:
         if not isinstance(matching_view, dict):
@@ -366,7 +424,8 @@ def main(argv: list[str]) -> int:
             raise ValueError(
                 "--matching-view-review-json cites a missing reference-set.json; rerun matching_view_review.py"
             )
-        if sha256_file(reference_path) != reference_info["sha256"]:
+        reference_sha256 = sha256_file(reference_path)
+        if reference_sha256 != reference_info["sha256"]:
             raise ValueError(
                 "matching-view review is stale: reference-set.json changed; rerun stage4_review/matching_view_review.py"
             )
@@ -408,6 +467,12 @@ def main(argv: list[str]) -> int:
                         + render_text
                         + "; rerun stage4_review/matching_view_review.py"
                     )
+    part_review, part_exceptions = load_part_review(spec, args, reference_sha256)
+    if args.pass_id in VISUAL_PASS_IDS and args.action == "continue" and part_review is None:
+        raise ValueError(
+            "visual pass cannot use action=continue without --part-review-json; "
+            "record REWORK/UNVERIFIED/PASS verdicts with stage4_review/part_revision_review.py first"
+        )
     if args.pass_id in VISUAL_PASS_IDS and args.action == "continue":
         if matching_view is None:
             raise ValueError(
@@ -481,6 +546,11 @@ def main(argv: list[str]) -> int:
     if matching_view is not None:
         entry["matchingViewReview"] = matching_view
         entry["verificationLevel"] = matching_view_verification_level(matching_view)
+    if part_review is not None:
+        entry["partReview"] = part_review
+        entry["partReviewExceptions"] = part_exceptions
+        entry["qualityVerdict"] = quality_verdict(part_review, part_exceptions)
+        refresh_part_review_summary(spec, part_review, part_exceptions)
     if args.force_out_of_order:
         entry["outOfSequence"] = True
     if args.map_stripped_render:

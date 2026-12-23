@@ -266,6 +266,10 @@ sheet per pair and requires an unexposed-angle render for characters/complex pro
 when every branch is covered and no mismatch/unapproved view exists; carries `evidenceMode` and
 `measurementEvidence` from the reference set.
 
+## stage4_review/part_revision_review.py
+`stage4_review/part_revision_review.py record MANIFEST.json [--revision-id ID] [--render SHOT] [--reference-set reference-set.json] [--model-sha256 HEX] [--out REPORT.json]` validates REWORK/UNVERIFIED/PASS verdicts per part, bound to `revisionId` and the current render/model SHA-256. `PASS` requires maker, independent critic (`targetReviewedBeforeMakerNotes=true`) and lead in order with distinct reviewers; the conservative role verdict wins.
+`... validate REPORT.json [--render SHOT] [--reference-set FILE] [--spec SPEC]` checks structure, artifact freshness and user exceptions; `... accept-exception SPEC --part-id ID --revision-id REV --verdict REWORK|UNVERIFIED --reason TEXT --accepted-by USER --user-confirmed --in-place` records a carried exception that never becomes a quality PASS; `... status SPEC --game-studio-out production/qa/part-review-summary.md` exports current and stale verdicts for Game Studio review.
+
 ## stage4_review/make_comparison_sheet.py
 `stage4_review/make_comparison_sheet.py --reference IMG --render SHOT --out cmp.png [--panel-width N] [--panel-height N] [--gutter N] [--json]`
 Aligns + packages one side-by-side sheet. It does **not** compute an acceptance score — inspect
@@ -274,15 +278,17 @@ Aligns + packages one side-by-side sheet. It does **not** compute an acceptance 
 ## stage4_review/append_review.py
 `stage4_review/append_review.py spec.json --pass-id PASS --fidelity 0-1 --action continue|refine-spec|refine-code|request-input|stop --summary "..." [evidence flags] --in-place`
 Evidence flags: `--matched --mismatches --spec-fixes --code-fixes --evidence --reference-screenshot
---render-screenshot --comparison-image --matching-view-review-json review.json --ai-vision-score 0-1
---layer-scores-json '{...}' --feature-reviews-json f.json --ai-vision-notes "..." --visual-threshold 0-1
---camera-view NAME --require-screenshot-files`. A visual `continue` requires
-`--matching-view-review-json` from `stage4_review/matching_view_review.py`; the report must pass,
-the current `reference-set.json` must still validate (unchanged JSON and view image hashes), and
-every reviewed render file must still match its recorded hash. The entry records
-`verificationLevel` (`matching-view-measurement` or `plausibility-check`) plus `matchingViewReview`.
-Visual pass completion in `orchestrate_passes.py`, `validate_sculpt_spec.py` and
-`generate_threejs_factory.py` requires the same passing matching-view review.
+--render-screenshot --comparison-image --matching-view-review-json review.json --part-review-json part-review.json
+--render-sha256 HEX --model-sha256 HEX --ai-vision-score 0-1 --layer-scores-json '{...}' --feature-reviews-json f.json
+--ai-vision-notes "..." --visual-threshold 0-1 --camera-view NAME --require-screenshot-files`. A visual `continue` requires
+`--matching-view-review-json` from `stage4_review/matching_view_review.py` and `--part-review-json` from
+`stage4_review/part_revision_review.py`; the matching-view report must pass, the current `reference-set.json`
+must still validate (unchanged JSON and view image hashes), every reviewed render must still match its
+recorded hash, and every part must be `PASS` or covered by a user-accepted exception. The entry records
+`verificationLevel` (`matching-view-measurement` or `plausibility-check`), `matchingViewReview`,
+`partReview`, `partReviewExceptions` and `qualityVerdict` (`PASS` or `EXCEPTION-ACCEPTED`). Visual pass
+completion in `orchestrate_passes.py`, `validate_sculpt_spec.py` and `generate_threejs_factory.py`
+requires the same passing matching-view and part-revision reviews.
 Layer keys: `silhouetteProportion, componentStructure, formDetail, materialSurface,
 lightingCamera`. Records one self-correction entry into `reviewHistory`.
 

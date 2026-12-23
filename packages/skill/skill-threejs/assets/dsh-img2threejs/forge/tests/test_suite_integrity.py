@@ -106,7 +106,12 @@ TESTS_DIR = Path(__file__).resolve().parent
 # protected metric rejection, mouth/nose order under long nose, custom controls excluded from the
 # fit budget); attachment-driven chest/waist geometry, measurements drift, profile objects,
 # metadata keys and character workflow steps are covered in existing test cases.
-COLLECTED_FLOOR = 1523
+# 1523 -> 1539 for part-and-revision-bound review verdicts: test_part_revision_review.py (16:
+# three-role PASS order and critic-first-on-target, conservative rollup, REWORK/UNVERIFIED
+# evidence requirements, render/reference/model freshness, user exception never becoming PASS,
+# stale revision summaries, CLI record/validate/accept-exception/status, Game Studio summary
+# export, append_review gate and exception carry-forward, and workflow checklist order).
+COLLECTED_FLOOR = 1539
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

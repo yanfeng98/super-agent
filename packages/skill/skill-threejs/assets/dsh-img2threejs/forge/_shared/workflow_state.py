@@ -75,6 +75,11 @@ PASS_STEPS: Final = (
         "python3 {base}/forge/stage4_review/matching_view_review.py --reference-set reference-set.json"
         " --manifest matching-views.json --out-dir matching-views --out matching-view-review.json --json",
     ),
+    (
+        "part-revision-review",
+        "Record part-and-revision REWORK/UNVERIFIED/PASS verdicts with stage4_review/part_revision_review.py"
+        " (maker -> independent critic -> lead); accept unfinished drafts only with an explicit user exception",
+    ),
     ("ai-review-recorded", "Create the comparison sheet, inspect it with agent vision, and append exactly one review action"),
     ("pipeline-sync", "python3 {base}/forge/stage3_build/orchestrate_passes.py sync {spec} --in-place"),
 )

@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE_SET = ROOT / "forge" / "stage1_intake" / "reference_set.py"
 MATCHING_REVIEW = ROOT / "forge" / "stage4_review" / "matching_view_review.py"
 APPEND_REVIEW = ROOT / "forge" / "stage4_review" / "append_review.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from part_review_fixture import part_review, write_part_review
 
 VIEW_SPECS = {
     "front": ((20, 44, 8, 56), (130, 40, 30)),
@@ -311,6 +313,8 @@ class MatchingViewReviewTest(unittest.TestCase):
             self.renders["front"],
             "--ai-vision-score",
             "0.8",
+            "--part-review-json",
+            write_part_review(self.renders["front"], self.dir / "part-review.json"),
         ]
         missing = run(APPEND_REVIEW, *common, "--in-place")
         self.assertNotEqual(missing.returncode, 0)
@@ -359,6 +363,8 @@ class MatchingViewReviewTest(unittest.TestCase):
             "passed": True,
             "evidenceMode": "plausibility-check",
         }
+        entry["partReview"] = part_review(b"render.png")
+        entry["qualityVerdict"] = "PASS"
         self.assertTrue(orchestrate_passes.review_completes_pass(spec, entry, "blockout"))
         self.assertTrue(validate_sculpt_spec.review_completes_pass(spec, entry, "blockout"))
         self.assertTrue(generate_threejs_factory.review_completes_pass(entry, "blockout"))
@@ -422,6 +428,8 @@ class MatchingViewReviewTest(unittest.TestCase):
             self.renders["front"],
             "--matching-view-review-json",
             review_path,
+            "--part-review-json",
+            write_part_review(self.renders["front"], self.dir / "part-review.json"),
             "--ai-vision-score",
             "0.8",
             "--in-place",

@@ -84,6 +84,7 @@ cd game && npm ci && npm run dev
 验证证据落在工作室读取的位置。`production/qa/evidence/evidence.json` 声明截图集；每次运行把报告与截图写到 `production/qa/evidence/<runId>/`，由校验器检查，`production/qa/smoke-<date>-<runId>.md` 携带 `game-studio-verify` 与阶段门禁所评的 `Verdict:` 行。缺少 node、Python 或 Playwright Chromium 时，导演的 `verify_evidence.py` 记录具名拒绝。
 
 生成的三维网格附带来源/许可记录 sidecar（JSON），写明来源、模型、任务 ID、许可与角色：生成网格默认是程序化重建的 `measurement-reference`，只有显式标记时才作为 `delivered-asset` 交付。QA 与评审会核查该记录，任何生成网格都不得按程序化资产呈现。
+部件级评审结论（`REWORK`、`UNVERIFIED`、`PASS`）由 `dsh-img2threejs` 的 `forge/stage4_review/part_revision_review.py` 绑定到当前渲染/模型修订哈希；`PASS` 需要制作者、先看原始目标的独立评审者与负责人依次记录，哈希变化会使旧结论失效。Game Studio 评审读取 `production/qa/part-review-summary.md`，将 `REWORK` 映射为 `FAIL`、`UNVERIFIED` 映射为 `NOT ASSESSED`，并把用户接受的草稿例外随 `acceptedRisks` 带到最终成品，绝不记为质量 `PASS`。
 
 <a id="model-experience"></a>
 ## 模型体验

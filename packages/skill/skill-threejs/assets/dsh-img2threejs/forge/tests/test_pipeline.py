@@ -19,6 +19,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[2]
 SCRIPTS = SKILL / "forge"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from part_review_fixture import write_part_review
 
 
 def run(script, *args):
@@ -692,6 +694,7 @@ class PipelineTest(unittest.TestCase):
         matching = run("stage4_review/matching_view_review.py", "--reference-set", reference_set,
                        "--manifest", manifest, "--out", matching_review, "--json")
         self.assertEqual(matching.returncode, 0, matching.stderr + matching.stdout)
+        part_review = write_part_review(self.render, self.dir / "part-review.json")
         r = run("stage4_review/append_review.py", self.spec, "--pass-id", "blockout",
                 "--fidelity", "0.8", "--action", "continue",
                 "--summary", "Blockout silhouette acceptable.",
@@ -699,6 +702,7 @@ class PipelineTest(unittest.TestCase):
                 "--render-screenshot", self.render, "--comparison-image", cmp,
                 "--map-stripped-render", self.render,
                 "--matching-view-review-json", matching_review,
+                "--part-review-json", part_review,
                 "--ai-vision-score", "0.8", "--layer-scores-json", layers,
                 "--feature-reviews-json", freviews,
                 "--camera-view", "front", "--in-place")

@@ -148,6 +148,7 @@ procedural reconstruction, not a single default view:
   generated --confidence <0..1>` then `approve --approved-by <user> --user-confirmed`). A single
   view is only a plausibility-check input, never measurement evidence; mismatch or missing views
   must be recorded, not hidden.
+- Carry the user's approval and the approved view hashes into the part-and-revision review (`dsh-img2threejs` `forge/stage4_review/part_revision_review.py`): part verdicts bind to the current render/model hash, and a changed reference set invalidates earlier verdicts so generated views never silently pass as current evidence.
 - Generated images that enter the game package or feed image-to-3D need a provenance record beside
   the files: provider/model, prompt or source reference, generation date, and the license or terms
   that apply. Record them in the asset manifest rather than treating "generated" as permission;

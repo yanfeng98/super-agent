@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from feature_acceptance_policy import feature_gate_failures
 from matching_view_policy import matching_view_review_ok
+from part_revision_policy import part_review_ok
 from status_banner import emit_status
 
 
@@ -101,6 +102,8 @@ def review_completes_pass(spec: dict[str, Any], entry: dict[str, Any], pass_id: 
         if feature_gate_failures(spec, entry, pass_id):
             return False
         if not matching_view_review_ok(entry):
+            return False
+        if not part_review_ok(entry):
             return False
     return True
 

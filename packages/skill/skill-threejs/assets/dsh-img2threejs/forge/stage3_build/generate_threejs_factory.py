@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 _FORGE_ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(_FORGE_ROOT), str(_FORGE_ROOT / "_shared"), str(_FORGE_ROOT / "stage2_spec")]
 from matching_view_policy import matching_view_review_ok
+from part_revision_policy import part_review_ok
 from orchestrate_passes import pass_specific_gaps
 from subdivision import (
     ATTACHMENT_CYLINDER_HEIGHT_SEGMENTS,
@@ -142,6 +143,8 @@ def review_completes_pass(entry: dict[str, Any], pass_id: str) -> bool:
         if not review_visual_evidence(entry).get("renderScreenshot"):
             return False
         if not matching_view_review_ok(entry):
+            return False
+        if not part_review_ok(entry):
             return False
     return True
 

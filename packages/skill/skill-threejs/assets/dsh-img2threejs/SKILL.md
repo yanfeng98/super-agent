@@ -294,22 +294,36 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    view roles, changed image hashes and unapproved views. Then package the primary overview with
    `forge/stage4_review/make_comparison_sheet.py --reference <img> --render <shot> --out cmp.png --json`
    and inspect the matching-view sheets with agent vision.
-10. Record the review (overall + per-layer + per-feature scores + decision):
-    `forge/stage4_review/append_review.py object-sculpt-spec.json --pass-id <pass> --fidelity <0-1> --action <continue|refine-spec|refine-code|request-input|stop> --summary "..." --render-screenshot <shot> --comparison-image cmp.png --matching-view-review-json matching-view-review.json --ai-vision-score <0-1> --layer-scores-json '{...}' --feature-reviews-json <f.json> --in-place`.
-    A visual `continue` requires `--matching-view-review-json`; a failed or stale report blocks
-    the review. When the reference set validates as `plausibility-check`, the entry records that
-    verification level and is never measurement evidence.
+10. **Part-and-revision verdicts.** For each part, compare the current render against its approved
+    reference view and record `REWORK` (visible difference), `UNVERIFIED` (missing view, screenshot
+    or independent review) or `PASS` (no visible difference on this revision) in a manifest bound to
+    the current render/model hash; run
+    `forge/stage4_review/part_revision_review.py record part-review-manifest.json --render <shot> --out part-review.json`
+    then `... validate part-review.json --render <shot> --spec object-sculpt-spec.json`. `PASS`
+    requires maker, an independent critic who inspected the original target before maker notes, and
+    lead in order; changed render/model/reference hashes invalidate earlier verdicts. Only the user
+    can accept an unfinished draft with `... accept-exception object-sculpt-spec.json --report part-review.json
+    --part-id <id> --revision-id <rev> --verdict REWORK|UNVERIFIED --reason "..." --accepted-by <user>
+    --user-confirmed --in-place`; the exception carries to the final artifact with
+    `qualityVerdict: EXCEPTION-ACCEPTED`, never a quality PASS. Export a review summary with
+    `... status object-sculpt-spec.json --game-studio-out production/qa/part-review-summary.md`.
+11. Record the review (overall + per-layer + per-feature scores + decision):
+    `forge/stage4_review/append_review.py object-sculpt-spec.json --pass-id <pass> --fidelity <0-1> --action <continue|refine-spec|refine-code|request-input|stop> --summary "..." --render-screenshot <shot> --comparison-image cmp.png --matching-view-review-json matching-view-review.json --part-review-json part-review.json --ai-vision-score <0-1> --layer-scores-json '{...}' --feature-reviews-json <f.json> --in-place`.
+    A visual `continue` requires both `--matching-view-review-json` and `--part-review-json`;
+    failed, stale or unexceptioned REWORK/UNVERIFIED reports block the review. When the reference
+    set validates as `plausibility-check`, the entry records that verification level and is never
+    measurement evidence.
     When a domain plugin contributes a review gate, produce its versioned report first with
     the command that plugin's review step names, then attach it with
     `--domain-review-json <report>.json --review-scene-json <the plugin's scene fixture>`. The
     checklist step carries the resolved paths.
     A failed family, painted-region, projection-coverage, critical-detail, or orbit gate blocks
     `continue` even when the global score passes. See the plugin's own review-gate documentation.
-11. Sync pipeline state after manual review edits, record checklist evidence, then re-run the local
+12. Sync pipeline state after manual review edits, record checklist evidence, then re-run the local
     state gate before another correction or pass:
     `forge/stage3_build/orchestrate_passes.py sync object-sculpt-spec.json --in-place`
     `python3 forge/next.py --state .img2threejs/state.json object-sculpt-spec.json`.
-12. Before declaring completion, run
+13. Before declaring completion, run
     `forge/stage4_review/check_part_coverage.py --spec object-sculpt-spec.json --manifest parts.json`
     and verify the action-ready hierarchy. Mark `part-coverage` and `action-ready` only with evidence.
 
@@ -381,6 +395,11 @@ attachment, material, detail inventory, rig payload, character track). In short:
   against landmark reprojection and front/side silhouette gaps, rejecting probes that degrade a
   protected region and recording before/after values. Locked controls are never proposed; a
   single-view fit stays a plausibility check, not measurement evidence.
+- Part verdicts are bound to a revision hash (`part_revision_review.py`): `PASS` needs maker,
+  independent critic (target before maker notes) and lead on that revision; `REWORK` and
+  `UNVERIFIED` block `continue` unless a user explicitly accepts the draft as a carried exception.
+  An accepted exception stays `EXCEPTION-ACCEPTED` through the final artifact, never a quality PASS;
+  a changed render, model or reference-set invalidates prior verdicts.
 - `divine_eye.py` is deterministic-first; the VLM (`vlm_gate.py`) is a gated last layer, never
   consulted on a hard-gate failure.
 - A non-planar form must hold from ≥2 angles (`diagnose_render_multi_angle.py`).

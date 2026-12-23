@@ -143,14 +143,15 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage3_build/orchestrate_passes.py` | Locked pass state: status, check, sync. |
 | `stage3_build/generate_threejs_factory.py` | Emit the Three.js `Group` factory for the current unlocked pass. |
 | `stage4_review/make_comparison_sheet.py` | Package one reference-vs-render sheet for review. |
-| `stage4_review/append_review.py` | Record a per-pass review: scores, decision, evidence and matching-view verification level. |
+| `stage4_review/part_revision_review.py` | Record, validate and carry REWORK/UNVERIFIED/PASS verdicts bound to a part and revision hash; user exceptions never become PASS. |
+| `stage4_review/append_review.py` | Record a per-pass review: scores, decision, evidence, matching-view verification level and part revision verdicts. |
 | `stage4_review/material_views.py` | Deterministic material camera/crop/microscope plan and capture readback validation. |
 | `stage4_review/material_comparator.py` | Per-region crop metrics and mismatch tags. |
 | `stage4_review/material_gate.py` | Blocking material acceptance and cross-pass compatibility gate. |
 | `stage4_review/validate_render_profile.py` | Validate the shared GLB/procedural renderer, camera and six-pass profile. |
 | `stage4_review/compare_region_passes.py` | Compare paired browser diagnostic passes and block unsupported per-region claims. |
 | `stage4_review/cs2_review.py` | Evaluate the blocking CS2 knife review contract and versioned scene thresholds. |
-| `_shared/feature_acceptance_policy.py` | Internal helper enforcing per-feature score thresholds. |
+| `_shared/part_revision_policy.py` | Internal helper enforcing part-and-revision verdicts, independent role order and user exception carry-forward. |
 | `stage1_intake/build_detail_inventory.py` | Slice the reference into zones and scaffold a detail inventory. |
 | `stage1_intake/extract_landmarks.py` | Overlay a landmark grid and scaffold an anatomy block plus 19 named 2D landmark placeholders for characters. |
 | `stage2_spec/named_controls.py` | Validate named character controls (physical units, bounds, defaults, locks) and derive `anatomy` proportions, millimetre measurements and face landmarks. |
