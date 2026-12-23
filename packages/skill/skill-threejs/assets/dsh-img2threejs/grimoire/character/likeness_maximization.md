@@ -24,11 +24,20 @@ not measurement evidence. Compare each branch against its matching approved view
 head front/side, hair to the corresponding view, outfit to the dressed view) at the same view,
 camera, pose and scale using `forge/stage4_review/matching_view_review.py`.
 
-### (a) Fit a parametric template to landmarks
+### (a) Fit named controls into a parametric template
 
-Ship a lightweight, code-generated parametric humanoid/face template — a head-unit-parameterized body plus a morphable face, conceptually mirroring SMPL-X (body + hands + face, jaw/eye joints, linear blend skinning with corrective blendshapes) and FLAME (face-from-scans). This stays procedural: the template is code-generated and parameter-driven, never a downloaded art asset.
+Start with named, unit-bearing controls rather than blind coordinate tweaks:
+`forge/stage2_spec/named_controls.py init` writes the canonical 9-control set (`height` in mm;
+`headHeight`, `shoulderWidth`, `chestDepth`, `waistHipRatio`, `hipWidth`, `legLength`, `faceWidth`,
+`noseLength` in percent), each with bounds, default and a lock flag. Lock the quantities already
+confirmed by the approved reference before fitting. `new_sculpt_spec.py --controls controls.json`
+derives `preSpecAssessment.anatomy` proportions, millimetre measurements and face landmarks from
+the controls and drives the code-generated humanoid template's torso, head, chest depth, waist and
+nose geometry; `validate_sculpt_spec.py` refuses controls that do not match the derived anatomy.
 
-Fit template parameters (shape, pose, expression) by minimizing reprojection error between template landmarks and the observed 2D landmarks from `stage1_intake/extract_landmarks.py` — the SMPLify-X idea. Do not hand-place vertices; solve for parameters that make the template's projected landmarks match the image landmarks.
+Then ship a lightweight, code-generated parametric humanoid/face template — a head-unit-parameterized body plus a morphable face, conceptually mirroring SMPL-X (body + hands + face, jaw/eye joints, linear blend skinning with corrective blendshapes) and FLAME (face-from-scans). This stays procedural: the template is code-generated and parameter-driven, never a downloaded art asset.
+
+Fit template parameters (shape, pose, expression) by minimizing reprojection error between template landmarks and the observed 2D landmarks from `stage1_intake/extract_landmarks.py` — the SMPLify-X idea. Do not hand-place vertices; solve for parameters that make the template's projected landmarks match the image landmarks. `forge/stage4_review/character_control_fit.py` does the named-control step: it reads the `landmarks2d.points` scaffolding written by `extract_landmarks.py`, uses the matched camera from `solve_camera_pose.py`, measures front/side silhouette gaps in bands from the feet, and runs bounded ± probes on unlocked controls while protecting the body regions a control must not disturb (`grimoire/build/analysis_by_synthesis_fitting.md`). Record the before/after values and scores from its report, then re-apply the fitted controls to the spec before rebuilding. A single view remains a plausibility check, not measurement evidence.
 
 ### (b) Camera match
 

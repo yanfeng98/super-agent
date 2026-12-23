@@ -197,9 +197,17 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    what makes projection safe), then project the de-lit crop and bake it into UVs
    (`stage3_build/bake_projected_texture.py --mesh-id <id>`). For a painted skin the projected de-lit
    crop IS the finish — no procedural Doppler material. For characters, first capture landmarks
-   (`stage1_intake/extract_landmarks.py --out anatomy.json`), fill `preSpecAssessment.anatomy`,
-   route `grimoire/character/reconstruction.md`. A single view cannot show hidden sides — report
-   per-region confidence and request more views when it matters.
+   (`stage1_intake/extract_landmarks.py --out anatomy.json`), fill `preSpecAssessment.anatomy`
+   and the visible `landmarks2d.points`, route `grimoire/character/reconstruction.md`. Define
+   named controls with units, bounds, defaults and locks
+   (`stage2_spec/named_controls.py init --set NAME=VALUE --lock NAME --out controls.json`), then
+   fit them against landmark reprojection and front/side silhouette gaps with bounded ± probes
+   (`stage4_review/character_control_fit.py --controls controls.json --landmarks anatomy.json
+   --camera reference-camera.json --front-image refs/front.png --side-image refs/profile.png
+   --controls-out fitted-controls.json --json`) and pass the fitted controls to
+   `new_sculpt_spec.py --controls fitted-controls.json` so the generated geometry uses the
+   measured proportions and millimetre measurements. A single view cannot show hidden sides —
+   report per-region confidence and request more views when it matters.
    Character sub-routes, in order — decide what parts exist before shaping any, and shape the head
    before the hair that sits on it:
    - **Parts** — `grimoire/character/structure_decomposition.md`
@@ -368,6 +376,11 @@ attachment, material, detail inventory, rig payload, character track). In short:
   `probe_glb.py --provenance`/flags, be recorded on the spec with `--glb-probe` and supply
   `render_bridge.py init --reference-provenance`; a directly delivered generated mesh needs
   `meshSource: "generative"` with `role: "delivered-asset"`, never a procedural claim.
+- Character controls carry physical units (`mm` or `percent`), bounds, defaults and locks
+  (`named_controls.py`); `character_control_fit.py` fits unlocked controls with bounded ± probes
+  against landmark reprojection and front/side silhouette gaps, rejecting probes that degrade a
+  protected region and recording before/after values. Locked controls are never proposed; a
+  single-view fit stays a plausibility check, not measurement evidence.
 - `divine_eye.py` is deterministic-first; the VLM (`vlm_gate.py`) is a gated last layer, never
   consulted on a hard-gate failure.
 - A non-planar form must hold from ≥2 angles (`diagnose_render_multi_angle.py`).

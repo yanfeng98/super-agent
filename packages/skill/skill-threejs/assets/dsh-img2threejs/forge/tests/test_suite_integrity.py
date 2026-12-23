@@ -93,7 +93,15 @@ TESTS_DIR = Path(__file__).resolve().parent
 # hash mismatch rejection, render manifest requires a measurement-reference provenance record).
 # 1488 -> 1491 for the provenance audit fixes: test_asset_provenance.py (3: default
 # measurement-reference role, record-file/flags conflict refusal, non-object asset record refusal).
-COLLECTED_FLOOR = 1491
+# 1491 -> 1518 for named control fitting: test_named_controls.py (12: canonical schema with units,
+# bounds, defaults and locks, malformed document rejection, derived anatomy/measurements/landmarks,
+# round-trip from anatomy, locked controls, custom controls, validator consistency, CLI init/
+# validate/apply/from-anatomy, spec-driven geometry) and test_named_control_fit.py (15: bounded
+# +/- probes, locks, neighborhood rejection and tolerance, boundary/budget/plateau handling,
+# character landmark reprojection and silhouette profiles, fitter improvement and before/after
+# records, profile extraction and refusal, camera and landmark parsing, CLI spec update and
+# extract_landmarks 2D point scaffolding).
+COLLECTED_FLOOR = 1518
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

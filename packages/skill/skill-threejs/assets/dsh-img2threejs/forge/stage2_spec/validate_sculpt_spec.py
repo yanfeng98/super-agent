@@ -32,6 +32,10 @@ from subdivision import (
 )
 from visual_hull import validate_visual_hull_descriptor
 from pipeline_routing import resolve_pipeline_routing, validate_pipeline_routing
+try:
+    from .named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
+except ImportError:  # direct script execution
+    from named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
 
 
 REQUIRED_TOP_LEVEL = {
@@ -2649,6 +2653,31 @@ def validate_character_track(spec: dict[str, Any], errors: list[str], warnings: 
         is_number(landmarks.get(k)) and float(landmarks[k]) > 0 for k in ("eyeLine", "noseBase", "mouthLine")
     )):
         warnings.append("quality: character anatomy.faceLandmarks must set eyeLine/noseBase/mouthLine from the reference")
+    controls = anatomy.get("controls")
+    if controls is not None:
+        try:
+            normalized_controls = normalize_control_payload(controls)
+            derived_anatomy = apply_controls_to_anatomy(anatomy, normalized_controls)
+        except NamedControlError as exc:
+            errors.append(f"anatomy.controls: {exc}")
+        else:
+            if is_number(anatomy.get("styleHeads")) and abs(float(anatomy["styleHeads"]) - float(derived_anatomy["styleHeads"])) > 0.005:
+                errors.append(
+                    "anatomy.styleHeads does not match the named controls; apply controls with "
+                    "forge/stage2_spec/named_controls.py apply or new_sculpt_spec.py --controls"
+                )
+            derived_proportions = derived_anatomy["proportions"]
+            if isinstance(proportions, dict):
+                for key in ("torso", "legs", "shoulderWidth", "hipWidth", "chestDepth", "waistWidth", "faceWidth", "noseLength"):
+                    current = proportions.get(key)
+                    expected = derived_proportions.get(key)
+                    if not is_number(current) or not is_number(expected):
+                        continue
+                    if abs(float(current) - float(expected)) > max(1e-4, abs(float(expected)) * 0.001):
+                        errors.append(
+                            f"anatomy.proportions.{key} ({current}) does not match named controls ({expected}); "
+                            "apply the controls to refresh derived anatomy"
+                        )
     targets = spec.get("featureReviewTargets", [])
     character_ids = {"anatomy-proportion", "face-landmark-placement", "pose-silhouette", "outfit-and-palette"}
     if not any(isinstance(t, dict) and t.get("id") in character_ids for t in targets):

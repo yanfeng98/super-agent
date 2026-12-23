@@ -41,6 +41,30 @@ COLOR_SHOULDER = (30, 140, 200)
 COLOR_HIP = (170, 110, 40)
 COLOR_CENTER = (20, 20, 20)
 
+# Canonical 2D landmark names read from the reference view. `stage4_review/character_control_fit.py`
+# matches these names to projected template landmarks for named-control fitting.
+LANDMARK2D_NAMES = (
+    "head-top",
+    "eye-left",
+    "eye-right",
+    "nose-base",
+    "mouth-line",
+    "chin",
+    "neck",
+    "shoulder-left",
+    "shoulder-right",
+    "waist-left",
+    "waist-right",
+    "hip-left",
+    "hip-right",
+    "knee-left",
+    "knee-right",
+    "ankle-left",
+    "ankle-right",
+    "foot-left",
+    "foot-right",
+)
+
 FONT_3X5 = {
     "0": ["###", "#.#", "#.#", "#.#", "###"],
     "1": [".#.", "##.", ".#.", ".#.", "###"],
@@ -441,11 +465,23 @@ def main(argv: list[str]) -> int:
         "overlayImage": str(overlay_path),
         "overlayLegend": overlay_meta["legend"],
         "anatomy": make_anatomy_skeleton(args.style_heads),
+        "landmarks2d": {
+            "coordinateSpace": "normalized-image",
+            "imageWidth": overlay_meta["imageWidth"],
+            "imageHeight": overlay_meta["imageHeight"],
+            "points": {name: None for name in LANDMARK2D_NAMES},
+            "note": (
+                "Fill each visible point with observed [x, y] in image coordinates normalized to "
+                "0..1 from the top-left corner. Leave occluded or absent points null; "
+                "character_control_fit.py uses only named points that are present."
+            ),
+        },
         "authoringInstruction": (
             "Open overlayImage and read the reference against its head-unit ticks, thirds grid, "
             "face-line guides, shoulder/hip lines, and center axis. Replace every null/placeholder "
-            "value in anatomy with normalized coordinates or joint angles actually observed; the "
-            "drawn guide lines are generic starting positions, not measurements."
+            "value in anatomy with normalized coordinates or joint angles actually observed, and fill "
+            "the visible landmarks2d.points with observed normalized image coordinates; the drawn "
+            "guide lines are generic starting positions, not measurements."
         ),
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)

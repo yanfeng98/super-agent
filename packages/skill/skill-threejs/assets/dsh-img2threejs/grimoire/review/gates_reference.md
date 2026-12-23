@@ -43,6 +43,15 @@ only the executable order and one-line summary; this file defines the mandatory 
   `request-input` — never a silent infinite burn. Hard gates route to `refine-code`; repeated defects
   and oscillation route to `refine-spec`. Deterministic analysis-by-synthesis parameter fitting and
   Divine Eye provenance: `grimoire/build/analysis_by_synthesis_fitting.md`.
+- **Named control fitting (physical units, locks, ± probes)**: `forge/stage2_spec/named_controls.py`
+  validates the canonical 9-control character document (mm/percent units, bounds, defaults, locks)
+  and derives `anatomy` proportions, millimetre measurements and face landmarks;
+  `new_sculpt_spec.py --controls` uses them for the humanoid template and
+  `validate_sculpt_spec.py` refuses drift between controls and derived anatomy.
+  `forge/stage4_review/character_control_fit.py` fits unlocked controls with bounded ± probes
+  against landmark reprojection and front/side silhouette gaps, rejecting a probe that degrades a
+  protected body region and recording every before/after value and score. Locked controls are
+  never proposed. A single-view fit stays a plausibility check, never measurement evidence.
 - **Executable Divine Eye fitting**: `fit_against_divine_eye()` in
   `forge/stage4_review/fit_params.py` connects deterministic parameter-to-render callbacks to
   bounded gate-aware Divine Eye optimization. Clean candidates use raw fidelity; hard-gated

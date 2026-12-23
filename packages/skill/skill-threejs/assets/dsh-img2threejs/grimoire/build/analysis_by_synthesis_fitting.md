@@ -43,6 +43,53 @@ back onto every evaluated record. Clean candidates keep their raw fidelity in th
 but their raw fidelity is still preserved separately as `bestRawFidelity` and in the
 copied `divineEyeResults` / `correctionHistory` payloads.
 
+## Named Character Controls And +/- Probes
+
+`forge/stage4_review/fit_params.py` also exposes `fit_named_controls(controls, objective, config,
+protected_by_control=...)` for character work, where parameters are named physical quantities
+rather than anonymous coordinates. Each `NamedControl` carries `name`, `value`, `lower`, `upper`,
+`locked` and optional `unit` (`mm` or `percent`). The canonical set lives in
+`forge/stage2_spec/named_controls.py`: `height` (mm), `headHeight`, `shoulderWidth`, `chestDepth`,
+`waistHipRatio`, `hipWidth`, `legLength`, `faceWidth` and `noseLength` (percent of stature or head
+height). `named_controls.py init|validate|apply|from-anatomy` writes, checks and applies the
+document; `new_sculpt_spec.py --controls` derives `preSpecAssessment.anatomy` proportions,
+millimetre measurements and face landmarks from it, and `make_character_component_tree()` builds
+the torso, head, waist, chest depth and nose geometry from those measurements. `validate_sculpt_spec.py`
+rejects a malformed `anatomy.controls` block or `anatomy` proportions that drift from the controls.
+
+`fit_named_controls()` takes a `NamedObjective` returning `ProbeEvaluation(score, neighborhood)`.
+For each unlocked control it evaluates one bounded minus step and one bounded plus step of
+`probe_fraction * (upper - lower)`. A probe is kept only if it strictly improves the primary score
+and every reported protected metric named in `protected_by_control` stays at or above its baseline
+within `neighborhood_tolerance`; locked controls are never probed. The returned `NamedFitResult`
+records every `NamedProbe` (direction, baseline/trial values, accepted/rejected reason,
+`scoreBefore`/`scoreAfter`, `neighborhoodBefore`/`neighborhoodAfter`) and every committed
+`NamedChange` (before/after values, delta, unit, score and neighborhood delta).
+
+`forge/stage4_review/character_control_fit.py` supplies the character objective and CLI. It
+projects 19 template landmarks (`template_landmarks`) through the reference camera from
+`stage1_intake/solve_camera_pose.py` and compares them against the observed 2D landmarks from
+`stage1_intake/extract_landmarks.py` (`landmarks2d.points`, normalized image coordinates or
+image pixels), plus optional front/side silhouette width profiles (`--front-profile`,
+`--side-profile`, `--front-image`, `--side-image`) banded from the feet to the crown. The primary
+score weights reprojection RMS (0.5) and each supplied silhouette gap (0.25 each); the reported
+neighborhood holds `head`, `torso`, `legs` reprojection scores and `frontSilhouette` /
+`sideSilhouette` scores, and `CONTROL_PROTECTED_NEIGHBORHOOD` protects regions a control must not
+disturb. Run:
+
+```bash
+python3 <base>/forge/stage2_spec/named_controls.py init --set shoulderWidth=27 --lock height --out controls.json
+python3 <base>/forge/stage4_review/character_control_fit.py \
+  --controls controls.json --landmarks anatomy.json --camera reference-camera.json \
+  --front-image refs/front.png --side-image refs/profile.png \
+  --out control-fit.json --controls-out fitted-controls.json --json
+```
+
+`--spec character-spec.json --in-place` reads `preSpecAssessment.anatomy.controls` and writes the
+fitted controls back into the spec's anatomy (proportions, measurements and face landmarks). The
+fit report keeps `initial`, `final`, `changes`, `probes`, `locked` and `evidence`; a single view is
+still a plausibility check, never multi-view measurement evidence.
+
 ## CLI Fixture Objective
 
 The CLI only runs a deterministic quadratic fixture objective. Its top-level object

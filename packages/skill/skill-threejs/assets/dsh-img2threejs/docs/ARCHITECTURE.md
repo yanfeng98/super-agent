@@ -93,6 +93,11 @@ the ObjectSculptSpec, render evidence, review history, and deterministic gates s
   requires `--reference-provenance`. A directly delivered generated mesh must declare
   `meshSource: "generative"` and `role: "delivered-asset"` with the full provenance record; it is
   never presented as a procedural `THREE.Group`.
+- **Named control fitting** — character controls carry physical units (`mm` or `percent`), bounds,
+  defaults and locks; `named_controls.py` derives `anatomy` proportions, millimetre measurements
+  and face landmarks, and `character_control_fit.py` fits unlocked controls with bounded ± probes
+  against landmark reprojection and front/side silhouette gaps while protecting neighboring body
+  regions. Every probe and before/after value is recorded; locked controls are never proposed.
 - **Rig payload** — for character builds, the joint/parent/matrix payload is validated before a `THREE.Skeleton` is bound. It proves structural integrity only; pose stress and likeness stay separate gates.
 
 The ordering matters more than the list. Everything measurable on geometry runs *before* the browser,
@@ -147,7 +152,9 @@ The net effect: you still get a faithful 3D model from an image, but the expensi
 | `stage4_review/cs2_review.py` | Evaluate the blocking CS2 knife review contract and versioned scene thresholds. |
 | `_shared/feature_acceptance_policy.py` | Internal helper enforcing per-feature score thresholds. |
 | `stage1_intake/build_detail_inventory.py` | Slice the reference into zones and scaffold a detail inventory. |
-| `stage1_intake/extract_landmarks.py` | Overlay a landmark grid and scaffold an anatomy block for characters. |
+| `stage1_intake/extract_landmarks.py` | Overlay a landmark grid and scaffold an anatomy block plus 19 named 2D landmark placeholders for characters. |
+| `stage2_spec/named_controls.py` | Validate named character controls (physical units, bounds, defaults, locks) and derive `anatomy` proportions, millimetre measurements and face landmarks. |
+| `stage4_review/character_control_fit.py` | Fit unlocked named controls with bounded ± probes against landmark reprojection and front/side silhouette gaps, recording before/after values and protected-region checks. |
 | `stage1_intake/solve_camera_pose.py` | Emit a reference-camera block so the render can be camera-matched. |
 | `stage1_intake/delight_albedo.py` | Approximate a neutral albedo from the photo before texture projection. |
 | `stage1_intake/run_vision_adapter.py` | Invoke optional isolated SAM2, MediaPipe, and Depth Anything evidence adapters. |

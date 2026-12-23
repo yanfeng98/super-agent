@@ -16,6 +16,10 @@ from asset_provenance import validate_asset_provenance
 from spec_augmentation import SpecAugmentationError, merge_spec_augmentation
 from pipeline_routing import resolve_pipeline_routing
 from status_banner import emit_status
+try:
+    from .named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
+except ImportError:  # direct script execution
+    from named_controls import NamedControlError, apply_controls_to_anatomy, normalize_control_payload
 
 
 def slugify(value: str) -> str:
@@ -337,6 +341,14 @@ def _hu_ratio(anatomy: dict | None, key: str, default: float) -> float:
     return default
 
 
+def _measurement_metres(measurements: dict, key: str) -> float | None:
+    """Read a millimetre measurement from the named-control measurements block, if present."""
+    value = measurements.get(key)
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+        return float(value) / 1000.0
+    return None
+
+
 def _limb_attachment(start, end, base_radius, end_radius, socket,
                       contact_type="socket-joint", embed_depth=0.03, gap_tolerance=0.01,
                       evidence=None) -> dict:
@@ -427,10 +439,47 @@ def make_character_component_tree(
     its own authored position for a plain part) so `_rel()` can look it up.
     """
     hu = 0.28
-    torso_h = _hu_ratio(anatomy, "torso", 2.2) * hu
-    legs_h = _hu_ratio(anatomy, "legs", 3.6) * hu
-    shoulder_w = _hu_ratio(anatomy, "shoulderWidth", 2.3) * hu
-    hip_w = _hu_ratio(anatomy, "hipWidth", 1.7) * hu
+    torso_ratio = _hu_ratio(anatomy, "torso", 2.2)
+    legs_ratio = _hu_ratio(anatomy, "legs", 3.6)
+    shoulder_ratio = _hu_ratio(anatomy, "shoulderWidth", 2.3)
+    hip_ratio = _hu_ratio(anatomy, "hipWidth", 1.7)
+    measurements = anatomy.get("measurements") if isinstance(anatomy, dict) else None
+    torso_h = torso_ratio * hu
+    legs_h = legs_ratio * hu
+    shoulder_w = shoulder_ratio * hu
+    hip_w = hip_ratio * hu
+    chest_depth_world = None
+    waist_world = None
+    face_width_world = None
+    nose_length_world = None
+    head_depth_world = None
+    if isinstance(measurements, dict):
+        height_m = _measurement_metres(measurements, "heightMm")
+        head_height_world = _measurement_metres(measurements, "headHeightMm")
+        shoulder_world = _measurement_metres(measurements, "shoulderWidthMm")
+        hip_world = _measurement_metres(measurements, "hipWidthMm")
+        leg_world = _measurement_metres(measurements, "legLengthMm")
+        if (
+            height_m is not None
+            and head_height_world is not None
+            and shoulder_world is not None
+            and hip_world is not None
+            and leg_world is not None
+        ):
+            # Layout from the measured controls directly: head geometry height is 1.12*hu, the
+            # hip joint sits legLengthMm above the foot sole, and the total figure height equals
+            # heightMm. This keeps the fitted control values and the generated geometry aligned.
+            hu = head_height_world / 1.12
+            hip_w = hip_world
+            shoulder_w = shoulder_world
+            pelvis_half_world = max(0.22 * hu, hip_w * 0.30)
+            legs_h = max(0.0, leg_world - 0.13 * hu)
+            torso_h = max(0.01 * hu, height_m - legs_h - pelvis_half_world - 1.51 * hu)
+        chest_depth_world = _measurement_metres(measurements, "chestDepthMm")
+        waist_world = _measurement_metres(measurements, "waistWidthMm")
+        face_width_world = _measurement_metres(measurements, "faceWidthMm")
+        nose_length_world = _measurement_metres(measurements, "noseLengthMm")
+        head_depth_world = 0.85 * head_height_world if head_height_world is not None else None
 
     # ---- core body-mass landmarks (world Y, root-relative -- see class docstring on _rel()) ----
     torso_center_y = 0.55 * hu
@@ -519,17 +568,20 @@ def make_character_component_tree(
     # needs a torso-specific joint exception: summing offsets lands on a real joint every time.
     tree.append(_cnode(
         "abdomen", "Abdomen", "capsule", "pelvis", _rel(torso_bottom_pt, "pelvis"),
-        (hip_w * 0.9, waist_y - torso_bottom_y, hip_w * 0.8), material="shirt", role="shell",
+        ((waist_world if waist_world is not None else hip_w * 0.9), waist_y - torso_bottom_y,
+         hip_w * 0.8), material="shirt", role="shell",
         level="macro", importance=0.95,
         attachment=_limb_attachment(_rel(torso_bottom_pt, "pelvis"), _rel(waist_pt, "pelvis"),
-                                    hip_w * 0.40, shoulder_w * 0.34,
+                                    (waist_world or hip_w) * 0.40, shoulder_w * 0.34,
                                     socket="pelvis-waist", contact_type="rigid-weld"),
     ))
     world_anchor["abdomen"] = torso_bottom_pt
 
     tree.append(_cnode(
         "chest", "Chest", "capsule", "abdomen", _rel(waist_pt, "abdomen"),
-        (shoulder_w * 0.95, torso_top_y - waist_y, hip_w * 0.85), material="shirt", role="shell",
+        (shoulder_w * 0.95, torso_top_y - waist_y,
+         (chest_depth_world if chest_depth_world is not None else hip_w * 0.85)),
+        material="shirt", role="shell",
         level="macro", importance=1.0,
         # The chest now tapers INWARD toward the neck (end radius < base) instead of being widest
         # at its flat top. Previously the chest's top radius WAS the shoulder width, so the
@@ -554,7 +606,9 @@ def make_character_component_tree(
 
     tree.append(_cnode(
         "head", "Head", "ellipsoid", "neck", _rel(head_world, "neck"),
-        (0.92 * hu, 1.12 * hu, 0.98 * hu), material="skin", role="body", level="macro",
+        ((face_width_world if face_width_world is not None else 0.92 * hu), 1.12 * hu,
+         (head_depth_world if head_depth_world is not None else 0.98 * hu)),
+        material="skin", role="body", level="macro",
         importance=1.0,
     ))
     world_anchor["head"] = head_world
@@ -582,7 +636,8 @@ def make_character_component_tree(
          (0.09 * hu, 0.26 * hu, 0.17 * hu), "skin", "detail", "micro", (0, 0, 0), 0.45,
          ["outer helix reads as a flattened shell against the skull, not a disc"]),
         ("nose", "Nose", "ellipsoid", (0, -0.04 * hu, 0.5 * hu),
-         (0.14 * hu, 0.28 * hu, 0.18 * hu), "skin", "detail", "micro", (1.4, 0, 0), 0.4, []),
+         (0.14 * hu, (nose_length_world if nose_length_world is not None else 0.28 * hu), 0.18 * hu),
+         "skin", "detail", "micro", (1.4, 0, 0), 0.4, []),
         ("mouth", "Mouth", "box", (0, -0.34 * hu, 0.46 * hu),
          (0.24 * hu, 0.04 * hu, 0.05 * hu), "lips", "detail", "micro", (0, 0, 0), 0.4, []),
     ]
@@ -1129,6 +1184,10 @@ def apply_character_template(
 ) -> dict:
     """Swap in the humanoid componentTree, character materials, build passes, and feature
     targets. Object specs are untouched; only called when primaryDomain is character/hybrid."""
+    if isinstance(anatomy, dict) and anatomy.get("controls") is not None:
+        anatomy = apply_controls_to_anatomy(anatomy, anatomy["controls"])
+        assessment = spec.setdefault("preSpecAssessment", {})
+        assessment["anatomy"] = anatomy
     spec["componentTree"] = make_character_component_tree(anatomy, include_accessories)
     # Derived, never authored -- see derive_character_rig()'s docstring. Kept in step with
     # the component tree by construction, so the skeleton cannot drift away from the parts.
@@ -1219,6 +1278,9 @@ def make_spec(target_name: str, image: str | None, assessment_payload: dict | No
             quality_contract = incoming_contract
         if isinstance(incoming_local_spec_search, dict):
             local_spec_search = incoming_local_spec_search
+    anatomy_in = pre_spec_assessment.get("anatomy") if isinstance(pre_spec_assessment, dict) else None
+    if isinstance(anatomy_in, dict) and anatomy_in.get("controls") is not None:
+        pre_spec_assessment["anatomy"] = apply_controls_to_anatomy(anatomy_in, anatomy_in["controls"])
     spec = {
         "targetName": target_name,
         "targetId": target_id,
@@ -1946,11 +2008,31 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--glb-probe", type=Path,
                         help="GLB probe JSON from probe_glb.py; records the generative-assist measurement "
                              "reference and its source/license provenance in the spec")
+    parser.add_argument("--controls", type=Path,
+                        help="named-controls JSON from stage2_spec/named_controls.py init; derives anatomy "
+                             "proportions, measurements and geometry from the named controls")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
     assessment = load_assessment(args.assessment)
-    spec = make_spec(args.target_name, args.image, assessment)
+    if args.controls is not None:
+        try:
+            controls_payload = normalize_control_payload(
+                json.loads(args.controls.expanduser().read_text(encoding="utf-8"))
+            )
+        except (OSError, json.JSONDecodeError, NamedControlError) as exc:
+            parser.error(f"cannot read controls {args.controls}: {exc}")
+        if assessment is None:
+            assessment = {"preSpecAssessment": make_pre_spec_assessment(args.target_name)}
+        pre = assessment.setdefault("preSpecAssessment", {})
+        anatomy = pre.setdefault("anatomy", {})
+        if not isinstance(anatomy, dict):
+            parser.error("assessment preSpecAssessment.anatomy must be an object before applying --controls")
+        anatomy["controls"] = controls_payload
+    try:
+        spec = make_spec(args.target_name, args.image, assessment)
+    except NamedControlError as exc:
+        parser.error(str(exc))
     domain = None
     if isinstance(assessment, dict):
         pre = assessment.get("preSpecAssessment", {})

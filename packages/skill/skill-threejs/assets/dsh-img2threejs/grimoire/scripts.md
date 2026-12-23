@@ -36,8 +36,10 @@ a domain plugin's review tool, with its manifest, metrics and scene fixture (the
 
 The character profile requires the reconstruction/likeness contracts, landmark evidence, an
 approved multi-view `reference-set.json` (front/side/back plus needed head/hand details), and an
-explicit stylized-versus-projection route decision before pre-spec authoring. Every subject
-records a reference-set evidence mode: single-view or incomplete sets are `plausibility-check`,
+explicit stylized-versus-projection route decision before pre-spec authoring. `extract_landmarks.py`
+scaffolds `anatomy` plus a `landmarks2d.points` map of 19 canonical named 2D landmarks; fill the
+visible points with observed normalized image coordinates before running `character_control_fit.py`.
+Every subject records a reference-set evidence mode: single-view or incomplete sets are `plausibility-check`,
 never measurement evidence (`intake/reference_set.md`).
 Every profile also records a reference-suitability verdict, a projection-route decision, and a
 material/PBR evidence decision. A non-applicable conditional gate must be skipped with a reason.
@@ -229,6 +231,28 @@ subject, duplicate pHash) and records hash/dimensions/provenance; `approve --rol
 `evidenceMode` (`multi-view-measurement` only with all required views approved and at least two
 approved observed views; otherwise `plausibility-check`). Full contract:
 `intake/reference_set.md`.
+
+## stage2_spec/named_controls.py
+`stage2_spec/named_controls.py init|validate|apply|from-anatomy ...`
+Manages the canonical named character controls: `height` (mm) plus `headHeight`, `shoulderWidth`,
+`chestDepth`, `waistHipRatio`, `hipWidth`, `legLength`, `faceWidth` and `noseLength` (percent), each
+with physical unit, bounds, default and `locked` flag. `init [--set NAME=VALUE] [--lock NAME]
+[--out controls.json]` writes a validated document; `validate` checks units, bounds, defaults,
+locks and canonical completeness; `apply SPEC --controls CONTROLS [--in-place|--out SPEC]` writes
+controls and derived `anatomy` (proportions, millimetre measurements, face landmarks) into a spec;
+`from-anatomy SPEC [--height-mm MM]` seeds controls from recorded anatomy ratios. `new_sculpt_spec.py
+--controls CONTROLS` applies the controls before generating the humanoid template.
+
+## stage4_review/character_control_fit.py
+`stage4_review/character_control_fit.py --controls CONTROLS|--spec SPEC [--landmarks ANATOMY.json
+--camera CAMERA.json] [--front-profile JSON|--front-image PNG] [--side-profile JSON|--side-image PNG]
+[--bands N] [--out REPORT.json] [--controls-out FITTED.json] [--in-place] [--json]`
+Fits named controls with bounded ± probes. Scores 19 template landmarks by reprojection error
+against `extract_landmarks.py`'s `landmarks2d.points` through `solve_camera_pose.py`'s camera, plus
+front/side silhouette band gaps measured from the feet. Locked controls are never probed; a probe
+that degrades a protected body region is rejected. Records initial/final scores, every probe and
+every committed before/after change; `--in-place` writes fitted controls and derived anatomy back
+into `--spec`. Full contract: `grimoire/build/analysis_by_synthesis_fitting.md`.
 
 ## stage4_review/matching_view_review.py
 `stage4_review/matching_view_review.py --reference-set reference-set.json --manifest matching-views.json
