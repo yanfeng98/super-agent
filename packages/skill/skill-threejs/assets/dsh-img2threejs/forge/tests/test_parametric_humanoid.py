@@ -213,6 +213,81 @@ class ParametricTemplateTest(unittest.TestCase):
             )
 
 
+    def test_every_shell_is_closed_and_outward_oriented(self) -> None:
+        from collections import Counter  # noqa: PLC0415
+        from parametric_humanoid import _signed_volume  # noqa: PLC0415
+
+        vertices, faces = self.mesh["vertices"], self.mesh["faces"]
+        directed = Counter()
+        for a, b, c in faces:
+            directed[(a, b)] += 1
+            directed[(b, c)] += 1
+            directed[(c, a)] += 1
+        self.assertTrue(all(count == 1 and directed[(b, a)] == 1 for (a, b), count in directed.items()))
+        for shell in self.mesh["shells"]:
+            subset = faces[shell["faceStart"]:shell["faceEnd"]]
+            self.assertGreater(_signed_volume(vertices, subset), 0.0, shell["name"])
+
+    def test_validate_template_rejects_corrupt_topology_and_skeleton(self) -> None:
+        broken = copy.deepcopy(self.template)
+        broken["mesh"]["faces"] = broken["mesh"]["faces"][:-1]
+        broken["mesh"]["shells"][-1]["faceEnd"] -= 1
+        with self.assertRaises(ParametricTemplateError):
+            validate_template(broken)
+        broken = copy.deepcopy(self.template)
+        broken["mesh"]["faces"] = [[a, c, b] for a, b, c in broken["mesh"]["faces"]]
+        with self.assertRaises(ParametricTemplateError):
+            validate_template(broken)
+        broken = copy.deepcopy(self.template)
+        broken["bones"][0]["jointPos"][0] = float("nan")
+        with self.assertRaises(ParametricTemplateError):
+            validate_template(broken)
+        broken = copy.deepcopy(self.template)
+        broken["mesh"]["morphTargets"][0]["maxDisplacement"] = float("nan")
+        with self.assertRaises(ParametricTemplateError):
+            validate_template(broken)
+
+    def test_canonical_nose_length_is_monotonic_and_face_profile_is_smooth(self) -> None:
+        nose_bases = [
+            generate_template({"noseLength": value})["landmarks"]["nose-base"]["position"][1]
+            for value in (10, 20, 30, 35, 40)
+        ]
+        self.assertEqual(nose_bases, sorted(nose_bases, reverse=True))
+        self.assertEqual(len(set(nose_bases)), 5)
+        mouth_y = self.template["landmarks"]["mouth-line"]["position"][1]
+        nose_y = self.template["landmarks"]["nose-base"]["position"][1]
+        front = sorted({
+            round(v[1], 6): v[2]
+            for v in self.mesh["vertices"]
+            if abs(v[0]) < 1e-6 and v[2] > 0.0 and mouth_y - 0.01 < v[1] < nose_y + 0.01
+        }.items())
+        zs = [z for _, z in front]
+        self.assertGreater(len(zs), 3)
+        self.assertLess(max(zs) - min(zs), 0.03)
+
+    def test_jaw_width_scales_linearly_and_continuously(self) -> None:
+        chin_y = self.template["landmarks"]["chin"]["position"][1]
+        base_x = max(abs(x) for x, y, _ in self.mesh["vertices"] if abs(y - chin_y) < 1e-6)
+        narrow = generate_template(face_controls={"jawWidth": 55.0})
+        narrow_x = max(abs(x) for x, y, _ in narrow["mesh"]["vertices"] if abs(y - chin_y) < 1e-6)
+        self.assertAlmostEqual(narrow_x / base_x, 55.0 / 78.0, places=4)
+        ring = sorted(
+            (math.degrees(math.atan2(x, z)), x)
+            for x, y, z in narrow["mesh"]["vertices"] if abs(y - chin_y) < 1e-6
+        )
+        jumps = [abs(ring[i + 1][1] - ring[i][1]) for i in range(len(ring) - 1)]
+        self.assertLess(max(jumps), 0.015)
+        self.assertLess(abs(ring[0][1] - ring[-1][1]), 0.015)
+
+    def test_cli_reports_incompatible_in_range_controls(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            controls = Path(directory) / "controls.json"
+            controls.write_text(json.dumps({"headHeight": 25.0, "legLength": 70.0}), encoding="utf-8")
+            result = run(PARAMETRIC, "generate", "--controls", controls)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("error:", result.stderr)
+
+
 class ParametricSpecAndFactoryTest(unittest.TestCase):
     def test_spec_embeds_single_continuous_component_and_derived_rig(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -288,6 +363,75 @@ class ParametricSpecAndFactoryTest(unittest.TestCase):
         )
         self.assertEqual(report["template"]["kind"], KIND)
         self.assertFalse(report["template"]["provenance"]["externalWeights"])
+
+    def test_factory_passes_mesh_buffer_to_geometry_helper(self) -> None:
+        import generate_threejs_factory as factory  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as directory:
+            spec_path = Path(directory) / "spec.json"
+            result = run(NEW_SPEC, "Parametric Human", "--character", "--parametric-template",
+                         "--out", spec_path)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            source = factory.generate(spec, "blockout")
+            call = next(line for line in source.splitlines()
+                        if "buildParametricHumanoidGeometry({" in line)
+            argument = json.loads(call.split("buildParametricHumanoidGeometry(", 1)[1].strip().removesuffix(");"))
+            self.assertEqual(set(argument), set(template_from_spec(spec)["mesh"]))
+            self.assertIn("movedVertexCount: number", source)
+
+    def test_spec_has_no_spurious_attachment_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            spec_path = Path(directory) / "spec.json"
+            result = run(NEW_SPEC, "Parametric Human", "--character", "--parametric-template",
+                         "--out", spec_path)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            errors, warnings = validate_spec(spec)
+            self.assertEqual(errors, [])
+            self.assertFalse([
+                warning for warning in warnings
+                if "component 'humanoid-body' requires attachment" in warning
+            ])
+
+    def test_face_controls_flag_requires_parametric_template(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            face_path = Path(directory) / "face.json"
+            face_path.write_text(json.dumps({"jawWidth": 70.0}), encoding="utf-8")
+            result = run(NEW_SPEC, "Plain Box", "--character", "--face-controls", face_path)
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn("--face-controls requires --parametric-template", result.stderr)
+
+    def test_in_place_fit_synced_parametric_template_and_rig(self) -> None:
+        from character_control_fit import fit_character_controls  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as directory:
+            spec_path = Path(directory) / "spec.json"
+            result = run(NEW_SPEC, "Parametric Human", "--character", "--parametric-template",
+                         "--out", spec_path)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            report = fit_character_controls(
+                default_controls_payload(),
+                silhouette_profiles=predict_profiles(default_controls_payload(), 8),
+                bands=8,
+            )
+            from named_controls import apply_controls_to_spec  # noqa: PLC0415
+            from new_sculpt_spec import refresh_parametric_template  # noqa: PLC0415
+
+            updated = apply_controls_to_spec(spec, report["controls"]["fitted"])
+            refresh_parametric_template(updated)
+            template = template_from_spec(updated)
+            fitted = {
+                record["name"]: record["value"]
+                for record in updated["preSpecAssessment"]["anatomy"]["controls"]["controls"]
+            }
+            for name, value in fitted.items():
+                self.assertAlmostEqual(template["controls"][name], value, places=4)
+            self.assertEqual(len(updated["rig"]["bones"]), len(template["bones"]))
+            self.assertEqual(updated["rig"]["source"], "parametric-template")
+            errors, _warnings = validate_spec(updated)
+            self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":

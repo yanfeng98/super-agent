@@ -1201,7 +1201,7 @@ def make_parametric_character_component_tree(template: dict) -> list:
     body = _cnode(
         "humanoid-body", "Parametric Humanoid Body and Face", "parametric-humanoid", "root",
         (0, 0, 0), (round(width, 5), round(height, 5), round(depth, 5)),
-        material="skin", role="body", level="macro", importance=1.0, anim_role="root",
+        material="skin", role="body", level="macro", importance=1.0, anim_role="body",
         topology_class="continuous-sculpt",
         topology_rationale=(
             "Code-generated continuous parametric humanoid/face surface with one shared vertex, "
@@ -1238,10 +1238,41 @@ def derive_parametric_rig(template: dict) -> dict:
         for bone in template["bones"]
     ]
     return {
+        "version": "1.0",
+        "bindPose": "A",
+        "forward": "+Z",
         "bones": bones,
         "source": "parametric-template",
         "note": "Derived from the code-generated template's 4-influence skinning skeleton.",
     }
+
+
+def refresh_parametric_template(spec: dict, face_controls: dict | None = None) -> dict:
+    """Regenerate the embedded parametric template, component and rig from spec anatomy controls.
+
+    Shared by `new_sculpt_spec.py --parametric-template` and `character_control_fit.py --in-place`
+    so fitted controls cannot desynchronize from emitted geometry and bind-pose skeleton.
+    """
+    anatomy = (spec.get("preSpecAssessment") or {}).get("anatomy")
+    controls_payload = controls_from_anatomy(anatomy)
+    values = {
+        record["name"]: record["value"]
+        for record in controls_payload["controls"]
+    }
+    template = parametric_humanoid.generate_template(values, face_controls)
+    spec["parametricTemplate"] = {
+        "kind": parametric_humanoid.KIND,
+        "schemaVersion": parametric_humanoid.SCHEMA_VERSION,
+        "provenance": dict(parametric_humanoid.PROVENANCE),
+        "controls": template["controls"],
+        "faceControls": template["faceControls"],
+        "landmarks": template["landmarks"],
+        "bones": template["bones"],
+        "stats": template["stats"],
+    }
+    spec["componentTree"] = make_parametric_character_component_tree(template)
+    spec["rig"] = derive_parametric_rig(template)
+    return template
 
 
 def apply_character_template(
@@ -1263,24 +1294,7 @@ def apply_character_template(
         assessment = spec.setdefault("preSpecAssessment", {})
         assessment["anatomy"] = anatomy
     if parametric_template:
-        controls_payload = controls_from_anatomy(anatomy)
-        values = {
-            record["name"]: record["value"]
-            for record in controls_payload["controls"]
-        }
-        template = parametric_humanoid.generate_template(values, face_controls)
-        spec["parametricTemplate"] = {
-            "kind": parametric_humanoid.KIND,
-            "schemaVersion": parametric_humanoid.SCHEMA_VERSION,
-            "provenance": dict(parametric_humanoid.PROVENANCE),
-            "controls": template["controls"],
-            "faceControls": template["faceControls"],
-            "landmarks": template["landmarks"],
-            "bones": template["bones"],
-            "stats": template["stats"],
-        }
-        spec["componentTree"] = make_parametric_character_component_tree(template)
-        spec["rig"] = derive_parametric_rig(template)
+        refresh_parametric_template(spec, face_controls)
     else:
         spec["componentTree"] = make_character_component_tree(anatomy, include_accessories)
         # Derived, never authored -- see derive_character_rig()'s docstring. Kept in step with
@@ -2164,6 +2178,8 @@ def main(argv: list[str]) -> int:
         anatomy = None
         if isinstance(assessment, dict) and isinstance(assessment.get("preSpecAssessment"), dict):
             anatomy = assessment["preSpecAssessment"].get("anatomy")
+        if args.face_controls is not None and not args.parametric_template:
+            parser.error("--face-controls requires --parametric-template")
         face_controls = None
         if args.face_controls is not None:
             try:

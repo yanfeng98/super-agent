@@ -748,6 +748,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         if args.in_place and spec_document is not None:
             updated_spec = apply_controls_to_spec(spec_document, report["controls"]["fitted"])
+            if any(
+                isinstance(component, dict) and component.get("primitive") == "parametric-humanoid"
+                for component in updated_spec.get("componentTree", [])
+            ):
+                from forge.stage2_spec.new_sculpt_spec import refresh_parametric_template  # noqa: PLC0415
+
+                existing_face = (updated_spec.get("parametricTemplate") or {}).get("faceControls")
+                refresh_parametric_template(updated_spec, existing_face)
             target = args.spec.expanduser().resolve()
             target.write_text(json.dumps(updated_spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             report["appliedSpec"] = str(target)

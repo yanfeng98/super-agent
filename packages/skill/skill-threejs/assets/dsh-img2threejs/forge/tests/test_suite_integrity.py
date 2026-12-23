@@ -119,7 +119,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # (15: deterministic buffers, skin weights, outward normals, landmark/fitter parity, face controls,
 # canonical extremes, validation, morph targets, silhouette profiles, CLI, spec/rig derivation,
 # factory emission, helper omission, validator rejection and fitter provenance).
-COLLECTED_FLOOR = 1560
+# 1560 -> 1569 for the parametric template integration audit: per-shell closed outward topology,
+# corrupt template rejection, canonical noseLength monotonicity and smooth facial profile,
+# linear/continuous jawWidth, CLI error handling, emitted mesh-buffer payload, absence of the
+# spurious attachment contract, --face-controls guard and in-place fit template/rig sync.
+COLLECTED_FLOOR = 1569
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

@@ -36,10 +36,11 @@ DOMAIN: Final[dict[str, Any]] = {
         ),
         (
             "character-parametric-template",
-            "python3 {base}/forge/stage2_spec/parametric_humanoid.py generate --controls fitted-controls.json"
-            " --out parametric-template.json"
-            " (pass --parametric-template to new_sculpt_spec.py so the fitted controls drive the "
-            "continuous code-generated humanoid/face mesh)",
+            "python3 {base}/forge/stage2_spec/new_sculpt_spec.py <name> --character --parametric-template"
+            " --controls fitted-controls.json [--face-controls face-controls.json]"
+            " (generates and embeds the continuous code-generated humanoid/face mesh and derives"
+            " rig.bones from its skeleton; validate an exported template with"
+            " parametric_humanoid.py validate)",
         ),
     ),
     "setupAnchorBefore": "local-spec-search",

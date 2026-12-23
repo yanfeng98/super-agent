@@ -207,8 +207,9 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    --controls-out fitted-controls.json --json`) and pass the fitted controls to
    `new_sculpt_spec.py --controls fitted-controls.json --parametric-template` so the generated
    continuous humanoid/face mesh (`stage2_spec/parametric_humanoid.py`, unverified until visual
-   review) uses the measured proportions, face controls and landmark anchors instead of a
-   primitive component tree. A single view cannot show hidden sides — report per-region
+   review) uses the measured proportions and landmark anchors instead of a primitive component
+   tree; add `--face-controls FACE.json` for facial shape controls. A single view cannot show
+   hidden sides — report per-region
    confidence and request more views when it matters.
    Character sub-routes, in order — decide what parts exist before shaping any, and shape the head
    before the hair that sits on it:

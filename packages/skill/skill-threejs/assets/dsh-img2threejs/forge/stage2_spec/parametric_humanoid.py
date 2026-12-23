@@ -23,6 +23,7 @@ import argparse
 import json
 import math
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -92,11 +93,11 @@ FACE_CONTROL_DEFINITIONS: Final[dict[str, FaceControlDefinition]] = {
         "Eye line from crown as a percentage of head height.",
     ),
     "noseBase": FaceControlDefinition(
-        "noseBase", "percent", 75.0, 62.0, 82.0,
+        "noseBase", "percent", 75.0, 60.0, 95.0,
         "Nose base from crown as a percentage of head height.",
     ),
     "mouthLine": FaceControlDefinition(
-        "mouthLine", "percent", 85.0, 78.0, 93.0,
+        "mouthLine", "percent", 85.0, 78.0, 99.0,
         "Mouth line from crown as a percentage of head height.",
     ),
     "noseProtrusion": FaceControlDefinition(
@@ -109,7 +110,7 @@ FACE_CONTROL_DEFINITIONS: Final[dict[str, FaceControlDefinition]] = {
     ),
     "jawDepth": FaceControlDefinition(
         "jawDepth", "percent", 85.0, 60.0, 110.0,
-        "Chin forward projection as a percentage of head depth.",
+        "Chin forward projection as a percentage of the canonical face depth (0.42 x head height).",
     ),
 }
 FACE_CONTROL_NAMES: Final = tuple(FACE_CONTROL_DEFINITIONS)
@@ -187,9 +188,12 @@ def resolve_controls(controls: Mapping[str, Any] | None) -> dict[str, float]:
 def default_face_controls(values: Mapping[str, float] | None = None) -> dict[str, float]:
     """Build validated face controls from canonical defaults and derived face landmarks."""
     resolved = resolve_controls(values)
-    derived = derive_anatomy_fields(resolved)["faceLandmarks"]
-    # The canonical noseLength is eyeLine-to-noseBase as a percentage of head height. Canonical
-    # extremes can derive a noseBase below the face-control bound, so clamp into ordered bounds.
+    try:
+        derived = derive_anatomy_fields(resolved)["faceLandmarks"]
+    except NamedControlError as exc:
+        raise ParametricTemplateError(str(exc)) from exc
+    # The face-control bounds cover the full canonical noseLength range, so derived landmarks
+    # stay ordered without clamping away changes at the canonical extremes.
     eye_def = FACE_CONTROL_DEFINITIONS["eyeLine"]
     nose_def = FACE_CONTROL_DEFINITIONS["noseBase"]
     mouth_def = FACE_CONTROL_DEFINITIONS["mouthLine"]
@@ -422,7 +426,6 @@ def _core_keyframes(d: TemplateDimensions, face: Mapping[str, float]) -> list[di
     # At eye_y the socket center is recessed by 0.02 * head_h so the eye landmark sits on the
     # recessed surface while the brow/cheek rim stays forward of it.
     eye_ring_rz = (d.eye_z + 0.02 * head_h) / math.cos(eye_half_angle)
-    jaw_scale = face["jawWidth"] / 100.0
     chest_y = d.waist_y + 0.62 * (d.shoulder_y - d.waist_y)
     frames = [
         {"y": d.crotch_y, "rx": d.hip_w * 0.50, "rz": 0.375 * d.hip_w, "cz": 0.0, "head": 0.0},
@@ -432,8 +435,8 @@ def _core_keyframes(d: TemplateDimensions, face: Mapping[str, float]) -> list[di
         {"y": d.shoulder_y, "rx": d.shoulder_w * 0.50, "rz": d.chest_d * 0.50, "cz": 0.0, "head": 0.0},
         {"y": d.shoulder_y + 0.05 * head_h, "rx": 0.19 * head_h, "rz": 0.19 * head_h, "cz": 0.0, "head": 0.0},
         {"y": d.chin_y - 0.02 * head_h, "rx": 0.16 * head_h, "rz": 0.17 * head_h, "cz": 0.0, "head": 0.0},
-        {"y": d.chin_y, "rx": jaw_scale * d.face_w * 0.50, "rz": d.chin_z, "cz": 0.0, "head": 1.0},
-        {"y": d.chin_y + 0.16 * head_h, "rx": (jaw_scale + 0.12) * d.face_w * 0.50,
+        {"y": d.chin_y, "rx": d.face_w * 0.50, "rz": d.chin_z, "cz": 0.0, "head": 1.0},
+        {"y": d.chin_y + 0.16 * head_h, "rx": 1.12 * d.face_w * 0.50,
          "rz": 0.39 * head_h, "cz": 0.0, "head": 1.0},
         {"y": d.mouth_y, "rx": d.face_w * 0.48, "rz": eye_ring_rz, "cz": 0.0, "head": 1.0},
         {"y": d.nose_base_y, "rx": d.face_w * 0.50, "rz": eye_ring_rz, "cz": 0.0, "head": 1.0},
@@ -472,20 +475,18 @@ def _sample_core_ring(
         x = rx * sin_t
         z = cz + (rz if cos_t >= 0.0 else rz * 0.72) * cos_t
 
+        if is_head and y <= d.eye_y:
+            jaw_fraction = _clamp((y - d.chin_y) / max(1e-9, d.eye_y - d.chin_y), 0.0, 1.0)
+            x *= _lerp(face["jawWidth"] / 100.0, 1.0, jaw_fraction)
         if is_head and cos_t > 0.0:
             front = cos_t ** 2
-            if y <= d.eye_y:
-                jaw_fraction = _clamp((y - d.chin_y) / max(1e-9, d.eye_y - d.chin_y), 0.0, 1.0)
-                x *= _lerp(face["jawWidth"] / 100.0, 1.0, jaw_fraction)
-            # Localized nose, mouth, brow, eye socket and cheekbone fields. The nose and mouth
-            # amplitudes solve for the exact landmark z at their centres, so the landmark vertex
-            # is guaranteed to lie on the generated surface.
+            # Localized nose, mouth, brow, eye socket and cheekbone fields. Constant amplitudes
+            # solved from the landmark z on the base ring keep the facial profile smooth instead
+            # of spiking on the single ring that carries each landmark.
             nose_weight = _gaussian(x, y, 0.0, d.nose_base_y, 0.09 * face_w, 0.10 * head_h) * front
-            nose_amp = (nose_base_z - (cz + rz)) if abs(y - d.nose_base_y) < 1e-9 else 0.095 * head_h
-            z += nose_weight * nose_amp
+            z += nose_weight * (nose_base_z - rz)
             mouth_weight = _gaussian(x, y, 0.0, d.mouth_y, 0.18 * face_w, 0.045 * head_h) * front
-            mouth_amp = (mouth_z - rz) if abs(y - d.mouth_y) < 1e-9 else 0.085 * head_h
-            z += mouth_weight * mouth_amp
+            z += mouth_weight * (mouth_z - rz)
             if abs(y - d.chin_y) < 1e-9:
                 z = cz + (chin_z if cos_t >= 0.0 else rz * 0.72) * cos_t
             if abs(y - d.eye_y) < 1e-9:
@@ -552,7 +553,8 @@ def _build_core(
     builder.bridge(ring_indices[0], ring_indices[1])
     for index in range(1, len(ring_indices) - 1):
         builder.bridge(ring_indices[index], ring_indices[index + 1])
-    pole = builder.cap(ring_indices[-1], [0.0, d.height, 0.0], 1.0)
+    builder.cap(ring_indices[0], [0.0, d.crotch_y, 0.0], 0.0)
+    pole = builder.cap(ring_indices[-1], [0.0, d.height, 0.0], 1.0, reverse=True)
     surface_vertex_indices["head-top"] = pole
 
     # Anchor exact surface landmarks to their ring vertices.
@@ -587,32 +589,18 @@ def _build_core(
 
 
 def _peanut_lobes(d: TemplateDimensions) -> dict[str, list[list[float]]]:
-    """Crotch contour split into left and right lobe rings sharing a front/back cusp."""
+    """Crotch lobe rings sharing the leg tubes' angular order, with a pinched medial wall."""
     leg_rx = 0.115 * d.hip_w
     leg_rz = 0.145 * d.hip_w
     leg_cx = 0.30 * d.hip_w
-    cusp_z = 0.18 * leg_rz
-    cusp_angle = math.asin(cusp_z / leg_rz)
     lobes: dict[str, list[list[float]]] = {}
     for side, sign in (("left", 1.0), ("right", -1.0)):
-        # Outer arc sweeps from the front cusp around the lateral side to the back cusp; the
-        # inner half traces the crotch wall back to the front cusp.
-        if sign > 0:
-            outer_start, outer_end = -cusp_angle, math.pi + cusp_angle
-        else:
-            outer_start, outer_end = math.pi - cusp_angle, 2.0 * math.pi + cusp_angle
         points: list[list[float]] = []
-        for i in range(LIMB_RING_SEGMENTS):
-            fraction = i / LIMB_RING_SEGMENTS
-            if fraction <= 0.5:
-                phi = _lerp(outer_start, outer_end, fraction / 0.5)
-                x = sign * leg_cx + leg_rx * math.cos(phi)
-                z = leg_rz * math.sin(phi)
-            else:
-                phi = _lerp(outer_end, outer_start + 2.0 * math.pi, (fraction - 0.5) / 0.5)
-                x = sign * leg_cx + leg_rx * 0.55 * math.cos(phi)
-                z = leg_rz * 0.55 * math.sin(phi)
-            points.append([x, d.crotch_y, z])
+        for k in range(LIMB_RING_SEGMENTS):
+            theta = 2.0 * math.pi * k / LIMB_RING_SEGMENTS
+            medial = max(0.0, -sign * math.sin(theta))
+            rx = leg_rx * (1.0 - 0.45 * medial)
+            points.append([sign * leg_cx + rx * math.sin(theta), d.crotch_y, leg_rz * math.cos(theta)])
         lobes[side] = points
     return lobes
 
@@ -649,7 +637,8 @@ def _build_leg(
             points.append([cx + rx * math.sin(theta), y, cz + rz * math.cos(theta)])
         rings.append(builder.add_ring(points, y / d.height))
     for index in range(len(rings) - 1):
-        builder.bridge(rings[index], rings[index + 1])
+        builder.bridge(rings[index + 1], rings[index])
+    builder.cap(rings[0], [sign * 0.30 * d.hip_w, d.crotch_y, 0.0], d.crotch_y / d.height, reverse=True)
     builder.cap(rings[-1], [sign * d.ankle_x, 0.0, 0.020 * d.height], 0.0)
     builder.mark_shell(f"leg-{side}", start)
 
@@ -682,8 +671,8 @@ def _build_arm(
             points.append([cx + rx * math.sin(theta), y, cz + rz * math.cos(theta)])
         rings.append(builder.add_ring(points, _clamp(y / d.height, 0.0, 1.0)))
     for index in range(len(rings) - 1):
-        builder.bridge(rings[index], rings[index + 1])
-    builder.cap(rings[0], [sign * d.shoulder_w * 0.44, d.shoulder_y, 0.0], d.shoulder_y / d.height)
+        builder.bridge(rings[index + 1], rings[index])
+    builder.cap(rings[0], [sign * d.shoulder_w * 0.44, d.shoulder_y, 0.0], d.shoulder_y / d.height, reverse=True)
     builder.cap(rings[-1], [levels[-1][1], levels[-1][0] - 0.02 * head_h, levels[-1][4]], 0.0)
     builder.mark_shell(f"arm-{side}", start)
 
@@ -849,11 +838,10 @@ def _morph_targets(
     return result
 
 
-def _orient_outward(builder: _MeshBuilder) -> None:
-    """Flip every triangle when the signed volume of the assembly is negative."""
+def _signed_volume(vertices: Sequence[Sequence[float]], faces: Sequence[Sequence[int]]) -> float:
+    """Signed volume of a closed triangle shell; positive means outward winding."""
     volume = 0.0
-    vertices = builder.vertices
-    for a, b, c in builder.faces:
+    for a, b, c in faces:
         v0, v1, v2 = vertices[a], vertices[b], vertices[c]
         cross = [
             v1[1] * v2[2] - v1[2] * v2[1],
@@ -861,8 +849,15 @@ def _orient_outward(builder: _MeshBuilder) -> None:
             v1[0] * v2[1] - v1[1] * v2[0],
         ]
         volume += sum(v0[i] * cross[i] for i in range(3))
-    if volume < 0.0:
-        builder.faces = [[a, c, b] for a, b, c in builder.faces]
+    return volume / 6.0
+
+
+def _orient_outward(builder: _MeshBuilder) -> None:
+    """Orient each shell independently so no limb ends up inside out."""
+    for shell in builder.shells:
+        start, end = shell["faceStart"], shell["faceEnd"]
+        if _signed_volume(builder.vertices, builder.faces[start:end]) < 0.0:
+            builder.faces[start:end] = [[a, c, b] for a, b, c in builder.faces[start:end]]
 
 
 def generate_template(
@@ -1039,8 +1034,46 @@ def mesh_silhouette_profiles(template: Mapping[str, Any], bands: int = 20) -> di
     return {"front": [round(v, 6) for v in front], "side": [round(v, 6) for v in side]}
 
 
+def _validate_shell_topology(
+    vertices: Sequence[Sequence[float]],
+    faces: Sequence[Sequence[int]],
+    shells: Any,
+) -> None:
+    """Reject open, non-manifold, or inconsistently wound template shells."""
+    if not isinstance(shells, list) or not shells:
+        raise ParametricTemplateError("template.mesh.shells must be a non-empty array")
+    directed: Counter[tuple[int, int]] = Counter()
+    for a, b, c in faces:
+        directed[(a, b)] += 1
+        directed[(b, c)] += 1
+        directed[(c, a)] += 1
+    boundary = sum(1 for (a, b), count in directed.items() if directed[(b, a)] == 0 and count == 1)
+    non_manifold = sum(1 for (a, b), count in directed.items() if count > 1)
+    if boundary or non_manifold:
+        raise ParametricTemplateError(
+            f"template.mesh is not a closed oriented manifold ({boundary} boundary, "
+            f"{non_manifold} non-manifold directed edges)"
+        )
+    covered = 0
+    for index, shell in enumerate(shells):
+        if not isinstance(shell, Mapping):
+            raise ParametricTemplateError(f"shell {index} must be an object")
+        start, end = shell.get("faceStart"), shell.get("faceEnd")
+        if (
+            not isinstance(start, int) or isinstance(start, bool)
+            or not isinstance(end, int) or isinstance(end, bool)
+            or start != covered or end <= start or end > len(faces)
+        ):
+            raise ParametricTemplateError(f"shell {index} has invalid face range")
+        if _signed_volume(vertices, faces[start:end]) <= 0.0:
+            raise ParametricTemplateError(f"shell {index!r} has inward or zero signed volume")
+        covered = end
+    if covered != len(faces):
+        raise ParametricTemplateError("template.mesh.shells do not cover all faces")
+
+
 def validate_template(template: Any) -> None:
-    """Fail loud on any geometry, UV, skin-weight, morph or landmark defect."""
+    """Fail loud on any geometry, UV, skin-weight, skeleton, morph or landmark defect."""
     if not isinstance(template, Mapping):
         raise ParametricTemplateError("template must be an object")
     if template.get("schemaVersion") != SCHEMA_VERSION or template.get("kind") != KIND:
@@ -1052,6 +1085,12 @@ def validate_template(template: Any) -> None:
         or provenance.get("externalWeights") is not False
     ):
         raise ParametricTemplateError("template provenance must declare code-generated with no external weights")
+    for label, expected in (("controls", CANONICAL_CONTROL_NAMES), ("faceControls", FACE_CONTROL_NAMES)):
+        values = template.get(label)
+        if not isinstance(values, Mapping) or set(values) != set(expected):
+            raise ParametricTemplateError(f"template.{label} must declare all {len(expected)} controls")
+        for name, value in values.items():
+            _finite(value, f"template.{label}.{name}")
     mesh = template.get("mesh")
     if not isinstance(mesh, Mapping):
         raise ParametricTemplateError("template.mesh must be an object")
@@ -1084,6 +1123,7 @@ def validate_template(template: Any) -> None:
             raise ParametricTemplateError(f"face {index} has invalid vertex indices")
         if len(set(triangle)) != 3:
             raise ParametricTemplateError(f"face {index} is degenerate")
+    _validate_shell_topology(vertices, faces, mesh.get("shells"))
     for index, uv in enumerate(uvs):
         if not isinstance(uv, list) or len(uv) != 2 or any(
             isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0.0 <= v <= 1.0
@@ -1091,6 +1131,20 @@ def validate_template(template: Any) -> None:
         ):
             raise ParametricTemplateError(f"uv {index} is not a finite point in [0, 1]")
     bone_count = len(bone_names)
+    bones = template.get("bones")
+    if not isinstance(bones, list) or len(bones) != bone_count:
+        raise ParametricTemplateError("template.bones must match template.mesh.boneNames")
+    for index, bone in enumerate(bones):
+        if not isinstance(bone, Mapping) or bone.get("id") != bone_names[index]:
+            raise ParametricTemplateError(f"bone {index} does not match boneNames[{index}]")
+        for key in ("jointPos", "tipPos"):
+            point = bone.get(key)
+            if not isinstance(point, list) or len(point) != 3 or any(
+                isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in point
+            ):
+                raise ParametricTemplateError(f"bone {bone_names[index]!r} has an invalid {key}")
+        if _finite(bone.get("envelope"), f"bone {bone_names[index]!r} envelope") <= 0.0:
+            raise ParametricTemplateError(f"bone {bone_names[index]!r} envelope must be positive")
     for index, (indices, weights) in enumerate(zip(skin_indices, skin_weights)):
         if not isinstance(indices, list) or len(indices) != 4 or any(
             not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < bone_count for i in indices
@@ -1114,7 +1168,10 @@ def validate_template(template: Any) -> None:
             isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in position
         ):
             raise ParametricTemplateError(f"landmark {name!r} has an invalid position")
-        if record.get("kind") == "surface":
+        kind = record.get("kind")
+        if kind != LANDMARK_KINDS.get(name):
+            raise ParametricTemplateError(f"landmark {name!r} has an invalid kind {kind!r}")
+        if kind == "surface":
             vertex_index = record.get("vertexIndex")
             if (
                 not isinstance(vertex_index, int) or isinstance(vertex_index, bool)
@@ -1127,6 +1184,8 @@ def validate_template(template: Any) -> None:
                     f"surface landmark {name!r} vertex {vertex_index} at {actual} does not match "
                     f"its declared position {position}"
                 )
+        elif record.get("vertexIndex") is not None:
+            raise ParametricTemplateError(f"joint landmark {name!r} must not carry a vertexIndex")
     seen_morphs: set[str] = set()
     for morph in morphs:
         if not isinstance(morph, Mapping):
@@ -1147,10 +1206,27 @@ def validate_template(template: Any) -> None:
                 raise ParametricTemplateError(f"morph target {name!r} has an invalid vertex index")
             if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in entry[1:]):
                 raise ParametricTemplateError(f"morph target {name!r} has a non-finite delta")
-        if float(morph.get("maxDisplacement", 0.0)) <= 0.0:
+        moved_count = morph.get("movedVertexCount")
+        if not isinstance(moved_count, int) or isinstance(moved_count, bool) or moved_count != len(deltas):
+            raise ParametricTemplateError(f"morph target {name!r} movedVertexCount != delta count")
+        if _finite(morph.get("maxDisplacement"), f"morph target {name!r} maxDisplacement") <= 0.0:
             raise ParametricTemplateError(f"morph target {name!r} is a no-op")
     if not set(MORPH_TARGET_NAMES).issubset(seen_morphs):
         raise ParametricTemplateError("template is missing facial morph targets")
+    stats = template.get("stats")
+    if not isinstance(stats, Mapping):
+        raise ParametricTemplateError("template.stats must be an object")
+    if _finite(stats.get("maxSkinWeightSumError"), "template.stats.maxSkinWeightSumError") > SKIN_SUM_TOLERANCE:
+        raise ParametricTemplateError("template.stats.maxSkinWeightSumError exceeds tolerance")
+    bounds = stats.get("bounds")
+    if not isinstance(bounds, Mapping):
+        raise ParametricTemplateError("template.stats.bounds must be an object")
+    for key in ("min", "max"):
+        point = bounds.get(key)
+        if not isinstance(point, list) or len(point) != 3 or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in point
+        ):
+            raise ParametricTemplateError(f"template.stats.bounds.{key} is not a finite 3D point")
 
 
 def template_from_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -1236,7 +1312,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 indent=2,
             ))
         return 0
-    except ParametricTemplateError as exc:
+    except (ParametricTemplateError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

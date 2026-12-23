@@ -1868,9 +1868,9 @@ def geometry_for(
         return geometry_for(base, component, subdivision_requested, seg)
     if primitive == "parametric-humanoid":
         template = descriptor.get("humanoidTemplate")
-        if not isinstance(template, dict):
+        if not isinstance(template, dict) or not isinstance(template.get("mesh"), dict):
             raise GeometryNotImplementedError(primitive)
-        return f"buildParametricHumanoidGeometry({json_literal(template)})"
+        return f"buildParametricHumanoidGeometry({json_literal(template['mesh'])})"
     raise GeometryNotImplementedError(primitive)
 
 
@@ -2959,7 +2959,7 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
             "  skinIndices: number[][];",
             "  skinWeights: number[][];",
             "  boneNames: string[];",
-            "  morphTargets: { name: string; relative: boolean; deltas: number[][] }[];",
+            "  morphTargets: { name: string; relative: boolean; deltas: number[][]; movedVertexCount: number; maxDisplacement: number }[];",
             "  shells: { name: string; faceStart: number; faceEnd: number }[];",
             "};",
             "function buildParametricHumanoidGeometry(",

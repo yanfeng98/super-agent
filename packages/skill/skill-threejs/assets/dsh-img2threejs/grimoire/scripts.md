@@ -245,15 +245,17 @@ controls and derived `anatomy` (proportions, millimetre measurements, face landm
 --controls CONTROLS` applies the controls before generating the humanoid template.
 
 ## stage2_spec/parametric_humanoid.py
-`stage2_spec/parametric_humanoid.py generate|validate|landmarks [--controls CONTROLS|--spec SPEC]
-[--face-controls FACE.json] [--out FILE] [--json]`
+`stage2_spec/parametric_humanoid.py generate|landmarks [--controls CONTROLS] [--face-controls FACE.json]
+[--out FILE] [--json]`; `stage2_spec/parametric_humanoid.py validate TEMPLATE.json [--json]`
+(`--controls` accepts a named-controls JSON or a character spec with `preSpecAssessment.anatomy.controls`)
 Generates the code-only continuous parametric humanoid/face template from the canonical named
 controls plus optional face controls (`jawWidth`, `cheekboneWidth`, `eyeSpacing`, `eyeLine`,
 `noseBase`, `mouthLine`, `noseProtrusion`, `browRidge`, `jawDepth`). Output carries one shared
 vertex/face/UV buffer, 4-influence skin weights over 17 bones, the 19 canonical landmark anchors
 (12 surface vertices pinned to exact fitted coordinates, 7 skeletal joints), and sparse relative
-facial morph targets (`jawOpen`, `blink`, `smile`, `browRaise`). `validate` checks geometry,
-UVs, weight normalization, landmark positions and morph deltas; `landmarks` prints the 19
+facial morph targets (`jawOpen`, `blink`, `smile`, `browRaise`). `validate` checks closed outward
+shell topology, UVs, weight normalization, skeleton, landmark positions and morph deltas;
+`landmarks` prints the 19
 world-space landmark positions. No external weights or art assets are used. `new_sculpt_spec.py
 --character --parametric-template [--controls CONTROLS] [--face-controls FACE.json]` embeds the
 template as a single `parametric-humanoid` component and derives the skeleton from its bones;
