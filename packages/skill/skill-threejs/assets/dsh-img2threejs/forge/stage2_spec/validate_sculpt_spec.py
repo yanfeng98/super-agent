@@ -25,6 +25,7 @@ from part_revision_policy import (
     validate_user_exception,
 )
 from hair_profile import REJECTED_HAIR_PRIMITIVES, validate_hair_profile
+from outfit_profile import validate_outfit_profile
 from material_physics import check_material_physics, check_open_boundary_sides
 from sdf_primitives import validate_sdf_descriptor
 from vertex_paint import VertexPaintError, normalize_vertex_paint
@@ -2951,8 +2952,6 @@ def validate_compiled_outfit_gate(spec: dict[str, Any], errors: list[str], warni
     profile = spec.get("outfitProfile")
     if not isinstance(profile, dict):
         return
-    from outfit_profile import validate_outfit_profile  # noqa: PLC0415
-
     profile_errors, profile_warnings = validate_outfit_profile(profile)
     errors.extend(profile_errors)
     warnings.extend(profile_warnings)

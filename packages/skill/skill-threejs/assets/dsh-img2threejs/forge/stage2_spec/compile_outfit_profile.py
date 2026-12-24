@@ -268,6 +268,44 @@ def march_panel_stations(
     return current, False
 
 
+def _skin_binding(body: BodySurface, mesh: Mapping[str, Any], rigid: bool) -> dict[str, list[int] | list[float]] | None:
+    """Per-vertex skin attributes inherited from the body, matching the pose check."""
+    vertices = mesh["vertices"]
+    if not vertices:
+        return None
+    if rigid:
+        centroid: Point = tuple(
+            sum(p[axis] for p in vertices) / len(vertices) for axis in range(3)  # type: ignore[assignment]
+        )
+        bone = body.dominant_bone(centroid)
+        if bone is None:
+            return None
+        return {
+            "skinIndices": [bone, 0, 0, 0] * len(vertices),
+            "skinWeights": [1.0, 0.0, 0.0, 0.0] * len(vertices),
+        }
+    indices: list[int] = []
+    weights: list[float] = []
+    has_weights = False
+    for p in vertices:
+        bone_ids, values = body.weights_for_point(p)
+        pairs = [(int(i), float(w)) for i, w in zip(bone_ids, values) if float(w) > 0.0][:4]
+        total = sum(w for _, w in pairs)
+        if total <= 0.0:
+            indices.extend([0, 0, 0, 0])
+            weights.extend([0.0, 0.0, 0.0, 0.0])
+            continue
+        has_weights = True
+        for slot in range(4):
+            if slot < len(pairs):
+                indices.append(pairs[slot][0])
+                weights.append(pairs[slot][1] / total)
+            else:
+                indices.append(0)
+                weights.append(0.0)
+    return {"skinIndices": indices, "skinWeights": weights} if has_weights else None
+
+
 def _panel_component(
     panel: Mapping[str, Any],
     cid: str,
@@ -318,11 +356,8 @@ def _panel_component(
             },
         },
         "material": str(panel.get("material") or "shirt"),
-        "side": "DoubleSide" if fitted else "FrontSide",
-        "garment": (
-            {"boundaries": [{"id": "top", "closed": False}, {"id": "bottom", "closed": False}]}
-            if fitted else None
-        ),
+        "side": "DoubleSide",
+        "garment": {"boundaries": [{"id": "top", "closed": False}, {"id": "bottom", "closed": False}]},
         "materialLayers": [str(panel.get("material") or "shirt")],
         "deformations": [],
         "joints": [],
@@ -437,13 +472,16 @@ def compile_outfit_profile(
         component = _panel_component(
             panel, cid, stations, radial, clearance, body_id, material_colors[mat_id]
         )
+        rigid = str(panel.get("movement") or MOVEMENT_FITTED) == MOVEMENT_RIGID
+        binding = _skin_binding(body, tapered_sweep_mesh(component), rigid)
+        if binding is not None:
+            component["geometryDescriptor"]["skinBinding"] = binding
         component["outfitPanel"] = pid
         compiled["componentTree"].append(component)
         compiled_ids.append(cid)
         compiled_panels.append(pid)
         panel["outfitComponentId"] = cid
-        if str(panel.get("movement") or MOVEMENT_FITTED) == MOVEMENT_FITTED:
-            compiled["doubleSided"] = True
+        compiled["doubleSided"] = True
 
     outfit["compiler"] = {
         "compiled": True,

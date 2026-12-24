@@ -120,6 +120,48 @@ class BodySurfaceTests(unittest.TestCase):
         with self.assertRaises(BodySurfaceError):
             BodySurface([[0.0, 0.0, 0.0]], [[0, 1, 2]])
 
+    def test_ring_stack_loft_is_outward_wound(self) -> None:
+        from _shared.body_surface import _ring_stack_faces
+
+        for rings in ([[0.0, 0.2, 0.15], [1.0, 0.2, 0.15]],
+                      [[0.0, 0.2, 0.15, 0.0], [1.0, 0.2, 0.15, 0.0]]):
+            with self.subTest(rings=rings):
+                vertices, faces = _ring_stack_faces(rings)
+                volume = sum(
+                    (vertices[a][0] * (vertices[b][1] * vertices[c][2] - vertices[b][2] * vertices[c][1])
+                     + vertices[a][1] * (vertices[b][2] * vertices[c][0] - vertices[b][0] * vertices[c][2])
+                     + vertices[a][2] * (vertices[b][0] * vertices[c][1] - vertices[b][1] * vertices[c][0])) / 6.0
+                    for a, b, c in faces
+                )
+                self.assertGreater(volume, 0.0)
+                surface = BodySurface(vertices, faces)
+                self.assertGreater(surface.signed_distance((0.31, 0.5, 0.0)),
+                                   surface.signed_distance((0.29, 0.5, 0.0)))
+
+    def test_region_axis_zero_length_bone_reports_structured_error(self) -> None:
+        surface = BodySurface(
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0, 1, 2]],
+            bones=[
+                {"id": "upper-arm-l", "jointPos": [0, 0, 0], "tipPos": [0, 0, 0]},
+                {"id": "hand-l", "jointPos": [0, 0, 0], "tipPos": [0, 0, 0]},
+            ],
+        )
+        with self.assertRaises(BodySurfaceError) as caught:
+            surface.region_axis("arm-l")
+        self.assertIn("zero length", str(caught.exception))
+
+    def test_dominant_bone_uses_largest_skin_weight(self) -> None:
+        surface = BodySurface(
+            [[0.0, 0.0, 0.0]], [[0, 0, 0]],
+            skin_indices=[[3, 7, 1, 2]], skin_weights=[[0.1, 0.6, 0.2, 0.1]],
+        )
+        self.assertEqual(surface.dominant_bone((0.0, 0.0, 0.0)), 7)
+        ring = body_surface_from_spec({
+            "componentTree": [{"id": "torso-stack", "primitive": "lathe",
+                               "geometryDescriptor": {"ringStack": {"rings": [[0.0, 0.2, 0.15], [1.0, 0.2, 0.15]]}}}],
+        }, "torso-stack")
+        self.assertIsNone(ring.dominant_bone((0.0, 0.5, 0.0)))
+
 
 if __name__ == "__main__":
     unittest.main()

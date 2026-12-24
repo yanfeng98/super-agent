@@ -2327,8 +2327,9 @@ def _rig_weight_function_lines(spec: dict[str, Any], ordered: list[dict[str, Any
         *(
             [
                 "  // Parametric humanoid meshes carry their own 4-influence weights from",
-                "  // forge/stage2_spec/parametric_humanoid.py. Bind them to the same skeleton",
-                "  // without recomputing weights from positions.",
+                "  // forge/stage2_spec/parametric_humanoid.py, and compiled outfit panels carry",
+                "  // matching weights from compile_outfit_profile.py. Bind both to the same",
+                "  // skeleton without recomputing weights from positions.",
                 f"  for (const componentId of {json.dumps(parametric_skin_ids)}) {{",
                 "    const mesh = meshes[componentId];",
                 "    if (!mesh) continue;",
@@ -2354,11 +2355,31 @@ def _rig_weight_function_lines(spec: dict[str, Any], ordered: list[dict[str, Any
             if (parametric_skin_ids := [
                 str(c.get("id"))
                 for c in spec.get("componentTree", [])
-                if isinstance(c, dict) and c.get("primitive") == "parametric-humanoid" and c.get("id")
+                if isinstance(c, dict) and c.get("id")
+                and (c.get("primitive") == "parametric-humanoid" or _authored_skin_binding(c) is not None)
             ]) else []
         ),
         *restore_pose_lines,
     ]
+
+
+def _authored_skin_binding(component: Any) -> dict[str, list[float]] | None:
+    """Validate 4-influence skin attributes authored on a compiled outfit panel."""
+    if not isinstance(component, dict):
+        return None
+    descriptor = component.get("geometryDescriptor")
+    binding = descriptor.get("skinBinding") if isinstance(descriptor, dict) else None
+    if not isinstance(binding, dict):
+        return None
+    indices, weights = binding.get("skinIndices"), binding.get("skinWeights")
+    if (
+        not isinstance(indices, list) or not isinstance(weights, list)
+        or not indices or len(indices) != len(weights) or len(indices) % 4 != 0
+        or any(isinstance(v, bool) or not isinstance(v, int) for v in indices)
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in weights)
+    ):
+        return None
+    return {"skinIndices": indices, "skinWeights": [float(v) for v in weights]}
 
 
 def generate(spec: dict[str, Any], pass_id: str) -> str:
@@ -3630,11 +3651,15 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
     # Components that get a bone need to be SkinnedMesh from the moment they are constructed --
     # a plain THREE.Mesh cannot be promoted to one after the fact. On the pivot track this set is
     # empty, so every component stays a THREE.Mesh and the emitted output is unchanged.
+    authored_skin_ids = (
+        {str(c.get("id")) for c in components if isinstance(c, dict) and c.get("id") and _authored_skin_binding(c) is not None}
+        if rig_is_bone_track(spec) else set()
+    )
     skinned_ids = (
         {str(b.get("component") or b.get("id"))
          for b in spec["rig"]["bones"] if isinstance(b, dict) and b.get("id")}
         if rig_is_bone_track(spec) else set()
-    )
+    ) | authored_skin_ids
 
     for index, component in enumerate(components):
         component_id = str(component.get("id") or f"component-{index}")
@@ -3821,6 +3846,16 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
                         f"{json.dumps(paint['regions'], ensure_ascii=False)});"
                     ]
                     if (paint := vertex_paint(component))
+                    else []
+                ),
+                *(
+                    [
+                        f"  {component_var}Geometry.setAttribute('skinIndex', "
+                        f"new THREE.Uint16BufferAttribute({json.dumps(binding['skinIndices'])}, 4));",
+                        f"  {component_var}Geometry.setAttribute('skinWeight', "
+                        f"new THREE.Float32BufferAttribute({json.dumps(binding['skinWeights'])}, 4));",
+                    ]
+                    if (binding := _authored_skin_binding(component)) is not None
                     else []
                 ),
                 f"  const {component_var} = new THREE."

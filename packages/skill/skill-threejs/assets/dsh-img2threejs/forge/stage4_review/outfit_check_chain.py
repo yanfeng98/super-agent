@@ -26,7 +26,12 @@ sys.path.insert(0, str(_FORGE / "stage2_spec"))
 sys.path.insert(0, str(_FORGE / "stage4_review"))
 
 from body_surface import BodySurface, BodySurfaceError, Point, body_surface_from_spec  # noqa: E402
-from outfit_profile import DEFAULT_CLEARANCE, DEFAULT_SEAM_DEFAULTS, MOVEMENT_RIGID  # noqa: E402
+from outfit_profile import (  # noqa: E402
+    DEFAULT_CLEARANCE,
+    DEFAULT_SEAM_DEFAULTS,
+    MOVEMENT_RIGID,
+    SOLVER_NONE,
+)
 from self_intersection import analyze_meshes  # noqa: E402
 
 GATE_SCHEMA_VERSION = 1
@@ -160,9 +165,9 @@ def tapered_sweep_mesh(component: Mapping[str, Any]) -> dict[str, Any]:
             base = ring_start[end]
             for j in range(radial):
                 if end == 0:
-                    indices.append([centre, base + j, base + j + 1])
-                else:
                     indices.append([centre, base + j + 1, base + j])
+                else:
+                    indices.append([centre, base + j, base + j + 1])
     return {
         "id": str(component.get("id") or "panel"),
         "name": str(component.get("id") or "panel"),
@@ -183,6 +188,50 @@ def ring_vertices(mesh: Mapping[str, Any], station: int) -> list[Point]:
         return [mesh["vertices"][start]]
     radial = mesh["radialSegments"]
     return [mesh["vertices"][start + j] for j in range(radial)]
+
+
+def _edge_station(edge: Any) -> int:
+    """Read a seam edge's station index, rejecting non-object edges as a structured failure."""
+    if not isinstance(edge, dict):
+        return -1
+    station = edge.get("station", -1)
+    if isinstance(station, bool) or not isinstance(station, int):
+        return -1
+    return station
+
+
+def _gate_clearance(outfit: Mapping[str, Any]) -> dict[str, float]:
+    """Validate the clearance bounds the gate measures, so bad profiles fail loudly."""
+    merged = dict(DEFAULT_CLEARANCE)
+    given = outfit.get("clearance")
+    if given is not None and not isinstance(given, dict):
+        raise BodySurfaceError("outfitProfile.clearance must be an object")
+    if isinstance(given, dict):
+        merged.update(given)
+    values: dict[str, float] = {}
+    for key in ("minGap", "maxGap", "tolerance", "maxPush", "layerMinGap"):
+        value = merged[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise BodySurfaceError(f"outfitProfile.clearance.{key} must be a finite number")
+        values[key] = float(value)
+    if values["minGap"] <= 0.0 or values["maxGap"] < values["minGap"]:
+        raise BodySurfaceError("outfitProfile.clearance needs 0 < minGap <= maxGap")
+    if values["tolerance"] < 0.0 or values["tolerance"] >= values["minGap"]:
+        raise BodySurfaceError("outfitProfile.clearance.tolerance must be in [0, minGap)")
+    if values["maxPush"] < values["maxGap"] or values["layerMinGap"] < 0.0:
+        raise BodySurfaceError("outfitProfile.clearance needs maxPush >= maxGap and layerMinGap >= 0")
+    return values
+
+
+def _rigid_weights(body: BodySurface, vertices: Sequence[Point]) -> list[tuple[list[int], list[float]]] | None:
+    """Bind every vertex of a rigid panel to the panel's dominant bone."""
+    if not vertices:
+        return None
+    centroid: Point = tuple(
+        sum(p[axis] for p in vertices) / len(vertices) for axis in range(3)  # type: ignore[assignment]
+    )
+    bone = body.dominant_bone(centroid)
+    return [([bone], [1.0]) for _ in vertices] if bone is not None else None
 
 
 def ring_perimeter(ring: Sequence[Point]) -> float:
@@ -235,9 +284,13 @@ def outfit_check_chain(
     outfit = profile if profile is not None else spec.get("outfitProfile")
     if not isinstance(outfit, dict):
         raise BodySurfaceError("spec has no outfitProfile to check")
-    clearance = dict(DEFAULT_CLEARANCE)
-    if isinstance(outfit.get("clearance"), dict):
-        clearance.update(outfit["clearance"])
+    solver = outfit.get("solver", SOLVER_NONE)
+    if solver != SOLVER_NONE:
+        raise BodySurfaceError(
+            f"outfitProfile.solver {solver!r} is not available in the pure-code phase; "
+            "an optional cloth solver is a separate adapter decision and is not bundled here"
+        )
+    clearance = _gate_clearance(outfit)
     seam_defaults = dict(DEFAULT_SEAM_DEFAULTS)
     if isinstance(outfit.get("seamDefaults"), dict):
         seam_defaults.update(outfit["seamDefaults"])
@@ -324,8 +377,8 @@ def outfit_check_chain(
         if mesh_a is None or mesh_b is None:
             seam_failures.append(f"seam {sid!r}: a paired panel has no compiled mesh")
             continue
-        index_a = int(seam.get("edgeA", {}).get("station", -1))
-        index_b = int(seam.get("edgeB", {}).get("station", -1))
+        index_a = _edge_station(seam.get("edgeA"))
+        index_b = _edge_station(seam.get("edgeB"))
         if not (0 <= index_a < len(mesh_a["ringStart"])) or not (0 <= index_b < len(mesh_b["ringStart"])):
             seam_failures.append(f"seam {sid!r}: edge station out of range ({index_a}, {index_b})")
             continue
@@ -403,6 +456,8 @@ def outfit_check_chain(
             radial = mesh["radialSegments"]
             for end in (0, len(mesh["ringStart"]) - 1):
                 start = mesh["ringStart"][end]
+                if mesh["ringLength"][end] <= 1:
+                    continue
                 centre_index = len(closed_vertices)
                 closed_vertices.append(tuple(
                     sum(mesh["vertices"][start + j][axis] for j in range(radial)) / radial
@@ -410,9 +465,9 @@ def outfit_check_chain(
                 ))
                 for j in range(radial):
                     if end == 0:
-                        closed_indices.append([centre_index, start + j, start + j + 1])
-                    else:
                         closed_indices.append([centre_index, start + j + 1, start + j])
+                    else:
+                        closed_indices.append([centre_index, start + j, start + j + 1])
             layer_surfaces[pid] = BodySurface(closed_vertices, closed_indices, name=pid)
         except BodySurfaceError as exc:
             penetration_failures.append(f"penetration: panel {pid!r} cannot describe a layer surface: {exc}")
@@ -461,9 +516,11 @@ def outfit_check_chain(
             mesh = meshes.get(pid)
             if mesh is None:
                 continue
-            weights = [body.weights_for_point(p) for p in mesh["vertices"]]
-            posed_vertices = body.pose_vertices(mesh["vertices"], rotations, weights=weights)
             rigid = str(panel.get("movement")) == MOVEMENT_RIGID
+            weights = _rigid_weights(body, mesh["vertices"]) if rigid else None
+            if weights is None:
+                weights = [body.weights_for_point(p) for p in mesh["vertices"]]
+            posed_vertices = body.pose_vertices(mesh["vertices"], rotations, weights=weights)
             report = _check_gap(pid, posed_vertices, posed_body, clearance, rigid=rigid)
             panel_reports.append(report)
             if report["sunkVertices"]:

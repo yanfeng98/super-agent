@@ -227,6 +227,63 @@ class OutfitCheckChainTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)["verdict"], "pass")
 
+    def test_malformed_seam_edge_is_a_structured_failure(self) -> None:
+        def mutate(s):
+            s["outfitProfile"]["seams"][0]["edgeA"] = None
+        gate = outfit_check_chain(self._mutate(mutate))
+        self.assertEqual(gate["verdict"], "fail")
+        self.assertTrue(any("edge station out of range" in f for f in gate["hardFailures"]))
+
+    def test_non_none_solver_and_bad_clearance_are_refused(self) -> None:
+        from body_surface import BodySurfaceError
+        from outfit_check_chain import DEFAULT_CLEARANCE
+
+        spec = self._mutate(lambda s: s["outfitProfile"].update(solver="cloth"))
+        with self.assertRaises(BodySurfaceError) as caught:
+            outfit_check_chain(spec)
+        self.assertIn("pure-code phase", str(caught.exception))
+        bad = self._mutate(lambda s: s["outfitProfile"].update(clearance=dict(DEFAULT_CLEARANCE, minGap="wide")))
+        with self.assertRaises(BodySurfaceError) as caught:
+            outfit_check_chain(bad)
+        self.assertIn("minGap", str(caught.exception))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "solver.json"
+            path.write_text(json.dumps(spec), encoding="utf-8")
+            self.assertEqual(gate_main([str(path)]), 2)
+
+    def test_capped_tapered_sweep_cap_triangles_are_outward_wound(self) -> None:
+        from outfit_check_chain import tapered_sweep_mesh
+
+        mesh = tapered_sweep_mesh({"geometryDescriptor": {"taperedSweep": {
+            "stations": [{"position": [0, 0, 0], "rx": 0.2, "rz": 0.2},
+                         {"position": [0, 1, 0], "rx": 0.2, "rz": 0.2}],
+            "radialSegments": 8, "capEnds": True,
+        }}})
+        volume = sum(
+            (mesh["vertices"][a][0] * (mesh["vertices"][b][1] * mesh["vertices"][c][2] - mesh["vertices"][b][2] * mesh["vertices"][c][1])
+             + mesh["vertices"][a][1] * (mesh["vertices"][b][2] * mesh["vertices"][c][0] - mesh["vertices"][b][0] * mesh["vertices"][c][2])
+             + mesh["vertices"][a][2] * (mesh["vertices"][b][0] * mesh["vertices"][c][1] - mesh["vertices"][b][1] * mesh["vertices"][c][0])) / 6.0
+            for a, b, c in mesh["indices"]
+        )
+        self.assertGreater(volume, 0.0)
+
+    def test_rigid_panel_poses_as_one_bone(self) -> None:
+        from _shared.body_surface import body_surface_from_spec
+        from outfit_check_chain import DEFAULT_CLEARANCE, _check_gap, _rigid_weights, tapered_sweep_mesh
+
+        spec = self._mutate(lambda s: s["outfitProfile"]["panels"][1].update(movement="rigid-prop"))
+        body = body_surface_from_spec(spec, "humanoid-body")
+        panel = next(c for c in spec["componentTree"] if c["id"] == "outfit-sleeve-l")
+        vertices = tapered_sweep_mesh(panel)["vertices"]
+        rotations = [{"bone": "upper-arm-l", "axis": "z", "degrees": -15.0}]
+        weights = _rigid_weights(body, vertices)
+        self.assertIsNotNone(weights)
+        self.assertTrue(all(indices == weights[0][0] for indices, _ in weights))
+        posed = body.pose_vertices(vertices, rotations, weights=weights)
+        rigid_copy = body.posed_copy(rotations)
+        report = _check_gap("sleeve-l", posed, rigid_copy, DEFAULT_CLEARANCE, rigid=True)
+        self.assertEqual(report["sunkVertices"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

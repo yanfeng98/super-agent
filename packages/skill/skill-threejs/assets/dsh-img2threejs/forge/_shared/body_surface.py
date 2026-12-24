@@ -262,6 +262,12 @@ class BodySurface:
             return list(self.skin_indices[index]), list(self.skin_weights[index])
         return [], []
 
+    def dominant_bone(self, p: Point) -> int | None:
+        """Bone with the largest skin weight at `p`, for rigid single-bone binding."""
+        indices, weights = self.weights_for_point(p)
+        pairs = [(int(i), float(w)) for i, w in zip(indices, weights)]
+        return max(pairs, key=lambda pair: pair[1])[0] if pairs else None
+
     def bone_transforms(self, rotations: Sequence[Mapping[str, Any]]) -> list[tuple[tuple[Point, Point, Point], Point]]:
         """Return one `(linear, translation)` rest-to-posed transform per bone.
 
@@ -443,20 +449,24 @@ class BodySurface:
         delta = _sub(tip, joint)
         length = math.sqrt(_dot(delta, delta))
         if length < 1e-9:
-            raise BodySurfaceError(f"bone {suffix!r} has zero length")
+            raise BodySurfaceError(f"bone chain {start_bone!r}..{end_bone!r} has zero length for region {region!r}")
         return joint, _scale(delta, 1.0 / length), length
 
 
 def _ring_stack_faces(rings: Sequence[Sequence[float]], radial: int = 16) -> tuple[list[Point], list[Triangle]]:
-    """Loft a `[y, rx, rz, zc]` ring stack into a closed triangle mesh."""
+    """Loft `[y, rx, rz]` or `[y, rx, rz, zc]` rings into a closed, outward-wound mesh."""
     rows = sorted(rings, key=lambda r: float(r[0]))
     vertices: list[Point] = []
-    for y, rx, rz, zc in rows:
+    for row in rows:
+        if len(row) < 3:
+            raise BodySurfaceError("ringStack ring needs [y, rx, rz] or [y, rx, rz, zc]")
+        y, rx, rz = float(row[0]), float(row[1]), float(row[2])
+        zc = float(row[3]) if len(row) > 3 else 0.0
         for j in range(radial):
             theta = (j / radial) * 2.0 * math.pi
-            vertices.append((float(rx) * math.cos(theta), float(y), float(zc) + float(rz) * math.sin(theta)))
-    bottom = (0.0, float(rows[0][0]), float(rows[0][3]))
-    top = (0.0, float(rows[-1][0]), float(rows[-1][3]))
+            vertices.append((rx * math.cos(theta), y, zc + rz * math.sin(theta)))
+    bottom = (0.0, float(rows[0][0]), float(rows[0][3]) if len(rows[0]) > 3 else 0.0)
+    top = (0.0, float(rows[-1][0]), float(rows[-1][3]) if len(rows[-1]) > 3 else 0.0)
     bottom_idx = len(vertices)
     vertices.append(bottom)
     top_idx = len(vertices)
@@ -466,12 +476,12 @@ def _ring_stack_faces(rings: Sequence[Sequence[float]], radial: int = 16) -> tup
         for j in range(radial):
             a, b = i * radial + j, i * radial + (j + 1) % radial
             c, d = (i + 1) * radial + j, (i + 1) * radial + (j + 1) % radial
-            faces.append((a, b, d))
-            faces.append((a, d, c))
+            faces.append((a, d, b))
+            faces.append((a, c, d))
     for j in range(radial):
-        faces.append((bottom_idx, (j + 1) % radial, j))
+        faces.append((bottom_idx, j, (j + 1) % radial))
         last = (len(rows) - 1) * radial
-        faces.append((top_idx, last + j, last + (j + 1) % radial))
+        faces.append((top_idx, last + (j + 1) % radial, last + j))
     return vertices, faces
 
 

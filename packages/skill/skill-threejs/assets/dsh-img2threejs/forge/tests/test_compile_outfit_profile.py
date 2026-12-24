@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "stage2_spec"))
 sys.path.insert(0, str(ROOT / "stage3_build"))
 
 from _shared.body_surface import body_surface_from_spec  # noqa: E402
+from outfit_check_chain import tapered_sweep_mesh  # noqa: E402
 from outfit_profile import default_outfit_profile  # noqa: E402
 from stage2_spec import parametric_humanoid  # noqa: E402
 from stage2_spec.compile_outfit_profile import (  # noqa: E402
@@ -248,6 +249,46 @@ class CompileOutfitProfileTests(unittest.TestCase):
         self.assertIn("buildTaperedSweepGeometry(", source)
         self.assertIn("DoubleSide", source)
         self.assertIn("outfitPanel", source)
+
+    def test_compiled_panel_carries_authored_skin_binding_and_factory_emits_it(self) -> None:
+        from stage3_build import generate_threejs_factory as gen
+
+        panel = next(c for c in self.default_compiled["componentTree"] if c["id"] == "outfit-bodice")
+        binding = panel["geometryDescriptor"]["skinBinding"]
+        vertex_count = len(tapered_sweep_mesh(panel)["vertices"])
+        self.assertEqual(len(binding["skinIndices"]), 4 * vertex_count)
+        self.assertEqual(len(binding["skinWeights"]), 4 * vertex_count)
+        self.assertTrue(all(abs(sum(binding["skinWeights"][i:i + 4]) - 1.0) < 1e-5
+                            for i in range(0, len(binding["skinWeights"]), 4)))
+        with tempfile.TemporaryDirectory() as tmp:
+            prof_path = Path(tmp) / "outfit.json"
+            spec_path = Path(tmp) / "spec.json"
+            prof_path.write_text(json.dumps(default_outfit_profile()), encoding="utf-8")
+            args = [sys.executable, str(FORGE / "stage2_spec/new_sculpt_spec.py"), "Outfit",
+                    "--character", "--parametric-template", "--outfit-profile", str(prof_path),
+                    "--out", str(spec_path)]
+            self.assertEqual(subprocess.run(args, capture_output=True, text=True).returncode, 0)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        source = gen.generate(spec, "material-pass")
+        self.assertEqual(source.count("new THREE.SkinnedMesh("), 2)
+        self.assertIn("Geometry.setAttribute('skinIndex'", source)
+        self.assertIn("Geometry.setAttribute('skinWeight'", source)
+        self.assertIn('for (const componentId of ["humanoid-body", "outfit-bodice"])', source)
+
+    def test_rigid_only_profile_is_double_sided_with_open_boundaries(self) -> None:
+        profile = default_outfit_profile()
+        profile["panels"][0]["movement"] = "rigid-prop"
+        profile["panels"][0]["kind"] = "rigid-prop"
+        del profile["panels"][0]["baseCoverage"]
+        profile["poseSamples"] = []
+        compiled = compile_outfit_profile(self.spec, profile=profile)
+        self.assertEqual(compiled["outfitBuildGate"]["verdict"], "pass")
+        self.assertTrue(compiled["doubleSided"])
+        panel = next(c for c in compiled["componentTree"] if c["id"] == "outfit-bodice")
+        self.assertEqual(panel["side"], "DoubleSide")
+        self.assertTrue(any(not b["closed"] for b in panel["garment"]["boundaries"]))
+        binding = panel["geometryDescriptor"]["skinBinding"]
+        self.assertEqual(len(set(tuple(binding["skinIndices"][i:i + 4]) for i in range(0, len(binding["skinIndices"]), 4))), 1)
 
 
 DEFAULT_MIN_GAP = 0.004

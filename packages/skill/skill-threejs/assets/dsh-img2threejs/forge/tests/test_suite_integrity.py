@@ -137,7 +137,11 @@ TESTS_DIR = Path(__file__).resolve().parent
 # test_outfit_check_chain.py (15: pattern, seam, gap, penetration and pose failures plus CLI) and
 # test_compile_outfit_profile.py (14: clearance march, idempotent compilation, validator,
 # orchestrate passes and factory emission).
-COLLECTED_FLOOR = 1679
+# 1679 -> 1688 for the outfit check chain integration audit: outward-wound ring-stack loft,
+# structured zero-length bone and malformed seam edge failures, solver/clearance gate refusal,
+# factory-matched cap winding, single-bone rigid pose, authored skin binding on every compiled
+# panel, DoubleSide open boundaries and emitted SkinnedMesh binding.
+COLLECTED_FLOOR = 1688
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

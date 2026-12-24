@@ -52,6 +52,10 @@ cannot clear a concavity such as an armpit) until it reaches `clearance.minGap`,
 `maxPush`. The ring then expands by the largest radial displacement any of its vertices needed, so
 the refit cannot pull a cleared vertex back inside a bounding box dominated by other angles. The
 compiler checks the exact refitted stations before declaring success.
+It also writes 4-influence `geometryDescriptor.skinBinding` into every panel: fitted panels inherit
+weights from their nearest body vertex, rigid props bind to one dominant bone, and factory emission
+attaches those exact weights before binding the panel as a `SkinnedMesh`. That keeps pose checks and
+runtime deformation on the same skinning data.
 
 Inline compilation is available at spec authoring with
 `new_sculpt_spec.py --character --parametric-template --outfit-profile PROFILE.json`.
@@ -62,9 +66,9 @@ Inline compilation is available at spec authoring with
 | --- | --- |
 | `pattern` | compiled component exists, at least two stations, finite vertices, triangle count within `meshBudget`, positive seam allowance, compiled gate marker |
 | `seam` | paired edge rings exist, sew length ratio within `maxLengthRatio * (1 + gather)`, minimum ring-to-ring gap within `maxGap`, positive allowance, no isolated panels |
-| `gap` | every emitted vertex's signed distance to the body is within `[minGap, maxGap]` (fitted panels) or `>= -tolerance` (rigid props) |
+| `gap` | every emitted vertex's signed distance to the body is within `[minGap - tolerance, maxGap + tolerance]` (fitted panels) or `>= -tolerance` (rigid props) |
 | `penetration` | `self_intersection.analyze_meshes` on the panel meshes, plus outer-layer vertices against the closed volume of every inner layer at `>= layerMinGap` |
-| `pose` | for each `poseSamples[]`, linear-blend skinning of both body and garment, then the same gap check on the posed vertices |
+| `pose` | for each `poseSamples[]`, linear-blend skinning of fitted panels and single-bone rigid transforms for `rigid-prop`, applied to both body and garment, then the same gap check on the posed vertices |
 
 `outfit_check_chain.py` records `verdict`, `hardFailures`, `softWarnings`, per-check metrics and
 `unmeasured`. `validate_sculpt_spec.py` refuses a compiled spec whose `outfitBuildGate` is missing or
