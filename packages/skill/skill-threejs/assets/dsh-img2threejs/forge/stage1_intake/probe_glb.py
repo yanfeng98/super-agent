@@ -185,7 +185,7 @@ def _normalize_provenance(
 def _provenance_from_flags(args: argparse.Namespace, path: Path, digest: str) -> dict[str, Any] | None:
     flag_values = (
         args.mesh_source, args.role, args.method, args.provider, args.model, args.task_id,
-        args.license, args.license_url, args.license_notes, args.source_image,
+        args.license, args.license_url, args.license_notes, args.license_verified, args.source_image,
     )
     if not args.generative_assist and not any(value not in (None, [], "") for value in flag_values):
         return None
@@ -208,9 +208,11 @@ def _provenance_from_flags(args: argparse.Namespace, path: Path, digest: str) ->
     for key, value in (("provider", args.provider), ("model", args.model), ("taskId", args.task_id)):
         if value:
             record[key] = value
+    if (args.license_url or args.license_notes or args.license_verified) and not args.license:
+        raise ValueError("--license is required when license metadata is supplied")
     if args.license or args.license_url or args.license_notes or args.license_verified:
         license_record: dict[str, Any] = {
-            "name": args.license or "",
+            "name": args.license,
             "verified": bool(args.license_verified),
         }
         if args.license_url:

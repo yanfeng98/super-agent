@@ -52,7 +52,7 @@ class ProbeProvenanceCliTest(unittest.TestCase):
                 "--method", "image-to-3d", "--provider", "Tripo",
                 "--model", "v3.5-20261108", "--task-id", "task-123",
                 "--license", "Tripo provider terms", "--license-url", "https://example.test/terms",
-                "--license-notes", "confirm commercial redistribution before release",
+                "--license-notes", "optional note",
                 "--source-image", str(self.source_image),
                 "--out", str(out), "--provenance-out", str(provenance_out),
             ],
@@ -86,6 +86,20 @@ class ProbeProvenanceCliTest(unittest.TestCase):
         self.assertEqual(probe["provenanceStatus"], "recorded")
         self.assertNotIn("license", probe["provenance"])
         self.assertEqual(validate_asset_provenance(probe["provenance"], expected_sha256=probe["sha256"]), [])
+
+    def test_license_auxiliary_flags_require_a_license_name(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable, str(PROBE), str(self.glb),
+                "--generative-assist", "--method", "image-to-3d",
+                "--provider", "Tripo", "--model", "v3.5-20261108",
+                "--license-url", "https://example.test/terms",
+                "--license-notes", "optional note", "--license-verified",
+            ],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--license is required when license metadata is supplied", proc.stdout + proc.stderr)
 
     def test_cli_flags_default_to_measurement_reference(self) -> None:
         proc = subprocess.run(

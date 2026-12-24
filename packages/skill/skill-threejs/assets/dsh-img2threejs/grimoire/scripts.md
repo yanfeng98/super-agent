@@ -50,13 +50,14 @@ issues. Metadata only; not a substitute for visual inspection.
 
 ## stage1_intake/probe_glb.py
 `stage1_intake/probe_glb.py GLB [--provenance provenance.json | --generative-assist --method M
---provider P --model M [--license NAME] [--license-url URL] [--license-notes TEXT]
-[--license-verified] --role measurement-reference|delivered-asset --task-id ID
+--provider P --model M [--license NAME [--license-url URL] [--license-notes TEXT]
+[--license-verified]] --role measurement-reference|delivered-asset --task-id ID
 [--source-image IMG ...]] [--out glb-probe.json] [--provenance-out provenance.json]`
 Probes a GLB as an explicit reference mesh: hash, bounds, scene inventory, semantic readiness and
 provenance. A provenance record (`kind: asset-provenance`, schema 1) binds the file hash to
 `meshSource` (`procedural` or `generative`), `generativeAssist`, `role`, `method`, provider/model,
-task id and optional license metadata; `--generative-assist` marks a generated mesh as
+task id and optional license metadata (`--license-url`, `--license-notes` and `--license-verified`
+require `--license`); `--generative-assist` marks a generated mesh as
 `meshSource=generative, generativeAssist=true`. An invalid or hash-mismatched record exits 2; a
 missing record records `provenanceStatus: missing` with a warning and must be fixed before the mesh
 is used as a generated reference or delivered. `--provenance-out` writes the normalized record.

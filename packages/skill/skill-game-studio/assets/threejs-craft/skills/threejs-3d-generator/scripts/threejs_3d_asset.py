@@ -671,6 +671,8 @@ def write_asset_provenance(
         record["model"] = model or DEFAULT_MODEL_VERSION
     if task_id:
         record["taskId"] = task_id
+    if (license_url or license_notes or license_verified) and not license_name:
+        raise TripoError("--asset-license is required when license metadata is supplied", "invalid_input")
     if license_name:
         license_record: dict[str, Any] = {
             "name": license_name,

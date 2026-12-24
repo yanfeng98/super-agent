@@ -92,6 +92,26 @@ it.skipIf(!available)('record accepts generated assets without license metadata'
   }
 })
 
+it.skipIf(!available)('record refuses auxiliary license flags without --asset-license', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'dsh-source-record-'))
+  try {
+    const asset = join(directory, 'hero.glb')
+    writeFileSync(asset, 'glTF-test-asset')
+    const result = spawnSync(python, [
+      script, 'record', asset,
+      '--method', 'image-to-3d', '--provider', 'Tripo', '--model', 'v3.5-20261108',
+      '--asset-license-url', 'https://example.test/terms',
+      '--asset-license-notes', 'optional note',
+      '--asset-license-verified',
+    ], { encoding: 'utf8', env: pythonEnv })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('--asset-license is required when license metadata is supplied')
+    expect(readdirSync(directory)).toEqual(['hero.glb'])
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 it.skipIf(!available)('download_outputs writes sidecars for downloaded artifacts', () => {
   const directory = mkdtempSync(join(tmpdir(), 'dsh-source-record-'))
   try {
