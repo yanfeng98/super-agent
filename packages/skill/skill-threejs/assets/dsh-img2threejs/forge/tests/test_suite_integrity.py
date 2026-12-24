@@ -143,7 +143,10 @@ TESTS_DIR = Path(__file__).resolve().parent
 # panel, DoubleSide open boundaries and emitted SkinnedMesh binding.
 # 1688 -> 1689 for the license-claim removal integration audit: test_asset_provenance.py (1:
 # auxiliary license flags without a license name are refused instead of recording an empty name).
-COLLECTED_FLOOR = 1689
+# 1689 -> 1725 for anime rendering, expression/teeth/eye face layers and terminal exports:
+# test_anime_render.py (9), test_face_layers.py (11), test_face_layer_gate.py (7) and
+# test_export_formats.py (9).
+COLLECTED_FLOOR = 1725
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

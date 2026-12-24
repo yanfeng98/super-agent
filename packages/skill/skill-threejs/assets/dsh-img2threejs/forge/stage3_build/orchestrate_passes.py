@@ -13,6 +13,8 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage2_spec"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage4_review"))
 from feature_acceptance_policy import feature_gate_failures
 from matching_view_policy import matching_view_review_ok
 from part_revision_policy import part_review_ok
@@ -161,6 +163,14 @@ def spec_has_outfit(spec: dict[str, Any]) -> bool:
     )
 
 
+def spec_has_face_layers(spec: dict[str, Any]) -> bool:
+    """Does this subject carry a compiled expression/teeth/eye face layer?"""
+    layers = spec.get("faceLayers")
+    if isinstance(layers, dict) and isinstance(layers.get("compiler"), dict):
+        return layers["compiler"].get("compiled") is True
+    return False
+
+
 def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
     if pass_id == "complete":
         return []
@@ -210,6 +220,12 @@ def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
                     "build-time outfit check chain passed on pattern, seam, gap, penetration and "
                     "pose samples (forge/stage4_review/outfit_check_chain.py; recorded in outfitBuildGate)"
                 )
+        if spec_has_face_layers(spec):
+            evidence.append(
+                "build-time expression/teeth/eye face layer gate passed on the exact emitted "
+                "components and morph deltas (forge/stage4_review/face_layer_gate.py; "
+                "recorded in faceBuildGate)"
+            )
         evidence.append("AI vision score at or above the visual acceptance threshold")
         evidence.append("all critical semantic feature scores from the shared image pair at or above their thresholds")
         evidence.append("self-correction review appended with action=continue before the next pass")
@@ -520,7 +536,27 @@ def pass_specific_evidence(pass_id: str) -> list[str]:
     return []
 
 
+def face_layer_gaps(spec: dict[str, Any]) -> list[str]:
+    if not spec_has_face_layers(spec):
+        return []
+    try:
+        from stage4_review.face_layer_gate import face_layer_gate  # noqa: PLC0415
+    except ImportError:
+        from face_layer_gate import face_layer_gate  # noqa: PLC0415
+    gate = face_layer_gate(spec)
+    if gate.get("verdict") != "pass":
+        return ["faceBuildGate missing or failed: " + "; ".join(str(f) for f in gate.get("hardFailures", []))]
+    recorded = spec.get("faceBuildGate")
+    if not isinstance(recorded, dict) or recorded.get("verdict") != "pass":
+        return ["faceBuildGate is missing or stale on the spec"]
+    return []
+
+
 def pass_specific_gaps(spec: dict[str, Any], pass_id: str) -> list[str]:
+    if pass_id in VISUAL_PASS_IDS:
+        gaps = face_layer_gaps(spec)
+        if gaps:
+            return gaps
     if pass_id in {"structural-pass", "form-refinement"}:
         return attachment_gaps(spec)
     if pass_id == "material-pass":

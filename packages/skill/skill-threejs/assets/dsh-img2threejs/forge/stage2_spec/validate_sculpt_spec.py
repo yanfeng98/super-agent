@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage3_build"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage4_review"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chirality import CHARACTER_LEFT_SIGN, check_pair, find_pairs  # noqa: E402
 from feature_acceptance_policy import feature_gate_failures, feature_review_policy
@@ -26,6 +27,9 @@ from part_revision_policy import (
 )
 from hair_profile import REJECTED_HAIR_PRIMITIVES, validate_hair_profile
 from outfit_profile import validate_outfit_profile
+from anime_render import validate_spec_anime_render
+from face_layers import COMPILER_ID as FACE_LAYERS_COMPILER_ID
+from face_layer_gate import face_layer_gate
 from material_physics import check_material_physics, check_open_boundary_sides
 from sdf_primitives import validate_sdf_descriptor
 from vertex_paint import VertexPaintError, normalize_vertex_paint
@@ -2977,6 +2981,34 @@ def validate_compiled_outfit_gate(spec: dict[str, Any], errors: list[str], warni
             errors.append(f"outfitBuildGate.checks.{name} is missing or failed")
 
 
+def validate_compiled_face_gate(spec: dict[str, Any], errors: list[str]) -> None:
+    """Enforce the hard face-layer gate on any spec compiled with faceLayers."""
+    layers = spec.get("faceLayers")
+    if not isinstance(layers, dict):
+        if "faceBuildGate" in spec:
+            errors.append("faceBuildGate present without a compiled faceLayers block")
+        return
+    compiler = layers.get("compiler")
+    if not isinstance(compiler, dict) or compiler.get("id") != FACE_LAYERS_COMPILER_ID or compiler.get("compiled") is not True:
+        return
+    component_ids = {c.get("id") for c in spec.get("componentTree", []) if isinstance(c, dict)}
+    for cid in compiler.get("componentIds", []):
+        if cid not in component_ids:
+            errors.append(f"faceLayers.compiler.componentIds names missing component {cid!r}")
+    gate = spec.get("faceBuildGate")
+    if not isinstance(gate, dict) or gate.get("verdict") != "pass":
+        failures = gate.get("hardFailures", []) if isinstance(gate, dict) else []
+        errors.append("faceBuildGate missing or failed: " + "; ".join(str(f) for f in failures))
+        return
+    for name, check in gate.get("checks", {}).items():
+        if not isinstance(check, dict) or check.get("ok") is not True:
+            errors.append(f"faceBuildGate.checks.{name} is missing or failed")
+    # Re-measure on the exact spec bytes so a hand edit cannot bypass the gate.
+    fresh = face_layer_gate(spec)
+    if fresh.get("verdict") != "pass":
+        errors.append("faceBuildGate does not match current geometry: " + "; ".join(fresh.get("hardFailures", [])))
+
+
 def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -3000,6 +3032,8 @@ def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     validate_hair_profile(spec.get("hairProfile"), errors, warnings)
     validate_compiled_hair_gate(spec, errors, warnings)
     validate_compiled_outfit_gate(spec, errors, warnings)
+    validate_compiled_face_gate(spec, errors)
+    validate_spec_anime_render(spec, errors)
     validate_review_history(spec, errors, warnings)
     validate_visual_evidence_history(spec, errors)
     build_pass_ids = validate_build_passes(spec, errors, warnings)

@@ -567,6 +567,25 @@ penetration, and pose samples skinned with the spec's rig. `validate_sculpt_spec
 compiled spec whose `outfitBuildGate` is missing or failed; `orchestrate_passes.py` requires it on
 visual passes. `docs/OUTFIT_PIPELINE.md` documents the schema and non-goals.
 
+## Anime rendering, face layers and exports
+Full contract and stated limits: `docs/ANIME_FACE_EXPORT.md`.
+
+### stage2_spec/anime_render.py
+`stage2_spec/anime_render.py [--out PROFILE.json] [--json]`
+Emits the canonical `animeRender` cel profile (3 bands, quantized `DataTexture` ramp, normal-extruded outline, glossy eye layer). `new_sculpt_spec.py --anime-render [PROFILE.json]` compiles it into the spec; `validate_sculpt_spec.py` checks the resolved block and the factory emits `createAnimeGradientTexture` + `applyAnimeRender` + `root.userData.animeRender`.
+
+### stage2_spec/face_layers.py
+`stage2_spec/face_layers.py [--out PROFILE.json] [--json]`
+Emits the editable `faceLayers` profile (expression presets, exclusive groups, teeth, eyes). `new_sculpt_spec.py --face-layers [PROFILE.json]` compiles it onto a `--parametric-template` spec: five extra sparse relative morph channels, landmark-anchored teeth and mirror-symmetric sclera/iris/catchlight components with morph couplings. `root.userData.faceLayers` exposes the resolved contract.
+
+### stage4_review/face_layer_gate.py — HARD
+`stage4_review/face_layer_gate.py OBJECT-SCULPT-SPEC.json [--out REPORT.json] [--json]`
+Measures the exact compiled spec: morph channel coverage, preset exclusivity, landmark anchoring, sagittal mirror symmetry, front-to-back eye ordering, teeth/eye separation and coupling bounds. Exit 0 pass / 1 gate failure / 2 error. `validate_sculpt_spec.py` re-measures it and `orchestrate_passes.py` requires it on visual passes.
+
+### stage3_build/export_formats.py
+`stage3_build/export_formats.py OBJECT-SCULPT-SPEC.json --out-dir DIR [--formats glb,obj,csv,png] [--force] [--json]`
+Terminal transform of the spec to deterministic GLB, OBJ, CSV and PNG files with a hash-bound `export-manifest.json`. GLB is validated by re-parsing through `_shared/glb_container.py`; PNG is a code-generated orthographic cel preview, not a browser WebGL render or a fidelity gate; unsupported primitives and rotated transforms fail loud.
+
 ### Outfit libraries (no CLI)
 - `_shared/body_surface.py` — exact signed distance to the body's parametric mesh or ring-stack loft,
   and linear-blend pose transforms used by both compiler and gate.

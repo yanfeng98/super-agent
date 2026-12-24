@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stage4_review"))
 from asset_provenance import validate_asset_provenance
 from spec_augmentation import SpecAugmentationError, merge_spec_augmentation
 from pipeline_routing import resolve_pipeline_routing
@@ -2134,6 +2135,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--outfit-profile", type=Path,
                         help="outfitProfile JSON (panels, seams, clearance, poseSamples) to compile "
                              "into named outfit components with a build-time check chain")
+    parser.add_argument("--face-layers", type=Path, nargs="?", const="__DEFAULT__",
+                        help="faceLayers profile JSON (expression presets, teeth, eyes) to compile "
+                             "onto a --parametric-template spec; omit the path for canonical defaults")
+    parser.add_argument("--anime-render", type=Path, nargs="?", const="__DEFAULT__",
+                        help="animeRender profile JSON (cel bands, outline, eye highlight) to "
+                             "enable code-generated anime rendering; omit the path for defaults")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
@@ -2275,6 +2282,39 @@ def main(argv: list[str]) -> int:
         gate = spec["outfitBuildGate"]
         if gate["verdict"] != "pass":
             parser.error("outfit check chain failed: " + "; ".join(gate["hardFailures"]))
+    if args.face_layers is not None and not args.parametric_template:
+        parser.error("--face-layers requires --parametric-template")
+    if args.face_layers is not None:
+        try:
+            from .face_layers import FaceLayersError, compile_face_layers  # noqa: PLC0415
+        except ImportError:  # direct script execution
+            from face_layers import FaceLayersError, compile_face_layers  # noqa: PLC0415
+        try:
+            profile = (json.loads(args.face_layers.expanduser().read_text(encoding="utf-8"))
+                       if str(args.face_layers) != "__DEFAULT__" else None)
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot read face layers {args.face_layers}: {exc}")
+        try:
+            spec = compile_face_layers(spec, profile=profile)
+        except FaceLayersError as exc:
+            parser.error(str(exc))
+        gate = spec["faceBuildGate"]
+        if gate["verdict"] != "pass":
+            parser.error("face layer gate failed: " + "; ".join(gate["hardFailures"]))
+    if args.anime_render is not None:
+        try:
+            from .anime_render import AnimeRenderError, compile_anime_render  # noqa: PLC0415
+        except ImportError:  # direct script execution
+            from anime_render import AnimeRenderError, compile_anime_render  # noqa: PLC0415
+        try:
+            profile = (json.loads(args.anime_render.expanduser().read_text(encoding="utf-8"))
+                       if str(args.anime_render) != "__DEFAULT__" else None)
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot read anime render profile {args.anime_render}: {exc}")
+        try:
+            spec = compile_anime_render(spec, profile=profile)
+        except AnimeRenderError as exc:
+            parser.error(str(exc))
     payload = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
 
     if args.out:

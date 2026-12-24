@@ -222,6 +222,12 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
      mesh calibrates lock thresholds via `forge/stage1_intake/calibrate_hair_locks.py`. Lock
      topology only after the silhouette review passes: material tuning cannot repair wrong lock
      topology.
+   - **Face layers and anime rendering** — `docs/ANIME_FACE_EXPORT.md`. Add editable expression presets,
+     five extra sparse relative morph channels and landmark-anchored teeth / mirrored eye layers with
+     `new_sculpt_spec.py --face-layers [PROFILE.json]` (requires `--parametric-template`);
+     `face_layer_gate.py` is a HARD gate enforced by `validate_sculpt_spec.py` and visual-pass evidence.
+     Enable code-generated cel shading, quantized gradient ramp, normal-extruded ink outline and glossy
+     eye layer with `--anime-render [PROFILE.json]`; no external gradient texture is used.
    - **Outfit** — `docs/OUTFIT_PIPELINE.md`. Author editable `outfitProfile.panels` (band or explicit
      stations), `seams`, `clearance` and `poseSamples`, and compile with
      `forge/stage2_spec/compile_outfit_profile.py` (or pass `--outfit-profile PROFILE.json` to
@@ -343,6 +349,9 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
 13. Before declaring completion, run
     `forge/stage4_review/check_part_coverage.py --spec object-sculpt-spec.json --manifest parts.json`
     and verify the action-ready hierarchy. Mark `part-coverage` and `action-ready` only with evidence.
+14. When the user asks for GLB / OBJ / CSV / PNG deliverables, run the terminal transform
+    `forge/stage3_build/export_formats.py object-sculpt-spec.json --out-dir exports --formats glb,obj,csv,png`
+    after the model passes its gates. It writes a hash-bound `export-manifest.json` and states each format's limit; the PNG is an orthographic cel preview, not a browser WebGL render or a fidelity gate.
 
 ## GLB-mediated v2 render-fidelity track (1.5 alpha)
 
@@ -431,6 +440,7 @@ attachment, material, detail inventory, rig payload, character track). In short:
   texture — this pipeline emits code; the shape predicates live in `_shared/vertex_paint.py`.
 - A curve claim ("curled into a hook, not a straight cone") needs `swept_arc_gate.py`: silhouette IoU
   passes a straight cone occupying roughly the right cells.
+- Character builds with `faceLayers` must pass `face_layer_gate.py` on the exact compiled morph deltas and layer components (`faceBuildGate`); `validate_sculpt_spec.py` re-measures the gate and visual passes require it.
 - Character builds validate the rig payload (`stage5_rig/validate_rig_payload.py`) before binding a
   `THREE.Skeleton`; it proves payload integrity only, never pose stress or likeness.
 - A rig that must MOVE runs the animation gates too (`grimoire/readiness/animation_contract.md`;

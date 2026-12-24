@@ -110,6 +110,8 @@ the ObjectSculptSpec, render evidence, review history, and deterministic gates s
   trouser, rigid prop) and seams into named `tapered-sweep` components fitted to the body's own mesh,
   with a build-time chain over pattern, seam, gap, penetration and pose samples. Phase 1 is pure code
   (`solver: "none"`); no cloth solver is bundled. See `docs/OUTFIT_PIPELINE.md`.
+- **Anime cel rendering** — `animeRender` resolves a code-only toon profile (quantized `DataTexture` ramp, `MeshToonMaterial`, normal-extruded ink outline and glossy eye layer) with no external gradient texture; `root.userData.animeRender` records the resolved counts. See `docs/ANIME_FACE_EXPORT.md`.
+- **Expression / teeth / eye layers** — `faceLayers` compiles editable expression presets and five extra sparse relative morph channels onto the parametric face, plus landmark-anchored teeth and mirrored sclera/iris/catchlight components with morph couplings. `face_layer_gate.py` is a HARD gate over the exact compiled spec, enforced by `validate_sculpt_spec.py` and visual-pass evidence.
 - **Rig payload** — for character builds, the joint/parent/matrix payload is validated before a `THREE.Skeleton` is bound. It proves structural integrity only; pose stress and likeness stay separate gates.
 
 The ordering matters more than the list. Everything measurable on geometry runs *before* the browser,
@@ -212,6 +214,17 @@ tests.
 | `stage2_spec/compile_outfit_profile.py` | Compiles panels into named `tapered-sweep` components fitted to the body envelope, marching each vertex to `clearance.minGap` before writing stations. |
 | `stage4_review/outfit_check_chain.py` | **HARD** gate: pattern, seam, gap, penetration and pose checks on the exact emitted vertices. |
 
+### Anime rendering, face layers and exports
+
+| Script | Role |
+| --- | --- |
+| `stage2_spec/anime_render.py` | Validate and resolve the editable `animeRender` cel profile; emitted via `new_sculpt_spec.py --anime-render`. |
+| `stage2_spec/face_layers.py` | Compile editable expression presets, five extra morph channels, teeth and eye components into a parametric-template spec; emitted via `--face-layers`. |
+| `stage4_review/face_layer_gate.py` | **HARD** gate: morph coverage, preset exclusivity, landmark anchoring, mirror symmetry, eye ordering, layer separation and coupling bounds. |
+| `stage3_build/export_formats.py` | Terminal GLB / OBJ / CSV / PNG transform of the compiled spec with a hash-bound `export-manifest.json`. |
+
+Full contract and stated format limits: `docs/ANIME_FACE_EXPORT.md`.
+
 ### Chirality, review and structure
 
 | Script | Role |
@@ -240,3 +253,4 @@ material and lighting realism, attachment correctness, action-ready models, self
 - A TypeScript `createObjectNameModel(spec, options)` factory returning a `THREE.Group`, with `root.userData.sculptRuntime` exposing nodes, sockets, colliders, and destruction groups.
 - For character builds, `root.userData.rig`: the bones, one shared `Skeleton`, bone order and index map, and a `bound` flag that is computed rather than asserted — it is true only when every skinned mesh actually bound.
 - A render plus comparison sheets documenting the fidelity at each pass.
+- For character builds that opt in: `root.userData.animeRender` and `root.userData.faceLayers`, plus deterministic GLB / OBJ / CSV / PNG exports and `export-manifest.json` from `stage3_build/export_formats.py`.
