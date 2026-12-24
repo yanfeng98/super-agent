@@ -2941,6 +2941,43 @@ def validate_compiled_hair_gate(spec: dict[str, Any], errors: list[str], warning
         errors.append("hairBuildGate.scalpComponentId disagrees with hairProfile.compiler")
 
 
+def validate_compiled_outfit_gate(spec: dict[str, Any], errors: list[str], warnings: list[str]) -> None:
+    """A compiled outfit profile must carry a passing build-time check chain.
+
+    Only compiled profiles are gated here, so specs without an outfit keep their existing contract.
+    The gate measures the exact vertices the factory emits, which is why validation refuses a
+    compiled spec whose gate is missing or failed.
+    """
+    profile = spec.get("outfitProfile")
+    if not isinstance(profile, dict):
+        return
+    from outfit_profile import validate_outfit_profile  # noqa: PLC0415
+
+    profile_errors, profile_warnings = validate_outfit_profile(profile)
+    errors.extend(profile_errors)
+    warnings.extend(profile_warnings)
+    compiler = profile.get("compiler") if isinstance(profile.get("compiler"), dict) else None
+    if not isinstance(compiler, dict) or compiler.get("compiled") is not True:
+        return
+    gate = spec.get("outfitBuildGate")
+    if not isinstance(gate, dict):
+        errors.append("outfitBuildGate is required when outfitProfile.compiler.compiled is true")
+        return
+    if gate.get("verdict") != "pass":
+        failures = gate.get("hardFailures")
+        detail = "; ".join(str(item) for item in failures) if isinstance(failures, list) else "no reason recorded"
+        errors.append(f"outfitBuildGate verdict must be pass, got {gate.get('verdict')!r}: {detail}")
+    ids = {str(item.get("id")) for item in spec.get("componentTree", []) if isinstance(item, dict)}
+    for cid in compiler.get("componentIds", []):
+        if str(cid) not in ids:
+            errors.append(f"outfitProfile.compiler names missing component {cid!r}")
+    checks = gate.get("checks") if isinstance(gate.get("checks"), dict) else {}
+    for name in ("pattern", "seam", "gap", "penetration", "pose"):
+        check = checks.get(name)
+        if not isinstance(check, dict) or check.get("ok") is not True:
+            errors.append(f"outfitBuildGate.checks.{name} is missing or failed")
+
+
 def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -2963,6 +3000,7 @@ def validate_spec(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
     validate_chirality(spec, errors, warnings)
     validate_hair_profile(spec.get("hairProfile"), errors, warnings)
     validate_compiled_hair_gate(spec, errors, warnings)
+    validate_compiled_outfit_gate(spec, errors, warnings)
     validate_review_history(spec, errors, warnings)
     validate_visual_evidence_history(spec, errors)
     build_pass_ids = validate_build_passes(spec, errors, warnings)

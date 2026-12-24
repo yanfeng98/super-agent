@@ -548,6 +548,30 @@ head-height bounds marked `calibrated: false` and needs no GLB.
   on the scalp; an absolute root is a hard error. `plane-card`, `tube` and `box` are rejected for
   hair. Default representation tier is `shell`. Compilation is in `compile_hair_profile.py`.
 
+## Outfit
+
+### stage2_spec/compile_outfit_profile.py — HARD
+`stage2_spec/compile_outfit_profile.py SPEC.json [--profile PROFILE.json] [--in-place | --out OUT.json] [--gate-report REPORT.json] [--allow-failed-gate]`
+Compiles `outfitProfile.panels` (band or explicit stations) into named open `tapered-sweep`
+components derived from the body's own cross-section envelope, marching every emitted vertex to
+`clearance.minGap` in Python before writing stations. Refuses to write on a failed
+`outfit_check_chain` unless `--allow-failed-gate`. Also available inline at spec authoring via
+`new_sculpt_spec.py --outfit-profile PROFILE.json`.
+
+### stage4_review/outfit_check_chain.py — HARD
+`stage4_review/outfit_check_chain.py SPEC.json [--profile PROFILE.json] [--gate-report REPORT.json]`
+Reconstructs the exact vertices the factory emits and checks pattern (stations, triangle budget),
+seams (paired edge rings, length ratio, gap), body clearance, self-intersection and layer
+penetration, and pose samples skinned with the spec's rig. `validate_sculpt_spec.py` refuses a
+compiled spec whose `outfitBuildGate` is missing or failed; `orchestrate_passes.py` requires it on
+visual passes. `docs/OUTFIT_PIPELINE.md` documents the schema and non-goals.
+
+### Outfit libraries (no CLI)
+- `_shared/body_surface.py` — exact signed distance to the body's parametric mesh or ring-stack loft,
+  and linear-blend pose transforms used by both compiler and gate.
+- `stage2_spec/outfit_profile.py` — the `outfitProfile` schema; `solver` is fixed to `"none"` in the
+  pure-code phase.
+
 ## Left and right
 
 ### _shared/chirality.py (no CLI)

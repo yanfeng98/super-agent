@@ -222,6 +222,11 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
      mesh calibrates lock thresholds via `forge/stage1_intake/calibrate_hair_locks.py`. Lock
      topology only after the silhouette review passes: material tuning cannot repair wrong lock
      topology.
+   - **Outfit** — `docs/OUTFIT_PIPELINE.md`. Author editable `outfitProfile.panels` (band or explicit
+     stations), `seams`, `clearance` and `poseSamples`, and compile with
+     `forge/stage2_spec/compile_outfit_profile.py` (or pass `--outfit-profile PROFILE.json` to
+     `new_sculpt_spec.py`); `outfit_check_chain.py` runs the hard pattern/seam/gap/penetration/pose
+     gate on the exact emitted vertices. Phase 1 is pure code (`solver: "none"`).
 2d. **Reference-free humanoid** — a generic figure with no reference image has nothing to measure,
    so fill anatomy from public canon:
    `forge/stage2_spec/humanoid_proportions.py <spec> --style-heads 8 --in-place`. It writes
@@ -498,6 +503,23 @@ measurements and non-goals: `docs/HAIR_PIPELINE.md`. The hard rules:
   material (`hair.human.code-only`), since this skill emits no textures.
 - `plane-card` is rejected for hair (needs an alpha texture this skill cannot emit).
 - Hair is rigidly parented, never smooth-skinned (the geodesic field runs through the skull).
+
+## Outfit
+
+Outfit has its own check chain because a garment can pass every visual gate while penetrating the
+body, floating off it, or tearing through it when an arm lowers. Full contract, measurements and
+non-goals: `docs/OUTFIT_PIPELINE.md`. The hard rules:
+
+- `outfitProfile` is the editable layer: panels, seams, clearance, base coverage and pose samples;
+  `solver` is `"none"` in the pure-code phase.
+- `compile_outfit_profile.py` emits open `tapered-sweep` panels fitted to the body's own mesh and
+  marches every vertex to `clearance.minGap` in Python before writing stations; inline compilation
+  is available via `new_sculpt_spec.py --outfit-profile PROFILE.json`.
+- `outfit_check_chain.py` is a HARD gate over pattern, seam, gap, penetration and pose samples on
+  the exact emitted vertices; `validate_sculpt_spec.py` refuses a compiled spec whose
+  `outfitBuildGate` failed.
+- Cross-joint fitted panels are smooth-skinned; `rigid-prop` panels are rigidly bound and judged
+  only for penetration, never for ease or floating.
 
 ## Domain plugins
 

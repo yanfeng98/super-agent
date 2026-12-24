@@ -2131,6 +2131,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--hair-calibration", type=Path,
                         help="multipart-GLB hairCalibration JSON from calibrate_hair_locks.py; "
                              "requires --hair-profile")
+    parser.add_argument("--outfit-profile", type=Path,
+                        help="outfitProfile JSON (panels, seams, clearance, poseSamples) to compile "
+                             "into named outfit components with a build-time check chain")
     args = parser.parse_args(argv)
     emit_status(None, next_command="forge/stage2_spec/new_sculpt_spec.py")
 
@@ -2255,6 +2258,23 @@ def main(argv: list[str]) -> int:
         if gate["verdict"] != "pass":
             parser.error("hair geometry gate failed: " + "; ".join(gate["hardFailures"]))
         spec = compiled
+    if args.outfit_profile is not None:
+        try:
+            from .compile_outfit_profile import OutfitCompileError, compile_outfit_profile  # noqa: PLC0415
+        except ImportError:  # direct script execution
+            from compile_outfit_profile import OutfitCompileError, compile_outfit_profile  # noqa: PLC0415
+
+        try:
+            outfit = json.loads(args.outfit_profile.expanduser().read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot read outfit profile {args.outfit_profile}: {exc}")
+        try:
+            spec = compile_outfit_profile(spec, profile=outfit)
+        except OutfitCompileError as exc:
+            parser.error(str(exc))
+        gate = spec["outfitBuildGate"]
+        if gate["verdict"] != "pass":
+            parser.error("outfit check chain failed: " + "; ".join(gate["hardFailures"]))
     payload = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
 
     if args.out:

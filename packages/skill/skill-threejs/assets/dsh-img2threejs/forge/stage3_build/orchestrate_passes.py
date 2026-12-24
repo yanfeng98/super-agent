@@ -148,6 +148,19 @@ def spec_has_hair(spec: dict[str, Any]) -> bool:
     )
 
 
+def spec_has_outfit(spec: dict[str, Any]) -> bool:
+    """Does this subject carry a compiled or authored semantic outfit layer?"""
+    if isinstance(spec.get("outfitProfile"), dict):
+        return True
+    components = spec.get("componentTree")
+    if not isinstance(components, list):
+        return False
+    return any(
+        isinstance(component, dict) and str(component.get("outfitPanel") or "")
+        for component in components
+    )
+
+
 def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
     if pass_id == "complete":
         return []
@@ -189,6 +202,14 @@ def next_required_evidence(spec: dict[str, Any], pass_id: str) -> list[str]:
                 "hair gate comparing banded coverage, hairline offset and highlight-band position "
                 "against the reference (forge/stage4_review/hair_gate.py)"
             )
+        if spec_has_outfit(spec):
+            profile = spec.get("outfitProfile")
+            compiler = profile.get("compiler") if isinstance(profile, dict) else None
+            if isinstance(compiler, dict) and compiler.get("compiled") is True:
+                evidence.append(
+                    "build-time outfit check chain passed on pattern, seam, gap, penetration and "
+                    "pose samples (forge/stage4_review/outfit_check_chain.py; recorded in outfitBuildGate)"
+                )
         evidence.append("AI vision score at or above the visual acceptance threshold")
         evidence.append("all critical semantic feature scores from the shared image pair at or above their thresholds")
         evidence.append("self-correction review appended with action=continue before the next pass")

@@ -131,7 +131,13 @@ TESTS_DIR = Path(__file__).resolve().parent
 # 1614 -> 1625 for the hairProfile compiler integration audit: unique ids for explicit roots,
 # strandCount fanning across tiers, group color/primitive rejection, undescribable scalp failure,
 # gate id deduplication, head-height calibration normalisation and --derived CLI without a GLB.
-COLLECTED_FLOOR = 1625
+# 1625 -> 1679 for the code-only outfit check chain: test_outfit_profile.py (15: editable panels,
+# seams, clearance, pose samples and solver refusal), test_body_surface.py (10: exact signed
+# distance, region axes, linear-blend pose sampling and ring-stack fallback),
+# test_outfit_check_chain.py (15: pattern, seam, gap, penetration and pose failures plus CLI) and
+# test_compile_outfit_profile.py (14: clearance march, idempotent compilation, validator,
+# orchestrate passes and factory emission).
+COLLECTED_FLOOR = 1679
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

@@ -106,6 +106,10 @@ the ObjectSculptSpec, render evidence, review history, and deterministic gates s
   replaces the primitive component tree with this single component; the factory emits the geometry
   and binds its authored weights, and `character_control_fit.py` optimizes the same landmark and
   profile math. No external template weights are used.
+- **Outfit check chain** — `outfitProfile` compiles editable panels (bodice, sleeve, collar, skirt,
+  trouser, rigid prop) and seams into named `tapered-sweep` components fitted to the body's own mesh,
+  with a build-time chain over pattern, seam, gap, penetration and pose samples. Phase 1 is pure code
+  (`solver: "none"`); no cloth solver is bundled. See `docs/OUTFIT_PIPELINE.md`.
 - **Rig payload** — for character builds, the joint/parent/matrix payload is validated before a `THREE.Skeleton` is bound. It proves structural integrity only; pose stress and likeness stay separate gates.
 
 The ordering matters more than the list. Everything measurable on geometry runs *before* the browser,
@@ -198,6 +202,15 @@ tests.
 | `stage4_review/scalp_exposure.py` | **HARD** gate: finds bald patches on geometry, before any render. |
 | `stage1_intake/calibrate_hair_locks.py` | Measures lock thresholds from a multipart GLB, or reports derived bounds as uncalibrated. |
 | `stage4_review/hair_gate.py` | Soft gate: banded coverage, hairline and highlight offsets. Subordinate to scalp exposure. |
+
+### Outfit
+
+| Script | Role |
+| --- | --- |
+| `stage2_spec/outfit_profile.py` | The editable `outfitProfile` schema: panels, seams, clearance bounds, base coverage and pose samples; `solver` is fixed to `"none"`. |
+| `_shared/body_surface.py` | Exact signed distance to the spec's own parametric body mesh (or ring-stack loft), plus linear-blend pose skinning shared by compiler and gate. |
+| `stage2_spec/compile_outfit_profile.py` | Compiles panels into named `tapered-sweep` components fitted to the body envelope, marching each vertex to `clearance.minGap` before writing stations. |
+| `stage4_review/outfit_check_chain.py` | **HARD** gate: pattern, seam, gap, penetration and pose checks on the exact emitted vertices. |
 
 ### Chirality, review and structure
 
