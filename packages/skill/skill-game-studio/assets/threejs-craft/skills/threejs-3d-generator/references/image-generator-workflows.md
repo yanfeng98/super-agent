@@ -29,7 +29,7 @@ After generating a 2D reference (use `--aspect-ratio 1:1` for props/vehicles or 
 3. Use `--enable-image-autofix` for rough images.
 4. Use `--texture-alignment original_image` when visual match matters.
 5. Use `--texture-alignment geometry` when structural accuracy matters.
-6. Download generated 3D outputs immediately after success. Keep each output's `.provenance.json` sidecar; its `--asset-role` defaults to `measurement-reference` when the GLB is only a reconstruction reference, and set `delivered-asset` when the generated mesh itself ships. Record `--asset-license` with the provider's actual terms.
+6. Download generated 3D outputs immediately after success. Keep each output's `.provenance.json` sidecar; its `--asset-role` defaults to `measurement-reference` when the GLB is only a reconstruction reference, and set `delivered-asset` when the generated mesh itself ships. License metadata (`--asset-license` and related flags) is optional.
 7. For characters and complex props, review each branch (body, head, hair, outfit, accessory) against its matching approved view at the same view/camera/pose/scale, plus one unexposed-angle render; record single-view or incomplete evidence as `plausibility-check`, never measurement evidence.
 
 ## Avoid

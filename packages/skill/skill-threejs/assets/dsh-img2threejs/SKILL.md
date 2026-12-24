@@ -363,16 +363,16 @@ contract in `grimoire/build/python_threejs_render_bridge.md`, machine-readable s
 1. `forge/stage1_intake/probe_glb.py` first, with a provenance record: pass
    `--provenance <asset>.provenance.json` (written by a generator such as the Tripo helper) or
    explicit flags (`--generative-assist --method <method> --provider <provider> --model <model>
-   --license <terms> --role measurement-reference --out glb-probe.json --provenance-out
+   [--license <optional terms>] --role measurement-reference --out glb-probe.json --provenance-out
    glb-provenance.json`). A generated or imported GLB is an explicit `generativeAssist`
    measurement reference, never a default deliverable; `probe_glb.py` rejects an invalid or
    mismatched provenance record and warns when none is recorded. Pass `--glb-probe glb-probe.json`
    to `forge/stage2_spec/new_sculpt_spec.py` so the spec and generated factory carry the
-   `generativeAssist` marker and its source/license provenance, and pass
+   `generativeAssist` marker and its source provenance, and pass
    `--reference-provenance glb-provenance.json` to `render_bridge.py init` (required for the GLB
    route). If the user explicitly asks to deliver the generated mesh itself, set
    `meshSource: "generative"` and `generativeAssist.role: "delivered-asset"` with the required
-   provider, model and license provenance; never present a generated mesh as a procedural
+   provider and model provenance; never present a generated mesh as a procedural
    `THREE.Group`. A merged one-node/one-mesh asset is `insufficient` for semantic labels;
    request a multipart GLB or a browser semantic-ID pass before claiming exact regions.
 2. Author ONE shared `render-profile.v2` (`forge/stage4_review/validate_render_profile.py`) used by
@@ -403,7 +403,7 @@ attachment, material, detail inventory, rig payload, character track). In short:
   unexposed-angle check. Single-view, incomplete or inferred-only evidence is a
   `plausibility-check`, never measurement evidence.
 - A generated or imported mesh keeps its `generativeAssist` and asset-provenance record: source,
-  method, provider/model, task id and license. A GLB reference must pass
+  method, provider/model and task id; license metadata is optional. A GLB reference must pass
   `probe_glb.py --provenance`/flags, be recorded on the spec with `--glb-probe` and supply
   `render_bridge.py init --reference-provenance`; a directly delivered generated mesh needs
   `meshSource: "generative"` with `role: "delivered-asset"`, never a procedural claim.
@@ -545,13 +545,14 @@ Blender, TripoSR, Hunyuan3D or another image-to-3D tool the user runs on their o
 GLB they already made by hand; this skill ships no image-to-GLB provider and never prompts for a
 service install. Keep the tool's output in the user's project workspace.
 
-Treat the result as a generative proxy: record its source, method, provider/model and license with
+Treat the result as a generative proxy: record its source, method and provider/model with
 `<base>/forge/stage1_intake/probe_glb.py <path/to/asset.glb> --generative-assist --role
-measurement-reference --method image-to-3d --provider <provider> --model <model> --license <terms>
---out glb-probe.json --provenance-out glb-provenance.json` from the user's project directory, score it
-against the reference image, then use it as the GLB reference for the track above only when the probe
-admits it. It stays a `generativeAssist` measurement reference, never a default delivered asset, and
-`new_sculpt_spec.py --glb-probe glb-probe.json` records that marker in the spec and factory output.
+measurement-reference --method image-to-3d --provider <provider> --model <model>
+[--license <optional terms>] --out glb-probe.json --provenance-out glb-provenance.json` from the
+user's project directory, score it against the reference image, then use it as the GLB reference for
+the track above only when the probe admits it. It stays a `generativeAssist` measurement reference,
+never a default delivered asset, and `new_sculpt_spec.py --glb-probe glb-probe.json` records that
+marker in the spec and factory output.
 A compressed (`Draco`/`meshopt`) result needs `DRACOLoader` on the Three.js side.
 
 ### The img2 harness

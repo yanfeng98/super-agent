@@ -72,7 +72,7 @@ class ProbeProvenanceCliTest(unittest.TestCase):
         self.assertEqual(len(record["sourceImages"][0]["sha256"]), 64)
         self.assertEqual(validate_asset_provenance(record, expected_sha256=probe["sha256"]), [])
 
-    def test_generated_mesh_without_license_is_refused(self) -> None:
+    def test_generated_mesh_without_license_is_accepted(self) -> None:
         proc = subprocess.run(
             [
                 sys.executable, str(PROBE), str(self.glb),
@@ -81,8 +81,11 @@ class ProbeProvenanceCliTest(unittest.TestCase):
             ],
             capture_output=True, text=True,
         )
-        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-        self.assertIn("license", proc.stdout + proc.stderr)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        probe = json.loads(proc.stdout)
+        self.assertEqual(probe["provenanceStatus"], "recorded")
+        self.assertNotIn("license", probe["provenance"])
+        self.assertEqual(validate_asset_provenance(probe["provenance"], expected_sha256=probe["sha256"]), [])
 
     def test_cli_flags_default_to_measurement_reference(self) -> None:
         proc = subprocess.run(
@@ -90,7 +93,6 @@ class ProbeProvenanceCliTest(unittest.TestCase):
                 sys.executable, str(PROBE), str(self.glb),
                 "--generative-assist", "--method", "image-to-3d",
                 "--provider", "Tripo", "--model", "v3.5-20261108",
-                "--license", "Tripo provider terms",
             ],
             capture_output=True, text=True,
         )
@@ -191,7 +193,6 @@ class SpecProvenanceValidationTest(unittest.TestCase):
             "model": "v3.5-20261108",
             "taskId": "task-1",
             "asset": {"path": "models/crate.glb", "sha256": "a" * 64, "bytes": 1024, "kind": "mesh"},
-            "license": {"name": "Tripo provider terms", "verified": False, "notes": "verify before release"},
         }
         record.update(kwargs)
         return record
@@ -209,7 +210,7 @@ class SpecProvenanceValidationTest(unittest.TestCase):
         errors, _warnings = validate_spec(spec)
         self.assertTrue(any("provenance" in error for error in errors), errors)
 
-    def test_delivered_generated_mesh_requires_full_source_and_license_provenance(self) -> None:
+    def test_delivered_generated_mesh_requires_source_provenance(self) -> None:
         spec = self._spec()
         spec["meshSource"] = "generative"
         spec["generativeAssist"] = {
@@ -222,13 +223,18 @@ class SpecProvenanceValidationTest(unittest.TestCase):
         generated = generate(spec, "blockout")
         self.assertIn('root.userData.meshSource = "generative";', generated)
         self.assertIn('"meshSource": "generative"', generated)
-        self.assertIn("Tripo provider terms", generated)
+        self.assertNotIn("license", generated)
 
-        missing_license = self._record()
-        del missing_license["license"]
-        self.assertTrue(
-            any("license" in failure for failure in validate_asset_provenance(missing_license))
-        )
+        licensed_spec = self._spec()
+        licensed_spec["meshSource"] = "generative"
+        licensed_spec["generativeAssist"] = {
+            "enabled": True,
+            "role": "delivered-asset",
+            "provenance": self._record(license={"name": "optional license", "verified": True}),
+        }
+        self.assertEqual(validate_spec(licensed_spec)[0], [])
+        self.assertIn('"optional license"', generate(licensed_spec, "blockout"))
+
         missing_provider = self._record()
         del missing_provider["provider"]
         self.assertTrue(
@@ -263,7 +269,6 @@ class SpecProvenanceValidationTest(unittest.TestCase):
                 "role": "measurement-reference",
                 "method": "hand-authored",
                 "asset": {"path": "refs/figure.glb", "sha256": "b" * 64, "bytes": 512, "kind": "mesh"},
-                "license": {"name": "project-authored asset", "verified": True},
             },
         }
         self.assertEqual(validate_generative_assist_block(spec["generativeAssist"], mesh_source="procedural"), [])

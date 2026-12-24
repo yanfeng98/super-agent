@@ -15,7 +15,7 @@ external-asset (opt-in):
   reference → CharacterGen/Tripo/etc. → GLB/VRM → UniRig/adapter → Three.js
 
 glb-mediated-reference (opt-in, new):
-  image (optional) → approved reference-set.json → user/adapter-produced GLB + provenance/license
+  image (optional) → approved reference-set.json → user/adapter-produced GLB + provenance
   → GLB probe → Three.js GLB baseline → procedural TypeScript factory → same Three.js camera batch
   → comparison
 ```
@@ -25,7 +25,7 @@ not be reported as a procedural factory. The GLB-mediated route uses the importe
 structural reference and browser-rendered baseline only; it still generates a separate procedural
 TypeScript factory. Both routes share the same browser capture, diagnostic and reference-loop gates.
 A generated or imported GLB is an explicit `generativeAssist` measurement reference: its
-`asset-provenance` record (method, provider/model, task id, license and file hash) is required by
+`asset-provenance` record (method, provider/model, task id, file hash and optional license) is required by
 `probe_glb.py`, carried into the spec with `new_sculpt_spec.py --glb-probe`, and required by
 `render_bridge.py init --reference-provenance`. If a generated mesh is delivered as the final asset
 instead of reconstructed in code, the spec must declare `meshSource: "generative"` and
@@ -37,8 +37,8 @@ procedural `THREE.Group`.
 | Artifact | Owner | Required content |
 | --- | --- | --- |
 | `reference-set.json` | intake | approved views with user approval records, paths/hashes/dimensions, camera role/azimuth/pose/scale, observed vs inferred/generated source, inferred confidence, hidden-region confidence, declared missing views and derived evidence mode (`grimoire/intake/reference_set.md`) |
-| `glb-reference.json` | GLB intake | GLB hash, scene/mesh/material/skin inventory, bounds, warnings, `meshSource`, `generativeAssist` role and the source/license provenance record |
-| `asset-provenance` sidecar | GLB/asset intake | file hash, `meshSource`, `generativeAssist`, role (`measurement-reference` or `delivered-asset`), method, provider/model, task id, license terms and source images |
+| `glb-reference.json` | GLB intake | GLB hash, scene/mesh/material/skin inventory, bounds, warnings, `meshSource`, `generativeAssist` role and the source provenance record |
+| `asset-provenance` sidecar | GLB/asset intake | file hash, `meshSource`, `generativeAssist`, role (`measurement-reference` or `delivered-asset`), method, provider/model, task id, optional license metadata and source images |
 | `assessment.json` | intake/spec | character classification, complexity, anatomy, landmarks, local evidence refs |
 | `character-sculpt-spec.json` | spec | hierarchy, topology class, materials, feature targets, camera and quality contract |
 | `rig-payload.json` | rig | Y-up/right-handed coordinates, joints, parents, names, local matrices, packed skin weights |
@@ -47,7 +47,7 @@ procedural `THREE.Group`.
 | `diagnose-render.json` | review | tier-1 and multi-angle deterministic diagnostics plus next action |
 
 For a GLB-mediated reference, `render-manifest.json` additionally stores a `reference.kind` of
-`glb`, the reference provenance record (`meshSource`, `generativeAssist` and license) and a
+`glb`, the reference provenance record (`meshSource`, `generativeAssist` and optional license) and a
 browser-rendered baseline capture for every camera used in the procedural batch. A GLB reference
 without a `measurement-reference` provenance record is refused at init and validation.
 The raw GLB is never passed to pixel comparison as if it were an image.

@@ -210,5 +210,5 @@ Pass completion and generation gates use the same matching-view requirement.
   view; it is not a quality score.
 - A single-view or incomplete set is never measurement evidence. State which required views or
   branches are missing or inferred, with confidence, in the review report.
-- Generated turnarounds and external assets keep their provenance and license records; do not
+- Generated turnarounds and external assets keep their provenance records (license metadata optional); do not
   describe an inferred view as an observed photograph.

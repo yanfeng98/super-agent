@@ -83,7 +83,8 @@ The generated game keeps `three` 0.186.1 and `@types/three` 0.186.0 exactly with
 
 Verification evidence lands where the studio reads it. `production/qa/evidence/evidence.json` declares the capture set; each run writes its reports and screenshots under `production/qa/evidence/<runId>/`, the validator checks them, and `production/qa/smoke-<date>-<runId>.md` carries the `Verdict:` line that `game-studio-verify` and the stage gate grade. The director's `verify_evidence.py` records a named refusal when node, Python or Playwright Chromium is missing.
 
-Generated 3D meshes carry a source/license record sidecar (JSON) with source, model, task ID, license and role: a generated mesh is a `measurement-reference` for procedural reconstruction by default and a `delivered-asset` only when explicitly marked so. QA and review verify the record, and no generated mesh is presented as procedural.
+Generated 3D meshes carry a source record sidecar (JSON) with source, model, task ID, role and optional license metadata: a generated mesh is a `measurement-reference` for procedural reconstruction by default and a `delivered-asset` only when explicitly marked so. QA and review verify the record, and no generated mesh is presented as procedural.
+
 Part-level review verdicts (`REWORK`, `UNVERIFIED`, `PASS`) bind to the current render/model/reference-set hash via `dsh-img2threejs` `forge/stage4_review/part_revision_review.py`; `PASS` needs maker, independent critic (target before maker notes) and lead, and changed hashes invalidate old verdicts and user exceptions. Game Studio review reads `production/qa/part-review-summary.md`, maps `REWORK` to `FAIL`, `UNVERIFIED` to `NOT ASSESSED` and an `EXCEPTION-ACCEPTED` summary to `CONCERNS` with its named `acceptedRisks`, and carries user-accepted draft exceptions into the final artifact without recording them as a quality `PASS`.
 
 <a id="model-experience"></a>

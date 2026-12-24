@@ -2,10 +2,10 @@
 
 A generated or imported mesh is never presented as a procedural Three.js factory.  The
 `generativeAssist` block records that an external mesh assisted the build, and the `asset-provenance`
-record carries where the asset came from (method, provider, model, task) and under what license it
-may be used.  A mesh used only as a measurement reference keeps the delivered model procedural; a
-generated mesh delivered as the final asset must set `meshSource: generative` and `role:
-delivered-asset`.
+record carries where the asset came from (method, provider, model, task).  License metadata is
+optional and is type-checked when present.  A mesh used only as a measurement reference keeps the
+delivered model procedural; a generated mesh delivered as the final asset must set `meshSource:
+generative` and `role: delivered-asset`.
 """
 
 from __future__ import annotations
@@ -39,9 +39,7 @@ def _non_empty_string(value: Any) -> bool:
 def _license_failures(license_record: Any, label: str) -> list[str]:
     failures: list[str] = []
     if not isinstance(license_record, dict):
-        return [f"{label} must be an object with the license name or terms"]
-    if not any(_non_empty_string(license_record.get(key)) for key in ("name", "spdx", "terms")):
-        failures.append(f"{label} must name the license (spdx, name or terms)")
+        return [f"{label} must be an object"]
     for key in ("name", "spdx", "terms", "url", "notes", "attribution"):
         if license_record.get(key) is not None and not isinstance(license_record.get(key), str):
             failures.append(f"{label}.{key} must be a string")
@@ -112,8 +110,7 @@ def validate_asset_provenance(
         for key in ("provider", "model"):
             if not _non_empty_string(record.get(key)):
                 failures.append(f"generative mesh provenance requires a non-empty {key}")
-        failures.extend(_license_failures(record.get("license"), "generative mesh provenance license"))
-    elif record.get("license") is not None:
+    if record.get("license") is not None:
         failures.extend(_license_failures(record.get("license"), "asset provenance license"))
 
     task_id = record.get("taskId")

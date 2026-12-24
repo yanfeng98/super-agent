@@ -56,7 +56,7 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "e43c69ec041f5e8b1fe72c31d430134339a0460fcd7a241fc05da2e58645d3cd",
+      "sha256": "47b16a4107a73486ebd6c6b28f657aaa5568b5b0a5913dbb5b92d59aeed533ff",
       "reason": "reviewed correction; see upstream/KNOWN-ISSUES.md"
     },
     {
@@ -186,7 +186,7 @@
     {
       "path": "references/disciplines/create-game-assets/references/provenance.md",
       "upstreamPath": "skills/disciplines/create-game-assets/references/provenance.md",
-      "sha256": "e43c69ec041f5e8b1fe72c31d430134339a0460fcd7a241fc05da2e58645d3cd",
+      "sha256": "47b16a4107a73486ebd6c6b28f657aaa5568b5b0a5913dbb5b92d59aeed533ff",
       "modified": true
     },
     {

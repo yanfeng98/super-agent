@@ -2115,7 +2115,7 @@ def main(argv: list[str]) -> int:
                              "decal). Off by default so the baseline humanoid carries no reference-person traits.")
     parser.add_argument("--glb-probe", type=Path,
                         help="GLB probe JSON from probe_glb.py; records the generative-assist measurement "
-                             "reference and its source/license provenance in the spec")
+                             "reference and its source provenance in the spec")
     parser.add_argument("--controls", type=Path,
                         help="named-controls JSON from stage2_spec/named_controls.py init; derives anatomy "
                              "proportions, measurements and geometry from the named controls")

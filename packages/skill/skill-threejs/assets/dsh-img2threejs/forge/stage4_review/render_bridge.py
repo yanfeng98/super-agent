@@ -99,7 +99,7 @@ def init_manifest(
         if reference_provenance is None:
             raise ValueError(
                 "reference GLB requires a provenance record (--reference-provenance): "
-                "source, method, provider/model and license must be recorded"
+                "source, method, provider/model and role must be recorded"
             )
         if isinstance(reference_provenance, dict):
             provenance_record = reference_provenance

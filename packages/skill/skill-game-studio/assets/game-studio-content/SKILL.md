@@ -62,8 +62,8 @@ re-author a complete section. Every section is written only after the person app
    negative prompts (audio: sonic character), and the art-bible sections that govern it. For 3D
    meshes and other generated media, record whether the asset is procedural, generative or imported,
    the generation role (`measurement-reference` or `delivered-asset`), the provider/model or source
-   URL, and the license or terms; a generated reference mesh is not a deliverable unless it is
-   explicitly marked `delivered-asset` with its source and license record.
+   URL; license metadata is optional. A generated reference mesh is not a deliverable unless it is
+   explicitly marked `delivered-asset` with its source provenance record.
 5. Compile the specs and review them with the art director lens; mark any asset whose technical
    constraints were not validated.
 6. Write them into `design/assets/asset-manifest.md`.
@@ -76,8 +76,8 @@ preset when import constraints must be validated, and announce every skipped spe
 
 Read-only diagnostic. Before reporting, confirm there is something to audit: an asset directory and,
 where relevant, the art bible standards. Then scan the asset tree, and for every finding record the
-file, the violated rule (naming, size, format, import settings, license, generated-source marker)
-and the evidence. Generated or imported meshes/textures without a recorded source and license, or
+file, the violated rule (naming, size, format, import settings, generated-source marker)
+and the evidence. Generated or imported meshes/textures without a recorded source, or
 with a `meshSource`/`generativeAssist` marker that contradicts how they are presented, are findings.
 Group the
 report by category with a summary, the violations, and the assets that passed. Verdicts:

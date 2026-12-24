@@ -100,7 +100,6 @@ def generated_provenance(
         "role": role,
         "method": "image-to-3d" if assisted else "hand-authored",
         "asset": {"path": str(glb), "sha256": digest, "bytes": glb.stat().st_size, "kind": "mesh"},
-        "license": {"name": "Tripo provider terms", "verified": False, "notes": "fixture"},
     }
     if assisted:
         record.update({"provider": "Tripo", "model": "v3.5-20261108", "taskId": "task-fixture"})

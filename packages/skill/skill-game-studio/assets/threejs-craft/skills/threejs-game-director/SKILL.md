@@ -79,7 +79,7 @@ When external generation is in scope, run it before assuming anything about keys
 
 With keys set, premium hero surfaces get generated assets: player, boss, creature, vehicle, ship, weapon, signature building. Respect an explicit procedural-only style or external-generation restriction. Procedural kits handle repeated props, decals, collision proxies, and instanced volume. Premium active gameplay includes event-driven audio.
 
-Generated 3D meshes are measurement references by default and deliverables only when the user asks for the generated mesh itself. Keep each generated asset's `.provenance.json` sidecar (source tool/provider, model, task ID, license and role) beside it; reference GLBs go to `<base>/../threejs-3d-generator/SKILL.md` for the reconstruction route and stay out of the shipped package unless explicitly delivered as `delivered-asset` with source and license records. Never present a generated mesh as a procedural or hand-authored asset.
+Generated 3D meshes are measurement references by default and deliverables only when the user asks for the generated mesh itself. Keep each generated asset's `.provenance.json` sidecar (source tool/provider, model, task ID, role and optional license) beside it; reference GLBs go to `<base>/../threejs-3d-generator/SKILL.md` for the reconstruction route and stay out of the shipped package unless explicitly delivered as `delivered-asset` with a source provenance record. Never present a generated mesh as a procedural or hand-authored asset.
 
 Read `<base>/references/asset-recovery.md` when sourcing external assets or recovering a job; it classifies each failure and says when a local fallback is allowed. Continue independent work meanwhile.
 

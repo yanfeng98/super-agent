@@ -156,8 +156,8 @@ nonsense. Labels come from measured world-space bounds and stay
 `hypothesis-requires-render-confirmation` until a render confirms them.
 
 The probe must carry a `measurement-reference` provenance record (`meshSource`, method,
-provider/model, task id and license); when the GLB has no sidecar, pass the `--generative-assist`
-and license flags to `probe_glb.py` instead. Record the admitted reference with
+provider/model, task id; license metadata optional); when the GLB has no sidecar, pass the
+`--generative-assist` and source flags to `probe_glb.py` instead. Record the admitted reference with
 `new_sculpt_spec.py ... --glb-probe glb-probe.json` so the spec and factory expose the
 `generativeAssist` marker, and pass `--reference-provenance glb-provenance.json` when
 initializing the render bridge.

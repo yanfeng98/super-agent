@@ -158,7 +158,7 @@ def _merge_bounds(bounds: list[tuple[list[float], list[float]]]) -> dict[str, An
 def _normalize_provenance(
     record: dict[str, Any], path: Path, digest: str
 ) -> dict[str, Any]:
-    """Bind a provenance record to the probed file without assuming its license or source."""
+    """Bind a provenance record to the probed file without assuming its source."""
     normalized = json.loads(json.dumps(record))
     asset = normalized.get("asset")
     if asset is None:
@@ -345,7 +345,7 @@ def probe_glb(path: Path, *, provenance: dict[str, Any] | None = None) -> dict[s
     role = provenance_record.get("role") if provenance_record else None
     if provenance_record is None:
         warnings.append(
-            "no asset provenance record supplied; record source, method, provider/model and license "
+            "no asset provenance record supplied; record source, method and provider/model "
             "with --provenance or the provenance flags before using a generated mesh as a "
             "measurement reference or delivering it"
         )
@@ -357,7 +357,7 @@ def probe_glb(path: Path, *, provenance: dict[str, Any] | None = None) -> dict[s
     elif assisted is True and role == "delivered-asset":
         warnings.append(
             "generated mesh marked delivered-asset: label it generative (meshSource: generative) "
-            "with its source and license; never present it as a procedural THREE.Group"
+            "and never present it as a procedural THREE.Group"
         )
     return {
         "schemaVersion": 1,

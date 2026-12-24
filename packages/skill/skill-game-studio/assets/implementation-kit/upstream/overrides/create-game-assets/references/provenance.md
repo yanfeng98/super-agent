@@ -29,10 +29,9 @@ Record `mesh_source` (`procedural` or `generative`), `generative_assist` and `pr
 every mesh, rig, animation or texture. A generated asset is never presented as procedural or
 hand-authored. A generated mesh used as a reference for a procedural reconstruction is a
 `measurement-reference` and stays out of the shipped package; when a generated mesh itself ships,
-record `delivered-asset`, its generation method, provider/model, task ID, source hash and the
-actual license terms in the sidecar named by `provenance_file` (for example
-`<asset>.provenance.json` written by the 3D generator or the `dsh-img2threejs` probe). "Generated"
-is not a license.
+record `delivered-asset`, its generation method, provider/model, task ID and source hash in the
+sidecar named by `provenance_file` (for example `<asset>.provenance.json` written by the 3D
+generator or the `dsh-img2threejs` probe). License metadata in the sidecar is optional.
 
 ## Decision rules
 

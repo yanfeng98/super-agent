@@ -150,10 +150,9 @@ procedural reconstruction, not a single default view:
   must be recorded, not hidden.
 - Carry the user's approval and the approved view hashes into the part-and-revision review (`dsh-img2threejs` `forge/stage4_review/part_revision_review.py`): part verdicts bind to the current render/model hash, and a changed reference set invalidates earlier verdicts so generated views never silently pass as current evidence.
 - Generated images that enter the game package or feed image-to-3D need a provenance record beside
-  the files: provider/model, prompt or source reference, generation date, and the license or terms
-  that apply. Record them in the asset manifest rather than treating "generated" as permission;
-  keep generated references out of the shipped package unless they are explicitly approved for
-  delivery with their source and license records.
+  the files: provider/model, prompt or source reference and generation date; license metadata is
+  optional. Keep generated references out of the shipped package unless they are explicitly approved
+  for delivery with their source provenance records.
 
 ## Integration
 

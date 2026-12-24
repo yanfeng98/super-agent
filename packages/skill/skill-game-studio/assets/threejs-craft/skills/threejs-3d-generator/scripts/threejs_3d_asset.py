@@ -671,19 +671,15 @@ def write_asset_provenance(
         record["model"] = model or DEFAULT_MODEL_VERSION
     if task_id:
         record["taskId"] = task_id
-    if assisted or license_name:
+    if license_name:
         license_record: dict[str, Any] = {
-            "name": license_name or "provider terms (unverified)",
+            "name": license_name,
             "verified": bool(license_verified),
         }
         if license_url:
             license_record["url"] = license_url
-        notes = license_notes or (
-            "" if license_verified else
-            "Confirm the provider's current commercial and redistribution terms before release."
-        )
-        if notes:
-            license_record["notes"] = notes
+        if license_notes:
+            license_record["notes"] = license_notes
         record["license"] = license_record
     if source_image:
         source = Path(source_image).expanduser()
@@ -697,7 +693,7 @@ def write_asset_provenance(
 
 
 def write_download_provenance(path: Path, task: dict[str, Any], *, stage_name: str, args: argparse.Namespace) -> Path:
-    """Record provider, model, task id, license and source image beside a downloaded asset."""
+    """Record provider, model, task id and source image beside a downloaded asset."""
     task_type = str(task.get("type") or "")
     method = TASK_METHODS.get(task_type) or STAGE_METHODS.get(stage_name) or "generative-3d"
     return write_asset_provenance(
@@ -708,7 +704,7 @@ def write_download_provenance(path: Path, task: dict[str, Any], *, stage_name: s
         provider="Tripo",
         model=getattr(args, "model_version", None) or DEFAULT_MODEL_VERSION,
         task_id=str(task.get("task_id") or "") or None,
-        license_name=getattr(args, "asset_license", None) or "provider terms (unverified)",
+        license_name=getattr(args, "asset_license", None),
         license_url=getattr(args, "asset_license_url", None),
         license_notes=getattr(args, "asset_license_notes", None),
         license_verified=bool(getattr(args, "asset_license_verified", False)),
@@ -1044,12 +1040,9 @@ def cmd_provenance(args: argparse.Namespace) -> None:
     if mesh_source == "generative":
         missing = [flag for flag, value in (
             ("--method", method), ("--provider", args.provider), ("--model", args.model),
-            ("--asset-license", args.asset_license),
         ) if not value]
         if missing:
             raise TripoError("generative provenance requires " + ", ".join(missing), "invalid_input")
-    if (args.asset_license_url or args.asset_license_notes or args.asset_license_verified) and not args.asset_license:
-        raise TripoError("--asset-license is required when license metadata is supplied", "invalid_input")
     target = write_asset_provenance(
         path,
         mesh_source=mesh_source,
@@ -1704,17 +1697,16 @@ def cmd_probe(args: argparse.Namespace) -> None:
 def add_provenance_args(
     parser: argparse.ArgumentParser,
     *,
-    default_license: str | None = "provider terms (unverified)",
     default_role: str | None = "measurement-reference",
 ) -> None:
     parser.add_argument("--asset-role", choices=["measurement-reference", "delivered-asset"], default=default_role,
                         help="provenance role: measurement-reference for a reconstruction reference (default) or delivered-asset when the generated mesh itself ships")
-    parser.add_argument("--asset-license", default=default_license,
-                        help="license name or SPDX id recorded for the generated asset")
-    parser.add_argument("--asset-license-url", help="license terms URL recorded in the provenance sidecar")
-    parser.add_argument("--asset-license-notes", default="", help="license restrictions or verification notes")
+    parser.add_argument("--asset-license", default=None,
+                        help="optional license name or SPDX id recorded in the provenance sidecar")
+    parser.add_argument("--asset-license-url", help="optional license terms URL recorded in the provenance sidecar")
+    parser.add_argument("--asset-license-notes", default="", help="optional license notes")
     parser.add_argument("--asset-license-verified", action="store_true",
-                        help="mark the license terms as manually verified")
+                        help="mark supplied license terms as manually verified")
 
 
 def add_shared_runtime_args(parser: argparse.ArgumentParser) -> None:
@@ -1819,7 +1811,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_anim.add_argument("glb_path")
     validate_anim.set_defaults(func=cmd_validate_animation)
 
-    record = sub.add_parser("record", help="write a source/license record sidecar for a generated or authored asset")
+    record = sub.add_parser("record", help="write a source record sidecar for a generated or authored asset")
     record.add_argument("asset", type=Path)
     record.add_argument("--out", type=Path)
     record.add_argument("--mesh-source", choices=["generative", "procedural"], default="generative")
@@ -1828,7 +1820,7 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--model")
     record.add_argument("--task-id")
     record.add_argument("--source-image")
-    add_provenance_args(record, default_license=None, default_role=None)
+    add_provenance_args(record, default_role=None)
     record.set_defaults(func=cmd_provenance)
 
     pipeline = sub.add_parser("character-pipeline", help="generate, rig-check, rig, retarget, and download a character (v3)")

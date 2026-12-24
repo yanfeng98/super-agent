@@ -1,4 +1,4 @@
-/** Verify source/license sidecars written by the 3D generator helper. */
+/** Verify source sidecars written by the 3D generator helper. */
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -23,7 +23,7 @@ function sidecarFor(asset: string): string {
   return join(dirname(asset), matches[0]!)
 }
 
-it.skipIf(!available)('writes a sidecar with source, task, role and license for a generated asset', () => {
+it.skipIf(!available)('writes a sidecar with source, task, role and optional license for a generated asset', () => {
   const directory = mkdtempSync(join(tmpdir(), 'dsh-source-record-'))
   try {
     const asset = join(directory, 'hero.glb')
@@ -35,7 +35,7 @@ it.skipIf(!available)('writes a sidecar with source, task, role and license for 
       '--method', 'image-to-3d', '--provider', 'Tripo', '--model', 'v3.5-20261108',
       '--task-id', 'task-42', '--source-image', source,
       '--asset-role', 'measurement-reference',
-      '--asset-license', 'Tripo provider terms', '--asset-license-notes', 'confirm before release',
+      '--asset-license', 'Tripo provider terms', '--asset-license-notes', 'optional note',
     ], { encoding: 'utf8', env: pythonEnv })
     expect(result.status, result.stderr + result.stdout).toBe(0)
     const sidecar = JSON.parse(readFileSync(sidecarFor(asset), 'utf8')) as {
@@ -66,7 +66,7 @@ it.skipIf(!available)('writes a sidecar with source, task, role and license for 
     expect(sidecar.license).toEqual({
       name: 'Tripo provider terms',
       verified: false,
-      notes: 'confirm before release',
+      notes: 'optional note',
     })
     expect(sidecar.sourceImages[0]?.sha256).toMatch(/^[0-9a-f]{64}$/)
   } finally {
@@ -74,7 +74,7 @@ it.skipIf(!available)('writes a sidecar with source, task, role and license for 
   }
 })
 
-it.skipIf(!available)('refuses generated source records without the license record', () => {
+it.skipIf(!available)('record accepts generated assets without license metadata', () => {
   const directory = mkdtempSync(join(tmpdir(), 'dsh-source-record-'))
   try {
     const asset = join(directory, 'hero.glb')
@@ -83,8 +83,10 @@ it.skipIf(!available)('refuses generated source records without the license reco
       script, 'record', asset,
       '--method', 'image-to-3d', '--provider', 'Tripo', '--model', 'v3.5-20261108',
     ], { encoding: 'utf8', env: pythonEnv })
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('--asset-license')
+    expect(result.status, result.stderr + result.stdout).toBe(0)
+    const sidecar = JSON.parse(readFileSync(sidecarFor(asset), 'utf8')) as Record<string, unknown>
+    expect(sidecar.role).toBe('measurement-reference')
+    expect(sidecar).not.toHaveProperty('license')
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -108,10 +110,6 @@ def fake_download(url, out_dir, filename_base, key):
 module.download_url = fake_download
 args = argparse.Namespace(
     asset_role="delivered-asset",
-    asset_license="Tripo provider terms",
-    asset_license_url="https://example.test/terms",
-    asset_license_notes="",
-    asset_license_verified=False,
     model_version="v3.5-20261108",
     image=None,
 )
@@ -130,7 +128,6 @@ print("\\n".join(str(p) for p in paths))
       provider: string
       model: string
       taskId: string
-      license: { name: string; verified: boolean; notes: string }
     }
     expect(sidecar.meshSource).toBe('generative')
     expect(sidecar.generativeAssist).toBe(true)
@@ -139,9 +136,7 @@ print("\\n".join(str(p) for p in paths))
     expect(sidecar.provider).toBe('Tripo')
     expect(sidecar.model).toBe('v3.5-20261108')
     expect(sidecar.taskId).toBe('task-99')
-    expect(sidecar.license.name).toBe('Tripo provider terms')
-    expect(sidecar.license.verified).toBe(false)
-    expect(sidecar.license.notes).toContain('Confirm the provider')
+    expect('license' in sidecar).toBe(false)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -155,7 +150,6 @@ it.skipIf(!available)('record defaults generated assets to a measurement referen
     const result = spawnSync(python, [
       script, 'record', asset,
       '--method', 'image-to-3d', '--provider', 'Tripo', '--model', 'v3.5-20261108',
-      '--asset-license', 'Tripo provider terms',
     ], { encoding: 'utf8', env: pythonEnv })
     expect(result.status, result.stderr + result.stdout).toBe(0)
     const sidecar = JSON.parse(readFileSync(sidecarFor(asset), 'utf8')) as { role: string }
@@ -189,12 +183,9 @@ print("\\n".join(str(p) for p in paths))
     const result = spawnSync(python, ['-c', code, script, directory], { encoding: 'utf8', env: pythonEnv })
     expect(result.status, result.stderr + result.stdout).toBe(0)
     const asset = result.stdout.trim().split('\n').at(-1)!
-    const sidecar = JSON.parse(readFileSync(sidecarFor(asset), 'utf8')) as {
-      role: string
-      license: { name: string }
-    }
+    const sidecar = JSON.parse(readFileSync(sidecarFor(asset), 'utf8')) as { role: string }
     expect(sidecar.role).toBe('measurement-reference')
-    expect(sidecar.license.name).toBe('provider terms (unverified)')
+    expect('license' in sidecar).toBe(false)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

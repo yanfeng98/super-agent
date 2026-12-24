@@ -101,7 +101,7 @@ are absent and the build will complete without ever running them.
 
 Read `glb-probe.json` for `skinCount` and `animationCount` before anything else, and confirm
 `provenanceStatus: recorded` with a `measurement-reference` role (`meshSource`, provider/model,
-task ID and license are in the record). `skinCount > 1` means you must choose a skin explicitly and
+task ID are in the record; license metadata is optional). `skinCount > 1` means you must choose a skin explicitly and
 say why. `animationCount: 0` means Stage R4 authoring, not R3 identification — a different route
 with different gates.
 
