@@ -178,6 +178,10 @@ class FaceLayersTest(unittest.TestCase):
             )
             self.assertEqual(fail.returncode, 1)
             self.assertEqual(json.loads(fail.stdout)["verdict"], "fail")
+    def test_rejects_invalid_schema_version_and_kind(self) -> None:
+        for bad in ({"schemaVersion": 2}, {"kind": "other"}):
+            with self.subTest(bad=bad), self.assertRaises(FaceLayersError):
+                validate_face_layers_profile(bad)
 
 
 if __name__ == "__main__":

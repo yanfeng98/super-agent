@@ -144,6 +144,36 @@ class AnimeRenderTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("animeRender.bands", result.stderr)
 
+    def test_rejects_malformed_hex_big_int_and_unknown_glossy_layer(self) -> None:
+        for bad in ({"shadowTint": "#+12345"}, {"outlineColor": "#1_2345"},
+                    {"keyLightDirection": [10 ** 400, 1, 1]}, {"glossyLayers": ["eye"]}):
+            with self.subTest(bad=bad), self.assertRaises(AnimeRenderError):
+                validate_anime_render_profile(bad)
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "huge.json"
+            profile_path.write_text(json.dumps({"keyLightDirection": [10 ** 400, 1, 1]}), encoding="utf-8")
+            result = run_new_spec("Cel Girl", "--character", "--parametric-template",
+                                  "--anime-render", str(profile_path))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("animeRender.keyLightDirection", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_factory_skips_hidden_pivot_and_honors_profile_knobs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            spec_path = Path(directory) / "spec.json"
+            result = run_new_spec("Cel Girl", "--character", "--parametric-template",
+                                  "--anime-render", "--out", str(spec_path))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        emitted = generate(spec, "material-pass")
+        self.assertIn("if (baseOpacity === 0)", emitted)
+        self.assertIn("transparent: isTransparent", emitted)
+        self.assertIn("createAnimeGradientTexture(profile.bands, profile.shadowTint)", emitted)
+        self.assertIn("    side: THREE.BackSide,\n    wireframe,", emitted)
+        custom = compile_anime_render(spec, {"shadowTint": "#ff0000", "keyLightDirection": [1, 0, 0]})
+        custom_emitted = generate(custom, "material-pass")
+        self.assertIn("key.position.set(8.0, 0.0, 0.0)", custom_emitted)
+
 
 if __name__ == "__main__":
     unittest.main()

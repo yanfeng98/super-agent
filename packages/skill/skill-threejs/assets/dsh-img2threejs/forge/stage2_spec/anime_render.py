@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Mapping
@@ -44,26 +45,35 @@ DEFAULT_PROFILE: dict[str, Any] = {
 MIN_BANDS = 2
 MAX_BANDS = 6
 MAX_OUTLINE_WIDTH = 0.02
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
+GLOSSY_LAYER_NAMES = frozenset({"eyes", "teeth"})
 
 
 class AnimeRenderError(ValueError):
     """An anime render profile or compiled spec is invalid."""
 
 
-def _hex_color(value: Any, label: str) -> str:
-    if not isinstance(value, str) or len(value) != 7 or value[0] != "#":
-        raise AnimeRenderError(f"{label} must be a '#rrggbb' hex color")
+def _finite_float(value: Any, label: str) -> float:
+    """Convert a bounded numeric profile field to a finite float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise AnimeRenderError(f"{label} must be a finite number")
     try:
-        int(value[1:], 16)
-    except ValueError as exc:
-        raise AnimeRenderError(f"{label} must be a '#rrggbb' hex color") from exc
+        number = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise AnimeRenderError(f"{label} must be a finite number") from exc
+    if not math.isfinite(number):
+        raise AnimeRenderError(f"{label} must be a finite number")
+    return number
+
+
+def _hex_color(value: Any, label: str) -> str:
+    if not isinstance(value, str) or HEX_COLOR.fullmatch(value) is None:
+        raise AnimeRenderError(f"{label} must be a '#rrggbb' hex color")
     return value.lower()
 
 
 def _unit(value: Any, label: str, upper: float = 1.0) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-        raise AnimeRenderError(f"{label} must be a finite number")
-    number = float(value)
+    number = _finite_float(value, label)
     if not 0.0 <= number <= upper:
         raise AnimeRenderError(f"{label} must be between 0 and {upper}")
     return round(number, 6)
@@ -98,19 +108,17 @@ def validate_anime_render_profile(profile: Any) -> dict[str, Any]:
     if not isinstance(resolved["eyeHighlight"], bool):
         raise AnimeRenderError("animeRender.eyeHighlight must be a boolean")
     direction = resolved["keyLightDirection"]
-    if (not isinstance(direction, list) or len(direction) != 3
-            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v))
-                   for v in direction)):
+    if not isinstance(direction, list) or len(direction) != 3:
         raise AnimeRenderError("animeRender.keyLightDirection must be three finite numbers")
-    vec = [float(v) for v in direction]
+    vec = [_finite_float(v, "animeRender.keyLightDirection") for v in direction]
     length = math.sqrt(sum(v * v for v in vec))
     if length < 1e-6:
         raise AnimeRenderError("animeRender.keyLightDirection must be non-zero")
     resolved["keyLightDirection"] = [round(v / length, 6) for v in vec]
     layers = resolved["glossyLayers"]
-    if (not isinstance(layers, list) or any(not isinstance(v, str) or not v for v in layers)
+    if (not isinstance(layers, list) or any(not isinstance(v, str) or v not in GLOSSY_LAYER_NAMES for v in layers)
             or len(set(layers)) != len(layers)):
-        raise AnimeRenderError("animeRender.glossyLayers must be a list of unique non-empty strings")
+        raise AnimeRenderError("animeRender.glossyLayers must be a list of unique known face-layer names")
     return resolved
 
 

@@ -2989,20 +2989,32 @@ def validate_compiled_face_gate(spec: dict[str, Any], errors: list[str]) -> None
             errors.append("faceBuildGate present without a compiled faceLayers block")
         return
     compiler = layers.get("compiler")
-    if not isinstance(compiler, dict) or compiler.get("id") != FACE_LAYERS_COMPILER_ID or compiler.get("compiled") is not True:
+    if (not isinstance(compiler, dict) or compiler.get("id") != FACE_LAYERS_COMPILER_ID
+            or compiler.get("compiled") is not True):
+        errors.append("faceLayers must carry a compiled face-layers-compiler block")
         return
     component_ids = {c.get("id") for c in spec.get("componentTree", []) if isinstance(c, dict)}
     for cid in compiler.get("componentIds", []):
         if cid not in component_ids:
             errors.append(f"faceLayers.compiler.componentIds names missing component {cid!r}")
+    emitted_layer_ids = {
+        c["id"] for c in spec.get("componentTree", [])
+        if isinstance(c, dict) and c.get("faceLayer") in ("teeth", "eyes")
+    }
+    if set(compiler.get("componentIds", [])) != emitted_layer_ids:
+        errors.append("faceLayers.compiler.componentIds disagrees with emitted face-layer components")
     gate = spec.get("faceBuildGate")
     if not isinstance(gate, dict) or gate.get("verdict") != "pass":
         failures = gate.get("hardFailures", []) if isinstance(gate, dict) else []
         errors.append("faceBuildGate missing or failed: " + "; ".join(str(f) for f in failures))
         return
-    for name, check in gate.get("checks", {}).items():
-        if not isinstance(check, dict) or check.get("ok") is not True:
-            errors.append(f"faceBuildGate.checks.{name} is missing or failed")
+    checks = gate.get("checks")
+    if not isinstance(checks, dict):
+        errors.append("faceBuildGate.checks must be an object")
+    else:
+        for name, check in checks.items():
+            if not isinstance(check, dict) or check.get("ok") is not True:
+                errors.append(f"faceBuildGate.checks.{name} is missing or failed")
     # Re-measure on the exact spec bytes so a hand edit cannot bypass the gate.
     fresh = face_layer_gate(spec)
     if fresh.get("verdict") != "pass":

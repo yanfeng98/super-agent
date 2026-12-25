@@ -25,6 +25,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -57,6 +58,7 @@ FORMAT_LIMITS = {
 MANIFEST_NAME = "export-manifest.json"
 PREVIEW_SIZE = 256
 BACKGROUND = (244, 240, 232)
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 
 
 class ExportError(ValueError):
@@ -70,13 +72,16 @@ def _finite(value: Any, label: str) -> float:
 
 
 def _hex_rgb(value: Any, label: str) -> tuple[float, float, float]:
-    if not isinstance(value, str) or len(value) != 7 or value[0] != "#":
+    if not isinstance(value, str) or HEX_COLOR.fullmatch(value) is None:
         raise ExportError(f"{label} must be a '#rrggbb' hex color")
-    try:
-        raw = int(value[1:], 16)
-    except ValueError as exc:
-        raise ExportError(f"{label} must be a '#rrggbb' hex color") from exc
+    raw = int(value[1:], 16)
     return (((raw >> 16) & 255) / 255.0, ((raw >> 8) & 255) / 255.0, (raw & 255) / 255.0)
+
+
+def _layer_base(value: Any, label: str, default: float) -> float:
+    """Read a material channel given as a scalar or a `{base: ...}` mapping."""
+    raw = value.get("base", default) if isinstance(value, Mapping) else value
+    return _finite(default if raw is None else raw, label)
 
 
 def _unit_box() -> tuple[list[list[float]], list[list[int]], list[list[float]]]:
@@ -113,8 +118,8 @@ def _unit_sphere(w: int = 16, h: int = 10) -> tuple[list[list[float]], list[list
         for col in range(w):
             a = row * (w + 1) + col
             b = a + w + 1
-            faces.append([a, b, a + 1])
-            faces.append([a + 1, b, b + 1])
+            faces.append([a, a + 1, b])
+            faces.append([a + 1, b + 1, b])
     return vertices, faces, uvs
 
 
@@ -166,10 +171,7 @@ def _export_meshes(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             continue
         material_id = str(component.get("material") or "")
         material = materials_by_id.get(material_id, {})
-        opacity = material.get("opacity")
-        opacity_value = (opacity.get("base", 1.0) if isinstance(opacity, Mapping)
-                         else 1.0 if opacity is None else opacity)
-        if material_id == "hidden" or _finite(opacity_value, "opacity") == 0.0:
+        if material_id == "hidden" or _layer_base(material.get("opacity"), "opacity", 1.0) == 0.0:
             continue
         cid = str(component.get("id") or "")
         primitive = component.get("primitive")
@@ -188,7 +190,10 @@ def _export_meshes(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             mesh = template.get("mesh") if isinstance(template, Mapping) else None
             if not isinstance(mesh, Mapping):
                 raise ExportError(f"component {cid!r} is missing humanoidTemplate.mesh")
-            vertices = [[_finite(v, "vertex") for v in point] for point in mesh["vertices"]]
+            vertices = [
+                [_finite(v, "vertex") * scale[axis] + position[axis] for axis, v in enumerate(point)]
+                for point in mesh["vertices"]
+            ]
             faces = [[int(i) for i in face] for face in mesh["faces"]]
             uvs = [[_finite(v, "uv") for v in uv] for uv in mesh["uvs"]]
             skin_indices = mesh.get("skinIndices") or []
@@ -196,9 +201,12 @@ def _export_meshes(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             bone_names = list(mesh.get("boneNames") or [])
             morphs = []
             for target in mesh.get("morphTargets") or []:
+                name = str(target["name"])
+                dense = _dense_morph(target["deltas"], len(vertices), name)
                 morphs.append({
-                    "name": str(target["name"]),
-                    "dense": _dense_morph(target["deltas"], len(vertices), str(target["name"])),
+                    "name": name,
+                    "dense": [[dense[i][axis] * scale[axis] for axis in range(3)]
+                                for i in range(len(vertices))],
                 })
         elif primitive in {"box", "ellipsoid", "sphere"}:
             if primitive not in basis:
@@ -250,6 +258,8 @@ class _GlbBuilder:
     def add_accessor(self, values: list[list[float]] | list[list[int]] | list[float] | list[int],
                      component_type: int, type_name: str, *, target: int | None = None,
                      with_minmax: bool = False) -> int:
+        if not values:
+            raise ExportError("GLB accessor has no values")
         fmt = {5126: "f", 5123: "H", 5125: "I"}[component_type]
         flat: list[float] | list[int] = []
         if isinstance(values[0], (list, tuple)):
@@ -301,8 +311,8 @@ def _material_factors(spec: Mapping[str, Any], used_ids: set[str]) -> list[dict[
     for mid in sorted(used_ids):
         source = materials.get(mid, {})
         r, g, b = _hex_rgb(source.get("baseColor", "#cccccc"), f"material {mid!r} baseColor")
-        roughness = _finite((source.get("roughness") or {}).get("base", 0.7), "roughness")
-        opacity = _finite((source.get("opacity") or {}).get("base", 1.0), "opacity")
+        roughness = _layer_base(source.get("roughness"), "roughness", 0.7)
+        opacity = _layer_base(source.get("opacity"), "opacity", 1.0)
         record: dict[str, Any] = {
             "name": mid,
             "pbrMetallicRoughness": {
@@ -347,20 +357,38 @@ def build_glb(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: s
             None,
         )
         bones = {bone["id"]: bone for bone in (template or {}).get("bones", [])}
-        for name in mesh["boneNames"]:
-            joint = bones.get(name)
+        bone_names = [bone["id"] for bone in (template or {}).get("bones", [])] or mesh["boneNames"]
+        bone_node_by_name: dict[str, int] = {}
+        bone_positions: dict[str, list[float]] = {}
+        bone_parents: dict[str, str | None] = {}
+        for name in bone_names:
+            joint = bones.get(name, {})
+            position = [round(float(v), 6) for v in joint.get("jointPos", [0.0, 0.0, 0.0])]
             index = len(nodes)
-            nodes.append({
-                "name": name,
-                "translation": [round(float(v), 6) for v in joint["jointPos"]] if joint else [0.0, 0.0, 0.0],
-            })
+            nodes.append({"name": name, "translation": position})
             bone_nodes.append(index)
-        identity = []
-        for _ in mesh["boneNames"]:
-            identity.append([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
-                             0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-        inverse_bind = builder.add_accessor(identity, 5126, "MAT4")
-        skins.append({"joints": bone_nodes, "inverseBindMatrices": inverse_bind})
+            bone_node_by_name[name] = index
+            bone_positions[name] = position
+            bone_parents[name] = joint.get("parent")
+        for name, index in bone_node_by_name.items():
+            parent = bone_parents.get(name)
+            if parent in bone_node_by_name:
+                parent_index = bone_node_by_name[parent]
+                nodes[parent_index].setdefault("children", []).append(index)
+                nodes[index]["translation"] = [
+                    round(a - b, 6) for a, b in zip(bone_positions[name], bone_positions[parent])
+                ]
+            else:
+                nodes[0]["children"].append(index)
+        inverse_bind = []
+        for name in bone_names:
+            x, y, z = bone_positions[name]
+            inverse_bind.append([1.0, 0.0, 0.0, 0.0,
+                                 0.0, 1.0, 0.0, 0.0,
+                                 0.0, 0.0, 1.0, 0.0,
+                                 -x, -y, -z, 1.0])
+        inverse_bind_accessor = builder.add_accessor(inverse_bind, 5126, "MAT4")
+        skins.append({"joints": bone_nodes, "inverseBindMatrices": inverse_bind_accessor})
         break
 
     for mesh in meshes:
@@ -384,10 +412,11 @@ def build_glb(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: s
         morph_names = [target["name"] for target in mesh["morphTargets"]]
         if morph_names:
             primitive["targets"] = [
-                {"POSITION": builder.add_accessor(target["dense"], 5126, "VEC3", target=34962)}
+                {"POSITION": builder.add_accessor(target["dense"], 5126, "VEC3", target=34962,
+                                                  with_minmax=True)}
                 for target in mesh["morphTargets"]
             ]
-            primitive["extras"] = {"morphTargetNames": morph_names}
+            primitive["extras"] = {"morphTargetNames": morph_names, "targetNames": morph_names}
         mesh_index = len(gltf_meshes)
         gltf_meshes.append({
             "name": mesh["name"],
@@ -410,7 +439,7 @@ def build_glb(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: s
     presets = face.get("expression", {}).get("presets", {}) if isinstance(face, Mapping) else {}
     if presets and any(mesh["morphTargets"] for mesh in meshes):
         times = [float(i) for i in range(len(presets))]
-        time_accessor = builder.add_accessor(times, 5126, "SCALAR")
+        time_accessor = builder.add_accessor(times, 5126, "SCALAR", with_minmax=True)
         samplers: list[dict[str, Any]] = []
         channels: list[dict[str, Any]] = []
         for mesh in meshes:
@@ -563,12 +592,14 @@ def _quantize_channels(value: float, bands: int) -> float:
 def build_png(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: str) -> bytes:
     """Rasterize a deterministic orthographic front-view cel preview."""
     anime = spec.get("animeRender") if isinstance(spec.get("animeRender"), dict) else {}
-    bands = int(anime.get("bands", 3))
+    cel_enabled = anime.get("enabled", True) is True
+    bands = int(anime.get("bands", 3)) if cel_enabled else 1
     direction = anime.get("keyLightDirection", [-0.5, 0.8, 0.7])
     light = [float(v) for v in direction]
     light_len = math.sqrt(sum(v * v for v in light)) or 1.0
     light = [v / light_len for v in light]
-    shadow = _hex_rgb(anime.get("shadowTint", "#7a6a95"), "animeRender.shadowTint")
+    shadow = (_hex_rgb(anime.get("shadowTint", "#7a6a95"), "animeRender.shadowTint")
+              if cel_enabled else (1.0, 1.0, 1.0))
     outline = tuple(round(c * 255) for c in _hex_rgb(anime.get("outlineColor", "#241c2e"),
                                                       "animeRender.outlineColor"))
     materials = {m["id"]: m for m in spec.get("materials", []) if isinstance(m, dict) and isinstance(m.get("id"), str)}
@@ -594,7 +625,7 @@ def build_png(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: s
 
     for mesh in meshes:
         base = _hex_rgb(materials.get(mesh["material"], {}).get("baseColor", "#cccccc"), "material baseColor")
-        glossy = anime.get("eyeHighlight", True) and mesh["faceLayer"] == "eyes"
+        glossy = cel_enabled and anime.get("eyeHighlight", True) and mesh["faceLayer"] in anime.get("glossyLayers", ["eyes"])
         for face in mesh["faces"]:
             p = [project(mesh["vertices"][i]) for i in face]
             z = [mesh["vertices"][i][2] for i in face]
@@ -625,14 +656,16 @@ def build_png(spec: Mapping[str, Any], meshes: list[dict[str, Any]], spec_sha: s
                         depth[offset] = sample_z
                         pixels[offset] = rgb  # type: ignore[assignment]
 
-    if anime.get("enabled") is True and float(anime.get("outlineWidth", 0)) > 0:
+    outline_width = float(anime.get("outlineWidth", 0))
+    if anime.get("enabled") is True and outline_width > 0:
+        depth_threshold = max(0.0002, outline_width * 0.375)
         for py in range(1, height - 1):
             for px in range(1, width - 1):
                 offset = py * width + px
                 if depth[offset] <= -1e29:
                     continue
                 neighbors = (offset - 1, offset + 1, offset - width, offset + width)
-                if any(depth[offset] - depth[n] > 0.0015 or depth[n] <= -1e29 for n in neighbors):
+                if any(depth[offset] - depth[n] > depth_threshold or depth[n] <= -1e29 for n in neighbors):
                     outline_mask[offset] = True
         for offset, marked in enumerate(outline_mask):
             if marked:
@@ -657,11 +690,16 @@ def build_export_bundle(spec: Mapping[str, Any], formats: Sequence[str] = DEFAUL
             raise ExportError(f"unsupported export format {fmt!r}; supported: {', '.join(SUPPORTED_FORMATS)}")
         if fmt not in chosen:
             chosen.append(fmt)
+    if not chosen:
+        raise ExportError("no export formats selected; choose from " + ", ".join(SUPPORTED_FORMATS))
     spec_sha = hashlib.sha256(
         json.dumps(spec, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
     meshes = _export_meshes(spec)
     stem = str(spec.get("targetId") or "character")
+    if (not stem or stem in {".", ".."} or Path(stem).name != stem
+            or "/" in stem or "\\" in stem):
+        raise ExportError(f"targetId {stem!r} is not a safe export filename stem")
     bundle: dict[str, bytes] = {}
     for fmt in chosen:
         if fmt == "glb":
@@ -696,6 +734,8 @@ def write_bundle(bundle: Mapping[str, bytes], out_dir: Path, *, force: bool = Fa
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for name, payload in bundle.items():
+        if Path(name).name != name or "/" in name or "\\" in name:
+            raise ExportError(f"unsafe export filename {name!r}")
         path = out_dir / name
         if path.exists() and not force:
             raise ExportError(f"{path} already exists; use --force to overwrite")

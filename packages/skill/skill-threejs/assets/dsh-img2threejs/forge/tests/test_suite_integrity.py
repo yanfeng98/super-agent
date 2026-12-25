@@ -146,7 +146,15 @@ TESTS_DIR = Path(__file__).resolve().parent
 # 1689 -> 1725 for anime rendering, expression/teeth/eye face layers and terminal exports:
 # test_anime_render.py (9), test_face_layers.py (11), test_face_layer_gate.py (7) and
 # test_export_formats.py (9).
-COLLECTED_FLOOR = 1725
+# 1725 -> 1737 for the anime/face-layer/export integration audit: export_formats.py (6:
+# GLB inverse bind and scene joints, required min/max and targetNames, outward sphere
+# winding, body transform and glossyLayers parity, empty formats and targetId safety,
+# scalar material channels, hex validation and disabled/outline PNG parity),
+# face_layer_gate.py (3: structured malformed-number failures, compiler-id enforcement
+# and coupling/enabled/compiler-metadata checks), test_anime_render.py (2: strict hex,
+# huge int and glossy layer validation; hidden pivot and profile knobs in emitted TS)
+# and test_face_layers.py (1: schemaVersion/kind validation).
+COLLECTED_FLOOR = 1737
 
 
 REPO_ROOT = TESTS_DIR.parents[1]

@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import io
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,8 @@ from export_formats import (  # noqa: E402
     ExportError,
     FORMAT_LIMITS,
     MANIFEST_NAME,
+    _face_normals,
+    _unit_sphere,
     build_export_bundle,
     parse_glb,
     verify_glb_bytes,
@@ -182,6 +186,121 @@ class ExportFormatsTest(unittest.TestCase):
             for entry in manifest["formats"]:
                 self.assertTrue((out / entry["file"]).is_file())
             self.assertTrue((out / MANIFEST_NAME).is_file())
+
+    def test_glb_skin_uses_inverse_bind_and_scene_joints(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "out.glb"
+            path.write_bytes(self.bundle["anime-export.glb"])
+            document, binary, _ = parse_glb(path)
+        skin = document["skins"][0]
+        joints = skin["joints"]
+        accessor = document["accessors"][skin["inverseBindMatrices"]]
+        view = document["bufferViews"][accessor["bufferView"]]
+        matrices = struct.unpack_from(
+            "<" + "16f" * len(joints), binary, view.get("byteOffset", 0)
+        )
+        reachable: set[int] = set()
+        stack = list(document["scenes"][document["scene"]]["nodes"])
+        while stack:
+            node_index = stack.pop()
+            if node_index in reachable:
+                continue
+            reachable.add(node_index)
+            stack.extend(document["nodes"][node_index].get("children", []))
+        self.assertTrue(set(joints).issubset(reachable))
+        template = next(
+            c["geometryDescriptor"]["humanoidTemplate"]
+            for c in self.spec["componentTree"]
+            if c.get("primitive") == "parametric-humanoid"
+        )
+        bone_by_name = {bone["id"]: bone for bone in template["bones"]}
+        for slot, node_index in enumerate(joints):
+            position = [round(float(v), 6) for v in bone_by_name[document["nodes"][node_index]["name"]]["jointPos"]]
+            translation = [round(v, 6) for v in matrices[slot * 16 + 12:slot * 16 + 15]]
+            self.assertEqual(translation, [-v for v in position])
+
+    def test_unit_sphere_winds_faces_outward(self) -> None:
+        vertices, faces, _ = _unit_sphere()
+        normals = _face_normals(vertices, faces)
+        for face in faces:
+            centroid = [sum(vertices[i][axis] for i in face) / 3.0 for axis in range(3)]
+            dot = sum(normals[face[0]][axis] * centroid[axis] for axis in range(3))
+            self.assertGreaterEqual(dot, -1e-6)
+
+    def test_export_applies_body_transform_and_glossy_layers(self) -> None:
+        base_lines = self.bundle["anime-export.obj"].decode("utf-8").splitlines()[3:]
+        moved = copy.deepcopy(self.spec)
+        for component in moved["componentTree"]:
+            if component["id"] == "humanoid-body":
+                component["transform"]["position"] = [5.0, 0.0, 0.0]
+        moved_lines = build_export_bundle(moved, ["obj"])["anime-export.obj"].decode("utf-8").splitlines()[3:]
+        base_v = next(line for line in base_lines if line.startswith("v "))
+        moved_v = next(line for line in moved_lines if line.startswith("v "))
+        self.assertAlmostEqual(float(moved_v.split()[1]) - float(base_v.split()[1]), 5.0, places=4)
+        custom = copy.deepcopy(self.spec)
+        custom["animeRender"]["glossyLayers"] = ["teeth"]
+        self.assertNotEqual(build_export_bundle(custom, ["png"])["anime-export.png"],
+                            self.bundle["anime-export.png"])
+
+    def test_glb_required_min_max_and_target_names(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "out.glb"
+            path.write_bytes(self.bundle["anime-export.glb"])
+            document, _, _ = parse_glb(path)
+        body = next(m for m in document["meshes"] if m["extras"]["componentId"] == "humanoid-body")
+        primitive = body["primitives"][0]
+        for target in primitive["targets"]:
+            accessor = document["accessors"][target["POSITION"]]
+            self.assertIn("min", accessor)
+            self.assertIn("max", accessor)
+        self.assertEqual(primitive["extras"]["targetNames"],
+                         self.spec["faceLayers"]["compiler"]["morphTargetNames"])
+        sampler = document["animations"][0]["samplers"][0]
+        time_accessor = document["accessors"][sampler["input"]]
+        self.assertEqual(time_accessor["min"], [0.0])
+        self.assertEqual(time_accessor["max"], [float(len(self.spec["faceLayers"]["expression"]["presets"]) - 1)])
+
+    def test_rejects_empty_formats_and_unsafe_target_id(self) -> None:
+        with self.assertRaises(ExportError):
+            build_export_bundle(self.spec, [])
+        with self.assertRaises(ExportError):
+            build_export_bundle(self.spec, [",,", ""])
+        unsafe = copy.deepcopy(self.spec)
+        unsafe["targetId"] = "../escape"
+        with self.assertRaises(ExportError):
+            build_export_bundle(unsafe, ["csv"])
+        with tempfile.TemporaryDirectory() as directory:
+            spec_path = Path(directory) / "spec.json"
+            spec_path.write_text(json.dumps(self.spec), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(FORGE / "stage3_build" / "export_formats.py"),
+                 str(spec_path), "--out-dir", str(Path(directory) / "out"), "--formats", ""],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("no export formats", result.stderr)
+
+    def test_material_scalars_disabled_profile_and_outline_width(self) -> None:
+        scalar = copy.deepcopy(self.spec)
+        for material in scalar["materials"]:
+            if material["id"] == "skin":
+                material["roughness"] = 0.55
+        self.assertEqual(build_export_bundle(scalar, ["glb"])["anime-export.glb"][:4], b"glTF")
+        malformed = copy.deepcopy(self.spec)
+        malformed["animeRender"]["shadowTint"] = "#+12345"
+        with self.assertRaises(ExportError):
+            build_export_bundle(malformed, ["png"])
+        disabled = copy.deepcopy(self.spec)
+        disabled["animeRender"]["enabled"] = False
+        no_outline = copy.deepcopy(self.spec)
+        no_outline["animeRender"]["outlineWidth"] = 0.0
+        wide_outline = copy.deepcopy(self.spec)
+        wide_outline["animeRender"]["outlineWidth"] = 0.02
+        disabled_png = build_export_bundle(disabled, ["png"])["anime-export.png"]
+        self.assertNotEqual(disabled_png,
+                            build_export_bundle(no_outline, ["png"])["anime-export.png"])
+        self.assertNotEqual(build_export_bundle(no_outline, ["png"])["anime-export.png"],
+                            build_export_bundle(wide_outline, ["png"])["anime-export.png"])
 
 
 if __name__ == "__main__":

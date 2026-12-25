@@ -12,6 +12,7 @@ FORGE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [
     str(FORGE / "_shared"),
     str(FORGE / "stage2_spec"),
+    str(FORGE / "stage3_build"),
     str(FORGE / "stage4_review"),
 ]
 
@@ -19,6 +20,7 @@ from face_layer_gate import FaceLayerGateError, face_layer_gate  # noqa: E402
 from face_layers import compile_face_layers  # noqa: E402
 from new_sculpt_spec import apply_character_template, make_spec  # noqa: E402
 from orchestrate_passes import face_layer_gaps  # noqa: E402
+from validate_sculpt_spec import validate_spec  # noqa: E402
 
 
 def compiled_spec() -> dict:
@@ -102,6 +104,41 @@ class FaceLayerGateFailureTest(unittest.TestCase):
         self.assertEqual(report["verdict"], "fail")
         self.assertFalse(report["checks"]["couplings"]["ok"])
 
+    def test_malformed_numeric_returns_structured_failure(self) -> None:
+        spec = compiled_spec()
+        spec["faceBuildGate"]["verdict"] = "pass"
+        component(spec, "face-eye-l")["transform"]["position"][0] = "oops"
+        report = face_layer_gate(spec)
+        self.assertEqual(report["verdict"], "fail")
+        self.assertTrue(any("finite number" in failure for failure in report["hardFailures"]))
+        self.assertTrue(any("faceBuildGate does not match" in error for error in validate_spec(spec)[0]))
+
+    def test_tampered_compiler_id_cannot_bypass_gate(self) -> None:
+        spec = compiled_spec()
+        spec["faceLayers"]["compiler"]["id"] = "tampered"
+        spec["faceBuildGate"] = {"verdict": "fail", "hardFailures": ["everything broken"]}
+        errors, _ = validate_spec(spec)
+        self.assertTrue(any("face-layers-compiler" in error for error in errors))
+
+    def test_coupling_targets_enabled_flags_and_compiler_metadata_are_gated(self) -> None:
+        spec = compiled_spec()
+        spec["faceLayers"]["couplings"]["teeth"]["componentId"] = "nonexistent-tooth"
+        spec["faceLayers"]["couplings"]["eyes"]["componentIds"] = ["ghost-l", "ghost-r"]
+        spec["faceLayers"]["couplings"]["eyes"]["property"] = "position"
+        spec["faceLayers"]["couplings"]["teeth"]["axis"] = "z"
+        spec["faceLayers"]["compiler"]["morphTargetNames"] = ["bogusChannel"]
+        report = face_layer_gate(spec)
+        self.assertEqual(report["verdict"], "fail")
+        self.assertFalse(report["checks"]["couplings"]["ok"])
+        self.assertFalse(report["checks"]["expression"]["ok"])
+        stale = compiled_spec()
+        stale["faceLayers"]["teeth"]["enabled"] = False
+        stale["faceLayers"]["eyes"]["enabled"] = False
+        stale_report = face_layer_gate(stale)
+        self.assertEqual(stale_report["verdict"], "fail")
+        self.assertFalse(stale_report["checks"]["teeth"]["ok"])
+        self.assertFalse(stale_report["checks"]["eyes"]["ok"])
+        self.assertFalse(stale_report["checks"]["couplings"]["ok"])
 
 if __name__ == "__main__":
     unittest.main()

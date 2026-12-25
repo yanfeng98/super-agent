@@ -3587,10 +3587,12 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         "  glossyLayers: string[];",
         "};",
         "",
-        "function createAnimeGradientTexture(bands: number): THREE.DataTexture {",
+        "function createAnimeGradientTexture(bands: number, shadowTint: string): THREE.DataTexture {",
+        "  const shadow = Number.parseInt(shadowTint.slice(1), 16);",
+        "  const shadowLevel = Math.round(((shadow >> 16) & 255) * 0.299 + ((shadow >> 8) & 255) * 0.587 + (shadow & 255) * 0.114);",
         "  const data = new Uint8Array(bands * 4);",
         "  for (let index = 0; index < bands; index += 1) {",
-        "    const level = Math.round((index / Math.max(1, bands - 1)) * 255);",
+        "    const level = Math.round(shadowLevel + (index / Math.max(1, bands - 1)) * (255 - shadowLevel));",
         "    data[index * 4] = level;",
         "    data[index * 4 + 1] = level;",
         "    data[index * 4 + 2] = level;",
@@ -3611,10 +3613,11 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         "  profile: AnimeRenderProfile,",
         "  wireframe: boolean,",
         "): void {",
-        "  const gradientMap = createAnimeGradientTexture(profile.bands);",
+        "  const gradientMap = createAnimeGradientTexture(profile.bands, profile.shadowTint);",
         "  const outlineMaterial = new THREE.MeshBasicMaterial({",
         "    color: profile.outlineColor,",
         "    side: THREE.BackSide,",
+        "    wireframe,",
         "  });",
         "  const glossyLayers = new Set<string>(profile.glossyLayers);",
         "  let toonMaterialCount = 0;",
@@ -3623,9 +3626,14 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         "  for (const [id, mesh] of Object.entries(meshes)) {",
         "    const source = mesh.userData?.sculptComponent as { faceLayer?: string } | undefined;",
         "    const layer = typeof source?.faceLayer === 'string' ? source.faceLayer : '';",
-        "    const baseMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;",
-        "    const baseColor = (baseMaterial as THREE.MeshPhysicalMaterial)?.color?.clone?.() ?? new THREE.Color(0xcccccc);",
-        "    const isGlossy = profile.eyeHighlight && glossyLayers.has(layer);",
+        "    const baseMaterial = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshPhysicalMaterial;",
+        "    const baseOpacity = baseMaterial?.opacity ?? 1;",
+        "    if (baseOpacity === 0) {",
+        "      continue;",
+        "    }",
+        "    const isTransparent = baseMaterial?.transparent === true || baseOpacity < 1;",
+        "    const baseColor = baseMaterial?.color?.clone?.() ?? new THREE.Color(0xcccccc);",
+        "    const isGlossy = profile.eyeHighlight && glossyLayers.has(layer) && !isTransparent;",
         "    if (isGlossy) {",
         "      glossyLayerCount += 1;",
         "    } else {",
@@ -3636,12 +3644,18 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
         "        emissiveIntensity: profile.rimStrength * 0.12,",
         "        side: baseMaterial.side,",
         "        wireframe,",
+        "        transparent: isTransparent,",
+        "        opacity: baseOpacity,",
+        "        depthWrite: baseMaterial.depthWrite,",
+        "        alphaTest: baseMaterial.alphaTest,",
+        "        vertexColors: baseMaterial.vertexColors,",
+        "        map: baseMaterial.map ?? null,",
         "      });",
         "      toon.userData.animeRender = { componentId: id, layer, bands: profile.bands, shadowTint: profile.shadowTint };",
         "      mesh.material = toon;",
         "      toonMaterialCount += 1;",
         "    }",
-        "    if (profile.outlineWidth > 0 && !isGlossy && !mesh.userData?.animeOutline) {",
+        "    if (profile.outlineWidth > 0 && !isGlossy && !isTransparent && !mesh.userData?.animeOutline) {",
         "      const geometry = mesh.geometry.clone();",
         "      const position = geometry.getAttribute('position');",
         "      const normal = geometry.getAttribute('normal');",
@@ -4189,6 +4203,18 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
 
     look_dev_targets = spec.get("lookDevTargets", {})
     lighting_from_photo = spec.get("lightingFromPhoto", [])
+    anime_profile = spec.get("animeRender") if isinstance(spec.get("animeRender"), dict) else {}
+    anime_key = anime_profile.get("keyLightDirection") if anime_profile.get("enabled") is True else None
+    anime_key_position_lines = (
+        [f"  key.position.set({round(float(anime_key[0]) * 8, 6)}, "
+         f"{round(float(anime_key[1]) * 8, 6)}, {round(float(anime_key[2]) * 8, 6)});"]
+        if isinstance(anime_key, list) and len(anime_key) == 3
+        else [
+            "  if (mode === 'grazing') key.position.set(7.5, 1.1, 4.0);",
+            "  else if (mode === 'reference') key.position.set(-4.5, 7.5, 5.0);",
+            "  else key.position.set(-4.0, 6.0, 5.5);",
+        ]
+    )
     lines.extend(
         [
             "",
@@ -4242,9 +4268,7 @@ def generate(spec: dict[str, Any], pass_id: str) -> str:
             "    mode === 'reference' ? 0xffcf8a : 0xfff4e8,",
             "    mode === 'grazing' ? 4.2 : mode === 'reference' ? 2.6 : 2.15,",
             "  );",
-            "  if (mode === 'grazing') key.position.set(7.5, 1.1, 4.0);",
-            "  else if (mode === 'reference') key.position.set(-4.5, 7.5, 5.0);",
-            "  else key.position.set(-4.0, 6.0, 5.5);",
+            *anime_key_position_lines,
             "  key.castShadow = true;",
             "  key.shadow.mapSize.set(4096, 4096);",
             "  key.shadow.bias = -0.00025;",

@@ -85,8 +85,26 @@ def _distance(a: Sequence[float], b: Sequence[float]) -> float:
     return math.sqrt(sum((float(x) - float(y)) ** 2 for x, y in zip(a, b)))
 
 
+def _failure_report(exc: Exception) -> dict[str, Any]:
+    """Return a structured hard-gate failure for an invalid measurement."""
+    return {
+        "verdict": "fail",
+        "hardFailures": [str(exc)],
+        "checks": {name: {"ok": False, "failures": [str(exc)]} for name in CHECK_NAMES},
+        "counts": {"morphTargets": 0, "components": 0},
+    }
+
+
 def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Measure the compiled face layers and return a structured hard-gate verdict."""
+    try:
+        return _measure_face_layer_gate(spec)
+    except (FaceLayerGateError, KeyError, TypeError, ValueError, IndexError) as exc:
+        return _failure_report(exc)
+
+
+def _measure_face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Compute the face-layer verdict; malformed inputs raise a structured gate error."""
     failures: dict[str, list[str]] = {name: [] for name in CHECK_NAMES}
     try:
         layers = spec.get("faceLayers")
@@ -103,12 +121,7 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
         }
         head_h = face_layers.face_dimensions(template)["head_h"]
     except (FaceLayerGateError, face_layers.FaceLayersError, KeyError, TypeError, ValueError) as exc:
-        return {
-            "verdict": "fail",
-            "hardFailures": [str(exc)],
-            "checks": {name: {"ok": False, "failures": [str(exc)]} for name in CHECK_NAMES},
-            "counts": {"morphTargets": 0, "components": 0},
-        }
+        return _failure_report(exc)
 
     # Expression: every declared channel must exist on the exact emitted buffer.
     for name in face_layers.MORPH_NAMES:
@@ -122,6 +135,9 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
             failures["expression"].append(f"morph channel {name!r} has zero displacement")
         if morph.get("movedVertexCount") != len(morph.get("deltas", [])):
             failures["expression"].append(f"morph channel {name!r} movedVertexCount disagrees with deltas")
+    compiler = layers.get("compiler")
+    if isinstance(compiler, Mapping) and compiler.get("morphTargetNames") != list(morphs):
+        failures["expression"].append("faceLayers.compiler.morphTargetNames disagrees with emitted morph channels")
 
     # Teeth: landmark-anchored, symmetric, vertically separated.
     teeth_enabled = profile["teeth"]["enabled"]
@@ -146,6 +162,8 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
         lower = _position(components["face-teeth-lower"])
         if upper[1] <= lower[1]:
             failures["teeth"].append("upper teeth must sit above lower teeth")
+    elif any(cid in components for cid in face_layers.TEETH_COMPONENT_IDS):
+        failures["teeth"].append("teeth components present while faceLayers.teeth.enabled is false")
 
     # Eyes: mirrored pairs, landmark-anchored, iris/catchlight in front of sclera.
     eyes_enabled = profile["eyes"]["enabled"]
@@ -181,6 +199,8 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
         eye_diameter = _scale(components["face-eye-l"])[0]
         if eye_diameter <= 0.0 or 2.0 * left_x <= eye_diameter * 1.5:
             failures["eyes"].append("eye spheres overlap across the nose bridge")
+    elif any(cid in components for cid in face_layers.EYE_COMPONENT_IDS):
+        failures["eyes"].append("eye components present while faceLayers.eyes.enabled is false")
 
     # Layer separation: teeth and eye envelopes must not intersect.
     eye_parts = [c for c in components.values() if c.get("faceLayer") == "eyes"]
@@ -196,7 +216,7 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
                 f"{eye['id']} intersects {tooth['id']}"
             )
 
-    # Couplings must reference real channels with finite, bounded amounts.
+    # Couplings must reference real channels, targets and bounded amounts, and agree with enabled flags.
     couplings = layers.get("couplings")
     if not isinstance(couplings, Mapping):
         failures["couplings"].append("missing compiled couplings")
@@ -209,9 +229,15 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
                 channel = teeth_coupling.get("channel")
                 if channel not in morphs:
                     failures["couplings"].append(f"teeth coupling channel {channel!r} is absent")
+                if teeth_coupling.get("componentId") != "face-teeth-lower":
+                    failures["couplings"].append("teeth coupling componentId must be 'face-teeth-lower'")
+                if teeth_coupling.get("axis") != "y":
+                    failures["couplings"].append("teeth jaw coupling axis must be 'y'")
                 travel = _finite(teeth_coupling.get("travelPerWeight"), "teeth travelPerWeight")
                 if not -0.2 * head_h <= travel < 0.0:
                     failures["couplings"].append("teeth jaw travel must be downward and bounded")
+        elif couplings.get("teeth") is not None:
+            failures["couplings"].append("teeth coupling present while faceLayers.teeth.enabled is false")
         if eyes_enabled:
             eye_coupling = couplings.get("eyes")
             if not isinstance(eye_coupling, Mapping):
@@ -219,9 +245,15 @@ def face_layer_gate(spec: Mapping[str, Any]) -> dict[str, Any]:
             else:
                 if eye_coupling.get("channel") not in morphs:
                     failures["couplings"].append("eyes blink coupling channel is absent")
+                if eye_coupling.get("componentIds") != ["face-catchlight-l", "face-catchlight-r"]:
+                    failures["couplings"].append("eyes coupling componentIds must name the catchlight pair")
+                if eye_coupling.get("property") != "scale":
+                    failures["couplings"].append("eyes blink coupling property must be 'scale'")
                 minimum = _finite(eye_coupling.get("minScale"), "eyes blink minScale")
                 if not 0.0 < minimum < 1.0:
                     failures["couplings"].append("eyes blink minScale must be between 0 and 1")
+        elif couplings.get("eyes") is not None:
+            failures["couplings"].append("eyes coupling present while faceLayers.eyes.enabled is false")
 
     hard_failures = [f"{name}: {message}" for name, messages in failures.items() for message in messages]
     return {

@@ -139,6 +139,10 @@ def validate_face_layers_profile(profile: Any, *, allow_compiled: bool = False) 
     unknown = set(profile) - known
     if unknown:
         raise FaceLayersError("unknown faceLayers fields: " + ", ".join(sorted(unknown)))
+    if "schemaVersion" in profile and profile["schemaVersion"] != SCHEMA_VERSION:
+        raise FaceLayersError(f"faceLayers.schemaVersion must be {SCHEMA_VERSION}")
+    if "kind" in profile and profile["kind"] != KIND:
+        raise FaceLayersError(f"faceLayers.kind must be {KIND!r}")
     resolved = default_face_layers_profile()
     for key in LAYER_NAMES:
         if key in profile:
