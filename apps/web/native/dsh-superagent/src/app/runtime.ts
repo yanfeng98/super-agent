@@ -2819,7 +2819,9 @@ export class Runtime extends Service implements SourceHost {
     // Grouping is a display hint; read the registration without creating one so
     // a Workspace the operator deleted is not resurrected on startup or trigger.
     const registered = await this.ctx.workspaceRegistry.resolveByPath(bound)
-    const path = registered?.path ?? await realpath(bound)
+    const path = registered === undefined
+      ? await realpath(bound)
+      : this.ctx.workspaceRegistry.environments.mainDirectory(registered.defaultEnvironmentId)
     const current = this.ctx.sessionController.workspaceGroupOf(agent.session)
     if (current?.path === path && current.role === 'orchestrator') return
     this.ctx.sessionController.appendWorkspaceGroup(agent.session, { path, role: 'orchestrator' })
@@ -2867,10 +2869,12 @@ export class Runtime extends Service implements SourceHost {
       if (values !== undefined && 'workspaceGroup' in values) current.set(item.sessionId, values.workspaceGroup ?? null)
     }
     let adopted = 0
+    const registry = this.ctx.get('workspaceRegistry')
+    if (registry === undefined) return 0
     for (const ticket of this.store.tickets.list()) {
       const workspace = await sessionGroupWorkspace(this.ctx, ticket, this.machine.repository)
       if (workspace === undefined) continue
-      const desired = ticketSessionGroup(ticket, workspace.path)
+      const desired = ticketSessionGroup(ticket, registry.environments.mainDirectory(workspace.defaultEnvironmentId))
       const existing = current.get(workerSessionId(ticket.id))
       if (existing?.path === desired.path && existing.role === desired.role && existing.merged === desired.merged
         && existing.outcome === desired.outcome) continue

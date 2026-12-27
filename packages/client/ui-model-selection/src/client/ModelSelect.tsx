@@ -24,7 +24,7 @@ import type { ModelLabelOwner, ModelMenuControls, ModelMenuPaneRef, ModelSelectI
 import { isFallbackChainChoice, type ModelChain } from './directory.ts'
 import css from './ModelSelect.module.css'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
-import { orderModelProviders } from './provider-order.ts'
+import { pickerGroups } from './provider-order.ts'
 
 /** Which pane the dropdown shows: the root menu, one drilled-in list, or a plugin-owned detail pane. */
 type Pane =
@@ -112,29 +112,14 @@ export function ModelSelect(
   }
 
   const accountProviderName = t('provider.account')
-  const groups = useMemo(() => orderModelProviders(state.groups).map(group => ({
-    ...group,
-    provider: {
-      id: group.id,
-      name: group.id === 'deepseek-account' ? accountProviderName : group.name,
-    },
+  const groups = useMemo(() => pickerGroups(state.groups, accountProviderName).map(group => ({
+    ...group, provider: { id: group.id, name: group.name },
   })), [state.groups, accountProviderName])
   const chainChoices = useMemo(() => state.chains.map(chain => ({
     chain,
     selection: { kind: 'fallback-chain' as const, chainId: chain.id },
   })), [state.chains])
-  const choices = useMemo(() => groups.flatMap(group =>
-    group.models.map(model => ({
-      group,
-      model,
-      selection: {
-        provider: group.id,
-        model: model.id,
-        ...model.reasoning?.defaultEffort === undefined
-          ? {}
-          : { reasoningEffort: model.reasoning.defaultEffort },
-      } satisfies ModelSelection,
-    }))), [groups])
+  const choices = useMemo(() => groups.flatMap(group => group.models.map(model => ({ group, model }))), [groups])
   const showSearch = choices.length + chainChoices.length > 4
   const groupIndexes = useMemo(() => groups.map(group => ({
     group, index: new TextSearchIndex(group.models, model => ({ fuzzy: [model.name, model.id], substring: [model.description] })),
@@ -179,7 +164,7 @@ export function ModelSelect(
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleChoices.length - 1)
   const selectedIndex = currentOrdinary === null
     ? -1
-    : choices.findIndex(c => c.selection.provider === currentOrdinary.provider && c.selection.model === currentOrdinary.model)
+    : choices.findIndex(c => c.group.id === currentOrdinary.provider && c.model.id === currentOrdinary.model)
   const currentChoice = choices[selectedIndex]
   const currentResolved = currentChoice !== undefined || selectedChain !== undefined
   const reasoning = currentChoice?.model.reasoning
@@ -207,7 +192,7 @@ export function ModelSelect(
     ? t('chain.activeEntry', { chain: selectedChain.name, entry: activeEntryName })
     : chainLabel
   const chainFellBack = activeEntry !== null && activeEntry.index > 0
-  const hidesOff = currentChoice !== undefined && OFF_HIDDEN_PROVIDERS.has(currentChoice.selection.provider)
+  const hidesOff = currentChoice !== undefined && OFF_HIDDEN_PROVIDERS.has(currentChoice.group.id)
   const effortChoices = useMemo<readonly EffortChoice[]>(() => {
     if (reasoning === undefined) return []
     const offered = hidesOff

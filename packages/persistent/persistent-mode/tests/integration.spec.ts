@@ -87,7 +87,7 @@ describe('persistent mode through the agent loop', () => {
   it('adds the policy, status and budget to the request and starts no automatic continuation', async () => {
     const adapter = new MockAdapter([textResponse('First answer.')])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-persistent'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-persistent'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.persistentMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'check the deployment' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -117,7 +117,7 @@ describe('persistent mode through the agent loop', () => {
       textResponse('Second answer under a fresh run.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-done'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-done'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.persistentMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'finish the task' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -138,7 +138,7 @@ describe('persistent mode through the agent loop', () => {
       textResponse('Waited.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-wait'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-wait'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.persistentMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'wait for CI' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -155,7 +155,7 @@ describe('persistent mode through the agent loop', () => {
       textResponse('Handled the new input.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-wait-input'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-wait-input'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.persistentMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'wait for CI' }], source: { kind: 'user' } }))
     await vi.waitFor(() => { expect(adapter.requests).toHaveLength(1) }, { timeout: 5_000, interval: 10 })
@@ -171,7 +171,7 @@ describe('persistent mode through the agent loop', () => {
   it('ends the run on a max-token turn while the mode stays active', async () => {
     const adapter = new MockAdapter([maxTokensResponse('cut off')])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-maxtokens'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-maxtokens'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.persistentMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'long answer' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -184,7 +184,7 @@ describe('persistent mode through the agent loop', () => {
   it('submits /persistent <message> as the next request under the policy', async () => {
     const adapter = new MockAdapter([textResponse('Answering the submitted request.')])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-command'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-command'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     const signal = new AbortController().signal
     const execution = await ctx.commands.execute(agent, '/persistent watch the pull request', [], signal)
     expect(execution?.result.kind).toBe('success')

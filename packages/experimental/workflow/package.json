@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-workflow",
   "description": "Opt-in dependency-ordered workflow runs driven by one action tool and a status command",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-rc.1",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"
@@ -32,8 +32,8 @@
     "icon.svg",
     "locale/*.json",
     "docs",
-    "cordis.patch.yml",
     "lib/index.js",
+    "cordis.patch.yml",
     "lib/types/**/*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",

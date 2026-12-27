@@ -19,7 +19,10 @@
   zh: 88f9265d298762c7
 /configure-models/select-a-model:
   en: 97d25604ba24b662
-  zh: 2b737d98bf47ec12
+  zh: 02f1f195de3a9c6a
+/configure-models/select-a-model/auxiliary-models:
+  en: 7fd642933573cc51
+  zh: 7e7514ce46626297
 /configure-models/configure-fallback-chains:
   en: cbe57f8e9312f4b5
   zh: f6464d9087bed6c5
@@ -42,5 +45,5 @@
   en: 0b73233f039e4818
   zh: d377cca36fdc812f
 /configure-models/troubleshooting:
-  en: 41bc83a17e81cbdc
-  zh: 278f81e32550272c
+  en: 08b9519bde7ec55b
+  zh: 1447141349be1735

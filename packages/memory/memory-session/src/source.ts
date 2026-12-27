@@ -75,7 +75,7 @@ export interface MemoryReminderSource {
 /** Source carried by a durable memory projection, write-nudge, or recall-reminder `user/message`. */
 export type MemoryMessageSource = MemoryBaselineSource | MemoryUpdateSource | MemoryNudgeSource | MemoryReminderSource
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /** Committed workspace memory baseline or coalesced update projection. */
     memory: MemoryMessageSource

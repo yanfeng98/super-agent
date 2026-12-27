@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import type { FallbackChainId } from '@deepseek-ai/dsh-llm'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
@@ -33,7 +33,7 @@ async function harness(persistent = true) {
   await liveConfig(ctx, SubagentRuntime)
   await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
   ctx.llm.registerAdapter(['mock'], new MockAdapter(['hang']))
-  const parent = await ctx.agentLoop.create(brandString<SessionId>('model-selection-parent'), { provider: 'mock', model: 'initial' })
+  const parent = await createTestAgent(ctx, brandString<SessionId>('model-selection-parent'), { provider: 'mock', model: 'initial' })
   return {
     ctx, parent,
     mountStorage: async () => { await ctx.plugin(JsonlSessionPersistence, { root: directory }) },

@@ -51,7 +51,8 @@ describe('sidebar workspace group hint', () => {
     await scaffold.ctx.sessionController.rename({ sessionId: orchestrator.sessionId, title: 'dsh-superagent orchestrator' })
     const resolved = await scaffold.ctx.sessionController.resolveAgent(ORCHESTRATOR as SessionId)
     if ('error' in resolved) throw resolved.error
-    scaffold.ctx.sessionController.appendWorkspaceGroup(resolved.agent.session, { path: bot.path, role: 'orchestrator' })
+    const botMainDirectory = scaffold.ctx.workspaceRegistry.environments.mainDirectory(bot.defaultEnvironmentId)
+    scaffold.ctx.sessionController.appendWorkspaceGroup(resolved.agent.session, { path: botMainDirectory, role: 'orchestrator' })
     browser = await chromium.launch()
     page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
     await startWithSessionPanelHidden(page)

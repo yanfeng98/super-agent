@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-ultrawork-mode",
   "description": "Logged per-agent ultrawork mode with a bundled directive, a direct command, and status reporting",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-rc.1",
   "publishConfig": {
     "access": "public"
   },

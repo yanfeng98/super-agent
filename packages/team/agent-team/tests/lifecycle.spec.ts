@@ -72,7 +72,7 @@ async function setup(modelSelection = false) {
   await ctx.plugin(ToolSubagent, { provider: 'spawn', modelSelection })
   await ctx.plugin(TeamService)
   ctx.llm.registerAdapter(['mock'], new MockAdapter(Array.from({ length: 8 }, () => 'hang' as const)))
-  const lead = await ctx.agentLoop.create(brandString<SessionId>('lifecycle-lead'), { provider: 'mock', model: 'mock' })
+  const lead = (await ctx.agents.create({ sessionId: brandString<SessionId>('lifecycle-lead'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
   await ctx.agentTeams.setEnabled(lead, true)
   return { ctx, lead, home, storageRoot }
 }

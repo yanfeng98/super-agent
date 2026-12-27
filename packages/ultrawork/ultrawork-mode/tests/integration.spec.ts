@@ -53,7 +53,7 @@ describe('ultrawork mode through the agent loop', () => {
   it('the assembled request carries the directive only while the mode is active', async () => {
     const adapter = new MockAdapter(Array.from({ length: 3 }, () => textResponse('ok')))
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-ultrawork-request'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-ultrawork-request'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     const signal = new AbortController().signal
 
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'default turn' }], source: { kind: 'user' } }))
@@ -79,7 +79,7 @@ describe('ultrawork mode through the agent loop', () => {
   it('a message after /ultrawork becomes the next logged user input and command output stays out of history', async () => {
     const adapter = new MockAdapter([textResponse('work accepted')])
     const ctx = await harness(adapter)
-    const agent: Agent = await ctx.agentLoop.create(brandString<SessionId>('it-ultrawork-steer'), { provider: 'mock', model: 'mock' })
+    const agent: Agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-ultrawork-steer'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     const signal = new AbortController().signal
     const result = await ctx.commands.execute(agent, '/ultrawork   implement the migration  ', [], signal)
     expect(result?.result.kind).toBe('success')
@@ -103,7 +103,7 @@ describe('ultrawork mode through the agent loop', () => {
       textResponse('Done.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-ultrawork-done'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('it-ultrawork-done'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     ctx.ultraworkMode.set(agent, true)
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'finish the task' }], source: { kind: 'user' } }))
     await agent.whenIdle()

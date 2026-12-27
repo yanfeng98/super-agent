@@ -79,6 +79,14 @@ export class SessionDeletion {
         )
       }
       await this.removeStored(sessionId, disposed)
+      const sessionSearch = this.ctx.get('sessionSearch')
+      if (sessionSearch !== undefined) {
+        try {
+          await sessionSearch.invalidateSession(sessionId)
+        } catch (error: unknown) {
+          this.ctx.logger.warn(`session delete: full-text search index refresh for "${sessionId}" failed: ${String(error)}`)
+        }
+      }
       await this.forget(sessionId)
       // A disposed Agent already reported removal through `session/disposed`;
       // a cold Session has no such edge, so the list change is published here.

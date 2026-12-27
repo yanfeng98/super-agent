@@ -47,7 +47,7 @@ export type { PersistentModeConfig } from './config.ts'
 export { PersistentModeError } from './error.ts'
 export type { PersistentModeErrorCode } from './error.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /** A committed user switch of persistent mode, narrated as a one-line notice. */
     'persistent-mode': { kind: 'persistent-mode' } & ContextFormed

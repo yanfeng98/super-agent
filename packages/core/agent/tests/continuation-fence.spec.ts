@@ -5,7 +5,7 @@ import { ContinuationFence } from '../src/continuation-fence.ts'
 import type { ContinuationFenceSpec } from '../src/continuation-fence.ts'
 import type { Inbox } from '../src/runtime-types.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'fence-test': { readonly kind: 'fence-test'; readonly run: string; readonly round: number }
   }

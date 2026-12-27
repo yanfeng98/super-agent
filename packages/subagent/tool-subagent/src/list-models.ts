@@ -4,8 +4,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import type LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { LlmProviderInfo } from '@deepseek-ai/dsh-llm'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
-import { parentAgentOptionsForDelegation, SubagentError } from '@deepseek-ai/dsh-subagent'
+import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
 import type { ModelSelectionPolicy } from './model-selection.ts'
 import type {} from './model-selection-settings.ts'
 import { hasText } from './model-selection.ts'
@@ -44,20 +45,30 @@ async function listSubagentModels(
 ): Promise<string> {
   if (exec.agent === undefined) throw new ToolContextUnavailableError('list_subagent_models requires a calling agent')
   const routes = ctx.get('subagentModelSelection')?.allowedRoutes()
-  let policy = routes === undefined ? undefined : { routes }
-  const selectionEnabled = policy !== undefined
-  if (policy === undefined) {
-    const { provider, model } = parentAgentOptionsForDelegation(exec.agent)
-    if (provider === undefined || model === undefined) {
-      throw new ToolContextUnavailableError('cannot discover child LLM routes without a parent provider and model')
-    }
-    policy = { routes: [{ provider, model }] }
-  }
-  const { signal } = exec
+  const selectionEnabled = routes !== undefined
   const llm = ctx.get('llm')
   if (llm === undefined) {
     throw new ToolContextUnavailableError('cannot discover child LLM routes because the `llm` service is unavailable')
   }
+  let policy: ModelSelectionPolicy
+  if (routes !== undefined) {
+    policy = { routes }
+  } else {
+    const selection = exec.agent.model.current()
+    if (selection === undefined) {
+      throw new ToolContextUnavailableError('cannot discover child LLM routes without a parent provider and model')
+    }
+    if (isFallbackChainChoice(selection)) {
+      const chain = llm.getFallbackChain(String(selection.chainId))
+      if (chain === undefined) {
+        throw new ToolContextUnavailableError('cannot discover child LLM routes without a configured parent fallback chain')
+      }
+      policy = { routes: chain.entries.map(entry => ({ provider: entry.provider, model: entry.model })) }
+    } else {
+      policy = { routes: [selection] }
+    }
+  }
+  const { signal } = exec
   if (request.model !== undefined && request.provider === undefined) {
     throw new ToolArgsError(['`model` requires `provider`'])
   }

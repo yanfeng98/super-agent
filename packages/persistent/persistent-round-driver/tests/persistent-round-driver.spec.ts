@@ -66,10 +66,10 @@ async function harness(script: ScriptEntry[], options: HarnessOptions = {}): Pro
   await ctx.plugin(AgentLoop, {})
   const adapter = new MockAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const agent = await ctx.agentLoop.create(
-    brandString<SessionId>(`persistent-driver-${String(sessions += 1)}`),
-    { provider: 'mock', model: 'mock' },
-  )
+  const agent = (await ctx.agents.create({
+    sessionId: brandString<SessionId>(`persistent-driver-${String(sessions += 1)}`),
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })).agent
   return { ctx, adapter, agent, driver }
 }
 
@@ -503,11 +503,14 @@ describe('persistent continuation across restored sessions', () => {
     test.ctx.persistentMode.set(test.agent, true)
     const sourceEvents = [...test.agent.session.snapshotEvents()]
 
-    const resumed = await test.ctx.agents.create({
-      sessionId: brandString<SessionId>('persistent-driver-resumed'),
-      seed: sourceEvents,
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })
+    const resumed = await test.ctx.agents.createFromData(
+      await test.ctx.sessionData.create(
+        brandString<SessionId>('persistent-driver-resumed'),
+        undefined,
+        { seed: sourceEvents },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )
     expect(test.ctx.persistentMode.get(resumed.agent)).toEqual({ active: true })
     expect(test.ctx.persistentMode.runOf(resumed.agent)).toBeUndefined()
     await settle(150)
@@ -526,14 +529,18 @@ describe('persistent continuation across restored sessions', () => {
     const boundary = SessionSeq(sourceEvents.length - 1)
     const seed = buildForkSeed(sourceEvents, boundary)
 
-    const forked = await test.ctx.agents.create({
-      sessionId: brandString<SessionId>('persistent-driver-fork'),
-      seed,
-      meta: { isSeeded: true },
-      inheritedEventCount: SessionLogOffset(sourceEvents.length),
-      parentSource: { sessionId: test.agent.id, endSeq: SessionLogOffset(sourceEvents.length) },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })
+    const forked = await test.ctx.agents.createFromData(
+      await test.ctx.sessionData.create(
+        brandString<SessionId>('persistent-driver-fork'),
+        { isSeeded: true },
+        {
+          seed,
+          inheritedEventCount: SessionLogOffset(sourceEvents.length),
+          parentSource: { sessionId: test.agent.id, endSeq: SessionLogOffset(sourceEvents.length) },
+        },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )
     expect(test.ctx.persistentMode.get(forked.agent)).toEqual({ active: true })
     await settle(150)
     expect(test.adapter.requests).toHaveLength(0)

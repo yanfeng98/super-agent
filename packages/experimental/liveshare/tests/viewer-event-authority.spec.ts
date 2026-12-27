@@ -73,7 +73,7 @@ describe('viewer forwarded interactions', () => {
       gateway: ctx.typertGateway, sharedSessionIds: () => ['source'], connection: readers.connection,
     })
     onTestFinished(async () => {
-      read.close()
+      void read.close()
       await readers.dispose()
     })
     const owner = new Peer(ctx, { principal: { kind: 'owner' } })
@@ -145,7 +145,7 @@ describe('viewer forwarded interactions', () => {
       gateway: ctx.typertGateway, sharedSessionIds: () => ['source'], connection: readers.connection,
     })
     onTestFinished(async () => {
-      read.close()
+      void read.close()
       await readers.dispose()
     })
 

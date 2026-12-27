@@ -7,15 +7,16 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 该浏览器插件在设置中注册「集成能力」页面：通过启用四条记忆 Loader 条目开启跨会话记忆，通过选择 Workflow orchestration bundle 开启并行工作流，并通过 `agent-team` 设置命名空间配置新会话的团队模式默认值与命名团队定义。所有写入都经过现有的 `pluginManager` 与 `settings` Remote 服务，无需修改 profile 或 JSONC 文件。
 
-## Table of Contents
+## 目录
 
 - [Use this package](#use-this-package)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
 
 -----
 
@@ -40,3 +41,13 @@ None; this package neither assembles nor sends a provider request.
 
 - 启用或禁用记忆与工作流会改变 profile 级的组合；启用 HMR 的运行中宿主会立即应用，否则在下次启动时生效。
 - 团队模式的单会话开关仍在模型与推理菜单中；设置页的开关控制未来会话的默认值。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者工作上下文——点击展开</summary>
+
+无。
+
+</details>

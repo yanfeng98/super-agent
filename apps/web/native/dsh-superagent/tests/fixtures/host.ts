@@ -5,9 +5,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { Workspace, WorkspaceId, WorkspaceWorktree } from '@deepseek-ai/dsh-workspace'
+import type { Environment, EnvironmentId, EnvironmentResource, Workspace, WorkspaceId, WorkspaceWorktree } from '@deepseek-ai/dsh-workspace'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,15 +32,28 @@ export const CHAT = 'oc_team'
  */
 export function workspaceRegistryStub() {
   const records = new Map<string, Workspace>()
+  const environments = new Map<EnvironmentId, Environment>()
+  const mainDirectory = (id: EnvironmentId): string => {
+    const environment = environments.get(id)
+    if (environment === undefined) throw new Error(`unknown environment ${String(id)}`)
+    return (environment.resources[0] as EnvironmentResource).path
+  }
   const create = async (cwd: string): Promise<Workspace> => {
     const existing = records.get(cwd)
     if (existing !== undefined) return existing
     let title = cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd
     let parentId: WorkspaceId | undefined
     let worktree: WorkspaceWorktree | undefined
+    const environmentId = brandString<EnvironmentId>(`env-${cwd}`)
+    environments.set(environmentId, {
+      id: environmentId,
+      resources: [{ kind: 'dir', path: cwd }],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
     const entity: Workspace = {
       id: brandString<WorkspaceId>(cwd),
-      path: cwd,
+      defaultEnvironmentId: environmentId,
       get title() { return title },
       get parentId() { return parentId },
       get worktree() { return worktree },
@@ -54,7 +66,6 @@ export function workspaceRegistryStub() {
       attachSession: async () => {},
       insertSessionBefore: async () => {},
       detachSession: async () => {},
-      status: async () => await stat(cwd).then(entry => entry.isDirectory() ? 'ok' as const : 'missing-dir' as const, () => 'missing-dir' as const),
     }
     records.set(cwd, entity)
     return entity
@@ -63,10 +74,22 @@ export function workspaceRegistryStub() {
     create,
     list: (): Workspace[] => [...records.values()],
     get: (id: WorkspaceId): Workspace | undefined => [...records.values()].find(workspace => workspace.id === id),
+    environments: {
+      get: (id: EnvironmentId): Environment | undefined => environments.get(id),
+      require: (id: EnvironmentId): Environment => {
+        const environment = environments.get(id)
+        if (environment === undefined) throw new Error(`unknown environment ${String(id)}`)
+        return environment
+      },
+      mainDirectory,
+      setResources: async (): Promise<Environment> => { throw new Error('unused in this stub') },
+      unavailable: async (): Promise<EnvironmentResource[]> => [],
+    },
     delete: async (id: WorkspaceId): Promise<boolean> => {
       for (const [path, workspace] of records) {
         if (workspace.id !== id) continue
         records.delete(path)
+        environments.delete(workspace.defaultEnvironmentId)
         return true
       }
       return false
@@ -318,7 +341,7 @@ export async function startRuntime(seed?: (store: Store) => void, options: { loc
   let http!: HttpHandler
   const resolveDefault = async (id: string) => agents.has(id) ? { agent: agents.get(id) } : { error: { code: 'session/not-found' } }
   const modelController = { catalog: vi.fn(async (): Promise<ModelCatalog> => (
-    { default: { provider: 'p', model: 'm1' }, routableProviders: ['p'], groups: [], failures: [] })) }
+    { default: { provider: 'p', model: 'm1' }, routableProviders: ['p'], groups: [], failures: [], chains: [] })) }
   const controller = {
     // The sidebar group a Session carries: tests set it to simulate an orchestration fork, whose row shows the orchestrator.
     workspaceGroupOf: vi.fn((_session: { id?: string }) => null as { path: string; role?: string } | null),

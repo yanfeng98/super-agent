@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package lets every agent in a subagent tree create, claim, and complete shared tasks, and lets the Lead manage a named team's lifecycle, cooperative shutdown, and one-to-many broadcast. It adds eleven tool schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools; new Sessions default to Team mode off.
+This package lets every agent in a subagent tree create, claim, and complete shared tasks, and lets the Lead manage a named team's lifecycle, cooperative shutdown, and one-to-many broadcast. It adds eleven tool schemas and shared-board guidance. Ordinary subagent controls own discovery, messaging, interruption, and inbox waiting. The base bundle loads the service and tools.
 
 ## Table of Contents
 

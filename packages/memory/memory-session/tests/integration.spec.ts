@@ -358,13 +358,14 @@ describe('memory session projection and tool integration', () => {
     const inherited = await parent.session.readEvents()
     expect(memoryMessages(inherited)).toHaveLength(1)
 
-    const fork = (await harness.ctx.agents.create({
-      sessionId: sessionId('fork'),
-      seed: inherited,
-      inheritedEventCount: SessionLogOffset(inherited.length),
-      meta: { cwd: harness.cwd, isSeeded: true, parentSession: parent.session.id },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })).agent
+    const fork = (await harness.ctx.agents.createFromData(
+      await harness.ctx.sessionData.create(
+        sessionId('fork'),
+        { cwd: harness.cwd, isSeeded: true, parentSession: parent.session.id },
+        { seed: inherited, inheritedEventCount: SessionLogOffset(inherited.length) },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )).agent
     await runTurn(harness.ctx, fork, 'fork prompt')
     const forkLog = await fork.session.readEvents()
     expect(memoryMessages(forkLog)).toHaveLength(1)
@@ -390,12 +391,14 @@ describe('memory session projection and tool integration', () => {
     const originalEvents = await parent.session.readEvents()
     expect(memoryMessages(originalEvents)).toHaveLength(1)
 
-    const resumed = (await harness.ctx.agents.create({
-      sessionId: sessionId('resumed'),
-      seed: originalEvents,
-      meta: { cwd: harness.cwd },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })).agent
+    const resumed = (await harness.ctx.agents.createFromData(
+      await harness.ctx.sessionData.create(
+        sessionId('resumed'),
+        { cwd: harness.cwd },
+        { seed: originalEvents },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )).agent
     await runTurn(harness.ctx, resumed, 'resumed same')
     expect(memoryMessages(await resumed.session.readEvents())).toHaveLength(1)
 
@@ -420,12 +423,14 @@ describe('memory session projection and tool integration', () => {
       content: memoryNote('Style', 'Fresh history.'),
     }, { kind: 'user' })
     expect(replacement.revision).not.toBe(added.revision)
-    const reset = (await harness.ctx.agents.create({
-      sessionId: sessionId('resumed-reset'),
-      seed: updatedEvents,
-      meta: { cwd: harness.cwd },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })).agent
+    const reset = (await harness.ctx.agents.createFromData(
+      await harness.ctx.sessionData.create(
+        sessionId('resumed-reset'),
+        { cwd: harness.cwd },
+        { seed: updatedEvents },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )).agent
     await runTurn(harness.ctx, reset, 'resumed reset')
     const resetMessages = memoryMessages(await reset.session.readEvents())
     expect(resetMessages).toHaveLength(3)

@@ -17,7 +17,7 @@ import type {
   ModelSelectionProjectionState,
   InboxTarget,
   PreStepDecision,
-  RequestErrorAction,
+  RequestFinishAction,
 } from '@deepseek-ai/dsh-agent'
 import { AgentModel, agentEvents, assembleContextFor, fallbackSwitchNotice } from '@deepseek-ai/dsh-agent'
 import type {
@@ -226,6 +226,11 @@ export class ReactLoopAgent implements Agent {
 
   inject(input: UserMessage): void {
     this.send(input, 'next-step', false)
+  }
+
+  wake(): void {
+    if (!this.inbox.hasPending || this.lifetimeSignal.aborted) return
+    this.wakeDriver(this.phase.kind !== 'idle' && this.phase.abort.signal.aborted)
   }
 
   cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
@@ -636,7 +641,11 @@ export class ReactLoopAgent implements Agent {
         (frame) => { this.dispatch.emit('agent/assistant-stream', { frame }) },
       )
       let started = false
+      let action: RequestFinishAction
+      const chainState = this.turnChain?.turn === turn ? this.turnChain : undefined
+      const chainActive = chainState !== undefined && this.chainStillActive(chainState)
       try {
+        const startTime = Date.now()
         const stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request)
         signal.throwIfAborted()
         live.start()
@@ -645,9 +654,40 @@ export class ReactLoopAgent implements Agent {
           signal.throwIfAborted()
           live.push(chunk)
         }
+        const endTime = Math.max(startTime, Date.now())
+        signal.throwIfAborted()
+        const finish = live.finish
+        if (finish.kind === 'error' || finish.kind === 'aborted') {
+          live.settle(
+            'assistant/attempt',
+            () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
+          )
+        }
+        action = await this.dispatch.waterfall(
+          'agent/request-finish', {
+            turn,
+            step,
+            attemptId: live.attemptId,
+            config,
+            reason: finish,
+            ...live.usage === undefined ? {} : { usage: live.usage },
+            startTime,
+            endTime,
+            retryPolicy: preparedCall?.retryPolicy,
+            signal,
+            ...(chainActive
+              ? {
+                fallbackChain: {
+                  ...chainState.chain.retryLimit === undefined ? {} : { retryLimit: chainState.chain.retryLimit },
+                },
+              }
+              : {}),
+          },
+          () => Promise.resolve<RequestFinishAction>(undefined),
+        )
         signal.throwIfAborted()
       } catch (error: unknown) {
-        if (!started) throw error
+        if (!started || live.ended) throw error
         try {
           if (signal.aborted) {
             const content = live.interruptedBlocks()
@@ -689,41 +729,28 @@ export class ReactLoopAgent implements Agent {
         throw error
       }
       try {
+        if (action?.kind === 'retry') {
+          if (!live.ended) {
+            live.settle(
+              'assistant/attempt',
+              () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
+            )
+          }
+          signal.throwIfAborted()
+          // A manual selection made while the provider waited is a recovery
+          // boundary: let it win instead of retrying the stale chain entry.
+          const attemptFinish = live.finish
+          if ((attemptFinish.kind === 'error' || attemptFinish.kind === 'aborted')
+            && chainState !== undefined
+            && !this.chainStillActive(chainState)) {
+            throw LlmError.fromFailure(attemptFinish.failure)
+          }
+          await action.beforeResend?.()
+          signal.throwIfAborted()
+          continue
+        }
         const finish = live.finish
         if (finish.kind === 'error' || finish.kind === 'aborted') {
-          live.settle(
-            'assistant/attempt',
-            () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-          )
-          const chainState = this.turnChain?.turn === turn ? this.turnChain : undefined
-          const chainActive = chainState !== undefined && this.chainStillActive(chainState)
-          const action = await this.dispatch.waterfall(
-            'agent/request-error', {
-              turn,
-              step,
-              provider: request.provider,
-              failure: finish.failure,
-              retryPolicy: preparedCall?.retryPolicy,
-              signal,
-              ...chainActive
-                ? {
-                  fallbackChain: {
-                    ...chainState.chain.retryLimit === undefined ? {} : { retryLimit: chainState.chain.retryLimit },
-                  },
-                }
-                : {},
-            },
-            () => Promise.resolve<RequestErrorAction>(undefined),
-          )
-          signal.throwIfAborted()
-          if (action?.kind === 'retry') {
-            // A manual selection made while the provider waited is a recovery
-            // boundary: let it win instead of retrying the stale chain entry.
-            if (chainState !== undefined && !this.chainStillActive(chainState)) {
-              throw LlmError.fromFailure(finish.failure)
-            }
-            continue
-          }
           if (chainActive
             && this.chainStillActive(chainState)
             && isAvailabilityFailureCode(finish.failure.code)) {

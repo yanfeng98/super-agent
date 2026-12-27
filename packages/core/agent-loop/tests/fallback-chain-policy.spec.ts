@@ -412,7 +412,10 @@ describe('fallback availability failures', () => {
       { provider: 'beta', model: 'second' },
     ]), adapter)
     const agent = await createAgent(ctx, 'always-downstream-error')
-    ctx.on('agent/request-error', () => { throw new Error('downstream recovery failed') })
+    ctx.on('agent/request-finish', ({ reason }, next) => {
+      if (reason.kind !== 'error' && reason.kind !== 'aborted') return next()
+      throw new Error('downstream recovery failed')
+    })
     send(agent, 'do it')
     await agent.whenIdle()
 
@@ -725,7 +728,7 @@ describe('fallback destination preparation and manual override', () => {
       { provider: 'beta', model: 'second' },
     ]), adapter)
     const agent = await createAgent(ctx, 'manual-ordinary-override')
-    ctx.on('agent/request-error', async (_payload, next) => {
+    ctx.on('agent/request-finish', async (_payload, next) => {
       const decision = await next()
       agent.model.select({ provider: 'alpha', model: 'manual' })
       return decision
@@ -764,7 +767,7 @@ describe('fallback destination preparation and manual override', () => {
       { provider: 'beta', model: 'second' },
     ], 2), adapter)
     const agent = await createAgent(ctx, 'manual-during-retry')
-    ctx.on('agent/request-error', async (_payload, next) => {
+    ctx.on('agent/request-finish', async (_payload, next) => {
       const decision = await next()
       agent.model.select({ provider: 'alpha', model: 'manual' })
       return decision

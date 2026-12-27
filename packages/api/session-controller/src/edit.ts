@@ -627,6 +627,14 @@ export class SessionEditCommand {
     } catch (error: unknown) {
       this.ctx.logger.warn(`session edit: search index purge for "${sessionId}" failed: ${String(error)}`)
     }
+    const sessionSearch = this.ctx.get('sessionSearch')
+    if (sessionSearch !== undefined) {
+      try {
+        await sessionSearch.invalidateSession(sessionId)
+      } catch (error: unknown) {
+        this.ctx.logger.warn(`session edit: full-text search index refresh for "${sessionId}" failed: ${String(error)}`)
+      }
+    }
   }
 
   /**

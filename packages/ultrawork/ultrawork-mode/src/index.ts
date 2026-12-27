@@ -32,7 +32,7 @@ import { ULTRAWORK_DONE } from './names.ts'
 import { statusReport, statusText } from './prompt.ts'
 import type { UltraworkUnitState } from './types.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /** A committed user switch of ultrawork mode, narrated as a one-line notice. */
     'ultrawork-mode': { kind: 'ultrawork-mode' } & ContextFormed

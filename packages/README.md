@@ -62,9 +62,9 @@ Every package lives in exactly one group; new packages join existing groups, and
 | [`attachment/`](attachment/README.md) | Durable attachment identity, validation, local content-addressed storage |
 | [`spill/`](spill/README.md) | Spill capability family: storage seam, local impl, tool-result spill policy |
 | [`todo/`](todo/README.md) | The model-facing `todo_write` tool and opt-in stale-list update reminders |
-| [`persistent/`](persistent/README.md) | Persistent continuation mode: a logged opt-in session mode with a bounded run, a direct command, bounded wait/completion actions and an automatic continuation driver |
+| [`persistent/`](persistent/README.md) | Persistent continuation mode: logged opt-in session mode with bounded runs, wait/completion actions and automatic continuation |
 | [`plan/`](plan/README.md) | Plan collaboration state with a direct entry command and reviewed exit |
-| [`ultrawork/`](ultrawork/README.md) | Opt-in per-agent thorough work mode entered with `/ultrawork`, with a bundled directive and logged state |
+| [`ultrawork/`](ultrawork/README.md) | Opt-in per-agent thorough work mode with `/ultrawork`, a bundled directive and logged state |
 | [`preset/`](preset/README.md) | Per-session agent composition from preset `cordis.yml` files |
 | [`guard/`](guard/README.md) | Loop-hygiene guards: advisory repeat-call reminders, the `tools/execute` deadline enforcer, and tool failure-recovery advice |
 | [`bundle/`](bundle/README.md) | Installable `dsh --profile` patch layers |
@@ -72,6 +72,7 @@ Every package lives in exactly one group; new packages join existing groups, and
 | [`mcp/`](mcp/README.md) | External Model Context Protocol servers exposed as native tools |
 | [`session/`](session/README.md) | Durable session data plane: persistence seam + backends, projection seam, log-backed titles, session reporting |
 | [`session-query/`](session-query/README.md) | Session retrieval family: logical corpus, bounded reads, lineage, semantic filtering, SQLite full-text search |
+| [`session-search/`](session-search/README.md) | Session full-text search seam and indexing backends |
 | [`settings/`](settings/README.md) | User-settings seam + file-backed provider |
 | [`credentials/`](credentials/README.md) | Credential-reference and credential-record seam + env-over-`.env` provider + authorization flows that ask a human |
 | [`account/`](account/README.md) | DeepSeek account sign-in and Host-only request credentials |

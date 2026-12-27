@@ -141,6 +141,7 @@ export const sessionWorld: RemoteTable = {
     'session/edit': ok({ accepted: true }),
     'session/cancel': ok({ accepted: true }),
     'session/updateQueue': ok({ accepted: true }),
+    'session/resumeQueue': ok({ accepted: true }),
     'session/rename': ok({ title: 'fk-renamed', seq: 0 }),
     'session/delete': ok({ deleted: true }),
     'session/attachment': ok({

@@ -6,10 +6,10 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import type { Context, Events } from '@deepseek-ai/cordis'
+import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
-import type { Agent, RequestErrorAction } from '@deepseek-ai/dsh-agent'
+import type { Agent, RequestFinishAction, RequestFinishPayload } from '@deepseek-ai/dsh-agent'
 import { isAvailabilityFailureCode, isConnectionFailureCode, isQuotaFailureCode, resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
 import type {
   LlmFailure, ResolvedConnectionRetryPolicy, ResolvedNormalRetryPolicy, ResolvedRetryBackoff, ResolvedRetryPolicy,
@@ -47,11 +47,11 @@ export interface RetryInternals {
 }
 
 type DownstreamOutcome =
-  | { readonly type: 'decision'; readonly decision: RequestErrorAction }
+  | { readonly type: 'decision'; readonly decision: RequestFinishAction }
   | { readonly type: 'error'; readonly error: unknown }
 
 async function settleDownstream(
-  next: () => Promise<RequestErrorAction>,
+  next: () => Promise<RequestFinishAction>,
 ): Promise<DownstreamOutcome> {
   try {
     return { type: 'decision', decision: await next() }
@@ -167,9 +167,9 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
   })
   const random = internals.random ?? Math.random
   const lifetime = new AbortController()
-  const active = new Set<Promise<RequestErrorAction>>()
+  const active = new Set<Promise<RequestFinishAction>>()
 
-  function track(operation: Promise<RequestErrorAction>): Promise<RequestErrorAction> {
+  function track(operation: Promise<RequestFinishAction>): Promise<RequestFinishAction> {
     const tracked = operation.finally(() => active.delete(tracked))
     active.add(tracked)
     return tracked
@@ -188,7 +188,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     delayMs: number,
     maxRetries: number | undefined,
     signal: AbortSignal,
-  ): Promise<RequestErrorAction> {
+  ): Promise<RequestFinishAction> {
     const fusedSignal = AbortSignal.any([signal, lifetime.signal])
     const eventData: LlmRetryEventData = {
       retryId,
@@ -209,9 +209,11 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
   }
 
   async function recover(
-    { agent, turn, step, provider, failure, retryPolicy: policy, signal, fallbackChain }: Parameters<Events['agent/request-error']>[0],
-    next: () => Promise<RequestErrorAction>,
-  ): Promise<RequestErrorAction> {
+    { agent, turn, step, config: { provider }, reason, retryPolicy: policy, signal, fallbackChain }: RequestFinishPayload,
+    next: () => Promise<RequestFinishAction>,
+  ): Promise<RequestFinishAction> {
+    if (reason.kind !== 'error' && reason.kind !== 'aborted') return next()
+    const { failure } = reason
     if (policy === undefined) return next()
     const llmRetryProjectionHandle = await projectionReady
     if (signal.aborted || ctx.fiber.uid === null || lifetime.signal.aborted) return
@@ -240,7 +242,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     }
     // Always mode already settled its downstream recovery; reuse that outcome
     // instead of invoking the waterfall's next callback twice.
-    const delegate = async (): Promise<RequestErrorAction> => {
+    const delegate = async (): Promise<RequestFinishAction> => {
       if (alwaysDownstream === undefined) return next()
       if (alwaysDownstream.type === 'error') throw alwaysDownstream.error
       return alwaysDownstream.decision
@@ -307,9 +309,9 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
     )
   }
 
-  const disposeListener = ctx.on('agent/request-error', (
+  const disposeListener = ctx.on('agent/request-finish', (
     payload,
-    next: () => Promise<RequestErrorAction>,
+    next: () => Promise<RequestFinishAction>,
   ) => {
     return track(recover(payload, next))
   })

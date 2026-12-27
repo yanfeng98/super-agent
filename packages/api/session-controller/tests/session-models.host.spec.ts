@@ -171,6 +171,7 @@ async function harness(logged?: {
     runMaintenance: async () => { throw new Error('unexpected maintenance') },
     send: vi.fn(),
     inject: vi.fn(),
+    wake: vi.fn(),
     cancel: vi.fn(),
     followup: vi.fn(),
     steer: vi.fn(),
@@ -449,7 +450,8 @@ describe('Web session model selection', () => {
       cwd: '/tmp',
     })
     ctx.agents.setFactory({
-      async createAgent(ownerCtx, options) {
+      async start(ownerCtx, options) {
+        if (options.kind !== 'create') throw new Error('expected a new Session')
         const session = await createLiveSession(ctx, { id: options.sessionId })
         const agentOptions = options.agentOptions ?? {}
         const projection = await ownerCtx.sessionProjections.register(modelSelectionProjectionDefinition)
@@ -459,8 +461,6 @@ describe('Web session model selection', () => {
         await registerTestAgent(ctx, agent)
         return { agent, dispose: () => Promise.resolve() }
       },
-      resume: () => Promise.reject(new Error('unexpected resume')),
-      createFromData: () => Promise.reject(new Error('unexpected createFromData')),
     })
     const first = expectValue(await remote.create({ cwd: '/tmp' }))
     const second = expectValue(await remote.create({ cwd: '/tmp' }))
@@ -891,7 +891,8 @@ describe('Session fallback-chain model selection', () => {
       cwd: '/tmp',
     })
     ctx.agents.setFactory({
-      async createAgent(ownerCtx, options) {
+      async start(ownerCtx, options) {
+        if (options.kind !== 'create') throw new Error('expected a new Session')
         const session = await createLiveSession(ctx, { id: options.sessionId })
         const agentOptions = options.agentOptions ?? {}
         const projection = await ownerCtx.sessionProjections.register(modelSelectionProjectionDefinition)
@@ -901,8 +902,6 @@ describe('Session fallback-chain model selection', () => {
         await registerTestAgent(ctx, agent)
         return { agent, dispose: () => Promise.resolve() }
       },
-      resume: () => Promise.reject(new Error('unexpected resume')),
-      createFromData: () => Promise.reject(new Error('unexpected createFromData')),
     })
     const created = expectValue(await remote.create({ cwd: '/tmp' }))
     const agent = ctx.agents.get(created.sessionId)!

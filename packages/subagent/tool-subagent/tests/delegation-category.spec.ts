@@ -237,7 +237,7 @@ describe('delegation category prompt composition and independence', () => {
     await mock.mountScriptedProvider(ctx, {
       name: 'custom-spawn',
       capabilities: {
-        agentOptions: true, agentPreset: true, outputSchema: true, depthLimit: true,
+        agentOptions: true, agentPreset: true, depthLimit: true,
         delegationCategories: true,
       },
       onStart: (request) => { seen.push(request) },
@@ -316,9 +316,7 @@ describe('delegation category real spawn integration', () => {
     // Completion notices can wake the parent; script enough replies for both children and parent turns.
     const adapter = new MockAdapter(Array.from({ length: 10 }, () => textResponse('done')))
     ctx.llm.registerAdapter(['mock'], adapter)
-    const parent = await ctx.agentLoop.create(brandString<SessionId>('category-spawn-parent'), {
-      provider: 'mock', model: 'parent-model',
-    })
+    const parent = (await ctx.agents.create({ sessionId: brandString<SessionId>('category-spawn-parent'), agentOptions: { provider: 'mock', model: 'parent-model' } })).agent
     const children: SessionId[] = []
     const ended = new Set<SessionId>()
     ctx.on('subagent/start', (info) => {
@@ -399,9 +397,7 @@ describe('delegation category real spawn integration', () => {
     await ctx.plugin(tool, { provider: 'spawn' })
     const adapter = new MockAdapter(Array.from({ length: 10 }, () => textResponse('done')))
     ctx.llm.registerAdapter(['mock'], adapter)
-    const parent = await ctx.agentLoop.create(brandString<SessionId>('category-independence-spawn-parent'), {
-      provider: 'mock', model: 'parent-model',
-    })
+    const parent = (await ctx.agents.create({ sessionId: brandString<SessionId>('category-independence-spawn-parent'), agentOptions: { provider: 'mock', model: 'parent-model' } })).agent
     const children: { id: SessionId; session: Session }[] = []
     ctx.on('subagent/start', (info) => {
       if (info.provider !== 'spawn' || children.some(child => child.id === info.id)) return

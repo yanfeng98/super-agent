@@ -159,7 +159,7 @@ describe('agent-loop delivery', () => {
       textResponse('done'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('a-tool-recovery'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('a-tool-recovery'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'fix it' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
     const events = agent.session.snapshotEvents()

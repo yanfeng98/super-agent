@@ -301,7 +301,8 @@ describe('ApiSession Agent lifecycle for deletion', () => {
     tempDirs.push(cwd)
     const deleting = brandString<SessionId>('deleting-create')
     agents.beginDeletion(deleting)
-    const create = vi.spyOn(ctx.agents, 'create').mockImplementation(async (options) => {
+    const create = vi.spyOn(ctx.agents, 'create').mockImplementation(async (options = {}) => {
+      if (options.sessionId === undefined) throw new Error('expected a Session id')
       const session = await createLiveSession(ctx, { id: options.sessionId, meta: { cwd } })
       return {
         agent: { id: session.id, session, status: 'idle', ctx } as Agent,
@@ -327,7 +328,8 @@ describe('ApiSession Agent lifecycle for deletion', () => {
     const observation = Promise.withResolvers<never>()
     const observe = vi.spyOn(ctx.sessionQuery, 'observeSession').mockReturnValue(observation.promise)
     const dispose = vi.fn(() => Promise.resolve())
-    vi.spyOn(ctx.agents, 'create').mockImplementation(async (options) => {
+    vi.spyOn(ctx.agents, 'create').mockImplementation(async (options = {}) => {
+      if (options.sessionId === undefined) throw new Error('expected a Session id')
       const session = await createLiveSession(ctx, { id: options.sessionId, meta: { cwd } })
       return { agent: { id: session.id, session, status: 'idle', ctx } as Agent, dispose }
     })

@@ -14,7 +14,6 @@ import type {} from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { Scoped } from '@deepseek-ai/dsh-scope'
-import { assertObjectJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { ContentBlock, FallbackChainId, MessageId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { isFallbackChainChoice } from '@deepseek-ai/dsh-llm'
 import type { Agent, ModelChoice } from '@deepseek-ai/dsh-agent'
@@ -89,7 +88,6 @@ export type {
   OneShotSubagentDescriptorData,
   SubagentDescriptorData,
 } from './descriptor.ts'
-export { STRUCTURED_OUTPUT_TOOL } from './structured.ts'
 export { SubagentError, type SubagentErrorCode } from './error.ts'
 export { assertSubagentMaxDepth, delegationDepthOf } from './depth.ts'
 export {
@@ -97,7 +95,6 @@ export {
   applyChildComposition,
   captureDelegatedPolicyOverrides,
   childSessionMeta,
-  parentAgentOptionsForDelegation,
   resolveChildAgentOptions,
   resolveChildDepth,
   SubagentDepthError,
@@ -261,7 +258,6 @@ export class SubagentRuntime extends TypertRemoteService {
     if (this.ctx.get('agents')?.get(spec.parent.id) !== spec.parent) {
       throw new SubagentError('subagent creation requires the exact live parent agent', 'UNAUTHORIZED')
     }
-    if (spec.outputSchema !== undefined) assertObjectJsonSchema(spec.outputSchema)
     if (provider.continuable === true) {
       return manager.startLocal(spec, () => {
         this.assertProviderCurrent(provider)
@@ -653,7 +649,6 @@ export class SubagentRuntime extends TypertRemoteService {
     }
     const needs: { when: boolean; cap: keyof SubagentCapabilities }[] = [
       { when: request.agentOptions !== undefined, cap: 'agentOptions' },
-      { when: request.outputSchema !== undefined, cap: 'outputSchema' },
       { when: request.maxDepth !== undefined, cap: 'depthLimit' },
     ]
     for (const { when, cap } of needs) {

@@ -23,6 +23,7 @@ import type {
   CreateTeamRequest,
   CreateTeamTaskRequest,
   NamedTeamDefinition,
+  Options,
   TeamConfigDefinition,
   TeamBoundaries,
   TeamBroadcastResult,
@@ -47,6 +48,9 @@ declare module '@deepseek-ai/cordis' {
     agentTeams: TeamService
   }
 }
+
+/** Plain options for direct construction or live settings supplied by Cordis. */
+export type TeamServiceConfig = Options | Config
 
 const DEFAULT_MAX_TASKS = 256
 /** Bound limits plus the wall-clock anchor for one live Team root. */
@@ -106,7 +110,7 @@ export class TeamService extends TypertRemoteService {
   /** Limits bound to a live root; the root Agent keys the entry so disposal drops it. */
   private readonly guards = new WeakMap<Agent, Boundaries>()
 
-  constructor(ctx: Context, config: Config = TeamService.Config()) {
+  constructor(ctx: Context, config: TeamServiceConfig = TeamService.Config()) {
     super(ctx, 'agentTeams')
     for (const key of REMOVED_CONFIG_KEYS) {
       if (Object.hasOwn(config, key)) {
@@ -116,9 +120,18 @@ export class TeamService extends TypertRemoteService {
         )
       }
     }
-    this.maxTasks = positiveLimit('maxTasks', config.maxTasks)
-    this.config = config
-    parseConfiguredDefinitions(config.definitions.get())
+    const resolved: Config = {
+      maxTasks: positiveLimit('maxTasks', config.maxTasks ?? DEFAULT_MAX_TASKS),
+      defaultEnabled: typeof config.defaultEnabled === 'boolean' || config.defaultEnabled === undefined
+        ? TeamService.Config({ defaultEnabled: config.defaultEnabled ?? false }).defaultEnabled
+        : config.defaultEnabled,
+      definitions: typeof config.definitions === 'string' || config.definitions === undefined
+        ? TeamService.Config({ definitions: config.definitions ?? '[]' }).definitions
+        : config.definitions,
+    }
+    this.maxTasks = resolved.maxTasks
+    this.config = resolved
+    parseConfiguredDefinitions(this.config.definitions.get())
     ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
     ctx.on('internal/config', (fiber, next) => {
       const raw: unknown = next()

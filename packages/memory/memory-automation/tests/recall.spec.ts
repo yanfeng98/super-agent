@@ -516,23 +516,26 @@ describe('recall sidecar candidate gating and delivery', () => {
     expect(harness.adapter.judgeRequests).toHaveLength(2)
 
     const inherited = await parent.session.readEvents()
-    const fork = (await harness.ctx.agents.create({
-      sessionId: sessionId('fork'),
-      seed: inherited,
-      inheritedEventCount: SessionLogOffset(inherited.length),
-      meta: { cwd: harness.cwd, isSeeded: true, parentSession: parent.session.id },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })).agent
+    const fork = (await harness.ctx.agents.createFromData(
+      await harness.ctx.sessionData.create(
+        sessionId('fork'),
+        { cwd: harness.cwd, isSeeded: true, parentSession: parent.session.id },
+        { seed: inherited, inheritedEventCount: SessionLogOffset(inherited.length) },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )).agent
     await runTurn(harness.ctx, fork, 'publish release')
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(harness.adapter.judgeRequests).toHaveLength(2)
 
-    const resumed = (await harness.ctx.agents.create({
-      sessionId: sessionId('resumed'),
-      seed: inherited,
-      meta: { cwd: harness.cwd },
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })).agent
+    const resumed = (await harness.ctx.agents.createFromData(
+      await harness.ctx.sessionData.create(
+        sessionId('resumed'),
+        { cwd: harness.cwd },
+        { seed: inherited },
+      ),
+      { agentOptions: { provider: 'mock', model: 'mock' } },
+    )).agent
     await runTurn(harness.ctx, resumed, 'publish release')
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(harness.adapter.judgeRequests).toHaveLength(2)

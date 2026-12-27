@@ -14,7 +14,7 @@
  *
  * `dsh-connect-atomcode` does the same thing with `'atomcode-bridge'`.
  */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'codebuddy-bridge': {
       kind: 'codebuddy-bridge'

@@ -40,7 +40,6 @@ describe('product-provider public Loader composition', () => {
           capabilities: {
             agentOptions: false,
             agentPreset: false,
-            outputSchema: false,
             depthLimit: false,
             delegationCategories: false,
           },
@@ -51,7 +50,6 @@ describe('product-provider public Loader composition', () => {
           capabilities: {
             agentOptions: false,
             agentPreset: false,
-            outputSchema: false,
             depthLimit: false,
             delegationCategories: false,
           },
@@ -62,7 +60,6 @@ describe('product-provider public Loader composition', () => {
           capabilities: {
             agentOptions: false,
             agentPreset: false,
-            outputSchema: false,
             depthLimit: false,
             delegationCategories: false,
           },
@@ -73,7 +70,6 @@ describe('product-provider public Loader composition', () => {
           capabilities: {
             agentOptions: false,
             agentPreset: false,
-            outputSchema: false,
             depthLimit: false,
             delegationCategories: false,
           },

@@ -157,8 +157,11 @@ describe('web e2e: in-place message edit from the Chat view', () => {
   })
 
   async function searchSessions(query: string): Promise<readonly SessionId[]> {
-    const result = await scaffold.ctx.sessionController.search({ query }, new AbortController().signal)
-    return result.items.map(item => item.sessionId)
+    const ids: SessionId[] = []
+    for await (const frame of scaffold.ctx.sessionController.searchStream({ query }, new AbortController().signal)) {
+      if (frame.type === 'matches') ids.push(...frame.items.map(item => item.sessionId))
+    }
+    return ids
   }
 
   it.skipIf(MODE === 'record')('replaces the middle message in place and keeps one row, one bubble, and one new Turn', async () => {

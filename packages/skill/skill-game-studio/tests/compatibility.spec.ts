@@ -63,6 +63,7 @@ async function agentFor(ctx: Context): Promise<Agent> {
     cancel() {},
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
+    wake: () => {},
   }
 }
 

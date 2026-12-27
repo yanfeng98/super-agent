@@ -1,9 +1,11 @@
 /** Destructive in-place Session edit over the real AgentLoop, JSONL storage and SQLite search. */
+import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { MessageId } from '@deepseek-ai/dsh-llm'
+import SqliteSessionSearch from '@deepseek-ai/dsh-session-search-sqlite'
 import { buildSessionHeader, type SessionId } from '@deepseek-ai/dsh-session'
 import { SessionPersistenceBusyError, SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import SessionStore from '@deepseek-ai/dsh-session-store'
@@ -28,8 +30,12 @@ async function setup(options: SetupOptions) {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx)
-  await mountTestPersistence(ctx)
+  const sessionsRoot = await mountTestPersistence(ctx)
   await ctx.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
+  await ctx.plugin(SqliteSessionSearch, {
+    warmup: false,
+    indexPath: join(dirname(sessionsRoot), 'session-search.sqlite'),
+  })
   ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [] } as never)
   // Let the optional-persistence fiber bind the JSONL backend mounted above.
   await Promise.resolve()
@@ -57,6 +63,14 @@ function edit(sessionId: SessionId, messageId: string, id: string, text: string)
 }
 
 /** Create one ordinary Session through the Controller so it owns the Agent handle. */
+async function searchHits(remote: Awaited<ReturnType<typeof createSessionTestRemote>>, query: string) {
+  const items: { readonly sessionId: SessionId }[] = []
+  for await (const frame of remote.searchStream({ query }, new AbortController().signal)) {
+    if (frame.type === 'matches') items.push(...frame.items)
+  }
+  return items
+}
+
 async function open(remote: Awaited<ReturnType<typeof createSessionTestRemote>>, ctx: Context, id: SessionId) {
   const created = await remote.create({ sessionId: id, cwd: process.cwd() })
   expect(created).toEqual({ ok: true, value: { sessionId: id } })
@@ -131,11 +145,7 @@ it('replaces a middle message in place and admits exactly one corrected Turn', a
   } as never)
   const rowsBefore = await remote.list({})
   expect(rowsBefore.ok && rowsBefore.value.items.map(item => item.sessionId)).toContain(sessionId)
-  expect((await remote.search({ query: 'third question' })).ok).toBe(true)
-  expect((await remote.search({ query: 'third question' }))).toMatchObject({
-    ok: true,
-    value: { items: [{ sessionId }] },
-  })
+  expect((await searchHits(remote, 'third question')).map(item => item.sessionId)).toContain(sessionId)
 
   const result = await remote.edit(edit(sessionId, target.id, 'edit-1', 'corrected question'))
 
@@ -178,12 +188,8 @@ it('replaces a middle message in place and admits exactly one corrected Turn', a
   expect(latestUser).not.toContain('third question')
   const rowsAfter = await remote.list({})
   expect(rowsAfter.ok && rowsAfter.value.items.map(item => item.sessionId)).toContain(sessionId)
-  expect((await remote.search({ query: 'third question' })).ok).toBe(true)
-  expect((await remote.search({ query: 'third question' }))).toMatchObject({ ok: true, value: { items: [] } })
-  expect((await remote.search({ query: 'corrected question' }))).toMatchObject({
-    ok: true,
-    value: { items: [{ sessionId }] },
-  })
+  expect((await searchHits(remote, 'third question')).map(item => item.sessionId)).not.toContain(sessionId)
+  expect((await searchHits(remote, 'corrected question')).map(item => item.sessionId)).toContain(sessionId)
 })
 
 it('restarts a Session from its edited first message', async () => {
@@ -560,10 +566,8 @@ it('edits a message inside a fork inherited prefix and continues from the correc
   expect(latestUser).toContain('corrected question')
   expect(latestUser).not.toContain('second question')
   expect(latestUser).not.toContain('third question')
-  const secondHits = await remote.search({ query: 'second question' })
-  expect(secondHits.ok && secondHits.value.items.map(item => item.sessionId)).not.toContain(childId)
-  const correctedHits = await remote.search({ query: 'corrected question' })
-  expect(correctedHits.ok && correctedHits.value.items.map(item => item.sessionId)).toContain(childId)
+  expect((await searchHits(remote, 'second question')).map(item => item.sessionId)).not.toContain(childId)
+  expect((await searchHits(remote, 'corrected question')).map(item => item.sessionId)).toContain(childId)
 
   // Own-history edits in the same fork keep the rewritten inherited cut intact.
   expect((await remote.prompt(prompt(childId, 'p4', 'later own question'))).ok).toBe(true)

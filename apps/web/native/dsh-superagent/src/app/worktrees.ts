@@ -5,6 +5,7 @@
  * module only derives them from a Ticket's Execution and the checkout.
  * @module @deepseek-ai/dsh-superagent/src/app/worktrees
  */
+import { stat } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionWorkspaceGroup } from '@deepseek-ai/dsh-api-session-controller'
 import type { Session } from '@deepseek-ai/dsh-session'
@@ -12,12 +13,18 @@ import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import type { Ticket } from '../core/index.ts'
 
-/** The registered Workspace at `directory`, matched through the canonical path the registry stores. */
+/** The registered Workspace at `directory`, matched through the canonical main directory of its default environment. */
 async function workspaceAt(ctx: Context, directory: string): Promise<Workspace | undefined> {
   const registry = ctx.get('workspaceRegistry')
   if (registry === undefined || directory === '') return undefined
   const canonical = await realpathNormalize(directory).catch(() => directory)
-  return registry.list().find(workspace => workspace.path === canonical)
+  return registry.list().find(workspace =>
+    registry.environments.mainDirectory(workspace.defaultEnvironmentId) === canonical)
+}
+
+/** Whether the workspace checkout directory still exists. */
+async function directoryExists(directory: string): Promise<boolean> {
+  return stat(directory).then(entry => entry.isDirectory(), () => false)
 }
 
 /** The registered Workspace at `root`, matched through the canonical path the registry stores. */
@@ -76,7 +83,7 @@ export async function adoptWorktrees(
     if (directory === undefined) continue
     const workspace = await workspaceAt(ctx, directory)
     if (workspace === undefined) continue
-    if (await workspace.status() === 'missing-dir') {
+    if (!await directoryExists(directory)) {
       if (!ticket.ended) continue
       await registry.delete(workspace.id)
       adopted++
@@ -105,7 +112,7 @@ export async function presentWorktree(ctx: Context, ticket: Ticket, active: bool
   if (registry === undefined || directory === undefined) return
   const workspace = await workspaceAt(ctx, directory)
   if (workspace?.worktree === undefined) return
-  if (!active && await workspace.status() === 'missing-dir') {
+  if (!active && !await directoryExists(directory)) {
     await registry.delete(workspace.id)
     return
   }
@@ -191,9 +198,10 @@ export function ticketSessionGroup(ticket: Ticket, path: string): SessionWorkspa
  * @returns whether a newer group was appended.
  */
 export async function groupTicketSession(ctx: Context, ticket: Ticket, session: Session): Promise<boolean> {
+  const registry = ctx.get('workspaceRegistry')
   const workspace = await sessionGroupWorkspace(ctx, ticket)
-  if (workspace === undefined) return false
-  const next = ticketSessionGroup(ticket, workspace.path)
+  if (registry === undefined || workspace === undefined) return false
+  const next = ticketSessionGroup(ticket, registry.environments.mainDirectory(workspace.defaultEnvironmentId))
   const current = ctx.sessionController.workspaceGroupOf(session)
   if (current?.path === next.path && current.role === next.role && current.merged === next.merged
     && current.outcome === next.outcome) return false

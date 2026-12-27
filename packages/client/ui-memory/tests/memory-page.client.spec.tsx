@@ -20,6 +20,7 @@ const revisionB = 'b'.repeat(40)
 
 const currentWorkspace: WorkspaceView = {
   workspaceId: 'ws-current' as WorkspaceView['workspaceId'],
+  defaultEnvironmentId: 'env-current' as WorkspaceView['defaultEnvironmentId'],
   path: '/repo/current',
   title: 'Current Repo',
   sessionIds: ['session-main' as WorkspaceView['sessionIds'][number]],
@@ -28,6 +29,7 @@ const currentWorkspace: WorkspaceView = {
 }
 const otherWorkspace: WorkspaceView = {
   workspaceId: 'ws-other' as WorkspaceView['workspaceId'],
+  defaultEnvironmentId: 'env-other' as WorkspaceView['defaultEnvironmentId'],
   path: '/repo/other',
   title: 'Other Repo',
   sessionIds: [],

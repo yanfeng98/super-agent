@@ -25,6 +25,11 @@ function context() {
   return { ctx, registry }
 }
 
+/** Find the Workspace whose default environment main directory is `directory`. */
+function workspaceIn(registry: ReturnType<typeof workspaceRegistryStub>, directory: string) {
+  return registry.list().find(candidate => registry.environments.mainDirectory(candidate.defaultEnvironmentId) === directory)
+}
+
 const directory = async (name: string): Promise<string> => {
   const parent = await mkdtemp(join(tmpdir(), 'dsh-superagent-worktree-'))
   tickets.push(parent)
@@ -40,7 +45,7 @@ describe('ticket worktree presentation', () => {
     const checkout = await directory('ticket')
     const parent = await registry.create(root)
     await linkWorktree(ctx, ticket(checkout, 'fix-regression-ab12'), root)
-    const workspace = registry.list().find(candidate => candidate.path === checkout)!
+    const workspace = workspaceIn(registry, checkout)!
     expect(workspace.title).toBe('Ticket title')
     expect(workspace.worktree).toEqual({ name: 'fix-regression-ab12', active: true })
     expect(workspace.parentId).toBe(parent.id)
@@ -55,15 +60,15 @@ describe('ticket worktree presentation', () => {
     const live = ticket(checkout, 'fix-regression-ab12')
     const adopt = vi.fn(async () => root)
     expect(await adoptWorktrees(ctx, [live], adopt)).toBe(1)
-    let workspace = registry.list().find(candidate => candidate.path === checkout)!
+    let workspace = workspaceIn(registry, checkout)!
     expect(workspace.worktree).toEqual({ name: 'fix-regression-ab12', active: true })
-    expect(registry.list().find(candidate => candidate.path === checkout)?.parentId).toBe(registry.list().find(candidate => candidate.path === root)?.id)
+    expect(workspaceIn(registry, checkout)?.parentId).toBe(workspaceIn(registry, root)?.id)
     // A presentation that already matches is left alone, without resolving the repository again.
     const settled = vi.fn(async () => root)
     await linkWorktree(ctx, { ...live, ended: { at: '2026-01-01T00:00:00.000Z', by: 'executor', outcome: 'completed' } }, root, false)
     expect(await adoptWorktrees(ctx, [{ ...live, ended: { at: '2026-01-01T00:00:00.000Z', by: 'executor', outcome: 'completed' } }], settled)).toBe(0)
     expect(settled).not.toHaveBeenCalled()
-    workspace = registry.list().find(candidate => candidate.path === checkout)!
+    workspace = workspaceIn(registry, checkout)!
     expect(workspace.worktree?.active).toBe(false)
   })
 
@@ -86,17 +91,17 @@ describe('ticket worktree presentation', () => {
     await linkWorktree(ctx, presented, root)
     await registry.delete(parent.id)
     await linkWorktree(ctx, presented, root)
-    expect(registry.list().find(candidate => candidate.path === checkout)?.parentId).toBe(parent.id)
+    expect(workspaceIn(registry, checkout)?.parentId).toBe(parent.id)
     const recreated = await registry.create(root)
     await linkWorktree(ctx, presented, root)
-    expect(registry.list().find(candidate => candidate.path === checkout)?.parentId).toBe(recreated.id)
+    expect(workspaceIn(registry, checkout)?.parentId).toBe(recreated.id)
   })
 
   it('keeps a checkout whose repository Workspace is not registered at the top level', async () => {
     const { ctx, registry } = context()
     const checkout = await directory('orphan')
     await linkWorktree(ctx, ticket(checkout, 'fix-regression-ab12'), undefined)
-    const workspace = registry.list().find(candidate => candidate.path === checkout)!
+    const workspace = workspaceIn(registry, checkout)!
     expect(workspace.parentId).toBeUndefined()
     expect(workspace.worktree?.active).toBe(true)
   })
@@ -109,14 +114,14 @@ describe('ticket worktree presentation', () => {
     const presented = ticket(checkout, 'fix-regression-ab12')
     await linkWorktree(ctx, presented, root)
     await presentWorktree(ctx, { ...presented, title: 'Renamed ticket' }, false)
-    let workspace = registry.list().find(candidate => candidate.path === checkout)!
+    let workspace = workspaceIn(registry, checkout)!
     expect(workspace.title).toBe('Renamed ticket')
     expect(workspace.worktree?.active).toBe(false)
     await presentWorktree(ctx, presented, true)
-    workspace = registry.list().find(candidate => candidate.path === checkout)!
+    workspace = workspaceIn(registry, checkout)!
     expect(workspace.worktree?.active).toBe(true)
     await removeWorktree(ctx, presented)
-    expect(registry.list().some(candidate => candidate.path === checkout)).toBe(false)
+    expect(workspaceIn(registry, checkout)).toBeUndefined()
   })
 
   it('drops a finished entry whose checkout directory is gone', async () => {
@@ -147,12 +152,15 @@ describe('ticket worktree presentation', () => {
       .toEqual({ path: root, role: 'ticket', merged: true })
     // A live checkout's registered parent answers even when the recorded root is unset.
     await linkWorktree(ctx, running, root)
-    expect((await sessionGroupWorkspace(ctx, running))?.path).toBe(root)
+    const linked = await sessionGroupWorkspace(ctx, running)
+    expect(linked).toBeDefined()
+    expect(registry.environments.mainDirectory(linked!.defaultEnvironmentId)).toBe(root)
     // After the checkout registration is gone, the recorded root answers.
     await removeWorktree(ctx, running)
-    expect(await sessionGroupWorkspace(ctx, { ...running, execution: { ...running.execution!, root } }))
-      .toMatchObject({ path: root })
-    expect(registry.list().map(workspace => workspace.path)).toEqual([root])
+    const recorded = await sessionGroupWorkspace(ctx, { ...running, execution: { ...running.execution!, root } })
+    expect(recorded).toBeDefined()
+    expect(registry.environments.mainDirectory(recorded!.defaultEnvironmentId)).toBe(root)
+    expect(registry.list().map(workspace => registry.environments.mainDirectory(workspace.defaultEnvironmentId))).toEqual([root])
   })
 
   it('retitles a worktree entry with its Ticket', async () => {
@@ -161,6 +169,6 @@ describe('ticket worktree presentation', () => {
     const presented = ticket(checkout, 'fix-regression-ab12')
     await linkWorktree(ctx, presented, undefined)
     await retitleWorktree(ctx, { ...presented, title: 'Renamed ticket' })
-    expect(registry.list().find(candidate => candidate.path === checkout)?.title).toBe('Renamed ticket')
+    expect(workspaceIn(registry, checkout)?.title).toBe('Renamed ticket')
   })
 })

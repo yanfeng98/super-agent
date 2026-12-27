@@ -8,6 +8,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
+import { ESCALATION_SCHEMA_FIELDS } from '@deepseek-ai/dsh-sandbox'
 import type { GenericCallView, DiffResultView, ToolResult } from '@deepseek-ai/dsh-tools'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import type { FsWriteOutcome } from '@deepseek-ai/dsh-fs'
@@ -149,7 +150,7 @@ export function applyHashlineEditTool(ctx: Context, sandbox: FsSandboxController
         },
       },
       delete: { type: 'boolean', description: 'Delete the file instead of editing; requires edits=[].' },
-      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+      ...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {},
     },
     output: {
       schema: {

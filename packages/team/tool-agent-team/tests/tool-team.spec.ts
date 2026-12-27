@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { type ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { type SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
@@ -100,7 +100,7 @@ async function setup(script: ConstructorParameters<typeof MockAdapter>[0], enabl
   const fiber = await ctx.plugin(toolTeam)
   const adapter = new MockAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const lead = await ctx.agentLoop.create(brandString<SessionId>('tool-team-lead'), { provider: 'mock', model: 'mock' }, cwd === undefined ? {} : { cwd })
+  const lead = await createTestAgent(ctx, brandString<SessionId>('tool-team-lead'), { provider: 'mock', model: 'mock' }, cwd === undefined ? {} : { cwd })
   if (enabled) await ctx.agentTeams.setEnabled(lead, true)
   return { ctx, lead, fiber, adapter }
 }
@@ -356,11 +356,12 @@ describe('dsh-tool-team', () => {
     const { ctx, lead, adapter } = await setup([textResponse('parent answer'), textResponse('fork answer')])
     await runTurn(lead, 'Parent task')
     const seed = lead.session.snapshotEvents()
-    const handle = await ctx.agents.create({
-      sessionId: brandString<SessionId>('ordinary-team-fork'),
-      seed,
-      inheritedEventCount: SessionLogOffset(seed.length),
-      meta: { parentSession: lead.id, isSeeded: true },
+    const data = await ctx.sessionData.create(
+      brandString<SessionId>('ordinary-team-fork'),
+      { parentSession: lead.id, isSeeded: true },
+      { seed, inheritedEventCount: SessionLogOffset(seed.length), signal: SIGNAL },
+    )
+    const handle = await ctx.agents.createFromData(data, {
       agentOptions: { provider: 'mock', model: 'mock' },
       signal: SIGNAL,
     })
@@ -404,11 +405,12 @@ describe('dsh-tool-team', () => {
     await waitNoAgent(ctx, teammateId)
     await using persisted = await ctx.sessionPersistence.open(teammateId, 'read')
     const { events: seed } = await persisted.read()
-    const handle = await ctx.agents.create({
-      sessionId: brandString<SessionId>('fork-from-teammate'),
-      seed,
-      inheritedEventCount: SessionLogOffset(seed.length),
-      meta: { parentSession: teammateId, isSeeded: true },
+    const data = await ctx.sessionData.create(
+      brandString<SessionId>('fork-from-teammate'),
+      { parentSession: teammateId, isSeeded: true },
+      { seed, inheritedEventCount: SessionLogOffset(seed.length), signal: SIGNAL },
+    )
+    const handle = await ctx.agents.createFromData(data, {
       agentOptions: { provider: 'mock', model: 'mock' },
       signal: SIGNAL,
     })
@@ -1316,8 +1318,9 @@ describe('dsh-tool-team', () => {
       teamId: lead.id,
       senderId: lead.id,
       message: 'sync up',
-      targetIds: expect.arrayContaining([first.childId, second.childId]),
     })
+    expect(events[0]?.data.targetIds).toContain(first.childId)
+    expect(events[0]?.data.targetIds).toContain(second.childId)
     expect(events[0]?.data.targetIds).not.toContain(lead.id)
 
     await first.dispose()
@@ -1362,7 +1365,7 @@ describe('dsh-tool-team', () => {
     } finally {
       release.resolve(undefined)
     }
-    await vi.waitFor(() => expect(member.inbox.nextStep).toHaveLength(1))
+    await vi.waitFor(() => { expect(member.inbox.nextStep).toHaveLength(1) })
     await activation.dispose()
     await waitNoAgent(ctx, activation.childId)
   })

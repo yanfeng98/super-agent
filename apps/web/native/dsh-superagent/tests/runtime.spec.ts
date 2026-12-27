@@ -63,7 +63,7 @@ let agents: Map<string, { id: string; status: string; inbox: { nextTurn: UserMes
 /** The working-directory service the Runtime moves the main Session through: the last committed directory and the calls. */
 let workingDirectory: { current: string; get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> }
 /** The Workspace registry the Runtime creates a Session within, which records the directory each creation asked for. */
-let workspaces: { create: ReturnType<typeof vi.fn>; resolveByPath: ReturnType<typeof vi.fn> }
+let workspaces: { create: ReturnType<typeof vi.fn>; resolveByPath: ReturnType<typeof vi.fn>; environments: { mainDirectory: ReturnType<typeof vi.fn> } }
 const runTool = async (sessionId: string, name: string, args: unknown) => {
   const tool = tools.get(sessionId)?.get(name)
   if (!tool) throw new Error(`Tool ${name} is not registered for ${sessionId}`)
@@ -260,7 +260,11 @@ beforeEach(async () => {
   jobs = jobRegistry()
   workingDirectory = { current: '', get: vi.fn((_session: Session) => workingDirectory.current),
     set: vi.fn(async (_agent: unknown, path: string) => { workingDirectory.current = path; return path }) }
-  workspaces = { create: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })), resolveByPath: vi.fn(async (cwd: string) => ({ id: cwd, path: cwd })) }
+  workspaces = {
+    create: vi.fn(async (cwd: string) => ({ id: cwd, defaultEnvironmentId: cwd })),
+    resolveByPath: vi.fn(async (cwd: string) => ({ id: cwd, defaultEnvironmentId: cwd })),
+    environments: { mainDirectory: vi.fn((environmentId: string) => environmentId) },
+  }
   services = { agents, dshIm: im, workingDirectory, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, sessionProjections: { summaryKeys: () => new Set(), snapshot: () => ({ asOfSeq: -1, values: { workspaceGroup: projectedWorkspaceGroup } }) }, workspaceRegistry: workspaces, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
   for (const [name, service] of Object.entries(services)) ctx.reflect.provide(name, service)
   const store = new Store(join(directory, 'orchestrator.sqlite')); seed(store); store.close()
@@ -359,7 +363,7 @@ it('does not re-register a deleted bot Workspace when grouping the orchestrator 
 })
 
 it('uses the registered canonical Workspace path when grouping the orchestrator Session', async () => {
-  workspaces.resolveByPath.mockResolvedValue({ id: 'canonical', path: '/projects/canonical' })
+  workspaces.resolveByPath.mockResolvedValue({ id: 'canonical', defaultEnvironmentId: '/projects/canonical' })
   botWorkspace = '/projects/link'
   const append = agents.get(runtime.masterId)!.session.append
   append.mockClear()

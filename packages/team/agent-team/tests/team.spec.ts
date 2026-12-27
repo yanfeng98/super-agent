@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionLogOffset, type SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -72,7 +72,7 @@ async function setup(
   const teamFiber = await ctx.plugin(TeamService, config)
   const adapter = new MockAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const lead = await ctx.agentLoop.create(brandString<SessionId>('team-root'), { provider: 'mock', model: 'mock' })
+  const lead = await createTestAgent(ctx, brandString<SessionId>('team-root'), { provider: 'mock', model: 'mock' })
   if (enabled) await ctx.agentTeams.setEnabled(lead, true)
   return { ctx, lead, adapter, storageRoot, teamFiber }
 }
@@ -145,12 +145,12 @@ describe('Tree-owned task boards', () => {
     const { ctx, lead } = await setup([], { defaultEnabled: true }, false)
     await ctx.agentTeams.createTask(lead, { subject: 'source', description: 'belongs to source' })
     await ctx.agentTeams.setEnabled(lead, false)
-    const handle = await ctx.agents.create({
-      sessionId: brandString<SessionId>('configured-fork'),
-      seed: lead.session.snapshotEvents(),
-      meta: { parentSession: lead.id, isSeeded: true },
-      inheritedEventCount: SessionLogOffset(lead.session.seq),
-    })
+    const data = await ctx.sessionData.create(
+      brandString<SessionId>('configured-fork'),
+      { parentSession: lead.id, isSeeded: true },
+      { seed: lead.session.snapshotEvents(), inheritedEventCount: SessionLogOffset(lead.session.seq) },
+    )
+    const handle = await ctx.agents.createFromData(data)
     expect(ctx.agentTeams.isEnabled(handle.agent)).toBe(true)
     expect(ctx.agentTeams.listTasks(handle.agent)).toEqual([])
     expect(handle.agent.session.ownEvents().filter(event => event.type === 'team/mode')).toHaveLength(1)
@@ -340,13 +340,12 @@ describe('Tree-owned task boards', () => {
     const alpha = (await spawn(ctx, lead, 'alpha')).childId
     await waitNoAgent(ctx, alpha)
     await ctx.agentTeams.createTask(lead, { subject: 'parent task', description: 'belongs to parent' })
-    const handle = await ctx.agents.create({
-      sessionId: brandString<SessionId>('ordinary-fork'),
-      seed: lead.session.snapshotEvents(),
-      meta: { parentSession: lead.id, isSeeded: true },
-      inheritedEventCount: SessionLogOffset(lead.session.seq),
-      agentOptions: { provider: 'mock', model: 'mock' },
-    })
+    const data = await ctx.sessionData.create(
+      brandString<SessionId>('ordinary-fork'),
+      { parentSession: lead.id, isSeeded: true },
+      { seed: lead.session.snapshotEvents(), inheritedEventCount: SessionLogOffset(lead.session.seq) },
+    )
+    const handle = await ctx.agents.createFromData(data, { agentOptions: { provider: 'mock', model: 'mock' } })
 
     expect(durable(handle.agent)).toMatchObject({ tasks: [] })
     expect(ctx.agentTeams.isEnabled(handle.agent)).toBe(false)
@@ -407,6 +406,9 @@ describe('Tree-owned task boards', () => {
     }
     const direct = new DirectTeamService(ctx)
     await direct.initialize()
+    const next = await ctx.agents.create({ sessionId: brandString<SessionId>('direct-root') })
+    expect(direct.isEnabled(next.agent)).toBe(false)
+    await next.dispose()
     expect(direct.isEnabled(lead)).toBe(false)
     await direct.setEnabled(lead, true)
     const [first, second] = await Promise.all([
@@ -854,7 +856,7 @@ describe('Task-board persistence', () => {
       agentOptions: { provider: 'mock', model: 'mock' },
       setup: (_ctx, agent) => { bindSubagentActivation(ctx, agent, lead, [lead.id, alpha.id]) },
     })).agent
-    const unrelated = await ctx.agentLoop.create(brandString<SessionId>('unrelated'), { provider: 'mock', model: 'mock' })
+    const unrelated = await createTestAgent(ctx, brandString<SessionId>('unrelated'), { provider: 'mock', model: 'mock' })
     const unbound = (await ctx.agents.create({
       sessionId: brandString<SessionId>('unbound-subagent'),
       meta: { origin: 'subagent', parentSession: lead.id },
@@ -927,9 +929,9 @@ describe('Task-board persistence', () => {
     it('binds boundaries from the root and names a breached boundary in a typed error', async () => {
       const { ctx, lead } = await setup([])
       const child = await resident(ctx, lead, 'boundary-child')
-      expect(() => ctx.agentTeams.bindBoundaries(child, { maxMembers: 2 })).toThrow('root Session')
+      expect(() => { ctx.agentTeams.bindBoundaries(child, { maxMembers: 2 }) }).toThrow('root Session')
       ctx.agentTeams.bindBoundaries(lead, { maxMembers: 2 })
-      expect(() => ctx.agentTeams.checkBoundary(lead, 'maxMembers', 2)).not.toThrow()
+      expect(() => { ctx.agentTeams.checkBoundary(lead, 'maxMembers', 2) }).not.toThrow()
 
       try {
         ctx.agentTeams.checkBoundary(child, 'maxMembers', 3)

@@ -16,6 +16,7 @@ This browser plugin registers the **Integrated capabilities** page in Settings. 
 - [Use this package](#use-this-package)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
 
 -----
 
@@ -40,3 +41,13 @@ None; this package neither assembles nor sends a provider request.
 
 - Enabling or disabling memory and workflow changes profile-level composition; a running Host applies it immediately when HMR is active and otherwise on the next start.
 - Team mode's per-session toggle remains in the model and reasoning menu; the settings switch controls the default for future sessions.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

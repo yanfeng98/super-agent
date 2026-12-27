@@ -9,7 +9,9 @@ html,body{margin:0;background:#fff;color:#222;font-family:system-ui,"PingFang SC
 ._actions_dfd505 { display: flex;
   align-items: center;
   gap: 8px;
-  height: calc(28px + var(--dsh-content-font-delta, 0px)); }
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
+  -webkit-user-select: none;
+  user-select: none; }
 ._sourceCaption_dfd505 { color: var(--dsw-alias-label-tertiary);
   font-size: var(--dsh-content-font-size-secondary, 13px);
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
@@ -21,19 +23,10 @@ html,body{margin:0;background:#fff;color:#222;font-family:system-ui,"PingFang SC
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
   color: var(--dsw-alias-label-tertiary);
   white-space: nowrap; }
-._actions_dfd505,
-  :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has(
-    ~ :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering'])
-  ) .actions { opacity: 0;
+._actions_dfd505 { opacity: 0;
     transition: opacity 80ms ease; }
 ._actions_dfd505,
-  [data-actions-reveal='hover']:focus-within .actions,
-  :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has(
-    ~ :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering'])
-  ):hover .actions,
-  :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has(
-    ~ :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering'])
-  ):focus-within .actions { opacity: 1; }
+  [data-actions-reveal='hover']:focus-within .actions { opacity: 1; }
 ._actions_dfd505:has([data-action-ongoing]) { opacity: 1; }
 ._action_dfd505 { display: inline-flex;
   align-items: center;
@@ -95,7 +88,7 @@ html,body{margin:0;background:#fff;color:#222;font-family:system-ui,"PingFang SC
   gap: 8px;
   min-width: 0;
 
-  max-width: min(calc(var(--dsh-chat-content-width, 748px) * 0.702), 82%); }
+  max-width: min(var(--dsh-chat-bubble-max-width, calc(748px * 0.702)), 82%); }
 </style></head><body><div class="chat"><div class="_userRow_0af9cc"><div class="_userStack_0af9cc"><div data-message-bubble="" data-text-interaction-source="" class="_bubble_93b26e"><span class="_root_98397e"><span class="_plainRun_22d6d5">设计评审问题：
 第 4 项：窄屏下侧栏折叠方式？A 自动隐藏 / B 固定宽度 / C 抽屉。
 第 5 项：会话列表排序？A 最近活动 / B 创建时间 / C 手动。
