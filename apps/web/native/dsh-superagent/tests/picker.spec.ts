@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { directoryPickerOf, pickDirectory, type DirectoryPicker } from '../src/client/picker.ts'
 
 /** A client context whose only service is the directory-picking namespace, read the way the panel reads it. */
-const contextOf = (namespace: unknown): Context => ({ get: (name: string) => name === 'remote.directoryPicker' ? namespace : undefined }) as unknown as Context
+const contextOf = (namespace: unknown): Context => ({ get: (name: string) => name === 'remote:directoryPicker' ? namespace : undefined }) as unknown as Context
 const pickerOf = (pick: (signal?: AbortSignal) => Promise<unknown>) => ({ pick }) as unknown as DirectoryPicker
 
 it('reads the picker namespace by its nested service name, which needs no injection', () => {

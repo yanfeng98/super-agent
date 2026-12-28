@@ -35,13 +35,13 @@ async function bench() {
     workspaceDream: vi.fn(),
   }
   ctx.provide('remote', { memory })
-  ctx.provide('remote.memory', memory)
+  ctx.provide('remote:memory', memory)
   return { ctx, slots, memory }
 }
 
 describe('ui-memory browser apply', () => {
   it('declares its services', () => {
-    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.memory'])
+    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote:memory'])
   })
 
   it('node-half apply is an intentional no-op', () => {

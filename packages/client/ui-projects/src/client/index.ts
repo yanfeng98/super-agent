@@ -37,7 +37,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 const PANEL_ID = 'projects' as MainPanelId
 
 /** Services required by the sidebar entry, the page, and the read it starts. */
-export const inject = ['slots', 'locale', 'remote', 'remote.sceneLibrary', 'remoteAccess']
+export const inject = ['slots', 'locale', 'remote', 'remote:sceneLibrary', 'remoteAccess']
 
 /**
  * Contribute the Projects entry and the page it opens while the composition provides the scene

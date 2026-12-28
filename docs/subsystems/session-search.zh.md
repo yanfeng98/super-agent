@@ -317,6 +317,16 @@ abstract stream( query: SessionSearchQuery, options?: SessionSearchOptions, ): A
 async search( query: SessionSearchQuery, options?: SessionSearchOptions, ): Promise<SessionSearchResult>
 
 /**
+ * Drop the indexed rows of one Session and re-read its stored log so later
+ * searches never return discarded events. A caller that replaces stored
+ * history in place, such as Session edit, invokes this after the write.
+ * Providers without an index no-op.
+ * @param sessionId - the Session whose stored history changed.
+ * @returns resolution after the index reflects the stored log.
+ */
+invalidateSession(sessionId: SessionId): Promise<void>
+
+/**
  * Search semantic fields within one session and return ranked highlighted matches.
  * @param query - target session identity, search text, field selection, and bounds.
  * @param options - cancellation signal.
@@ -324,6 +334,8 @@ async search( query: SessionSearchQuery, options?: SessionSearchOptions, ): Prom
  */
 abstract searchSession( query: SessionSearchWithinQuery, options?: Pick<SessionSearchOptions, 'signal'>, ): Promise<SessionSearchWithinResult>
 ```
+
+Types: [SessionId](core.zh.md)
 
 Source: [`packages/session-search/session-search/src/index.ts`](../../packages/session-search/session-search/src/index.ts)
 <!-- END GENERATED cordis-surface -->

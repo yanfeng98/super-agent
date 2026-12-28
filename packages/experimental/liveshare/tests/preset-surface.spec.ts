@@ -126,7 +126,7 @@ async function presetFixture(preset: PresetName, tier: Tier): Promise<PresetFixt
   ))
   scopes.push(presetScope)
   if (preset === 'minimal') {
-    await presetScope.ctx.plugin(ToolFs, { read: false, readImage: true, write: false, edit: false })
+    await presetScope.ctx.plugin(ToolFs, { read: false, readImage: true, write: false, edit: false, hashlineEdit: false })
   } else if (preset !== 'chat') {
     await presetScope.ctx.plugin(ToolFs)
     await presetScope.ctx.plugin(ToolFsSearch, { sampleOverCapGlobResults: false })

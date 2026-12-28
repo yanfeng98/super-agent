@@ -31,7 +31,7 @@ export type { CapabilityErrorKey, CapabilitiesFace, CapabilitiesState }
 export type { CapabilitiesLocaleKey }
 
 /** Required services for the settings section and its Host operations. */
-export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager', 'configForms']
+export const inject = ['slots', 'locale', 'remote', 'remote:pluginManager', 'configForms']
 
 /**
  * Mount the integrated capabilities page in Settings.

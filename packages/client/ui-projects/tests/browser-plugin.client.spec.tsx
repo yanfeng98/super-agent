@@ -136,11 +136,11 @@ describe('ui-projects browser plugin', () => {
     const runtime = await bench()
     const fiber = runtime.ctx.plugin({ inject: [...inject], apply })
     await Promise.resolve()
-    // A composition that provides no `remote.sceneLibrary` namespace never applies the plugin.
+    // A composition that provides no `remote:sceneLibrary` namespace never applies the plugin.
     expect(runtime.slots.entries('main')).toEqual([])
     expect(runtime.slots.entries('sidebar.panellist')).toEqual([])
 
-    runtime.ctx.provide('remote.sceneLibrary', { list: async () => ({ ok: true, value: { scenes: [] } }) })
+    runtime.ctx.provide('remote:sceneLibrary', { list: async () => ({ ok: true, value: { scenes: [] } }) })
     await fiber.await()
     expect(runtime.slots.entries('main')).toHaveLength(1)
     expect(runtime.slots.entries('sidebar.panellist')).toHaveLength(1)

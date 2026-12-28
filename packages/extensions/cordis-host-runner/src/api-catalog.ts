@@ -5546,6 +5546,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'collected session hits with the `hasMore` and `complete` indicators.',
       },
       {
+        signature: 'invalidateSession(sessionId: SessionId): Promise<void>',
+        description: 'Drop the indexed rows of one Session and re-read its stored log so later searches never return discarded events. A caller that replaces stored history in place, such as Session edit, invokes this after the write. Providers without an index no-op.',
+        parameters: [{ name: 'sessionId', description: 'the Session whose stored history changed.' }],
+        returns: 'resolution after the index reflects the stored log.',
+      },
+      {
         signature: 'abstract searchSession( query: SessionSearchWithinQuery, options?: Pick<SessionSearchOptions, \'signal\'>, ): Promise<SessionSearchWithinResult>',
         description: 'Search semantic fields within one session and return ranked highlighted matches.',
         parameters: [{ name: 'query', description: 'target session identity, search text, field selection, and bounds.' }, { name: 'options', description: 'cancellation signal.' }],

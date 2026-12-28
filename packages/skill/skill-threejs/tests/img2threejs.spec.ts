@@ -325,7 +325,7 @@ describe('bundled img2threejs skill', () => {
 
   it('runs the packaged standard-library reconstruction suite from its new home', async () => {
     const tree = await readFile(join(skillDir, 'forge', 'tests', 'test_suite_integrity.py'), 'utf8')
-    expect(tree).toContain('COLLECTED_FLOOR = 1458')
+    expect(tree).toContain('COLLECTED_FLOOR = 1737')
     await expect(stat(join(skillDir, 'forge', 'tests', 'test_packaged_run.py'))).resolves.toBeDefined()
     await expect(stat(join(skillDir, 'plugin-home', 'plugins', 'character', 'tests', 'test_suite_integrity.py'))).resolves.toBeDefined()
   })

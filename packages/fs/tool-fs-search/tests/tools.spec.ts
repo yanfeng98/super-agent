@@ -1233,15 +1233,19 @@ describe('grep results', () => {
     expect(text(result)).toBe('Found 1 of 2 matches\n\na.ts\nLine 1: one\n\n(The complete result could not be saved; narrow pattern, path, or include to see more.)')
   })
 
-  it('treats an empty include as omitted without passing a glob filter', async () => {
+  it('treats an empty or null include as omitted without passing a glob filter', async () => {
     const { ctx, subprocess } = await setup()
     subprocess.handler = () => runResult(matchLine('notes.md', 1, 'alpha'))
     const omitted = await call(ctx, 'grep', { pattern: 'alpha', path: '.' })
     const empty = await call(ctx, 'grep', { pattern: 'alpha', path: '.', include: '' })
+    const nulled = await call(ctx, 'grep', { pattern: 'alpha', path: '.', include: null })
     expect(empty.isError).toBe(false)
     expect(text(empty)).toBe('Found 1 match\n\nnotes.md\nLine 1: alpha')
     expect(empty.content).toEqual(omitted.content)
+    expect(nulled.isError).toBe(false)
+    expect(nulled.content).toEqual(omitted.content)
     expect(subprocess.spawns.map(spec => spec.argv)).toEqual([
+      [rgPath, '--no-config', '--json', '--regexp=alpha', '--', '.'],
       [rgPath, '--no-config', '--json', '--regexp=alpha', '--', '.'],
       [rgPath, '--no-config', '--json', '--regexp=alpha', '--', '.'],
     ])
@@ -1254,7 +1258,6 @@ describe('grep results', () => {
     [{ pattern: 'x', path: '', include: '' }, 'path must be a non-empty string'],
     [{ pattern: 'x', path: '  ', include: '' }, 'path must be a non-empty string'],
     [{ pattern: 'x', path: 1, include: '' }, 'path'],
-    [{ pattern: 'x', include: null }, 'include'],
     [{ pattern: 'x', include: false }, 'include'],
     [{ pattern: 'x', include: 1 }, 'include'],
     [{ pattern: 'x', include: [] }, 'include'],

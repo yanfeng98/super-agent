@@ -36,7 +36,7 @@ export interface PersistentChipInjected {
 }
 
 /** Services for the persistent chip: the slot seat, the command channel, and copy. */
-export const inject = ['slots', 'remote', 'remote.commands', 'locale']
+export const inject = ['slots', 'remote', 'remote:commands', 'locale']
 
 /**
  * Register the persistent-mode composer control.

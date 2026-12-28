@@ -36,7 +36,7 @@ const NS = 'memory'
 const PANEL_ID = 'memory' as MainPanelId
 
 /** Services for the memory panel, page, and context block renderer. */
-export const inject = ['slots', 'locale', 'remote', 'remote.memory']
+export const inject = ['slots', 'locale', 'remote', 'remote:memory']
 
 async function settle<T>(operation: () => Promise<RemoteResult<T>>): Promise<MemoryCallResult<T>> {
   try {

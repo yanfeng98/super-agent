@@ -30,6 +30,8 @@ it('lists providers without query and withdraws its single registration on dispo
   expect(ctx.tools.getAll().map(row => row.name)).toEqual(['cordis_inspect'])
   const value = { providers: [] }
   expect(await tool.execute({}, exec)).toEqual(value)
+  // Argument repair drops an optional null query placeholder before validation.
+  expect(await tool.execute({ query: null }, exec)).toEqual(value)
   expect(tool.output.render({}, value)).toEqual([{ type: 'text', text: JSON.stringify(value, null, 2) }])
   expect(tool.presentCall?.({})).toMatchObject({ kind: 'read', title: 'List Cordis Inspect Providers' })
   await fiber.dispose()
@@ -63,7 +65,7 @@ it('declares discovery and valid queries parallel-safe', async () => {
   expect(tool.host).toBe('independent')
 })
 
-it.each([null, {}, { platform: 'host', provider: 'Service' }, { platform: 'other', provider: 'Service', method: 'listService' }])(
+it.each([{}, { platform: 'host', provider: 'Service' }, { platform: 'other', provider: 'Service', method: 'listService' }])(
   'rejects a malformed query before dispatch: %j', async (query) => {
     const { ctx, tool, exec } = await fixture()
     const dispatch = vi.spyOn(ctx.cordisInspect, 'query')

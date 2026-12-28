@@ -10,13 +10,13 @@ export type DirectoryChoice = { kind: 'picked'; path: string } | { kind: 'cancel
 
 /**
  * Resolve the directory-picking namespace through `ctx.get`, which reads a service without requiring the plugin to inject
- * it: a panel that mounts no picker keeps working with a typed path instead. Cordis resolves the nested `remote.` service by
- * name, where reading `remote.directoryPicker` on the parent service would demand the injection this panel deliberately omits.
+ * it: a panel that mounts no picker keeps working with a typed path instead. The namespace is its own `remote:` service;
+ * reading `remote.directoryPicker` on the parent service would demand the injection this panel deliberately omits.
  * @param ctx - the panel's client context.
  * @returns the namespace, or undefined when the deployment mounts no picker.
  */
 export function directoryPickerOf(ctx: Context): DirectoryPicker | undefined {
-  return ctx.get('remote.directoryPicker') as DirectoryPicker | undefined
+  return ctx.get('remote:directoryPicker') as DirectoryPicker | undefined
 }
 
 /**

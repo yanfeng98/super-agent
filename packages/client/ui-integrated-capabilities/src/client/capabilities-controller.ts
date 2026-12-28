@@ -68,7 +68,11 @@ export interface CapabilitiesFace {
   readonly saveTeamDefinitions: (definitions: readonly TeamDefinitionDraft[]) => void
 }
 
-/** Parse the Team settings document, returning no definitions when it is absent or malformed. */
+/**
+ * Parse the Team settings document, returning no definitions when it is absent or malformed.
+ * @param text - serialized team definitions document from settings.
+ * @returns parsed definitions, or an empty list when absent or malformed.
+ */
 export function parseTeamDefinitions(text: unknown): readonly TeamDefinitionDraft[] {
   if (typeof text !== 'string') return []
   let raw: unknown
@@ -136,12 +140,19 @@ export class CapabilitiesController implements CapabilitiesFace {
     this.store.update((draft) => { Object.assign(draft, patch) })
   }
 
-  /** @returns the current snapshot. */
+  /**
+   * Read the current capability snapshot.
+   * @returns the current snapshot.
+   */
   getSnapshot(): CapabilitiesState {
     return this.store.getSnapshot()
   }
 
-  /** @param listener - notified whenever the snapshot changes. */
+  /**
+   * Subscribe to capability snapshot changes.
+   * @param listener - notified whenever the snapshot changes.
+   * @returns a disposer that unsubscribes the listener.
+   */
   subscribe(listener: () => void): () => void {
     return this.store.subscribe(listener)
   }

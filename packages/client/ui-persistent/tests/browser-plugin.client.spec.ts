@@ -30,14 +30,14 @@ async function bench() {
     Promise.resolve({ ok: true, value: { commandId: 'c1', result: { kind: 'success' as const } } }))
   const commands = { execute }
   ctx.provide('remote', { commands })
-  ctx.provide('remote.commands', commands)
+  ctx.provide('remote:commands', commands)
   ctx.provide('locale', new LocaleRuntime(ctx))
   return { ctx, slots, execute }
 }
 
 describe('ui-persistent browser apply', () => {
   it('declares every service it binds', () => {
-    expect(inject).toEqual(['slots', 'remote', 'remote.commands', 'locale'])
+    expect(inject).toEqual(['slots', 'remote', 'remote:commands', 'locale'])
   })
 
   it('node-half apply is an intentional no-op', () => {
@@ -48,7 +48,7 @@ describe('ui-persistent browser apply', () => {
     const ctx = new Context()
     await ctx.plugin(SlotRegistry).await()
     ctx.provide('remote', { commands: {} })
-    ctx.provide('remote.commands', {})
+    ctx.provide('remote:commands', {})
     ctx.provide('locale', new LocaleRuntime(ctx))
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()

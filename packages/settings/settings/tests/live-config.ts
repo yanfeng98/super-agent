@@ -51,15 +51,16 @@ export async function liveConfig(ctx: Context, plugin: Plugin, initial: object =
 export async function omitsGeneratedPage(mount: (ctx: Context) => Fiber | Promise<Fiber>): Promise<void> {
   const ctx = new Context()
   const release = vi.fn()
-  const configure = vi.fn(() => release)
+  const configure = vi.fn((_presentation: { auto?: boolean }, _owner?: Fiber) => release)
   ctx.provide('settings', { configure } as never)
   const fiber = await mount(ctx)
   await ctx.fiber.await()
-  expect(configure).toHaveBeenCalledOnce()
-  const [policy, owner] = configure.mock.calls[0] as unknown[]
+  // Only this plugin's own fiber matters; dependencies in the same context may
+  // configure their own generated-page suppression too.
+  const owned = configure.mock.calls.filter(([, owner]) => owner === fiber)
+  expect(owned).toHaveLength(1)
+  const [policy] = owned[0] as unknown[]
   expect(policy).toEqual({ auto: false })
-  // Identity only: printing a Fiber walks Context proxies.
-  expect(Object.is(owner, fiber)).toBe(true)
   await fiber.dispose()
   expect(release).toHaveBeenCalledOnce()
 }

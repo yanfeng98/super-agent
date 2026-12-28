@@ -81,7 +81,7 @@ function adopt(view: AuthorizationAttemptView): ProviderSignInState {
 
 /**
  * Bind the sign-in state and actions to one page context.
- * @param ctx - the page plugin's context, which declares `remote.authorization`.
+ * @param ctx - the page plugin's context, which declares `remote:authorization`.
  * @returns the store the card renders from and the actions it invokes.
  */
 export function createProviderSignIn(ctx: ClientContext): ProviderSignIn {
