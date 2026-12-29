@@ -56,7 +56,7 @@ async function waitForStatus(
 /** Replace the runtime while the Session and its projected log survive. */
 async function restart(fixture: WorkflowFixture): Promise<void> {
   await fixture.workflowFiber.dispose()
-  await fixture.ctx.plugin(workflow, { provider: 'spawn' })
+  await fixture.ctx.use(workflow, { provider: 'spawn' })
 }
 
 describe('journal resume', () => {

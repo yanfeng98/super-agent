@@ -286,8 +286,8 @@ describe('committed memory repository and tool operations', () => {
     await mkdir(cwd)
 
     const otherCtx = new Context()
-    await otherCtx.plugin(SubprocessLocal)
-    await otherCtx.plugin(MemoryService, { memoryRoot: memory.memoryRoot, runtimeRoot: memory.runtimeRoot })
+    await otherCtx.use(SubprocessLocal)
+    await otherCtx.use(MemoryService, { memoryRoot: memory.memoryRoot, runtimeRoot: memory.runtimeRoot })
     const otherService = otherCtx.memory
     try {
       const writes = [...Array.from({ length: 6 }, (_, index) => index)]
@@ -319,8 +319,8 @@ describe('committed memory repository and tool operations', () => {
     const cwd = join(memory.root, 'workspace')
     await mkdir(cwd)
     const otherCtx = new Context()
-    await otherCtx.plugin(SubprocessLocal)
-    await otherCtx.plugin(MemoryService, { memoryRoot: memory.memoryRoot, runtimeRoot: memory.runtimeRoot })
+    await otherCtx.use(SubprocessLocal)
+    await otherCtx.use(MemoryService, { memoryRoot: memory.memoryRoot, runtimeRoot: memory.runtimeRoot })
     const otherService = otherCtx.memory
     try {
       expect(await memory.service.lastCommitForSession(cwd, 'shared-session', signal())).toBeNull()
@@ -377,11 +377,11 @@ describe('committed memory repository and tool operations', () => {
     const memory = await createTempMemory()
     cleanups.push(memory)
     const ctx = new Context()
-    await ctx.plugin(SubprocessLocal)
-    await expect(ctx.plugin(MemoryService, { memoryRoot: 'relative/path' })).rejects.toMatchObject({
+    await ctx.use(SubprocessLocal)
+    await expect(ctx.use(MemoryService, { memoryRoot: 'relative/path' })).rejects.toMatchObject({
       code: 'MEMORY_INVALID_CONFIG',
     })
-    await expect(ctx.plugin(MemoryService, { systemBudgetChars: 4 })).rejects.toThrow()
+    await expect(ctx.use(MemoryService, { systemBudgetChars: 4 })).rejects.toThrow()
     await ctx.fiber.dispose()
   })
 

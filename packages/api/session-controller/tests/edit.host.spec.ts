@@ -31,15 +31,15 @@ async function setup(options: SetupOptions) {
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx)
   const sessionsRoot = await mountTestPersistence(ctx)
-  await ctx.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
-  await ctx.plugin(SqliteSessionSearch, {
+  await ctx.use(SqliteSessionQueryEngine, { path: ':memory:' })
+  await ctx.use(SqliteSessionSearch, {
     warmup: false,
     indexPath: join(dirname(sessionsRoot), 'session-search.sqlite'),
   })
   ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [] } as never)
   // Let the optional-persistence fiber bind the JSONL backend mounted above.
   await Promise.resolve()
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(AgentLoop, {})
   const adapter = new MockAdapter(options.script)
   ctx.effect(() => ctx.llm.registerAdapter(['mock'], adapter))
   const remote = await createSessionTestRemote(ctx, {
@@ -313,7 +313,7 @@ it('leaves the stored Session unchanged when the rewrite fails, and a retry succ
 it('refuses append-only storage without cancelling or rewriting anything', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await ctx.use(SessionStore)
   const sessionId = sid('edit-append-only')
   const header = buildSessionHeader(sessionId, { cwd: process.cwd() })
   const rewrite = vi.fn(() => Promise.reject(new Error('rewrite must not be attempted')))
@@ -490,7 +490,7 @@ it('edits a cold Session without resuming it before the rewrite', async () => {
 it('reports a composition without a persistence backend as an internal error', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await ctx.use(SessionStore)
   const agents = new ApiSessionAgentController(ctx)
   const editor = new SessionEditCommand(ctx, agents, new SessionCommandController(ctx, agents, process.cwd()))
 

@@ -56,8 +56,8 @@ describe('bundled fast-anything skill', () => {
   it('lists the packaged skill with its bundled metadata', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillFastAnything)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillFastAnything)
       const catalog = await ctx.skills.list()
       expect(catalog.map(skill => skill.name)).toEqual([...names])
       const [skill] = catalog
@@ -84,8 +84,8 @@ describe('bundled fast-anything skill', () => {
   it('loads the packaged body and removes the candidate on disposal', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillFastAnything)
+      await ctx.use(SkillRegistry)
+      const fiber = await ctx.use(SkillFastAnything)
       const loaded = await ctx.skills.get(names[0])
       expect(loaded?.content).toBe(await bodyOf(join(assets, names[0], 'SKILL.md')))
       expect(loaded?.content).toContain('fast-anything')
@@ -110,7 +110,7 @@ describe('bundled fast-anything skill', () => {
         '',
       ].join('\n'))
       ctx.baseUrl = pathToFileURL(root).href + '/'
-      await ctx.plugin(Loader)
+      await ctx.use(Loader)
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
@@ -143,7 +143,7 @@ describe('bundled fast-anything skill', () => {
   it('rejects a relative asset root before registration', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       expect(() => { SkillFastAnything.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
@@ -154,9 +154,9 @@ describe('bundled fast-anything skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
-      const fiber = await ctx.plugin(SkillFastAnything, { assetRoot: root })
+      const fiber = await ctx.use(SkillFastAnything, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       const original = await readFile(skill, 'utf8')
       const listed = async () => (await observe(provider)).candidates.map(entry => entry.name)
@@ -210,11 +210,11 @@ describe('bundled fast-anything skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       const raw = await readFile(skill, 'utf8')
       await writeFile(skill, raw.replace(/^---\n([\s\S]*?)\n---\n/u, (_, body: string) => `---\n${body}\ndisable-model-invocation: true\n---\n`))
-      const fiber = await ctx.plugin(SkillFastAnything, { assetRoot: root })
+      const fiber = await ctx.use(SkillFastAnything, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       const listed = await observe(provider)
       expect(listed.candidates.find(entry => entry.name === names[0])?.invocation)
@@ -238,8 +238,8 @@ describe('bundled fast-anything skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillFastAnything, { assetRoot: root })
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillFastAnything, { assetRoot: root })
       vi.mocked(readFile).mockRejectedValueOnce(new Error('locked by another process'))
       const observed = await ctx.skills.snapshot()
       expect(observed.complete).toBe(false)
@@ -256,10 +256,10 @@ describe('bundled fast-anything skill', () => {
     const { root, skill } = await relocatedAssets('dsh-fast-anything-abort-')
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       await rm(skill)
-      await ctx.plugin(SkillFastAnything, { assetRoot: root })
+      await ctx.use(SkillFastAnything, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       await expect(provider.list({ signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })
     } finally {

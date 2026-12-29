@@ -29,9 +29,9 @@ afterEach(async () => {
 async function context(): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
   return ctx
 }
 

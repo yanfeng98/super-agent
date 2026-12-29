@@ -73,8 +73,8 @@ describe('bundled img2threejs skill', () => {
   it('lists the packaged skill with its bundled metadata and a base directory inside the package', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const catalog = await ctx.skills.list()
       const [skill] = catalog.filter(entry => entry.name === names[0])
       expect(skill).toMatchObject({
@@ -111,8 +111,8 @@ describe('bundled img2threejs skill', () => {
   it('loads the packaged body with the base-directory contract and no checkout instruction', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      const fiber = await ctx.use(SkillThreejs)
       const loaded = await ctx.skills.get(names[0])
       const body = await bodyOf(join(skillDir, 'SKILL.md'))
       expect(loaded?.content).toBe(body)
@@ -148,7 +148,7 @@ describe('bundled img2threejs skill', () => {
         '',
       ].join('\n'))
       ctx.baseUrl = pathToFileURL(root).href + '/'
-      await ctx.plugin(Loader)
+      await ctx.use(Loader)
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
@@ -182,7 +182,7 @@ describe('bundled img2threejs skill', () => {
   it('leaves the mounting row idle in a composition with no skill registry', async () => {
     const ctx = new Context()
     try {
-      const fiber = await ctx.plugin(SkillThreejs)
+      const fiber = await ctx.use(SkillThreejs)
       expect(ctx.get('skills')).toBeUndefined()
       await fiber.dispose()
     } finally { await ctx.fiber.dispose() }
@@ -191,7 +191,7 @@ describe('bundled img2threejs skill', () => {
   it('rejects a relative asset root before registration', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       expect(() => { SkillThreejs.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
@@ -202,9 +202,9 @@ describe('bundled img2threejs skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
-      const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const fiber = await ctx.use(SkillThreejs, { assetRoot: root })
       const control = { signal: new AbortController().signal, invalidate: () => {} }
       const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       const original = await readFile(skill, 'utf8')
@@ -259,11 +259,11 @@ describe('bundled img2threejs skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       const raw = await readFile(skill, 'utf8')
       await writeFile(skill, raw.replace(/^---\n([\s\S]*?)\n---\n/u, (_, body: string) => `---\n${body}\ndisable-model-invocation: true\n---\n`))
-      const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const fiber = await ctx.use(SkillThreejs, { assetRoot: root })
       const control = { signal: new AbortController().signal, invalidate: () => {} }
       const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       const listed = await observe(provider)
@@ -288,8 +288,8 @@ describe('bundled img2threejs skill', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs, { assetRoot: root })
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs, { assetRoot: root })
       vi.mocked(readFile).mockRejectedValueOnce(new Error('locked by another process'))
       const observed = await ctx.skills.snapshot()
       // Which concurrent skill read the injected failure lands on is unspecified; either way the
@@ -310,10 +310,10 @@ describe('bundled img2threejs skill', () => {
     const { root, skill } = await relocatedAssets('dsh-img2threejs-abort-')
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       await rm(skill)
-      await ctx.plugin(SkillThreejs, { assetRoot: root })
+      await ctx.use(SkillThreejs, { assetRoot: root })
       const control = { signal: new AbortController().signal, invalidate: () => {} }
       const provider = providerNamed(registerProvider.mock.calls.map(([create]) => create(control)), names[0])
       await expect(provider.list({ signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })

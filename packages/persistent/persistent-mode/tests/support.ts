@@ -31,14 +31,14 @@ export const TEST_CONFIG: PersistentModeConfig = {
 /** Mount the real projection seam, prompt and tool services with the plugin under test. */
 export async function setup(config: PersistentModeConfig = TEST_CONFIG): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(CommandRuntime)
-  await ctx.plugin(PersistentModeController, config)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(CommandRuntime)
+  await ctx.use(PersistentModeController, config)
   onTestFinished(() => ctx.fiber.dispose())
   return ctx
 }
@@ -82,7 +82,7 @@ export async function agentWithSession(
     steer(message: UserMessage) { session.append('user/message', message, { surfaceOp: 'append' }) },
   } as Agent & { session: Session }
   let scoped!: Context
-  await ctx.plugin(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, { inject: ['tools'] }))
+  await ctx.use(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, { inject: ['tools'] }))
   ;(agent as { ctx?: Context }).ctx = scoped
   for (const value of options.logged ?? []) session.append('persistent/mode', { active: value })
   options.seed?.(session)

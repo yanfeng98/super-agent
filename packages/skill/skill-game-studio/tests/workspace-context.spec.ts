@@ -38,8 +38,8 @@ it('assembles advisory facts for each Ticket worktree and refreshes them after f
     await put(ebit, 'go.mod', 'module game\n\nrequire github.com/hajimehoshi/ebiten/v2 v2.10.6\n')
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    const studio = ctx.plugin(GameStudio, {})
+    await ctx.use(AgentLoop, {})
+    const studio = ctx.use(GameStudio, {})
     await studio
 
     async function create(id: string, cwd: string) {

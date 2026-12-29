@@ -95,12 +95,12 @@ async function harness(logged?: {
   agent: Agent
   sessionId: SessionId
 }> {
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-  if (chains === undefined) await ctx.plugin(LlmRuntime)
-  else await ctx.plugin(LlmRuntime, {
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt, { personaPrefix: '' })
+  if (chains === undefined) await ctx.use(LlmRuntime)
+  else await ctx.use(LlmRuntime, {
     fallbackChains: chains.map(chain => ({
       id: chain.id,
       name: chain.name,
@@ -112,7 +112,7 @@ async function harness(logged?: {
       ...chain.retryLimit === undefined ? {} : { retryLimit: chain.retryLimit },
     })),
   })
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(AgentRegistry)
   ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
     { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
     { provider: 'deepseek-official', id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', description: 'Reasoning model' },

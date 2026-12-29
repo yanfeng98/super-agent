@@ -1,10 +1,4 @@
 # Generated from packages/bundle/web-app/presets/superagent-router.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
-# Agent preset dsh-superagent-router: the preset the main Session runs under.
-# The worker's 5-second shell and job waits, so a command or a wait does not
-# hold back the next candidates, and only what the main Session uses: no
-# subagents, web, file search or writes, todo list, questions to a person,
-# presenting, plan mode, plugin manager, scheduling, goals or workflows. No
-# persona: the main Session's prompt is complete, so it has no other section.
 - insert:
     - id: dsh-superagent-router-preset
       name: '@deepseek-ai/dsh-agent-preset'

@@ -62,7 +62,7 @@ describe('Session.edit', () => {
     })
     await session.prompt([{ type: 'text', text: 'old accepted echo' }], 'queue', undefined, oldAccepted.requestId)
     session.beginSubmission({ mode: 'queue', text: 'old unaccepted echo', attachments: [] })
-    expect(session.getSnapshot().pendingSubmissions).toHaveLength(1)
+    expect(session.getSnapshot().inbox.queue).toHaveLength(1)
 
     let requestId: SessionRequestId | undefined
     mock.remote.session.edit.mockImplementationOnce(async (request) => {
@@ -96,15 +96,19 @@ describe('Session.edit', () => {
       lastAgentError: null,
     })
     // Only the replacement echo remains, placed in the transcript it replaces.
-    const pending = session.getSnapshot().pendingSubmissions
+    const pending = session.getSnapshot().inbox.admitting
     expect(pending).toHaveLength(1)
-    expect(pending[0]).toMatchObject({
+    const replacement = pending[0]
+    if (replacement === undefined || !('requestId' in replacement)) {
+      throw new Error('expected the replacement echo in the admitting list')
+    }
+    expect(replacement).toMatchObject({
       requestId: captured,
       placement: 'transcript',
       text: 'corrected question',
       attachments: [],
     })
-    expect(typeof pending[0]?.time).toBe('number')
+    expect(typeof replacement.time).toBe('number')
     expect(oldAcceptedRetire).toHaveBeenCalledExactlyOnceWith({ reason: 'failed' })
     // The Host's rewrite notification for this edit can arrive before the RPC
     // response; the edit's own reload answers it without another follow.
@@ -135,7 +139,7 @@ describe('Session.edit', () => {
     expect(session.projections.get('inbox')).toEqual({ 'next-turn': [], 'next-step': [] })
     expect(session.getSnapshot().openState).toBe('open')
     await settleFrames()
-    expect(session.getSnapshot().pendingSubmissions).toEqual([])
+    expect(session.getSnapshot().inbox).toMatchObject({ queue: [], admitting: [], steering: [], hasUnsettled: false })
 
     // A live event after the reload appends to the rewritten window.
     const live = ev.turnStart(SessionSeq(correctedAt + 6), 1)
@@ -161,7 +165,7 @@ describe('Session.edit', () => {
       error: { code: 'session/edit-unsupported', message: 'cannot rewrite' },
     })
     expect(session.eventSource.getSnapshot()).toBe(before)
-    expect(session.getSnapshot().pendingSubmissions).toEqual([])
+    expect(session.getSnapshot().inbox).toMatchObject({ queue: [], admitting: [], steering: [], hasUnsettled: false })
     expect(session.projections.get('title')).toBe('Kept title')
     expect(mock.log.requests(FOLLOW)).toHaveLength(1)
   }, COLD_BOOT_TIMEOUT_MS)
@@ -176,7 +180,7 @@ describe('Session.edit', () => {
       ok: false,
       error: { code: 'gateway/internal', message: 'client api: session/edit failed: edit wire down' },
     })
-    expect(session.getSnapshot().pendingSubmissions).toEqual([])
+    expect(session.getSnapshot().inbox).toMatchObject({ queue: [], admitting: [], steering: [], hasUnsettled: false })
     expect(mock.log.requests(FOLLOW)).toEqual([])
   }, COLD_BOOT_TIMEOUT_MS)
 
@@ -198,7 +202,7 @@ describe('Session.edit', () => {
       mode: 'queue', text: 'queued stale input', attachments: [], onRetire: staleRetire,
     })
     await sessionB.prompt([{ type: 'text', text: 'queued stale input' }], 'queue', undefined, stale.requestId)
-    expect(sessionB.getSnapshot().pendingSubmissions).toHaveLength(1)
+    expect(sessionB.getSnapshot().inbox.queue).toHaveLength(1)
     const promptRequestsBefore = mock.log.requests('session/prompt').length
 
     let editRequestId: SessionRequestId | undefined
@@ -246,7 +250,7 @@ describe('Session.edit', () => {
         .toEqual(corrected.map(event => event.seq))
     })
     expect(sessionB.projections.get('title')).toBe('Corrected title')
-    expect(sessionB.getSnapshot().pendingSubmissions).toEqual([])
+    expect(sessionB.getSnapshot().inbox).toMatchObject({ queue: [], admitting: [], steering: [], hasUnsettled: false })
     expect(staleRetire).toHaveBeenCalledExactlyOnceWith({ reason: 'failed' })
     // The reload never submits the other client's stale input.
     expect(mock.log.requests('session/prompt')).toHaveLength(promptRequestsBefore)
@@ -301,7 +305,7 @@ describe('Session.edit', () => {
     })
     expect(session.eventSource.getSnapshot().entries.map(entry => entry.event.seq))
       .toEqual([correctedAt])
-    expect(session.getSnapshot().pendingSubmissions).toEqual([])
+    expect(session.getSnapshot().inbox).toMatchObject({ queue: [], admitting: [], steering: [], hasUnsettled: false })
     expect(mock.log.requests(FOLLOW)).toHaveLength(2)
     // The Host's notification for this committed rewrite arrives after the
     // RPC error and must not reload the same log twice.
@@ -372,7 +376,7 @@ describe('Session.edit', () => {
       mode: 'queue', text: 'explicit', attachments: [], placement: 'transcript',
     })
     await session.prompt([{ type: 'text', text: 'explicit' }], 'queue', undefined, submitted.requestId)
-    expect(session.getSnapshot().pendingSubmissions).toMatchObject([{
+    expect(session.getSnapshot().inbox.admitting).toMatchObject([{
       requestId: submitted.requestId,
       placement: 'transcript',
     }])

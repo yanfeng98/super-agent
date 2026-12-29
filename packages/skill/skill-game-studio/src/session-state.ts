@@ -57,7 +57,7 @@ function writeCheckpoint(source: string, fields: string, eol: string): string {
 export async function createSessionArchive(ctx: Context, destination: FsTarget, archive: string, signal: AbortSignal,
   policy: Parameters<Context['fs']['writeText']>[4]): Promise<void> {
   try {
-    await ctx.fs.writeText(destination, archive, { kind: 'createIfAbsent' }, signal, policy)
+    await ctx.fs.writeText(destination, archive, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, policy)
   } catch (error) {
     if (!(error instanceof FsError) || error.code !== 'FS_NOT_OBSERVED' ||
         sessionStateDecoder.decode(await ctx.fs.readBytes(destination, signal, MAX_STATE_BYTES)) !== archive) throw error
@@ -160,8 +160,9 @@ export function registerCheckpointTool(ctx: Context): void {
       }
       const currentTarget = await resolve(CHECKPOINT_PATH)
       confirmScope()
-      await ctx.fs.writeText(currentTarget, updated, info ? { kind: 'replaceIfVersion', version: info.version }
-        : { kind: 'createIfAbsent' }, signal, policy)
+      await ctx.fs.writeText(currentTarget, updated, info
+        ? { createMode: 0o644, expected: { kind: 'replaceIfVersion', version: info.version } }
+        : { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, policy)
       return archive ? 'Archived session narrative to ' + archive.path + ' and kept the active checkpoint.'
         : 'Saved ' + CHECKPOINT_PATH + ' in this Session workspace.'
     },

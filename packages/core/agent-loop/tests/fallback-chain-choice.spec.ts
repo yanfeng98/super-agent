@@ -28,15 +28,15 @@ function chainSpec(entries: FallbackChainSpec['entries']): FallbackChainSpec[] {
 async function boot(chains: FallbackChainSpec[], adapter: MockAdapter) {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
   const live = await liveConfig(ctx, LlmRuntime, { fallbackChains: chains })
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(AgentLoop, {})
   ctx.llm.registerAdapter(['alpha', 'beta'], adapter)
   return { ctx, live }
 }

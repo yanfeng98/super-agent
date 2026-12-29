@@ -13,7 +13,6 @@
  */
 
 import { setTimeout as wait } from 'node:timers/promises'
-import { FiberState } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { ContinuationAttempt } from '@deepseek-ai/dsh-agent/continuation-fence'
@@ -125,7 +124,7 @@ export function apply(ctx: Context, config: Config): void {
 
   /** Whether the exact Agent is live, idle and free of inner scheduling state. */
   function readyToDrive(state: DriverState): boolean {
-    return ctx.fiber.state === FiberState.ACTIVE
+    return ctx.fiber.isLive
       && !state.stopping
       && !state.failed
       && ctx.agents.get(state.agent.id) === state.agent

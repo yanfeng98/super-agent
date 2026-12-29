@@ -70,9 +70,9 @@ describe('session workspace group projection', () => {
   it('reads back the group an append records and rejects a relative path', async () => {
     const ctx = new Context()
     contexts.add(ctx)
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(SessionStore)
+    await ctx.use(SessionProjectionRegistry)
     await ctx.sessionProjections.register(workspaceGroupProjectionDefinition)
     const session = liveSession(ctx, 'workspace-group')
     expect(workspaceGroupOf(ctx, session)).toBeNull()

@@ -7,8 +7,8 @@ import * as GameStudio from '../src/index.ts'
 /** Mount the optional bundle's providers over a skill registry. */
 async function mount(): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SkillRegistry)
-  await ctx.plugin(GameStudio)
+  await ctx.use(SkillRegistry)
+  await ctx.use(GameStudio)
   return ctx
 }
 

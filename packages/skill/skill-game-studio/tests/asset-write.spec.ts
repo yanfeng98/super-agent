@@ -21,9 +21,9 @@ it('validates game data and reports saved registry changes within the active wor
     for (const directory of [game, other]) await mkdir(join(directory, 'assets/data'), { recursive: true })
     await writeFile(join(game, 'project.yaml'), 'engine:\n  name: godot\n')
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(FileTools)
-    const studio = ctx.plugin(GameStudio, { assetJsonMaxBytes: 64 })
+    await ctx.use(AgentLoop, {})
+    await ctx.use(FileTools)
+    const studio = ctx.use(GameStudio, { assetJsonMaxBytes: 64 })
     await studio
 
     async function workspace(id: string, cwd: string) {

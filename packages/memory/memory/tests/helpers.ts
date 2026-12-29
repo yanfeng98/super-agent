@@ -32,8 +32,8 @@ export async function createTempMemory(config: Omit<Config, 'memoryRoot' | 'runt
   const memoryRoot = join(root, 'memory')
   const runtimeRoot = join(root, 'runtime')
   const ctx = new Context()
-  await ctx.plugin(SubprocessLocal)
-  await ctx.plugin(MemoryService, { ...config, memoryRoot, runtimeRoot })
+  await ctx.use(SubprocessLocal)
+  await ctx.use(MemoryService, { ...config, memoryRoot, runtimeRoot })
   return {
     root,
     memoryRoot,

@@ -169,10 +169,10 @@ async function setup(options: {
   await mkdir(cwd)
   const ctx = new Context()
   cleanups.push({ ctx, root })
-  await ctx.plugin(SubprocessLocal)
-  await ctx.plugin(CommandRuntime)
+  await ctx.use(SubprocessLocal)
+  await ctx.use(CommandRuntime)
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  await ctx.plugin(MemoryService, {
+  await ctx.use(MemoryService, {
     memoryRoot: join(root, 'memory'),
     runtimeRoot: join(root, 'runtime'),
     ...options.config,
@@ -191,8 +191,8 @@ async function setup(options: {
       return 'ready'
     },
   }))
-  await ctx.plugin(MemoryAutomation)
-  await ctx.plugin(MemorySession)
+  await ctx.use(MemoryAutomation)
+  await ctx.use(MemorySession)
   registerTestFileTools(ctx, cwd)
   return {
     ctx,
@@ -993,14 +993,14 @@ describe('recall archive and configuration contracts', () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-recall-config-'))
     const ctx = new Context()
     cleanups.push({ ctx, root })
-    await ctx.plugin(SubprocessLocal)
+    await ctx.use(SubprocessLocal)
     for (const [config, field] of [
       [{ recallMaxCandidates: 6 }, 'recallMaxCandidates'],
       [{ recallReseedFraction: 0 }, 'recallReseedFraction'],
       [{ recallBackoffBaseMs: 100, recallBackoffMaxMs: 50 }, 'recallBackoffMaxMs'],
       [{ recallWakesPerWindow: 0 }, 'recallWakesPerWindow'],
     ] as const) {
-      await expect(ctx.plugin(MemoryService, {
+      await expect(ctx.use(MemoryService, {
         memoryRoot: join(root, 'memory'),
         runtimeRoot: join(root, 'runtime'),
         ...config,

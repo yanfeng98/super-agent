@@ -150,7 +150,7 @@ async function flush(): Promise<void> {
  */
 async function bench(options: BenchOptions = {}) {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const slots = ctx.slots
   slots.register({
     name: 'root',
@@ -193,7 +193,7 @@ async function bench(options: BenchOptions = {}) {
   ctx.provide('configForms', configForms)
   ctx.provide('uiSession', uiSession)
 
-  const fiber = ctx.plugin({ inject: [...inject], apply })
+  const fiber = ctx.use({ inject: [...inject], apply })
   await fiber.await()
 
   let disposed = false

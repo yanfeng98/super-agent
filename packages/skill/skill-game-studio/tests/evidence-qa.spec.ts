@@ -273,8 +273,8 @@ it('reports the run to the Studio and the stage gate does not grade a quick repo
   const ctx = new Context()
   try {
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    const studio = ctx.plugin(GameStudio, {})
+    await ctx.use(AgentLoop, {})
+    const studio = ctx.use(GameStudio, {})
     await studio
     const { agent } = await ctx.agents.create({ sessionId: brandString<SessionId>('evidence-game'), meta: { cwd: root } })
     let sequence = 0

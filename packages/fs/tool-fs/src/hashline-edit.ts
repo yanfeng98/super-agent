@@ -226,7 +226,7 @@ export function applyHashlineEditTool(ctx: Context, sandbox: FsSandboxController
       let outcome: FsWriteOutcome
       try {
         const intent = await ctx.waterfall('fs/write-intent', target, exec, () => undefined)
-        outcome = await files.fs.writeText(target, writeContent, intent, exec.signal, policy)
+        outcome = await files.fs.writeText(target, writeContent, { createMode: 0o644, expected: intent }, exec.signal, policy)
       } catch (error: unknown) {
         throw remediateFsError(sandbox.mapError(error, policy), target.displayPath)
       }

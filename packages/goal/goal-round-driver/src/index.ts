@@ -3,7 +3,6 @@
  * @module @deepseek-ai/dsh-goal-round-driver
  */
 
-import { FiberState } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { ContinuationFence } from '@deepseek-ai/dsh-agent/continuation-fence'
@@ -92,7 +91,7 @@ export function apply(ctx: Context): void {
 
   /** Whether this exact lifecycle is quiescent with no competing prompt. */
   function readyToDrive(state: DriverState): boolean {
-    return ctx.fiber.state === FiberState.ACTIVE
+    return ctx.fiber.isLive
       && !state.stopping
       && ctx.agents.get(state.agent.id) === state.agent
       && state.agent.status === 'idle'
@@ -322,7 +321,7 @@ export function apply(ctx: Context): void {
       source: GoalMessageSource,
     ): boolean {
       const goal = currentGoal(state)
-      return ctx.fiber.state === FiberState.ACTIVE
+      return ctx.fiber.isLive
         && !state.stopping && state.fence.claimable(content, source)
       && goal !== undefined && goal.id === source.goalId && goal.revision === source.revision
       && goal.phase === 'active' && goal.activation === 'armed'

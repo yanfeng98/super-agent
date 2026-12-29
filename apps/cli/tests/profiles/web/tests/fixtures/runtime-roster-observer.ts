@@ -27,7 +27,7 @@ export function apply(ctx: Context, config: { negativeControl: string }): void {
     void (async () => {
       if (command === 'mount-experimental') {
         const namespace: unknown = await import(config.negativeControl)
-        await ctx.plugin(ctx.loader.unwrapExports(namespace))
+        await ctx.use(ctx.loader.unwrapExports(namespace))
       }
       if (command === 'mount-experimental-entry') await ctx.loader.create({ name: config.negativeControl })
       if (command === 'workbuddy-off' || command === 'workbuddy-on') {

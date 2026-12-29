@@ -65,7 +65,7 @@ async function boot(options: {
 } = {}) {
   const ctx = new Context()
   let selection: ModelCatalogDefault = options.defaultSelection ?? { provider: 'deepseek-official', model: 'deepseek-chat' }
-  await ctx.plugin(LlmRuntime, options.fallbackChains === undefined ? undefined : {
+  await ctx.use(LlmRuntime, options.fallbackChains === undefined ? undefined : {
     fallbackChains: options.fallbackChains.map(chain => ({
       id: chain.id,
       name: chain.name,
@@ -83,7 +83,7 @@ async function boot(options: {
   } as never)
   if (options.settings !== undefined) ctx.provide('settings', options.settings as never)
   if (options.credentials !== undefined) ctx.provide('credentials', options.credentials as never)
-  await ctx.plugin(ModelController)
+  await ctx.use(ModelController)
   return { ctx, models: ctx.modelController }
 }
 
@@ -94,9 +94,9 @@ async function boot(options: {
  */
 async function bootConfigured(credentials: object) {
   const { ctx } = await configurationFixture({ hmr: false })
-  await ctx.plugin(LlmRuntime)
+  await ctx.use(LlmRuntime)
   ctx.provide('credentials', credentials as never)
-  await ctx.plugin(ModelController)
+  await ctx.use(ModelController)
   return { ctx, models: ctx.modelController }
 }
 
@@ -107,7 +107,7 @@ describe('models catalog', () => {
       expect(await models.catalog()).not.toHaveProperty('auxiliarySlots')
       const task = { id: 'title', label: 'Title', defaultModel: 'auxiliary', defaultEffort: 'lowest' } as const
       AuxiliaryModel.bindSlot(ctx, task)
-      await ctx.plugin(AuxiliaryModel)
+      await ctx.use(AuxiliaryModel)
       await ctx.fiber.await()
       expect((await models.catalog()).auxiliarySlots).toEqual([{ ...task, settingsNs: 'auxiliary-model-title' }])
     } finally {
@@ -119,7 +119,7 @@ describe('models catalog', () => {
     const { ctx, models } = await boot()
     try {
       const target = { provider: 'custom', model: 'light' }
-      await ctx.plugin(AuxiliaryModel, { candidates: [{ provider: 'primary', model: 'first' }, target] })
+      await ctx.use(AuxiliaryModel, { candidates: [{ provider: 'primary', model: 'first' }, target] })
       expect((await models.catalog()).auxiliaryAutomatic).toBe('primary')
       const adapter = new CatalogAdapter('Custom', [{ provider: target.provider, id: target.model, name: 'Light' }])
       const reads = vi.spyOn(adapter, 'listModels')

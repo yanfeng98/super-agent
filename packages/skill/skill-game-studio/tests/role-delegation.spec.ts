@@ -32,7 +32,7 @@ it('starts the selected Game Studio role in the caller workspace and delivers it
     execFileSync('git', ['init', '-q'], { cwd: root })
     await writeFile(join(root, '.gitignore'), '/production/session-logs/\n')
     mountSessionGit(ctx)
-    await ctx.plugin(Loader)
+    await ctx.use(Loader)
     ctx.loader.builtins.include = Include
     const plugins = new Map<string, object>([
       ['@deepseek-ai/dsh-agent-preset', { default: AgentPreset }],
@@ -55,14 +55,14 @@ it('starts the selected Game Studio role in the caller workspace and delivers it
     }
 
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(FileTools)
-    await ctx.plugin(GameStudio, {})
+    await ctx.use(AgentLoop, {})
+    await ctx.use(FileTools)
+    await ctx.use(GameStudio, {})
     await writeFile(join(root, 'project.godot'), '; fixture engine marker\n')
-    await ctx.plugin(AgentPresets, { default: 'game-studio-game-designer' })
-    await ctx.plugin(JsonlSessionPersistence, { root: join(root, 'sessions') })
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.use(AgentPresets, { default: 'game-studio-game-designer' })
+    await ctx.use(JsonlSessionPersistence, { root: join(root, 'sessions') })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentSpawn, { providerName: 'spawn' })
     const patch = parseEntryYaml(await readFile(new URL('../roles.patch.yml', import.meta.url), 'utf8'))
     if (!Array.isArray(patch)) throw new Error('Expected a bundle patch list')
     const { data } = applyEntryPatches([], patch)

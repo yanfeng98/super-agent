@@ -453,7 +453,8 @@ export class SessionEditCommand {
         content: [{ type: 'text', text: request.text }],
       }
       try {
-        return await this.commands.admitPrompt(reopened.agent, prompt, source)
+        await this.commands.admitPrompt(reopened.agent, prompt, source)
+        return { accepted: true }
       } catch (error: unknown) {
         if (remoteErrorOf(error) !== undefined) throw error
         throw new RemoteError(

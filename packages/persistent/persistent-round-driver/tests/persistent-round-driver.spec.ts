@@ -52,18 +52,18 @@ async function harness(script: ScriptEntry[], options: HarnessOptions = {}): Pro
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx)
-  if (options.goals === true) await ctx.plugin(GoalService)
+  if (options.goals === true) await ctx.use(GoalService)
   if (options.plan === true) {
-    await ctx.plugin(PlanModeController, { section: 'Test plan mode instructions.' })
+    await ctx.use(PlanModeController, { section: 'Test plan mode instructions.' })
     // The preset registry is the live plan-mode read for the mode service. A
     // bridge keeps the real plan service without composing a whole preset.
     ctx.provide('agentPresets', {
       serviceFor: (_agent: Agent, service: string) => service === 'planMode' ? ctx.planMode : undefined,
     } as never)
   }
-  await ctx.plugin(PersistentModeController, options.mode ?? MODE_CONFIG)
-  const driver = await ctx.plugin(roundDriver, options.driver ?? DRIVER_CONFIG)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(PersistentModeController, options.mode ?? MODE_CONFIG)
+  const driver = await ctx.use(roundDriver, options.driver ?? DRIVER_CONFIG)
+  await ctx.use(AgentLoop, {})
   const adapter = new MockAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
   const agent = (await ctx.agents.create({

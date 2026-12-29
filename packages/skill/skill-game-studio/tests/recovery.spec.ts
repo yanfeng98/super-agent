@@ -33,8 +33,8 @@ it('recovers only the current workspace checkpoint after reopening a DSH Session
     ].join('\r\n'))
     if (process.platform !== 'win32') await symlink(join(game, path), join(other, path))
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    const studio = ctx.plugin(GameStudio, {})
+    await ctx.use(AgentLoop, {})
+    const studio = ctx.use(GameStudio, {})
     await studio
 
     let sequence = 0

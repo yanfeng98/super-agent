@@ -163,9 +163,9 @@ export async function setup(options: SetupOptions = {}): Promise<WorkflowFixture
   const ctx = new Context()
   contexts.add(ctx)
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(AgentLoop, {})
   await mountWorkingDirectoryFixture(ctx)
-  await ctx.plugin(SubagentRuntime, options.maxActiveSubagents === undefined
+  await ctx.use(SubagentRuntime, options.maxActiveSubagents === undefined
     ? {}
     : { maxActiveSubagents: options.maxActiveSubagents })
   const worktrees = new FixtureWorktreeService(ctx)
@@ -182,7 +182,7 @@ export async function setup(options: SetupOptions = {}): Promise<WorkflowFixture
     ...options.reply === undefined ? {} : { reply: options.reply },
     ...options.onStart === undefined ? {} : { onStart: options.onStart },
   })
-  const workflowFiber = await ctx.plugin(workflow, {
+  const workflowFiber = await ctx.use(workflow, {
     provider: 'spawn',
     ...options.maxActiveNodes === undefined ? {} : { maxActiveNodes: options.maxActiveNodes },
   })

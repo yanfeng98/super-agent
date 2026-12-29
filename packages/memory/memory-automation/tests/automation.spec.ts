@@ -57,10 +57,10 @@ async function setup(adapter: LlmAdapter, config: Omit<MemoryConfig, 'memoryRoot
   await mkdir(cwd)
   const ctx = new Context()
   cleanups.push({ ctx, root })
-  await ctx.plugin(SubprocessLocal)
-  await ctx.plugin(CommandRuntime)
+  await ctx.use(SubprocessLocal)
+  await ctx.use(CommandRuntime)
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  await ctx.plugin(MemoryService, {
+  await ctx.use(MemoryService, {
     memoryRoot: join(root, 'memory'),
     runtimeRoot: join(root, 'runtime'),
     recallMaxCandidates: 0,
@@ -68,8 +68,8 @@ async function setup(adapter: LlmAdapter, config: Omit<MemoryConfig, 'memoryRoot
   })
   const harness = await mountAgentLoopTestHarness(ctx)
   ctx.llm.registerAdapter(['mock'], adapter)
-  await ctx.plugin(MemoryAutomation)
-  await ctx.plugin(MemorySession)
+  await ctx.use(MemoryAutomation)
+  await ctx.use(MemorySession)
   return {
     ctx,
     root,
@@ -148,13 +148,13 @@ describe('memory automation configuration and model status', () => {
     const badRoot = await mkdtemp(join(tmpdir(), 'dsh-memory-config-'))
     const ctx = new Context()
     cleanups.push({ ctx, root: badRoot })
-    await ctx.plugin(SubprocessLocal)
-    await expect(ctx.plugin(MemoryService, {
+    await ctx.use(SubprocessLocal)
+    await expect(ctx.use(MemoryService, {
       memoryRoot: join(badRoot, 'memory'),
       runtimeRoot: join(badRoot, 'runtime'),
       memoryModel: { provider: 'mock' },
     })).rejects.toMatchObject({ code: 'MEMORY_INVALID_CONFIG' })
-    await expect(ctx.plugin(MemoryService, {
+    await expect(ctx.use(MemoryService, {
       memoryRoot: join(badRoot, 'memory'),
       runtimeRoot: join(badRoot, 'runtime'),
       memoryModel: { reasoningEffort: 'high' },
@@ -573,18 +573,18 @@ describe('durable queue startup gate and fail-closed recovery', () => {
     await harness.ctx.fiber.dispose()
     const ctx2 = new Context()
     cleanups.push({ ctx: ctx2, root: harness.root })
-    await ctx2.plugin(SubprocessLocal)
-    await ctx2.plugin(CommandRuntime)
+    await ctx2.use(SubprocessLocal)
+    await ctx2.use(CommandRuntime)
     await mountAgentLoopTestDependencies(ctx2, { workingDirectory: true })
-    await ctx2.plugin(MemoryService, {
+    await ctx2.use(MemoryService, {
       memoryRoot: join(harness.root, 'memory'),
       runtimeRoot: join(harness.root, 'runtime'),
       reflectionSteps: 100,
     })
     const harness2 = await mountAgentLoopTestHarness(ctx2)
     ctx2.llm.registerAdapter(['mock'], adapter)
-    await ctx2.plugin(MemoryAutomation)
-    await ctx2.plugin(MemorySession)
+    await ctx2.use(MemoryAutomation)
+    await ctx2.use(MemorySession)
     const statusBefore = await ctx2.memory.automationStatus(harness.cwd, 'current-session')
     expect(statusBefore.jobs).toHaveLength(1)
     expect(statusBefore.jobs[0]).toMatchObject({ state: 'queued', trigger: 'manual' })
@@ -606,14 +606,14 @@ describe('durable queue startup gate and fail-closed recovery', () => {
     await writeFile(join(runtimePath, 'automation.json'), '{"version":1,"jobs":"bad"}')
     const ctx3 = new Context()
     cleanups.push({ ctx: ctx3, root: harness.root })
-    await ctx3.plugin(SubprocessLocal)
-    await ctx3.plugin(CommandRuntime)
+    await ctx3.use(SubprocessLocal)
+    await ctx3.use(CommandRuntime)
     await mountAgentLoopTestDependencies(ctx3, { workingDirectory: true })
-    await ctx3.plugin(MemoryService, {
+    await ctx3.use(MemoryService, {
       memoryRoot: join(harness.root, 'memory'),
       runtimeRoot: join(harness.root, 'runtime'),
     })
-    await ctx3.plugin(MemoryAutomation)
+    await ctx3.use(MemoryAutomation)
     const corrupt = await ctx3.memory.automationStatus(harness.cwd, 's')
     expect(corrupt.degraded).toContain('malformed')
     expect(corrupt.jobs).toEqual([])

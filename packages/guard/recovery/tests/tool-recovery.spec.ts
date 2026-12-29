@@ -23,12 +23,12 @@ const signal = new AbortController().signal
 async function setup(): Promise<Context> {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(ToolRecovery)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(ToolRecovery)
   return ctx
 }
 
@@ -146,8 +146,8 @@ describe('agent-loop delivery', () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(ToolRecovery)
+    await ctx.use(AgentLoop, {})
+    await ctx.use(ToolRecovery)
     ctx.tools.register(defineContentToolFixture({
       name: 'edit',
       description: 'test',

@@ -44,7 +44,7 @@ export async function mountStdioServer(
   settings: StdioServerSettings,
   env: Record<string, string> = settings.env,
 ): Promise<void> {
-  await ctx.plugin(McpClient, {
+  await ctx.use(McpClient, {
     serverName,
     transport: 'stdio',
     command,

@@ -26,11 +26,11 @@ describe('fast-anything MCP server mount', () => {
 
   it('registers every tool eagerly through the shared MCP client', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'eager' }))
     const names = ctx.tools.getAll().map(tool => tool.name)
     // The vendored crate's surface at `v0.8.6`; a new upstream tool fails here so
@@ -45,11 +45,11 @@ describe('fast-anything MCP server mount', () => {
 
   it('leaves agent creation working when the executable is missing', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
     await apply(ctx, Config({ command: '/nonexistent/fast-anything' }))
     expect(ctx.tools.getAll()).toEqual([])
     await ctx.fiber.dispose()
@@ -57,11 +57,11 @@ describe('fast-anything MCP server mount', () => {
 
   it('publishes only the loader when tools load on demand', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
     await apply(ctx, Config({ toolLoading: 'on-demand' }))
     expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['mcp__fast-anything__load_tools'])
     await ctx.fiber.dispose()

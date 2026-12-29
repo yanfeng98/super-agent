@@ -155,11 +155,11 @@ describe('delegation category provider gate', () => {
   it('omits category for the shipped fork provider and rejects it before startup', async () => {
     const ctx = ownContext(new Context())
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(AgentLoop, {})
+    await ctx.use(AgentLoop, {})
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentFork, { providerName: 'fork' })
-    await ctx.plugin(tool, { provider: 'fork' })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentFork, { providerName: 'fork' })
+    await ctx.use(tool, { provider: 'fork' })
     const schema = ctx.tools.getAll().find(candidate => candidate.name === 'subagent')!
     expect(schema.parameters.properties).not.toHaveProperty('category')
     const parent = (await ctx.agents.create({
@@ -219,14 +219,14 @@ describe('delegation category prompt composition and independence', () => {
   it('leaves explicit child model selection and agent preset unchanged when combined with a category', async () => {
     const ctx = ownContext(new Context())
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(Loader)
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(AgentPresets, { default: 'reviewer' })
+    await ctx.use(Loader)
+    await ctx.use(AgentLoop, {})
+    await ctx.use(AgentPresets, { default: 'reviewer' })
     await ctx.agentPresets.register({ id: 'reviewer', description: 'Reviewer', plugins: [] })
     await ctx.agentPresets.register({ id: 'writer', description: 'Writer', plugins: [] })
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentModelSelectionConfig, {
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentModelSelectionConfig, {
       enabled: true,
       allowedModels: [
         { provider: 'alpha', model: 'parent-model' },
@@ -242,7 +242,7 @@ describe('delegation category prompt composition and independence', () => {
       },
       onStart: (request) => { seen.push(request) },
     })
-    await ctx.plugin(tool, {
+    await ctx.use(tool, {
       provider: 'custom-spawn',
       modelSelection: true,
       allowedAgentPresets: ['reviewer', 'writer'],
@@ -299,20 +299,20 @@ describe('delegation category real spawn integration', () => {
       rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     })
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(JsonlSessionPersistence, { root })
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(SubagentModelSelectionConfig, {
+    await ctx.use(JsonlSessionPersistence, { root })
+    await ctx.use(AgentLoop, {})
+    await ctx.use(SubagentModelSelectionConfig, {
       enabled: true,
       allowedModels: [
         { provider: 'mock', model: 'parent-model' },
         { provider: 'mock', model: 'selected-model' },
       ],
     })
-    await ctx.plugin(TestSessionQuery)
+    await ctx.use(TestSessionQuery)
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
-    await ctx.plugin(tool, { provider: 'spawn', modelSelection: true })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.use(tool, { provider: 'spawn', modelSelection: true })
     // Completion notices can wake the parent; script enough replies for both children and parent turns.
     const adapter = new MockAdapter(Array.from({ length: 10 }, () => textResponse('done')))
     ctx.llm.registerAdapter(['mock'], adapter)
@@ -388,13 +388,13 @@ describe('delegation category real spawn integration', () => {
       rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     })
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(JsonlSessionPersistence, { root })
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(TestSessionQuery)
+    await ctx.use(JsonlSessionPersistence, { root })
+    await ctx.use(AgentLoop, {})
+    await ctx.use(TestSessionQuery)
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
-    await ctx.plugin(tool, { provider: 'spawn' })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.use(tool, { provider: 'spawn' })
     const adapter = new MockAdapter(Array.from({ length: 10 }, () => textResponse('done')))
     ctx.llm.registerAdapter(['mock'], adapter)
     const parent = (await ctx.agents.create({ sessionId: brandString<SessionId>('category-independence-spawn-parent'), agentOptions: { provider: 'mock', model: 'parent-model' } })).agent

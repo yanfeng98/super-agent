@@ -20,7 +20,7 @@ const SID = 's-persistent' as SessionId
 
 async function bench() {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const slots = ctx.get('slots') as SlotRegistry
   slots.register({
     name: 'root',
@@ -46,11 +46,11 @@ describe('ui-persistent browser apply', () => {
 
   it('waits until conversation declares the persistent seat', async () => {
     const ctx = new Context()
-    await ctx.plugin(SlotRegistry).await()
+    await ctx.use(SlotRegistry).await()
     ctx.provide('remote', { commands: {} })
     ctx.provide('remote:commands', {})
     ctx.provide('locale', new LocaleRuntime(ctx))
-    const fiber = ctx.plugin({ inject: [...inject], apply })
+    const fiber = ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(ctx.slots.entries('conversation.input.persistent')).toHaveLength(0)
     ctx.slots.register({
@@ -63,7 +63,7 @@ describe('ui-persistent browser apply', () => {
 
   it('registers the chip, executes /persistent off, and unregisters on teardown', async () => {
     const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     const entry = b.slots.entries('conversation.input.persistent')[0]!
     expect(entry.component).toBe(PersistentChip)

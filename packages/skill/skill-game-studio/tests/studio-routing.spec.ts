@@ -28,8 +28,8 @@ afterEach(() => {
 /** Mount the studio providers and return their catalog. */
 async function catalog(): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SkillRegistry)
-  await ctx.plugin(GameStudio)
+  await ctx.use(SkillRegistry)
+  await ctx.use(GameStudio)
   return ctx
 }
 

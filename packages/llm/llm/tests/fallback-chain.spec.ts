@@ -195,7 +195,7 @@ describe('LlmRuntime fallback-chain configuration', () => {
   it('loads stored chains into the shared catalog and reads them by stable id', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(LlmRuntime, llmOptions([chain({ retryLimit: 1 })]))
+      await ctx.use(LlmRuntime, llmOptions([chain({ retryLimit: 1 })]))
       const chains = ctx.llm.listFallbackChains()
       expect(chains).toEqual([{
         id: FallbackChainId('primary'),
@@ -220,7 +220,7 @@ describe('LlmRuntime fallback-chain configuration', () => {
   it('fails activation loud when the stored configuration is invalid', async () => {
     const ctx = new Context()
     try {
-      await expect(ctx.plugin(LlmRuntime, llmOptions([chain({ entries: [] })])))
+      await expect(ctx.use(LlmRuntime, llmOptions([chain({ entries: [] })])))
         .rejects.toThrow('needs at least two distinct provider/model entries')
     } finally {
       await ctx.fiber.dispose()

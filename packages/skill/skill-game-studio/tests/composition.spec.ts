@@ -47,8 +47,8 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
   const root = await mkdtemp(join(tmpdir(), 'dsh-game-studio-'))
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    await ctx.plugin(Loader)
+    await ctx.use(SkillRegistry)
+    await ctx.use(Loader)
     ctx.loader.builtins.include = Include
     ctx.loader.internal = {
       version: 'v2',
@@ -90,8 +90,8 @@ it('loads the optional bundle through the Loader and removes its skills on dispo
 it('registers the craft bodies as references with the pack upstream and a packaged base directory', async () => {
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    await ctx.plugin(GameStudio)
+    await ctx.use(SkillRegistry)
+    await ctx.use(GameStudio)
     const catalog = await ctx.skills.list()
     expect(catalog).toHaveLength(30)
     const craft = catalog.filter(skill => skill.provider === 'dsh-game-studio-craft')
@@ -126,8 +126,8 @@ it('registers the craft bodies as references with the pack upstream and a packag
 it('registers the implementation kit body as a reference with the Apache upstream and a packaged base directory', async () => {
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    await ctx.plugin(GameStudio)
+    await ctx.use(SkillRegistry)
+    await ctx.use(GameStudio)
     const catalog = await ctx.skills.list()
     const entry = catalog.find(skill => skill.provider === 'dsh-game-studio-implementation')
     if (entry === undefined) throw new Error('implementation entry missing')

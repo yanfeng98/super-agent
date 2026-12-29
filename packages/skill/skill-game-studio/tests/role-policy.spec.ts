@@ -23,7 +23,7 @@ it('denies the withheld tools inside the Agent, keeps the granted ones, and lift
   try {
     await writeFile(join(root, 'notes.md'), '# Notes\n')
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(Loader)
+    await ctx.use(Loader)
     ctx.loader.builtins.include = Include
     const plugins = new Map<string, object>([
       ['@deepseek-ai/dsh-agent-preset', { default: AgentPreset }],
@@ -43,9 +43,9 @@ it('denies the withheld tools inside the Agent, keeps the granted ones, and lift
         return plugin
       },
     }
-    await ctx.plugin(AgentLoop, {})
-    await ctx.plugin(FileTools)
-    await ctx.plugin(AgentPresets, {})
+    await ctx.use(AgentLoop, {})
+    await ctx.use(FileTools)
+    await ctx.use(AgentPresets, {})
     const patch = parseEntryYaml(`
 - insert:
     - id: game-studio-probe

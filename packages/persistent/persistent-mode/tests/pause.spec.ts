@@ -25,17 +25,17 @@ const PLAN_CONFIG = { section: TEST_SECTION }
 async function host(): Promise<Context> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, {})
-  await ctx.plugin(CommandRuntime)
-  await ctx.plugin(PersistentModeController, TEST_CONFIG)
+  await ctx.use(LlmRuntime)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(AgentLoop, {})
+  await ctx.use(CommandRuntime)
+  await ctx.use(PersistentModeController, TEST_CONFIG)
   return ctx
 }
 
@@ -44,21 +44,21 @@ async function presetHost(): Promise<Context> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.baseUrl = import.meta.url
-  await ctx.plugin(Loader)
+  await ctx.use(Loader)
   ctx.loader.builtins.planMode = PlanModeController
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, {})
-  await ctx.plugin(CommandRuntime)
-  await ctx.plugin(PersistentModeController, TEST_CONFIG)
-  await ctx.plugin(AgentPresets, { default: 'first' })
-  await ctx.plugin({ inject: ['agentPresets'], async* apply(owner: Context) {
+  await ctx.use(LlmRuntime)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(AgentLoop, {})
+  await ctx.use(CommandRuntime)
+  await ctx.use(PersistentModeController, TEST_CONFIG)
+  await ctx.use(AgentPresets, { default: 'first' })
+  await ctx.use({ inject: ['agentPresets'], async* apply(owner: Context) {
     yield await owner.agentPresets.register({
       id: 'first',
       plugins: [{ id: 'plan-mode', name: 'cordis:planMode', isolate: { planMode: true }, config: PLAN_CONFIG }],
@@ -70,7 +70,7 @@ async function presetHost(): Promise<Context> {
 describe('live pause owners', () => {
   it('pauses for an armed goal with remaining rounds and resumes when it stops owning them', async () => {
     const ctx = await host()
-    await ctx.plugin(GoalService)
+    await ctx.use(GoalService)
     const agent = await ctx.agents.create({
       sessionId: brandString<SessionId>('pause-goal'),
       agentOptions: { provider: 'mock', model: 'mock' },

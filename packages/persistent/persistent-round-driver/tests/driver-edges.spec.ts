@@ -153,7 +153,7 @@ async function edgeHarness(options: {
   if (options.subagents !== undefined) ctx.provide('subagents', options.subagents as never)
   const warn = vi.fn()
   vi.spyOn(ctx.logger, 'warn').mockImplementation(warn)
-  const plugin = await ctx.plugin(roundDriver, { recheckDelayMs: options.recheckDelayMs ?? 1 })
+  const plugin = await ctx.use(roundDriver, { recheckDelayMs: options.recheckDelayMs ?? 1 })
   return { ctx, plugin, session, agent, followups, cancellations, mode, agentsService, modeService, warn }
 }
 

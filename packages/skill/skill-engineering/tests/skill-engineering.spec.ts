@@ -89,8 +89,8 @@ describe('bundled engineering workflow skills', () => {
   it('lists every packaged skill with its invocation policy', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillEngineering)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillEngineering)
       const catalog = await ctx.skills.list()
       expect(catalog.map(skill => skill.name)).toEqual([...names])
       for (const skill of catalog) {
@@ -125,8 +125,8 @@ describe('bundled engineering workflow skills', () => {
   it('loads each packaged body and removes every candidate on disposal', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillEngineering)
+      await ctx.use(SkillRegistry)
+      const fiber = await ctx.use(SkillEngineering)
       for (const name of names) {
         const loaded = await ctx.skills.get(name)
         expect(loaded?.content).toBe(await bodyOf(join(assets, name, 'SKILL.md')))
@@ -153,7 +153,7 @@ describe('bundled engineering workflow skills', () => {
         '',
       ].join('\n'))
       ctx.baseUrl = pathToFileURL(root).href + '/'
-      await ctx.plugin(Loader)
+      await ctx.use(Loader)
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
@@ -186,7 +186,7 @@ describe('bundled engineering workflow skills', () => {
   it('rejects a relative asset root before registration', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       expect(() => { SkillEngineering.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
@@ -197,9 +197,9 @@ describe('bundled engineering workflow skills', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
-      const fiber = await ctx.plugin(SkillEngineering, { assetRoot: root })
+      const fiber = await ctx.use(SkillEngineering, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       const original = await readFile(skill, 'utf8')
       const remaining = names.filter(name => name !== 'eng-tdd')
@@ -252,11 +252,11 @@ describe('bundled engineering workflow skills', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       const raw = await readFile(skill, 'utf8')
       await writeFile(skill, raw.replace('disable-model-invocation: true\n', 'user-invocable: false\n'))
-      const fiber = await ctx.plugin(SkillEngineering, { assetRoot: root })
+      const fiber = await ctx.use(SkillEngineering, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       const listed = await observe(provider)
       expect(listed.candidates.find(entry => entry.name === 'eng-implement')?.invocation)
@@ -280,8 +280,8 @@ describe('bundled engineering workflow skills', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillEngineering, { assetRoot: root })
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillEngineering, { assetRoot: root })
       vi.mocked(readFile).mockRejectedValueOnce(new Error('locked by another process'))
       const observed = await ctx.skills.snapshot()
       expect(observed.complete).toBe(false)
@@ -298,10 +298,10 @@ describe('bundled engineering workflow skills', () => {
     const { root, skill } = await relocatedAssets('dsh-engineering-abort-', 'eng-tdd')
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       await rm(skill)
-      await ctx.plugin(SkillEngineering, { assetRoot: root })
+      await ctx.use(SkillEngineering, { assetRoot: root })
       const provider: SkillProvider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       await expect(provider.list({ signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })
     } finally {

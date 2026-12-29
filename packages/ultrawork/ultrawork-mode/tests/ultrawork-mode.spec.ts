@@ -57,18 +57,18 @@ function foldUltrawork(events: readonly SessionEvent[], end = events.length): Ul
 }
 
 async function mountProjectionSeam(ctx: Context): Promise<void> {
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
 }
 
 async function setup(config?: UltraworkModeConfig): Promise<Context> {
   const ctx = new Context()
   await mountProjectionSeam(ctx)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(UltraworkModeController, config)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(UltraworkModeController, config)
   return ctx
 }
 
@@ -77,7 +77,7 @@ const COEXISTENCE_PLAN_SECTION = 'Test plan-mode instructions for coexistence.'
 /** Mount both modes in one context so the directive seam sees a real plan-mode read. */
 async function coexistenceSetup(): Promise<Context> {
   const ctx = await setup()
-  await ctx.plugin(PlanModeController, { section: COEXISTENCE_PLAN_SECTION })
+  await ctx.use(PlanModeController, { section: COEXISTENCE_PLAN_SECTION })
   return ctx
 }
 
@@ -109,7 +109,7 @@ async function agentWithSession(
     },
   } as Agent & { session: Session }
   let scoped!: Context
-  await ctx.plugin(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, {
+  await ctx.use(Object.assign((inner: Context) => { scoped = createScope(inner, agent).ctx }, {
     inject: ['tools'],
   }))
   ;(agent as { ctx?: Context }).ctx = scoped
@@ -176,7 +176,7 @@ describe('ultrawork projection fold', () => {
   it('folds an empty log to inactive and takes the last ultrawork/mode otherwise', async () => {
     const session = await createUnpublishedSession(await (async () => {
       const ctx = new Context()
-      await ctx.plugin(MemorySessionDataService)
+      await ctx.use(MemorySessionDataService)
       return ctx
     })(), { id: brandString<SessionId>('fold') })
     expect(foldUltrawork(session.snapshotEvents()).active).toBe(false)
@@ -190,7 +190,7 @@ describe('ultrawork projection fold', () => {
   it('derives pending from an unsettled /ultrawork command and clears it on the mode event', async () => {
     // Command lifecycle events are log-only; build them through the real registry.
     const ctx = await setup()
-    await ctx.plugin(CommandRuntime)
+    await ctx.use(CommandRuntime)
     await new Promise(resolve => setImmediate(resolve))
     const agent = await agentWithSession(ctx, 'fold-command-agent')
     openTurn(agent.session)
@@ -395,10 +395,10 @@ describe('deployment policy', () => {
   it('fails at plugin load for an invalid config', async () => {
     const ctx = new Context()
     await mountProjectionSeam(ctx)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
-    await expect(ctx.plugin(UltraworkModeController, {} as UltraworkModeConfig))
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
+    await expect(ctx.use(UltraworkModeController, {} as UltraworkModeConfig))
       .rejects.toThrow('needs a string `section`')
   })
 
@@ -448,7 +448,7 @@ describe('commit authorization', () => {
 describe('/ultrawork', () => {
   async function commandContext(): Promise<Context> {
     const ctx = await setup()
-    await ctx.plugin(CommandRuntime)
+    await ctx.use(CommandRuntime)
     await new Promise(resolve => setImmediate(resolve))
     return ctx
   }
@@ -609,7 +609,7 @@ describe('ultrawork_done', () => {
 
   it('reports the exited mode through the command and status section', async () => {
     const ctx = await setup()
-    await ctx.plugin(CommandRuntime)
+    await ctx.use(CommandRuntime)
     await new Promise(resolve => setImmediate(resolve))
     const agent = await agentWithSession(ctx, 'done-command', { active: true })
     const signal = new AbortController().signal

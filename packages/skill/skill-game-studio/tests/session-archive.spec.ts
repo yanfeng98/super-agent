@@ -38,8 +38,8 @@ it('archives changed checkpoint bytes on DSH turn end only into ignored game wor
 
     const spawn = mountSessionGit(ctx)
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(AgentLoop, {})
-    const studio = ctx.plugin(GameStudio, {})
+    await ctx.use(AgentLoop, {})
+    const studio = ctx.use(GameStudio, {})
     await studio
     async function create(id: string, cwd: string) {
       const { agent } = await ctx.agents.create({ sessionId: brandString<SessionId>(id), meta: { cwd } })

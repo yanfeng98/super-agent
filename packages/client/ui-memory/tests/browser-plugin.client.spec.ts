@@ -16,7 +16,7 @@ import { MemoryIcon } from '../src/client/MemoryIcon.tsx'
 
 async function bench() {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const slots = ctx.get('slots') as SlotRegistry
   slots.register({
     name: 'root',
@@ -50,7 +50,7 @@ describe('ui-memory browser apply', () => {
 
   it('registers the main panel, sidebar entry, and memory context chain then disposes them', async () => {
     const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
 
     const main = b.slots.entries('main')

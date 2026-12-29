@@ -41,7 +41,8 @@ it('mounts the built-in porting, reverse-engineering, and reconstruction skills 
 it('keeps the heavy MCP tool catalogs in the standard preset', () => {
   const standard = presetRows('standard').filter(row => ['mcp-rust-anything', 'mcp-rea', 'mcp-fast-anything', 'mcp-craft-anything'].includes(row.id))
   expect(standard.map(row => row.id)).toEqual(['mcp-rust-anything', 'mcp-rea', 'mcp-fast-anything', 'mcp-craft-anything'])
-  for (const preset of ['superagent-worker', 'superagent-router', 'ptc', 'cordis', 'minimal']) {
+  // The legacy `cordis` preset is an alias of standard; it has no separate patch file.
+  for (const preset of ['superagent-worker', 'superagent-router', 'ptc', 'standard', 'chat', 'minimal']) {
     expect(presetRows(preset).some(row => BUNDLED_SKILLS.some(skill => skill.id === row.id)),
       `${preset} must not duplicate the host skill rows`).toBe(false)
   }
@@ -50,9 +51,9 @@ it('keeps the heavy MCP tool catalogs in the standard preset', () => {
 it('lists the host-mounted skills from an agent scope without preset rows', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SkillRegistry)
+  await ctx.use(SkillRegistry)
   for (const plugin of [SkillRustAnything, SkillRea, SkillFastAnything, SkillCraftAnything, SkillThreejs]) {
-    await ctx.plugin(plugin, {})
+    await ctx.use(plugin, {})
   }
   // An orchestrator/agent scope can be nested without any preset mounting the skill rows.
   const agentKey = {}

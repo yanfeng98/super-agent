@@ -66,8 +66,8 @@ describe('bundled threejs skill family', () => {
   it('lists exactly one router entry with this project\'s own attribution', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const catalog = await ctx.skills.list()
       const routerEntry = catalog.find(skill => skill.name === 'dsh-threejs')
       expect(routerEntry).toBeDefined()
@@ -87,8 +87,8 @@ describe('bundled threejs skill family', () => {
   it('loads the router body with a base directory inside the package', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      const fiber = await ctx.use(SkillThreejs)
       const loaded = await ctx.skills.get('dsh-threejs')
       expect(loaded?.content).toBe(await bodyOf(join(router, 'SKILL.md')))
       const base = loaded?.resourceBase
@@ -103,8 +103,8 @@ describe('bundled threejs skill family', () => {
   it('routes each entry by description: scene reuse, procedural world building, technique study', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const routerSkill = (await ctx.skills.list()).find(skill => skill.name === 'dsh-threejs')
       const description = routerSkill!.description
       expect(description).toMatch(/reus/iu)
@@ -128,8 +128,8 @@ describe('bundled threejs skill family', () => {
   it('publishes the shipped scene entry, the reconstruction entry and the router, and nothing else', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       expect((await ctx.skills.list()).map(skill => skill.name))
         .toEqual(['dsh-img2threejs', SHIPPED.id, 'dsh-threejs'])
       expect((await ctx.skills.snapshot()).complete).toBe(true)
@@ -142,8 +142,8 @@ describe('bundled threejs skill family', () => {
       await shipTwoScenes(sceneRoot)
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        const order = await registeredProviders(ctx, () => ctx.plugin(SkillThreejs, { assetRoot: root }))
+        await ctx.use(SkillRegistry)
+        const order = await registeredProviders(ctx, () => ctx.use(SkillThreejs, { assetRoot: root }))
         expect(order).toEqual(['dsh-threejs', 'dsh-img2threejs', ALPHA.id, BETA.id])
         const catalog = await ctx.skills.list()
         expect(catalog.map(skill => skill.name))
@@ -164,8 +164,8 @@ describe('bundled threejs skill family', () => {
       await shipTwoScenes(sceneRoot)
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        await ctx.plugin(SkillThreejs, { assetRoot: root })
+        await ctx.use(SkillRegistry)
+        await ctx.use(SkillThreejs, { assetRoot: root })
         const loaded = await ctx.skills.get(ALPHA.id)
         const base = join(sceneRoot, ALPHA.id).split(sep).join('/')
         expect(loaded?.content).toContain(ALPHA.upstream)
@@ -188,8 +188,8 @@ describe('bundled threejs skill family', () => {
       await shipTwoScenes(sceneRoot)
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        await ctx.plugin(SkillThreejs, { assetRoot: root })
+        await ctx.use(SkillRegistry)
+        await ctx.use(SkillThreejs, { assetRoot: root })
         const body = (await ctx.skills.get(ALPHA.id))?.content ?? ''
         const headings = [
           '## Inspect it without running anything',
@@ -275,8 +275,8 @@ describe('bundled threejs skill family', () => {
       await mkdir(join(sceneRoot, 'dsh-scene-orphan'))
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        await expect(ctx.plugin(SkillThreejs, { assetRoot: root })).rejects.toThrow(/has no manifest row/u)
+        await ctx.use(SkillRegistry)
+        await expect(ctx.use(SkillThreejs, { assetRoot: root })).rejects.toThrow(/has no manifest row/u)
         expect(await ctx.skills.list()).toEqual([])
       } finally { await ctx.fiber.dispose() }
     } finally { await rm(root, { recursive: true, force: true }) }
@@ -406,7 +406,7 @@ describe('bundled threejs skill family', () => {
   it('leaves every row idle in a composition with no skill registry', async () => {
     const ctx = new Context()
     try {
-      const fiber = await ctx.plugin(SkillThreejs)
+      const fiber = await ctx.use(SkillThreejs)
       expect(ctx.get('skills')).toBeUndefined()
       await fiber.dispose()
     } finally { await ctx.fiber.dispose() }
@@ -418,8 +418,8 @@ describe('bundled threejs skill family', () => {
       await shipTwoScenes(sceneRoot)
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+        await ctx.use(SkillRegistry)
+        const fiber = await ctx.use(SkillThreejs, { assetRoot: root })
         expect((await ctx.skills.list()).map(skill => skill.name))
           .toEqual(['dsh-img2threejs', 'dsh-scene-alpha', 'dsh-scene-beta', 'dsh-threejs'])
         expect(ctx.get('sceneLibrary')).toBeDefined()
@@ -434,7 +434,7 @@ describe('bundled threejs skill family', () => {
   it('rejects a relative asset root before registration', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       expect(() => { SkillThreejs.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
@@ -456,7 +456,7 @@ describe('bundled threejs skill family', () => {
         '',
       ].join('\n'))
       ctx.baseUrl = pathToFileURL(root).href + '/'
-      await ctx.plugin(Loader)
+      await ctx.use(Loader)
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
@@ -494,9 +494,9 @@ describe('bundled threejs skill family', () => {
     const ctx = new Context()
     try {
       const warnings = captureWarnings(ctx)
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
-      const fiber = await ctx.plugin(SkillThreejs, { assetRoot: root })
+      const fiber = await ctx.use(SkillThreejs, { assetRoot: root })
       const control = { signal: new AbortController().signal, invalidate: () => {} }
       const routerProvider: SkillProvider = registerProvider.mock.calls[0]![0](control)
       const original = await readFile(skill, 'utf8')
@@ -537,8 +537,8 @@ describe('bundled threejs skill family', () => {
   it('lists the shipped scene once with the scene repository attribution and its own base directory', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const catalog = await ctx.skills.list()
       expect(catalog.filter(skill => skill.name === SHIPPED.id)).toHaveLength(1)
       const entry = catalog.find(skill => skill.name === SHIPPED.id)
@@ -552,8 +552,8 @@ describe('bundled threejs skill family', () => {
   it('loads the shipped scene body naming its upstream, pinned commit, license, commands and material', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const loaded = await ctx.skills.get(SHIPPED.id)
       const base = join(scenes, SHIPPED.id).split(sep).join('/')
       expect(loaded?.content).toContain(SHIPPED.upstream)
@@ -574,8 +574,8 @@ describe('bundled threejs skill family', () => {
   it('resolves every path the shipped scene entry cites inside the package', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillThreejs)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillThreejs)
       const base = join(scenes, SHIPPED.id).split(sep).join('/')
       const body = (await ctx.skills.get(SHIPPED.id))?.content ?? ''
       const cited = [...body.matchAll(new RegExp(`\`${base}/([^\`]+)\``, 'gu'))]

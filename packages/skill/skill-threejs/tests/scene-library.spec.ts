@@ -37,9 +37,9 @@ class RecordingConnection extends Service {
 /** Compose the threejs provider over one assets root, with a recording Fetch registry. */
 async function composition(assetRoot?: string): Promise<{ ctx: Context; connection: RecordingConnection }> {
   const ctx = new Context()
-  await ctx.plugin(SkillRegistry)
-  await ctx.plugin(RecordingConnection)
-  await ctx.plugin(SkillThreejs, assetRoot === undefined ? {} : { assetRoot })
+  await ctx.use(SkillRegistry)
+  await ctx.use(RecordingConnection)
+  await ctx.use(SkillThreejs, assetRoot === undefined ? {} : { assetRoot })
   const connection = RecordingConnection.current as RecordingConnection
   return { ctx, connection }
 }
@@ -123,8 +123,8 @@ it('serves the same four display steps the scene entry body states', async () =>
 it('exposes no scene library surface in a composition without the threejs provider', async () => {
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    await ctx.plugin(RecordingConnection)
+    await ctx.use(SkillRegistry)
+    await ctx.use(RecordingConnection)
     expect(ctx.get('sceneLibrary')).toBeUndefined()
     expect(RecordingConnection.current?.routes.size).toBe(0)
   } finally { await ctx.fiber.dispose() }

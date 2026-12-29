@@ -52,7 +52,7 @@ interface FixtureOptions {
 async function fixture(options: FixtureOptions = {}) {
   const ctx = new Context()
   roots.push(ctx)
-  await ctx.plugin(SessionStore)
+  await ctx.use(SessionStore)
   await installSessionReadTestServices(ctx)
   const stored = [...options.stored ?? []]
   const remove = vi.fn(options.remove ?? (async (sessionId: SessionId) => {
@@ -251,7 +251,7 @@ describe('session deletion', () => {
   it('reports a composition without a persistence backend as an internal error', async () => {
     const ctx = new Context()
     roots.push(ctx)
-    await ctx.plugin(SessionStore)
+    await ctx.use(SessionStore)
     await installSessionReadTestServices(ctx)
     ctx.provide('workspaceRegistry', { forgetSession: async () => {} } as never)
     ctx.provide('agents', { get: () => undefined } as never)

@@ -83,5 +83,5 @@ export function apply(ctx: Context, config: Config): void {
   registerImg2threejsProvider(ctx, assets)
   const sceneRoot = join(assets, SCENE_LIBRARY)
   registerSceneProviders(ctx, manifest.scenes, sceneRoot)
-  ctx.plugin(SceneLibrary, { scenes: manifest.scenes, root: sceneRoot })
+  ctx.use(SceneLibrary, { scenes: manifest.scenes, root: sceneRoot })
 }

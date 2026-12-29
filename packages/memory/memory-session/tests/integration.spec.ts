@@ -51,16 +51,16 @@ async function setup(adapter: MockAdapter, config: { systemBudgetChars?: number;
   await mkdir(cwd)
   const ctx = new Context()
   cleanups.push({ ctx, root })
-  await ctx.plugin(SubprocessLocal)
-  await ctx.plugin(CommandRuntime)
+  await ctx.use(SubprocessLocal)
+  await ctx.use(CommandRuntime)
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  await ctx.plugin(MemoryService, {
+  await ctx.use(MemoryService, {
     memoryRoot: join(root, 'memory'),
     runtimeRoot: join(root, 'runtime'),
     ...config,
   })
   const harness = await mountAgentLoopTestHarness(ctx)
-  await ctx.plugin(MemorySession)
+  await ctx.use(MemorySession)
   ctx.llm.registerAdapter(['mock'], adapter)
   return {
     ctx,

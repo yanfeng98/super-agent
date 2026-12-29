@@ -14,9 +14,9 @@ const OTHER = 'llm-pi-ai/anthropic'
 /** A host composition with the record store a sign-in commits through. */
 async function harness(): Promise<{ ctx: Context; controller: AuthorizationController }> {
   const ctx = new Context()
-  await ctx.plugin(MemoryCredentials)
-  await ctx.plugin(AuthorizationService)
-  await ctx.plugin(AuthorizationController)
+  await ctx.use(MemoryCredentials)
+  await ctx.use(AuthorizationService)
+  await ctx.use(AuthorizationController)
   return { ctx, controller: ctx.authorizationController }
 }
 
@@ -242,9 +242,9 @@ describe('the authorization Remote namespace a configuration surface calls', () 
 
   it('releases a running attempt when the controller is disposed', async () => {
     const ctx = new Context()
-    await ctx.plugin(MemoryCredentials)
-    await ctx.plugin(AuthorizationService)
-    const fiber = await ctx.plugin(AuthorizationController)
+    await ctx.use(MemoryCredentials)
+    await ctx.use(AuthorizationService)
+    const fiber = await ctx.use(AuthorizationController)
     const controller = ctx.authorizationController
     let aborted = false
     ctx.authorization.registerFlow(flow(ctx, undefined, async (session) => {
@@ -259,8 +259,8 @@ describe('the authorization Remote namespace a configuration surface calls', () 
 
   it('reports the missing service while the composition mounts no authorization seam', async () => {
     const ctx = new Context()
-    await ctx.plugin(MemoryCredentials)
-    await ctx.plugin(AuthorizationController)
+    await ctx.use(MemoryCredentials)
+    await ctx.use(AuthorizationController)
     const controller = ctx.authorizationController
 
     expect(remoteErrorOf(await refusal(() => controller.begin(KEY, undefined))))

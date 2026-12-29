@@ -25,8 +25,8 @@ describe('bundled Superagent handoff skill', () => {
   it('lists the packaged skill as user-invocable and model-hidden', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillSuperagent)
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillSuperagent)
       const snapshot = await ctx.skills.snapshot()
       expect(snapshot.complete).toBe(true)
       expect(snapshot.skills.map(skill => skill.name)).toEqual([...names])
@@ -74,8 +74,8 @@ describe('bundled Superagent handoff skill', () => {
   it('loads the packaged body and removes the candidate on disposal', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
-      const fiber = await ctx.plugin(SkillSuperagent)
+      await ctx.use(SkillRegistry)
+      const fiber = await ctx.use(SkillSuperagent)
       const loaded = await ctx.skills.get(names[0])
       expect(loaded?.content).toBe(await bodyOf(join(assets, names[0], 'SKILL.md')))
       expect(loaded?.content).toContain('worktree_name')
@@ -98,8 +98,8 @@ describe('bundled Superagent handoff skill', () => {
       expect(PROFILE_TEMPLATES[profile]?.bundles).toContain('@deepseek-ai/dsh-base')
       const ctx = new Context()
       try {
-        await ctx.plugin(SkillRegistry)
-        await ctx.plugin(SkillSuperagent)
+        await ctx.use(SkillRegistry)
+        await ctx.use(SkillSuperagent)
         const snapshot = await ctx.skills.snapshot()
         expect(snapshot.complete, profile).toBe(true)
         const entry = snapshot.skills.find(skill => skill.name === names[0])
@@ -123,7 +123,7 @@ describe('bundled Superagent handoff skill', () => {
         '',
       ].join('\n'))
       ctx.baseUrl = pathToFileURL(root).href + '/'
-      await ctx.plugin(Loader)
+      await ctx.use(Loader)
       ctx.loader.builtins.include = Include
       const modules = new Map<string, unknown>([
         ['@deepseek-ai/dsh-skill', SkillRegistry],
@@ -156,7 +156,7 @@ describe('bundled Superagent handoff skill', () => {
   it('rejects a relative asset root before registration', async () => {
     const ctx = new Context()
     try {
-      await ctx.plugin(SkillRegistry)
+      await ctx.use(SkillRegistry)
       expect(() => { SkillSuperagent.apply(ctx, { assetRoot: 'assets' }) }).toThrow('absolute directory')
       expect(await ctx.skills.list()).toEqual([])
     } finally { await ctx.fiber.dispose() }
@@ -178,9 +178,9 @@ describe('bundled Superagent handoff skill', () => {
         'PERSONAL_COPY_BODY',
         '',
       ].join('\n'))
-      await ctx.plugin(SkillRegistry)
-      await ctx.plugin(SkillSuperagent)
-      await ctx.plugin(SkillFileSystem, {
+      await ctx.use(SkillRegistry)
+      await ctx.use(SkillSuperagent)
+      await ctx.use(SkillFileSystem, {
         dshHome: join(root, '.dsh'),
         agentsHome: join(root, '.agents'),
         watch: false,

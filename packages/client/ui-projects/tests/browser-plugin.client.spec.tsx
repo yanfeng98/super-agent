@@ -134,7 +134,7 @@ describe('ui-projects browser plugin', () => {
 
   it('registers nothing without the scene library Remote, and starts once a composition provides it', async () => {
     const runtime = await bench()
-    const fiber = runtime.ctx.plugin({ inject: [...inject], apply })
+    const fiber = runtime.ctx.use({ inject: [...inject], apply })
     await Promise.resolve()
     // A composition that provides no `remote:sceneLibrary` namespace never applies the plugin.
     expect(runtime.slots.entries('main')).toEqual([])

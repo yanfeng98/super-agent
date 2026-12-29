@@ -132,8 +132,8 @@ it('gives every engine and family an index that names each topic guide', async (
 it('registers exactly one reference body with the Apache upstream and the packaged base directory', async () => {
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    await ctx.plugin(GameStudio)
+    await ctx.use(SkillRegistry)
+    await ctx.use(GameStudio)
     const skills = await ctx.skills.list()
     expect(skills).toHaveLength(30)
     const entry = skills.find(skill => skill.provider === 'dsh-game-studio-implementation')

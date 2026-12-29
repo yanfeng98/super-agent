@@ -44,7 +44,9 @@ async function listSubagentModels(
   exec: ToolRunContext,
 ): Promise<string> {
   if (exec.agent === undefined) throw new ToolContextUnavailableError('list_subagent_models requires a calling agent')
-  const routes = ctx.get('subagentModelSelection')?.allowedRoutes()
+  const selection = exec.agent.model.current()
+  const parentRoute = selection !== undefined && !isFallbackChainChoice(selection) ? selection : undefined
+  const routes = ctx.get('subagentModelSelection')?.allowedRoutes(parentRoute)
   const selectionEnabled = routes !== undefined
   const llm = ctx.get('llm')
   if (llm === undefined) {

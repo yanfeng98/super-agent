@@ -28,15 +28,15 @@ const signal = new AbortController().signal
 async function mount(): Promise<Context> {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SkillRegistry)
-  await ctx.plugin(toolSkill)
-  await ctx.plugin(GameStudio)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(SkillRegistry)
+  await ctx.use(toolSkill)
+  await ctx.use(GameStudio)
   return ctx
 }
 
@@ -133,8 +133,8 @@ it('injects the one published command while the skill tool rejects a retired nam
 it('removes the entry and every reference body when the bundle is disabled', async () => {
   const ctx = new Context()
   try {
-    await ctx.plugin(SkillRegistry)
-    const bundle = await ctx.plugin(GameStudio)
+    await ctx.use(SkillRegistry)
+    const bundle = await ctx.use(GameStudio)
     const enabled = await ctx.skills.list()
     expect(enabled).toHaveLength(30)
     const references = enabled.filter(skill => skill.name !== 'game-studio').map(skill => skill.name)

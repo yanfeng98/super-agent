@@ -45,14 +45,14 @@ async function setup(config: ToolFs.Config = {}): Promise<void> {
   dir = await mkdtemp(join(tmpdir(), 'dsh-hashline-'))
   ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(LocalFileSystem, { cwd: dir })
-  await ctx.plugin(FsPolicy)
-  fiber = await ctx.plugin(ToolFs, config)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(LocalFileSystem, { cwd: dir })
+  await ctx.use(FsPolicy)
+  fiber = await ctx.use(ToolFs, config)
 }
 
 beforeEach(async () => {
@@ -85,9 +85,9 @@ describe('hashline read anchors', () => {
 
   it('requires read while hashlineEdit enables by default or explicitly', async () => {
     await fiber.dispose()
-    await expect(ctx.plugin(ToolFs, { read: false })).rejects.toThrow(/hashlineEdit requires read/)
-    await expect(ctx.plugin(ToolFs, { read: false, hashlineEdit: true })).rejects.toThrow(/hashlineEdit requires read/)
-    fiber = await ctx.plugin(ToolFs)
+    await expect(ctx.use(ToolFs, { read: false })).rejects.toThrow(/hashlineEdit requires read/)
+    await expect(ctx.use(ToolFs, { read: false, hashlineEdit: true })).rejects.toThrow(/hashlineEdit requires read/)
+    fiber = await ctx.use(ToolFs)
   })
 
   it('registers hashline_edit with its own guidance alongside the selected tools', async () => {
