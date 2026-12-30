@@ -146,13 +146,18 @@ const GENERIC_SKIPS: readonly GenericSkip[] = [
   { file: 'packages/preset/agent-preset-registry/tests/registry.spec.ts', upstream: ['cordis'] },
   { file: 'packages/preset/agent-preset-registry/tests/session.spec.ts', upstream: ['cordis'] },
   { file: 'packages/sdk/server/tests/preset.spec.ts', upstream: ['cordis'] },
-  { file: 'packages/client/ui-entry-customization/src/client/index.ts', upstream: ['cordis'] },
-  { file: 'packages/client/ui-entry-customization/tests/menu.client.spec.tsx', upstream: ['cordis'] },
-  { file: 'packages/client/ui-workspace/tests/workspaces-service.client.spec.ts', upstream: ['cordis'] },
-  // The preset-roster loop names the `cordis` preset id, not a package.
-  { file: 'apps/cli/tests/windows-shell.spec.ts', upstream: ['cordis'] },
   // The standard-preset skill roster loop names the `cordis` preset id, not a package.
   { file: 'packages/bundle/web-app/tests/bundled-skills.spec.ts', upstream: ['cordis'] },
+  // The upstream Cordis package names are accepted aliases of their published packages; these files
+  // record both spellings as product data to resolve and test that alias mapping.
+  { file: 'packages/boot/app-boot/tests/cordis-alias-resolution.spec.ts', upstream: RENAMES.map(rename => rename.upstream) },
+  { file: 'packages/client/web/src/platform.ts', upstream: ['cordis'] },
+  { file: 'packages/client/web/src/seed.ts', upstream: ['cordis'] },
+  // The seed test calls require('cordis') to prove both module ids share one namespace object.
+  { file: 'packages/client/web/tests/seed.client.spec.ts', upstream: ['cordis'], fixture: true },
+  { file: 'packages/typert/generator/src/compiler/analyzer.ts', upstream: ['cordis'] },
+  { file: 'packages/util/official-bundles/src/cordis-aliases.ts', upstream: RENAMES.map(rename => rename.upstream) },
+  { file: 'packages/util/official-bundles/tests/cordis-aliases.spec.ts', upstream: RENAMES.map(rename => rename.upstream) },
   // GROUP_ORDER holds `packages/<group>/` directory names, not package names.
   { file: 'scripts/gen-module-graph.ts', upstream: ['cordis'] },
   { file: 'scripts/gen-doc-graphs.ts', upstream: ['cordis'] },
@@ -206,7 +211,6 @@ const POSTCONDITIONS: readonly PostCondition[] = [
   { file: 'vendor/hmr/package.json', text: '"name": "@deepseek-ai/cordis-plugin-hmr"', count: 1 },
   { file: 'scripts/cordis-walk.ts', text: '@deepseek-ai\\/cordis', count: 1 },
   { file: 'scripts/cordis-walk.ts', text: '!== \'@deepseek-ai/cordis\'', count: 1 },
-  { file: 'packages/typert/generator/src/compiler/analyzer.ts', text: '!== \'@deepseek-ai/cordis\'', count: 2 },
   { file: 'scripts/check-workspace-constraints.ts', text: '?.[\'@deepseek-ai/cordis\']', count: 2 },
   { file: 'packages/boot/app-boot/tsdown.config.ts', text: '[\'@deepseek-ai/cordis-plugin-include\']', count: 1 },
   { file: 'tsconfig.base.json', text: '"@deepseek-ai/cordis-plugin-loader": ["./vendor/loader/src"]', count: 1 },

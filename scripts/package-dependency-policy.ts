@@ -123,8 +123,9 @@ const SAFE_HOST_DEPENDENCY_EXPORTS = {
 const PEER_REQUIRED_HOST_EXPORTS = {
   // A native group registers its children in the running Loader’s entry tree.
   '@deepseek-ai/cordis-plugin-loader': ['Group'],
-  // Agent notifications must use the installed Agent and scope dispatch implementation.
-  '@deepseek-ai/dsh-agent': ['emitAgentEvent'],
+  // Agent notifications must use the installed Agent and scope dispatch implementation; the
+  // fallback-chain resolver reads the installed LLM chain catalog through its caller's lookup.
+  '@deepseek-ai/dsh-agent': ['emitAgentEvent', 'resolveModelChoiceSelection'],
   // Task declarations and selection use the profile's installed auxiliary service.
   '@deepseek-ai/dsh-auxiliary-model': ['AuxiliaryModel'],
   // File queries and launches use the Host's installed desktop integration.
